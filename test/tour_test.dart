@@ -166,6 +166,7 @@ void main() {
   });
 
   testWidgets('第一次启动走教程:← → 翻页,Esc 跳过后记住', (tester) async {
+    await tester.runAsync(precacheMascot);
     tester.view.physicalSize = const Size(1600, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -180,8 +181,14 @@ void main() {
         ),
       ),
     );
-    // 教程每帧量一次位置,pumpAndSettle 等不到。
-    Future<void> settle() => tester.pump(const Duration(milliseconds: 400));
+    Future<void> settle() async {
+      await tester.pumpAndSettle(
+        const Duration(milliseconds: 100),
+        EnginePhase.sendSemanticsUpdate,
+        const Duration(seconds: 3),
+      );
+    }
+
     await settle();
     expect(find.text('欢迎来到 Penna'), findsOneWidget);
 
@@ -195,6 +202,15 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await settle();
     expect(find.text('侧栏'), findsOneWidget);
+    final tween = tester
+        .widget<TweenAnimationBuilder<Rect?>>(
+          find.descendant(
+            of: find.byType(TourOverlay),
+            matching: find.byType(TweenAnimationBuilder<Rect?>),
+          ),
+        )
+        .tween;
+    expect(tween.end, tester.getRect(find.byKey(tourKey('nav'))).inflate(6));
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await settle();
     expect(find.text('欢迎来到 Penna'), findsOneWidget);

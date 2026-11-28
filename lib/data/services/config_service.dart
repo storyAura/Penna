@@ -97,15 +97,21 @@ class ConfigService extends ChangeNotifier {
     if (old == null || await file.exists() || !await old.exists()) return;
     try {
       const storage = FlutterSecureStorage();
-      final secrets = await storage.readAll();
+      final existing = await storage.readAll();
+      final secrets = Map.of(existing)
+        ..removeWhere((k, _) => k.startsWith(_secretPrefix));
       await dir.create(recursive: true);
       // 先写 Key,最后才放 config.json:它是"搬完了"的记号。
       // 中途失败的话 config.json 不存在,下次启动会整个重搬,Key 不会被落下。
-      if (secrets.isNotEmpty) await _writeSecrets(secrets);
+      if (secrets.isNotEmpty) {
+        await _writeSecrets({...secrets, ...await _readSecrets()});
+      }
       await old.copy(file.path);
       // 新位置都写好了,才清掉旧的,免得 Key 留在两个地方。
       await old.rename('${old.path}.migrated');
-      await storage.deleteAll();
+      for (final key in secrets.keys) {
+        await storage.delete(key: key);
+      }
     } on Object catch (e) {
       _loadError = tr('搬迁旧设置时出错:{0}。', [e.runtimeType]);
     }
@@ -113,7 +119,8 @@ class ConfigService extends ChangeNotifier {
 
   /// 非 Windows 平台上机密在系统钥匙串里的条目名。带着数据文件夹的路径:
   /// 用 PENNA_HOME 换了文件夹(试用、测试)时不碰真实的 Key。
-  String get _secretKey => 'penna.keys:${dir.absolute.path}';
+  static const _secretPrefix = 'penna.keys:';
+  String get _secretKey => '$_secretPrefix${dir.absolute.path}';
 
   Future<Map<String, String>> _readSecrets() async {
     if (!Platform.isWindows) {

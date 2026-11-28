@@ -36,7 +36,10 @@ void main() {
     expect(l.boxes.first.label, 'text');
     expect(l.boxes.first.text, 'EXPLORE');
     expect(l.meta, 'poster');
-    final out = jsonDecode(mossLayoutJson(l)) as Map;
+    final out = jsonDecode(
+      mossLayoutJson(l.copyWith(meta: 'poster，travel、map')),
+    ) as Map;
+    expect(out['summary']['meta'], ['poster', 'travel', 'map']);
     expect(out['bbox_format'], 'yxyx');
     expect(out['bbox_coord_space'], 'abs_centralized');
     final items = out['items'] as List;

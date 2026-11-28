@@ -220,13 +220,8 @@ class _LlmCardState extends State<_LlmCard> {
   }
 
   /// 手填的(逗号隔开能一次加几个),已经有的不重复加。
-  void _addModels(String text) {
-    final added = [
-      for (final m in text.split(RegExp('[,,]')))
-        if (m.trim().isNotEmpty) m.trim(),
-    ];
-    _setModels({...llm.models, ...added}.toList());
-  }
+  void _addModels(String text) =>
+      _setModels({...llm.models, ...LlmProfile.splitModels(text)}.toList());
 
   void _setModels(List<String> models) =>
       _put(llm.copyWith(model: models.join(', ')), now: true);

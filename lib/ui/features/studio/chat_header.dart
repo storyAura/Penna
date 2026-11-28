@@ -48,7 +48,7 @@ class _Header extends StatelessWidget {
         : null;
     return PennaBar(
       color: PennaColors.card,
-      children: [
+      leading: [
         if (chain.isEmpty)
           PennaButton(
             label: tr('未连接模型 · 去设置'),
@@ -103,7 +103,8 @@ class _Header extends StatelessWidget {
               ),
             ),
           ),
-        const Spacer(),
+      ],
+      children: [
         ..._chatButtons(context),
         PopupMenuButton<String>(
           popUpAnimationStyle: Motion.menu(context),

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../l10n/l10n.dart';
 import 'character_json.dart';
+import 'store_images.dart';
 
 export 'character_json.dart';
 
@@ -52,6 +53,7 @@ class CharacterStore extends ChangeNotifier {
   CharacterStore([this.dir]);
 
   final Directory? dir;
+  late final _images = dir == null ? null : StoreImages(dir!, 'characters');
 
   List<CharacterCard> _cards = const [];
 
@@ -82,28 +84,25 @@ class CharacterStore extends ChangeNotifier {
   bool isFavoriteCharacter(String name) => _favCharacters.contains(name);
 
   /// 收藏或取消收藏一个系列。
-  void toggleSeries(String name) {
-    _favSeries = _toggled(_favSeries, name);
-    _favoritesChanged();
-  }
+  bool toggleSeries(String name) =>
+      _setFavorites(_toggled(_favSeries, name), _favCharacters);
 
   /// 收藏或取消收藏一个内置角色。
-  void toggleCharacter(String name) {
-    _favCharacters = _toggled(_favCharacters, name);
-    _favoritesChanged();
-  }
+  bool toggleCharacter(String name) =>
+      _setFavorites(_favSeries, _toggled(_favCharacters, name));
 
   static List<String> _toggled(List<String> list, String name) =>
       List.unmodifiable(
         list.contains(name) ? list.where((n) => n != name) : [name, ...list],
       );
 
-  void _favoritesChanged() {
+  bool _setFavorites(List<String> series, List<String> characters) {
+    final favorites = {'series': series, 'characters': characters};
+    if (!_write(_favFile, favorites, tr('收藏没存上:{0}'))) return false;
+    _favSeries = series;
+    _favCharacters = characters;
     notifyListeners();
-    _write(_favFile, {
-      'series': _favSeries,
-      'characters': _favCharacters,
-    }, tr('收藏没存上:{0}'));
+    return true;
   }
 
   String _key(String name) => name.trim().toLowerCase();
@@ -121,13 +120,13 @@ class CharacterStore extends ChangeNotifier {
 
   /// [c] 的几个别名(中英文逗号、顿号都算分隔)。
   static List<String> aliasesOf(CharacterCard c) => [
-    for (final a in c.alias.split(RegExp('[,,、]')))
+    for (final a in c.alias.split(RegExp('[,，、]')))
       if (a.trim().isNotEmpty) a.trim(),
   ];
 
   /// 存一个角色。给了 [id] 就是改那一个;没给时同名的算同一个(换掉特征),否则新增。
   /// [image]、[ip]、[alias]、[intro]、[clothing]、[outfits] 不给就留着原来的。
-  /// 名字或特征是空的不存,返回 null。
+  /// 名字或特征为空、或图片和索引无法存下时返回 null。
   CharacterCard? put({
     String? id,
     required String name,
@@ -151,6 +150,12 @@ class CharacterStore extends ChangeNotifier {
       stamp++;
     }
     final cardId = old?.id ?? '$stamp';
+    final previousImage = old?.image ?? '';
+    final images = _images;
+    final nextImage = image == null || images == null
+        ? previousImage
+        : _saveImage(images, image, time);
+    if (nextImage == null) return null;
     final card = (
       id: cardId,
       name: name.trim(),
@@ -162,18 +167,23 @@ class CharacterStore extends ChangeNotifier {
       outfits: outfits == null
           ? old?.outfits ?? const <CharacterOutfit>[]
           : _cleanOutfits(outfits),
-      image: image == null
-          ? old?.image ?? ''
-          : _saveImage(cardId, image, time, replacing: old?.image ?? ''),
+      image: nextImage,
       time: time,
     );
     // 改的留在原位(用户可能拖着排过顺序),新加的放最前。
-    _set(
+    final saved = _set(
       old == null
           ? [card, ..._cards]
           : [for (final c in _cards) c.id == cardId ? card : c],
     );
-    return card;
+    if (card.image != previousImage) {
+      if (saved) {
+        _retireImage(previousImage);
+      } else {
+        _images?.remove(card.image);
+      }
+    }
+    return saved ? card : null;
   }
 
   /// 导入一批角色(导入的文件、Agent 写的 JSON):同名的改那一个,图和位置留着;
@@ -208,84 +218,84 @@ class CharacterStore extends ChangeNotifier {
       ]);
 
   /// 把 [id] 挪到 [before] 前面(拖着换顺序)。
-  void move(String id, String before) {
+  bool move(String id, String before) {
+    if (id == before) return true;
     final moving = _cards.where((c) => c.id == id).firstOrNull;
-    if (moving == null || id == before) return;
+    if (moving == null) return false;
     final rest = _cards.where((c) => c.id != id).toList();
     final at = rest.indexWhere((c) => c.id == before);
-    if (at < 0) return;
-    _set([...rest.take(at), moving, ...rest.skip(at)]);
+    if (at < 0) return false;
+    return _set([...rest.take(at), moving, ...rest.skip(at)]);
   }
 
   /// 只换图([webp] 是已经转好的 WebP),名字和提示词不动。
-  void setImage(String id, List<int> webp) {
+  bool setImage(String id, List<int> webp) {
     final old = _cards.where((c) => c.id == id).firstOrNull;
-    if (old == null) return;
-    put(
+    if (old == null) return false;
+    final card = put(
       id: id,
       name: old.name,
       prompt: old.prompt,
       image: (bytes: webp, ext: 'webp'),
     );
+    return card != null && card.image != old.image;
   }
 
-  void remove(String id) {
-    for (final c in _cards.where((c) => c.id == id)) {
-      _deleteImage(c.image);
+  bool remove(String id) {
+    final previous = _cards;
+    if (!_set(previous.where((c) => c.id != id))) return false;
+    for (final c in previous.where((c) => c.id == id)) {
+      _retireImage(c.image);
     }
-    _set(_cards.where((c) => c.id != id));
+    return true;
   }
 
-  /// 把图写进 characters 文件夹,返回路径;存不了返回空串。
-  /// 文件名带着时刻:换图之后路径不同,界面不会还显示旧图。
-  String _saveImage(
-    String id,
-    CharacterImage image,
-    DateTime time, {
-    required String replacing,
-  }) {
-    final dir = this.dir;
+  String? _saveImage(StoreImages images, CharacterImage image, DateTime time) {
     final ext = image.ext.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
-    if (dir == null ||
-        ext.isEmpty ||
+    if (ext.isEmpty ||
         image.bytes.isEmpty ||
         image.bytes.length > maxCharacterImageBytes) {
-      return replacing;
+      return null;
     }
     try {
-      final file = File(
-        '${dir.path}${Platform.pathSeparator}characters'
-        '${Platform.pathSeparator}$id-${time.microsecondsSinceEpoch}.$ext',
-      );
-      file.parent.createSync(recursive: true);
-      file.writeAsBytesSync(image.bytes, flush: true);
-      _deleteImage(replacing);
-      return file.path;
+      return images.write(image.bytes, ext, time).path;
     } on FileSystemException catch (e) {
       debugPrint(tr('角色的图没存上:{0}', [e.message]));
-      return replacing;
+      return null;
     }
   }
 
-  void _deleteImage(String path) {
-    if (path.isEmpty) return;
+  void _retireImage(String path) {
+    if (path.isEmpty || _cards.any((c) => c.image == path)) return;
+    final legacy = _legacyFile;
+    // 迁移旧角色只复制索引;旧版本还会用同一张图。
     try {
-      final file = File(path);
-      if (file.existsSync()) file.deleteSync();
+      if (legacy != null && legacy.existsSync()) {
+        final rows = jsonDecode(legacy.readAsStringSync());
+        if (rows is! List ||
+            rows.whereType<Map>().any((r) => r['image'] == path)) {
+          return;
+        }
+      }
     } on FileSystemException {
-      // 删不掉就留着,不碍事。
+      return;
+    } on FormatException {
+      return;
     }
+    _images?.remove(path);
   }
 
-  void _set(Iterable<CharacterCard> next) {
-    _cards = List.unmodifiable(next);
+  bool _set(Iterable<CharacterCard> next) {
+    final cards = List<CharacterCard>.unmodifiable(next);
+    if (!_save(cards)) return false;
+    _cards = cards;
     notifyListeners();
-    _save();
+    return true;
   }
 
   // ponytail: 每次改动都把整个文件重写一遍;存到几千个嫌慢时再改。
-  void _save() => _write(_file, [
-    for (final c in _cards)
+  bool _save(List<CharacterCard> cards) => _write(_file, [
+    for (final c in cards)
       {
         'id': c.id,
         ...characterToJson(entryOf(c)),
@@ -295,16 +305,18 @@ class CharacterStore extends ChangeNotifier {
   ], tr('角色库没存上:{0}'));
 
   /// 把 [json] 写进 [file];[failed] 是写不了时记进日志的话({0} 是原因)。
-  void _write(File? file, Object json, String failed) {
-    if (file == null) return;
+  bool _write(File? file, Object json, String failed) {
+    if (file == null) return true;
     try {
       file.parent.createSync(recursive: true);
       // 先写临时文件再改名:写到一半断电也不会留下半个文件。
       File('${file.path}.tmp')
         ..writeAsStringSync(jsonEncode(json), flush: true)
         ..renameSync(file.path);
+      return true;
     } on FileSystemException catch (e) {
       debugPrint(failed.replaceAll('{0}', e.message));
+      return false;
     }
   }
 
@@ -313,7 +325,7 @@ class CharacterStore extends ChangeNotifier {
     if (_file?.existsSync() == false && legacy != null && legacy.existsSync()) {
       // 第一次用新版本:把旧格式搬成新格式另存,旧文件留给旧版本。
       await _read(legacy, (json) => _cards = _fromLegacy(json));
-      if (_cards.isNotEmpty) _save();
+      if (_cards.isNotEmpty) _save(_cards);
     } else {
       await _read(_file, (json) {
         _cards = List.unmodifiable([

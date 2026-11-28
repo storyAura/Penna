@@ -34,8 +34,10 @@ Future<({String title, String category})?> showSaveDialog(
   BuildContext context,
   List<String> categories, {
   String title = '',
+  bool Function(({String title, String category}) entry)? onSave,
 }) {
   var category = categories.firstOrNull ?? '';
+  var failed = false;
   // 点了已有分类后,分类输入框靠它重建来显示选中的名字。
   var picks = 0;
   return showDialog<({String title, String category})>(
@@ -81,6 +83,11 @@ Future<({String title, String category})?> showSaveDialog(
                   ],
                 ),
               ],
+              if (failed)
+                Text(
+                  tr('保存失败'),
+                  style: TextStyle(color: PennaColors.diffDelText),
+                ),
             ],
           ),
         ),
@@ -90,14 +97,46 @@ Future<({String title, String category})?> showSaveDialog(
             child: Text(tr('取消')),
           ),
           FilledButton(
-            onPressed: () =>
-                Navigator.pop(context, (title: title, category: category)),
+            onPressed: () {
+              final entry = (title: title, category: category);
+              if (onSave?.call(entry) == false) {
+                setState(() => failed = true);
+              } else {
+                Navigator.pop(context, entry);
+              }
+            },
             child: Text(tr('保存')),
           ),
         ],
       ),
     ),
   );
+}
+
+/// 成稿、布局和漫画使用相同的保存窗口。写入成功后才关闭并返回预览图要用的 ID。
+Future<String?> saveToArchive(
+  BuildContext context,
+  ArchiveStore store, {
+  required String text,
+  String title = '',
+  String kind = archivePrompt,
+}) async {
+  String? id;
+  await showSaveDialog(
+    context,
+    store.categoriesOf(kind),
+    title: title,
+    onSave: (entry) {
+      id = store.add(
+        text: text,
+        title: entry.title,
+        category: entry.category,
+        kind: kind,
+      );
+      return id != null;
+    },
+  );
+  return id;
 }
 
 /// 档案库:用户存下来的成稿和区域控制的布局,分两个分区,按分类筛选。
@@ -169,9 +208,15 @@ class _ArchivePageState extends State<ArchivePage> {
 
   Future<void> _delete(ArchiveEntry entry) async {
     final name = entry.title.isEmpty ? tr('这条记录') : tr('「{0}」', [entry.title]);
-    if (await confirmDelete(context, tr('删除{0}?', [name]), tr('删掉后找不回来。'))) {
-      widget.archive.remove(entry.id);
+    if (await confirmDelete(context, tr('删除{0}?', [name]), tr('删掉后找不回来。')) &&
+        mounted) {
+      _saved(widget.archive.remove(entry.id));
     }
+  }
+
+  bool _saved(bool ok) {
+    if (!ok) showToast(context, tr('保存失败'), warn: true);
+    return ok;
   }
 
   /// 换预览图:[source] 是选的或拖上来的图转成的 WebP。
@@ -255,7 +300,9 @@ class _ArchivePageState extends State<ArchivePage> {
       )) {
         return;
       }
-      archive.removeCategories(_kind, which.toSet());
+      if (!mounted || !_saved(archive.removeCategories(_kind, which.toSet()))) {
+        return;
+      }
     } else {
       final name = await askName(
         context,
@@ -266,7 +313,7 @@ class _ArchivePageState extends State<ArchivePage> {
       final base = name?.trim() ?? '';
       if (base.isEmpty || !mounted) return;
       if (picked == merge || !many) {
-        archive.recategorize(_kind, which.toSet(), base);
+        if (!_saved(archive.recategorize(_kind, which.toSet(), base))) return;
         _category = base;
       } else {
         // 新名字不和没选中的系列撞上(撞了会并进去)。
@@ -275,12 +322,14 @@ class _ArchivePageState extends State<ArchivePage> {
             if (!which.contains(s)) s,
         };
         var n = 1;
+        final names = <String, String>{};
         for (final s in which) {
           while (taken.contains('$base $n')) {
             n++;
           }
-          archive.recategorize(_kind, {s}, '$base ${n++}');
+          names[s] = '$base ${n++}';
         }
+        if (!_saved(archive.renameCategories(_kind, names))) return;
       }
     }
     setState(() {
@@ -314,9 +363,7 @@ class _ArchivePageState extends State<ArchivePage> {
     )) {
       return;
     }
-    for (final e in entries) {
-      widget.archive.remove(e.id);
-    }
+    if (mounted) _saved(widget.archive.removeCategories(_kind, {category}));
   }
 
   SeriesTint _tintOf(String category) =>
@@ -518,7 +565,7 @@ class _ArchivePageState extends State<ArchivePage> {
     return GalleryItem(
       key: ValueKey(entry.id),
       id: entry.id,
-      onMove: (dragged) => widget.archive.move(dragged, entry.id),
+      onMove: (dragged) => _saved(widget.archive.move(dragged, entry.id)),
       onImage: (path) => _setImage(entry, readPreview(context, path)),
       child: _grid
           ? _EntryTile(entry: entry, actions: actions)

@@ -119,6 +119,7 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
       ]),
       builder: (context, _) {
         final rows = foldLookups(widget.chat.messages).reversed.toList();
+        late final sections = widget.pane._draftSections;
         return Material(
           color: PennaColors.card.withValues(alpha: _sideOpacity),
           elevation: 6,
@@ -142,7 +143,7 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
                   padding: const EdgeInsets.all(14),
                   itemCount: rows.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 14),
-                  itemBuilder: (_, i) => _row(rows[i], last: i == 0),
+                  itemBuilder: (_, i) => _row(rows[i], sections, last: i == 0),
                 ),
               ),
               _composer(),
@@ -319,7 +320,7 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
   }
 
   /// 和主聊天一样的气泡:成稿卡片、选项、工具记录都有;成稿放进工作区。
-  Widget _row(ChatRow row, {required bool last}) {
+  Widget _row(ChatRow row, List<PickItem> sections, {required bool last}) {
     final chat = widget.chat;
     final pane = widget.pane;
     final vm = pane.widget.vm;
@@ -349,10 +350,7 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
           ? null
           : (text) => _edit(row.index, text),
       onOption: !chat.isStreaming && last ? _answer : null,
-      draftSections: [
-        for (final s in vm.sectionsHere)
-          (label: s.label, detail: s.text.trim()),
-      ],
+      draftSections: sections,
     );
   }
 

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'theme.dart';
 import '../../l10n/l10n.dart';
 import 'motion.dart';
+import 'scroll_strip.dart';
 
 /// 底部的小提示。[warn] 用于"没法这么做"的提醒,图标不同。
 void showToast(BuildContext context, String message, {bool warn = false}) {
@@ -300,11 +301,15 @@ class PennaBar extends StatelessWidget {
   const PennaBar({
     super.key,
     required this.children,
+    this.leading,
     this.color,
     this.borderOnTop = false,
   });
 
   final List<Widget> children;
+
+  /// 两组工具宽屏分居两端,窄屏可以横向滚动到每个按钮。
+  final List<Widget>? leading;
   final Color? color;
   final bool borderOnTop;
 
@@ -319,7 +324,15 @@ class PennaBar extends StatelessWidget {
         color: color ?? PennaColors.slate50,
         border: borderOnTop ? Border(top: side) : Border(bottom: side),
       ),
-      child: Row(children: children),
+      child: leading == null
+          ? Row(children: children)
+          : ScrollStrip(
+              spaceBetween: true,
+              children: [
+                Row(mainAxisSize: MainAxisSize.min, children: leading!),
+                Row(mainAxisSize: MainAxisSize.min, children: children),
+              ],
+            ),
     );
   }
 }

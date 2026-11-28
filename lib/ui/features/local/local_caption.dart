@@ -309,6 +309,7 @@ extension LocalCaption on LocalModel {
       problem = null;
     }
     _captioning = false;
+    if (_disposed) _dropFlorence();
     _changed();
     return problem;
   }
@@ -327,10 +328,12 @@ extension LocalCaption on LocalModel {
         _florence = await FlorenceEngine.load(paths.model);
         _florenceFor = paths.model;
       }
+      if (_disposed) return null;
       final pixels = await decodeImage(
         image.bytes!,
         (_, _) => (width: florenceImageSize, height: florenceImageSize),
       );
+      if (_disposed) return null;
       final text = await _florence!.caption(
         florencePixels(pixels.rgba, florenceImageSize),
         florenceTaskOf(m),

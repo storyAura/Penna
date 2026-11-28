@@ -326,19 +326,16 @@ class ChatMessageView extends StatelessWidget {
       tr('让 AI 决定'),
     );
     // 挑成稿里的段:直接列当前页的各段。模型自己列出的多选项正好全是段名时也照此显示。
-    final labels = {for (final s in draftSections) s.label};
+    late final labels = {for (final s in draftSections) s.label};
     final bySection =
         draftSections.isNotEmpty &&
         (asked.sections ||
             asked.multi &&
                 asked.options.isNotEmpty &&
                 asked.options.every(labels.contains));
-    final picks = <PickItem>[
-      if (bySection)
-        ...draftSections
-      else
-        for (final option in asked.options) (label: option, detail: ''),
-    ];
+    final picks = bySection
+        ? draftSections
+        : [for (final option in asked.options) (label: option, detail: '')];
     final split = splitDrafts(asked.prose);
     // 删页的不画卡片:删了哪几页记在回复的工具记录上。
     final drafts = [

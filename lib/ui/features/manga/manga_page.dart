@@ -183,27 +183,24 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
   /// 把眼前这个系列(整部作品)存进档案库的「漫画」分区,第一页的人偶图做预览图。
   Future<void> _save() async {
     final p = board.project;
-    final picked = await showSaveDialog(
+    final archive = widget.archive;
+    final id = await saveToArchive(
       context,
-      widget.archive.categoriesOf(archiveManga),
-      title: p.title,
-    );
-    if (picked == null) return;
-    final id = widget.archive.add(
+      archive,
       text: jsonEncode(p.toJson()),
-      title: picked.title,
-      category: picked.category,
+      title: p.title,
       kind: archiveManga,
     );
+    if (id == null) return;
     if (mounted) showToast(context, tr('已存进档案库'));
     final png = await mangaPng(
       p.pages.first,
       characters: p.characters,
       dpi: 100,
     );
-    if (png == null || id == null) return;
+    if (png == null) return;
     final webp = await toPreviewWebP(png);
-    if (webp != null) widget.archive.setImage(id, webp);
+    if (webp != null) archive.setImage(id, webp);
   }
 
   @override
@@ -357,7 +354,7 @@ class _TopBar extends StatelessWidget {
         ?.key;
     return PennaBar(
       color: PennaColors.card,
-      children: [
+      leading: [
         Icon(Icons.auto_stories_outlined, size: 15, color: PennaColors.primary),
         const SizedBox(width: 6),
         Text(
@@ -429,7 +426,8 @@ class _TopBar extends StatelessWidget {
             onTap: () => board.setView(flow: !board.showFlow),
           ),
         ),
-        const Spacer(),
+      ],
+      children: [
         IconButton(
           tooltip: tr('撤销'),
           iconSize: 17,

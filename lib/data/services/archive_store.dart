@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../../l10n/l10n.dart';
+import 'store_images.dart';
 
 /// 档案库里的一条:用户主动存下来的一份成稿([kind] 是 [archivePrompt]),
 /// 或区域控制工作台上的一份布局([kind] 是 [archiveLayout],[text] 是 `Layout.toJson` 的 JSON)。
@@ -33,6 +34,9 @@ class ArchiveStore extends ChangeNotifier {
   ArchiveStore([this.file]);
 
   final File? file;
+  late final _images = file == null
+      ? null
+      : StoreImages(file!.parent, 'archive');
 
   List<ArchiveEntry> _entries = const [];
 
@@ -66,94 +70,113 @@ class ArchiveStore extends ChangeNotifier {
     return out;
   }
 
-  /// 存一条,返回它的 id;[text] 是空的就不存,返回 null。分类没填归「未分类」。
+  /// 存一条,返回它的 id。正文为空或写盘失败返回 null。
   String? add({
     required String text,
     String title = '',
     String category = '',
     String kind = archivePrompt,
     DateTime? now,
+  }) => addPages(
+    [(title: title, text: text)],
+    category: category,
+    kind: kind,
+    now: now,
+  )?.single;
+
+  /// 按页序一次存下整组。返回同序的 id;含空白页或写盘失败时整组不变。
+  List<String>? addPages(
+    List<({String title, String text})> pages, {
+    String category = '',
+    String kind = archivePrompt,
+    DateTime? now,
   }) {
-    if (text.trim().isEmpty) return null;
+    if (pages.isEmpty) return const [];
+    if (pages.any((p) => p.text.trim().isEmpty)) return null;
     final time = now ?? DateTime.now();
-    final id = '${time.microsecondsSinceEpoch}';
-    _set([
-      (
-        id: id,
+    var stamp = time.microsecondsSinceEpoch;
+    final used = {for (final e in _entries) e.id};
+    final name = category.trim();
+    final added = <ArchiveEntry>[];
+    for (final page in pages) {
+      while (used.contains('$stamp')) {
+        stamp++;
+      }
+      added.add((
+        id: '${stamp++}',
         time: time,
-        category: category.trim().isEmpty ? uncategorized : category.trim(),
-        title: title.trim(),
-        text: text,
+        category: name.isEmpty ? uncategorized : name,
+        title: page.title.trim(),
+        text: page.text,
         kind: kind,
         image: '',
-      ),
-      ..._entries,
-    ]);
-    return id;
+      ));
+    }
+    return _set([...added, ..._entries]) ? [for (final e in added) e.id] : null;
   }
 
-  void remove(String id) {
-    for (final e in _entries.where((e) => e.id == id)) {
-      _deleteImage(e.image);
-    }
-    _set(_entries.where((e) => e.id != id));
-  }
+  bool remove(String id) => _removeWhere((e) => e.id == id);
 
   /// [kind] 分区里分类在 [from] 里的条目都改成分类 [to](改名、合并几个系列)。
-  void recategorize(String kind, Set<String> from, String to) {
-    final name = to.trim().isEmpty ? uncategorized : to.trim();
-    _set([
+  bool recategorize(String kind, Set<String> from, String to) =>
+      renameCategories(kind, {for (final name in from) name: to});
+
+  /// 按原分类一次换名,两个分类交换名字时各自的条目仍归各自。
+  bool renameCategories(String kind, Map<String, String> names) {
+    final targets = names.map((from, to) {
+      final name = to.trim();
+      return MapEntry(from, name.isEmpty ? uncategorized : name);
+    });
+    return _set([
       for (final e in _entries)
-        e.kind == kind && from.contains(e.category)
-            ? (
-                id: e.id,
-                time: e.time,
-                category: name,
-                title: e.title,
-                text: e.text,
-                kind: e.kind,
-                image: e.image,
-              )
-            : e,
+        if (e.kind == kind && targets.containsKey(e.category))
+          (
+            id: e.id,
+            time: e.time,
+            category: targets[e.category]!,
+            title: e.title,
+            text: e.text,
+            kind: e.kind,
+            image: e.image,
+          )
+        else
+          e,
     ]);
   }
 
   /// 删掉 [kind] 分区里分类在 [categories] 里的全部条目(连预览图)。
-  void removeCategories(String kind, Set<String> categories) {
-    bool gone(ArchiveEntry e) =>
-        e.kind == kind && categories.contains(e.category);
-    for (final e in _entries.where(gone)) {
-      _deleteImage(e.image);
+  bool removeCategories(String kind, Set<String> categories) =>
+      _removeWhere((e) => e.kind == kind && categories.contains(e.category));
+
+  bool _removeWhere(bool Function(ArchiveEntry) gone) {
+    final previous = _entries;
+    if (!_set(previous.where((e) => !gone(e)))) return false;
+    final retained = {for (final e in _entries) e.image};
+    for (final e in previous.where(gone)) {
+      if (!retained.contains(e.image)) _images?.remove(e.image);
     }
-    _set(_entries.where((e) => !gone(e)));
+    return true;
   }
 
   /// 把 [id] 挪到 [before] 前面(拖着换顺序)。
-  void move(String id, String before) {
+  bool move(String id, String before) {
+    if (id == before) return true;
     final moving = _entries.where((e) => e.id == id).firstOrNull;
-    if (moving == null || id == before) return;
+    if (moving == null) return false;
     final rest = _entries.where((e) => e.id != id).toList();
     final at = rest.indexWhere((e) => e.id == before);
-    if (at < 0) return;
-    _set([...rest.take(at), moving, ...rest.skip(at)]);
+    if (at < 0) return false;
+    return _set([...rest.take(at), moving, ...rest.skip(at)]);
   }
 
   /// 换上一张预览图([webp] 是已经转好的 WebP)。只在内存里时不存图,返回 false。
   bool setImage(String id, Uint8List webp) {
-    final file = this.file;
+    final images = _images;
     final old = _entries.where((e) => e.id == id).firstOrNull;
-    if (file == null || old == null) return false;
-    final sep = Platform.pathSeparator;
+    if (images == null || old == null) return false;
     try {
-      // 文件名带着时刻:换图之后路径不同,界面不会还显示旧图。
-      final image = File(
-        '${file.parent.path}${sep}archive$sep$id-'
-        '${DateTime.now().microsecondsSinceEpoch}.webp',
-      );
-      image.parent.createSync(recursive: true);
-      image.writeAsBytesSync(webp, flush: true);
-      _deleteImage(old.image);
-      _set([
+      final image = images.write(webp, 'webp', DateTime.now());
+      final saved = _set([
         for (final e in _entries)
           e.id == id
               ? (
@@ -167,40 +190,38 @@ class ArchiveStore extends ChangeNotifier {
                 )
               : e,
       ]);
-      return true;
+      if (!saved) {
+        images.remove(image.path);
+      } else if (old.image.isNotEmpty &&
+          !_entries.any((e) => e.image == old.image)) {
+        images.remove(old.image);
+      }
+      return saved;
     } on FileSystemException catch (e) {
       debugPrint(tr('预览图没存上:{0}', [e.message]));
       return false;
     }
   }
 
-  void _deleteImage(String path) {
-    if (path.isEmpty) return;
-    try {
-      final f = File(path);
-      if (f.existsSync()) f.deleteSync();
-    } on FileSystemException {
-      // 删不掉就留着,不碍事。
-    }
-  }
-
-  void _set(Iterable<ArchiveEntry> next) {
-    _entries = List.unmodifiable(next);
+  bool _set(Iterable<ArchiveEntry> next) {
+    final entries = List<ArchiveEntry>.unmodifiable(next);
+    if (!_save(entries)) return false;
+    _entries = entries;
     notifyListeners();
-    _save();
+    return true;
   }
 
   // ponytail: 每次改动都把整个文件重写一遍;存到几千条嫌慢时再改成追加或换数据库。
-  void _save() {
+  bool _save(List<ArchiveEntry> entries) {
     final file = this.file;
-    if (file == null) return;
+    if (file == null) return true;
     try {
       file.parent.createSync(recursive: true);
       // 先写临时文件再改名:写到一半断电也不会留下半个文件。
       final temp = File('${file.path}.tmp')
         ..writeAsStringSync(
           jsonEncode([
-            for (final e in _entries)
+            for (final e in entries)
               {
                 'id': e.id,
                 'time': e.time.toIso8601String(),
@@ -211,10 +232,13 @@ class ArchiveStore extends ChangeNotifier {
                 if (e.image.isNotEmpty) 'image': e.image,
               },
           ]),
+          flush: true,
         );
       temp.renameSync(file.path);
+      return true;
     } on FileSystemException catch (e) {
       debugPrint(tr('档案库没存上:{0}', [e.message]));
+      return false;
     }
   }
 

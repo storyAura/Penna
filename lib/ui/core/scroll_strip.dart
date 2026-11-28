@@ -33,12 +33,14 @@ class ScrollStrip extends StatefulWidget {
     this.visible,
     this.gap = 6,
     this.padding = EdgeInsets.zero,
+    this.spaceBetween = false,
   });
 
   final List<Widget> children;
   final int? visible;
   final double gap;
   final EdgeInsets padding;
+  final bool spaceBetween;
 
   @override
   State<ScrollStrip> createState() => _ScrollStripState();
@@ -90,6 +92,9 @@ class _ScrollStripState extends State<ScrollStrip> {
 
   Widget _row(Iterable<Widget> items) => Row(
     mainAxisSize: MainAxisSize.min,
+    mainAxisAlignment: widget.spaceBetween
+        ? MainAxisAlignment.spaceBetween
+        : MainAxisAlignment.start,
     children: [
       for (final (i, w) in items.indexed) ...[
         if (i > 0) SizedBox(width: widget.gap),
@@ -98,19 +103,30 @@ class _ScrollStripState extends State<ScrollStrip> {
     ],
   );
 
-  Widget _arrow(IconData icon, bool on, int dir) => IconButton(
-    padding: EdgeInsets.zero,
-    constraints: const BoxConstraints.tightFor(width: 20),
-    iconSize: 18,
-    color: PennaColors.slate500,
-    disabledColor: PennaColors.slate400.withValues(alpha: 0.4),
-    onPressed: on ? () => _page(dir) : null,
-    icon: Icon(icon),
+  Widget _arrow(IconData icon, bool on, int dir) => SizedBox(
+    width: 20,
+    child: IconButton(
+      padding: EdgeInsets.zero,
+      iconSize: 18,
+      color: PennaColors.slate500,
+      disabledColor: PennaColors.slate400.withValues(alpha: 0.4),
+      onPressed: on ? () => _page(dir) : null,
+      icon: Icon(icon),
+    ),
   );
 
   @override
   Widget build(BuildContext context) {
     // 第一次排好、条目增减、窗口变宽变窄时都重新看两头还有没有。
+    Widget viewport([double minWidth = 0]) => SingleChildScrollView(
+      controller: _scroll,
+      scrollDirection: Axis.horizontal,
+      padding: widget.padding,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minWidth: minWidth),
+        child: _row(widget.children),
+      ),
+    );
     final scroller = Listener(
       onPointerSignal: (event) => scrollHorizontally(event, _scroll),
       child: NotificationListener<ScrollMetricsNotification>(
@@ -118,12 +134,9 @@ class _ScrollStripState extends State<ScrollStrip> {
           _edges();
           return false;
         },
-        child: SingleChildScrollView(
-          controller: _scroll,
-          scrollDirection: Axis.horizontal,
-          padding: widget.padding,
-          child: _row(widget.children),
-        ),
+        child: widget.spaceBetween
+            ? LayoutBuilder(builder: (_, box) => viewport(box.maxWidth))
+            : viewport(),
       ),
     );
     final visible = widget.visible;
@@ -151,17 +164,21 @@ class _ScrollStripState extends State<ScrollStrip> {
             ],
           );
     // 有箭头时排得下的那一截窄了 40,还是放不下,箭头不会来回闪。
-    final arrows = _back || _forward;
-    return Row(
-      mainAxisSize: visible == null ? MainAxisSize.max : MainAxisSize.min,
-      children: [
-        if (arrows) _arrow(Icons.chevron_left, _back, -1),
-        // 带上 key:箭头出现、消失时这一截不被重建,滚到的位置不丢。
-        visible == null
-            ? Expanded(key: const ValueKey('strip'), child: strip)
-            : Flexible(key: const ValueKey('strip'), child: strip),
-        if (arrows) _arrow(Icons.chevron_right, _forward, 1),
-      ],
+    return LayoutBuilder(
+      builder: (_, box) {
+        final arrows = (_back || _forward) && box.maxWidth >= 60;
+        return Row(
+          mainAxisSize: visible == null ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            if (arrows) _arrow(Icons.chevron_left, _back, -1),
+            // 带上 key:箭头出现、消失时这一截不被重建,滚到的位置不丢。
+            visible == null
+                ? Expanded(key: const ValueKey('strip'), child: strip)
+                : Flexible(key: const ValueKey('strip'), child: strip),
+            if (arrows) _arrow(Icons.chevron_right, _forward, 1),
+          ],
+        );
+      },
     );
   }
 }

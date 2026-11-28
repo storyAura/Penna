@@ -69,7 +69,11 @@ extension StudioIdeas on StudioViewModel {
     if (_ideas != null || _ideasBusy) return;
     _ideasBusy = true;
     _ideasFor = preset;
-    unawaited(_fetchIdeas(_ideasRun));
+    // 模型日志会立即通知监听者,等当前控件树构建完再发请求。
+    final run = _ideasRun;
+    scheduleMicrotask(() {
+      if (!_disposed && run == _ideasRun) unawaited(_fetchIdeas(run));
+    });
   }
 
   /// 对话里有话了:这份作废(正在要的也作废)。不通知,build 里也能调。
@@ -150,7 +154,7 @@ extension StudioIdeas on StudioViewModel {
     final kana = RegExp('[぀-ヿ]');
     final han = RegExp('[㐀-鿿]');
     final aliases = [
-      for (final a in hit.alias.split(RegExp('[,,]')))
+      for (final a in hit.alias.split(RegExp('[,，、]')))
         if (a.trim().isNotEmpty) a.trim(),
     ];
     final pick = language == 'ja'
