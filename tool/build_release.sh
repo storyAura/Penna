@@ -176,8 +176,14 @@ chmod +x "$appdir/AppRun"
 echo "生成 AppImage..."
 mkdir -p "$out"
 name="Penna-v$short-linux-x86_64.AppImage"
-ARCH=x86_64 "$tool" "$appdir" "$out/$name"
+# 写入更新信息并在旁边生成 .zsync,AppImageUpdate、Gear Lever 这类工具按它从最新正式版增量更新。
+# 文件名的 -linux- 不能去掉:Penna 自己的更新靠这个后缀认包(releaseAssetSuffix)。
+# ponytail: 测试版的包也写 latest,用通用工具更新的测试版用户会被带回正式版;Penna 自己的更新按设置里的通道走。
+# appimagetool 自带 zsyncmake,.zsync 写在当前目录,所以进 $out 里跑。
+update_info="gh-releases-zsync|storyAura|Penna|latest|Penna-*-linux-x86_64.AppImage.zsync"
+(cd "$out" && ARCH=x86_64 "$tool" -u "$update_info" "$appdir" "$name")
 
 echo
 echo "完成。"
 echo "  AppImage: $out/$name"
+echo "  zsync:    $out/$name.zsync"

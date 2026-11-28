@@ -44,4 +44,5 @@ jobs:
           channel: stable
       - run: sed -i "s#https://pub.flutter-io.cn#$PUB_HOSTED_URL#g" pubspec.lock
       - run: bash tool/build_release.sh
-      - run: gh release upload "$TAG" dist/*/Penna-v*-linux-x86_64.AppImage --clobber
+      # .zsync 和 AppImage 一起传:AppImage 里写着去 latest 找它
+      - run: gh release upload "$TAG" dist/*/Penna-v*-linux-x86_64.AppImage dist/*/Penna-v*-linux-x86_64.AppImage.zsync --clobber
