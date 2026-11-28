@@ -60,7 +60,7 @@ Data is stored on this PC in `Documents\Penna` (`~/Documents/Penna` on Linux) an
 
 ## Development
 
-The project uses Flutter 3.47.2 and Dart 3.13.2. Windows builds require the Visual Studio Desktop development with C++ workload and ATL for the selected toolset. Native builds use an installed ONNX Runtime SDK when available. Otherwise CMake downloads the Microsoft NuGet package for version 1.32.0, checks its digest and caches it in `dist/cache`.
+The project uses [Flutter](https://flutter.dev) 3.47.2 and Dart 3.13.2. Windows builds require the Visual Studio Desktop development with C++ workload and ATL for the selected toolset. Native builds use an installed ONNX Runtime SDK when available. Otherwise CMake downloads the Microsoft NuGet package for version 1.32.0, checks its digest and caches it in `dist/cache`.
 
 ```bash
 flutter pub get
@@ -70,7 +70,7 @@ flutter test                     # all tests
 pwsh tool/build_release.ps1      # package for Windows; bash tool/build_release.sh for Linux
 ```
 
-The code has three layers, with dependencies pointing downward: `lib/ui` (interface) → `lib/core/harness` (model calls, draft format, Skills, tags, characters, local interrogation) → `lib/data` (settings, storage, translation, encryption).
+`lib/main.dart` wires up the desktop interface, view models and services. Widgets in `lib/ui` use the model, draft, skill, tag and local inference logic in `lib/core/harness` and the configuration, storage and translation services in `lib/data`. The core and data modules share character formats, model configuration and inference types.
 
 ## Contributing
 
