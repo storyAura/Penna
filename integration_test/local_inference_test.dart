@@ -18,9 +18,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:penna/core/harness/attachment.dart';
 import 'package:penna/core/harness/local/caption_catalog.dart';
-import 'package:penna/main.dart' as app;
+import 'package:penna/l10n/l10n.dart';
 import 'package:penna/ui/features/local/local_model.dart';
 import 'package:penna/ui/features/local/local_page.dart';
+
+import 'test_app.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -32,16 +34,15 @@ void main() {
 
   setUpAll(() {
     if (models == null) return;
-    // 摆到应用下载会放的位置(「文档\Penna\models\gguf\<模型 id>」),省得再下一遍。
-    final dir = Directory(
-      [home.path, 'models', 'gguf', id].join(Platform.pathSeparator),
-    );
-    dir.parent.createSync(recursive: true);
-    if (!dir.existsSync()) Link(dir.path).createSync(models);
-    // 界面上的「选择 llama-server」落盘就是这个样子。
+    // 用设置页实际保存的模型文件夹和运行时路径。
     home.createSync(recursive: true);
     File([home.path, 'local.json'].join(Platform.pathSeparator))
-        .writeAsStringSync(jsonEncode({'exePath': server}));
+        .writeAsStringSync(
+          jsonEncode({
+            'exePath': server,
+            'modelFolders': [models],
+          }),
+        );
   });
 
   testWidgets('放一张图,本地模型给出一段描述', (tester) async {
@@ -49,11 +50,13 @@ void main() {
       markTestSkipped('没给 PENNA_TEST_LLAMA_SERVER / PENNA_TEST_MODEL_DIR');
       return;
     }
-    await app.main();
+    await startTestApp(tester);
+    await tester.tap(find.byTooltip(tr('本地反推')));
     await tester.pumpAndSettle();
 
     // 用界面用的那个 LocalModel,和手动点「NL 反推」是同一条路。
     final model = tester.widget<LocalPage>(find.byType(LocalPage)).model;
+    await model.rescan();
     final torii = captionModels.firstWhere((m) => m.id == id);
     expect(model.useCaption(torii), isTrue, reason: '模型文件没就位');
     expect(model.modelPath, endsWith('ToriiGate-0.5-Q4_K_M.gguf'));

@@ -72,7 +72,14 @@ set_target_properties(${BINARY_NAME}
 
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/onnxruntime.cmake")
 include(flutter/generated_plugins.cmake)
+if(PENNA_BUNDLED_ORT)
+  set_target_properties(flutter_onnxruntime_plugin PROPERTIES
+    BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN")
+  get_filename_component(ort_link_dir "${PENNA_BUNDLED_ORT}" DIRECTORY)
+  target_link_options(${BINARY_NAME} PRIVATE "LINKER:-rpath-link,${ort_link_dir}")
+endif()
 
 
 # === Installation ===
@@ -105,6 +112,9 @@ foreach(bundled_library ${PLUGIN_BUNDLED_LIBRARIES})
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)
 endforeach(bundled_library)
+if(PENNA_BUNDLED_ORT)
+  install(FILES "${PENNA_BUNDLED_ORT}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)
+endif()
 
 # Copy the native assets provided by the build.dart from all packages.
 set(NATIVE_ASSETS_DIR "${PROJECT_BUILD_DIR}native_assets/linux/")

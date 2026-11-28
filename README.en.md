@@ -60,7 +60,7 @@ Data is stored on this PC in `Documents\Penna` (`~/Documents/Penna` on Linux) an
 
 ## Development
 
-Requires [Flutter](https://flutter.dev) (Dart 3.13 or later):
+The project uses Flutter 3.47.2 and Dart 3.13.2. Windows builds require the Visual Studio Desktop development with C++ workload and ATL for the selected toolset. Native builds use an installed ONNX Runtime SDK when available. Otherwise CMake downloads the Microsoft NuGet package for version 1.32.0, checks its digest and caches it in `dist/cache`.
 
 ```bash
 flutter pub get

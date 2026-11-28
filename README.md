@@ -61,7 +61,7 @@ Penna 是面向文生图**正面提示词**的创作工具,覆盖撰写、修改
 
 ## 开发
 
-需要 [Flutter](https://flutter.dev)(Dart 3.13 及以上):
+项目使用 Flutter 3.47.2 和 Dart 3.13.2。Windows 构建需要 Visual Studio 的「使用 C++ 的桌面开发」和对应工具集的 ATL 组件。首次原生构建会优先查找本机的 ONNX Runtime SDK，缺少时从微软 NuGet 下载校验过的 1.32.0 包，保存在 `dist/cache`。
 
 ```bash
 flutter pub get
