@@ -17,6 +17,7 @@ import '../../../core/harness/draft_block.dart';
 import '../../../data/models/app_config.dart';
 import '../../../data/services/config_service.dart';
 import '../../core/scroll_strip.dart';
+import '../../core/native_drop.dart';
 import '../../core/smooth_scroll.dart';
 import '../../core/theme.dart';
 import '../../core/tour_spot.dart';
@@ -26,6 +27,7 @@ import 'attachment_view.dart';
 import 'chat_message_view.dart';
 import 'chat_tabs.dart';
 import 'mention.dart';
+import 'option_pick.dart' show PickItem;
 import 'side_chat.dart';
 import 'studio_view_model.dart';
 import '../../../l10n/l10n.dart';
@@ -118,9 +120,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
     final onSide =
         box != null &&
         box.hasSize &&
-        (box.localToGlobal(Offset.zero) & box.size).contains(
-          details.globalPosition,
-        );
+        box.size.contains(box.globalToLocal(details.globalPosition));
     onSide ? _side.currentState!._attach(paths) : _attach(paths);
   }
 
@@ -157,10 +157,15 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
   /// 现在看的这场对话的第一条消息;换了就是换了一场对话。
   late ChatMessage? _head = widget.vm.messages.firstOrNull;
 
+  bool _bottomQueued = false;
+
   /// 滚到最新的一条。列表是边滚边排的,一次到不了底就多跳几次。
   void _toBottom([int tries = 6]) {
+    if (_bottomQueued) return;
+    _bottomQueued = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scroll.hasClients) return;
+      _bottomQueued = false;
+      if (!mounted || !_follow || !_scroll.hasClients) return;
       final bottom = _scroll.position.maxScrollExtent;
       if (_scroll.offset >= bottom) return;
       _scroll.jumpTo(bottom);
@@ -276,12 +281,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
       _follow = true;
       _toBottom();
     }
-    if (!widget.vm.isStreaming || !_follow) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) {
-        _scroll.jumpTo(_scroll.position.maxScrollExtent);
-      }
-    });
+    if (widget.vm.isStreaming && _follow) _toBottom();
   }
 
   void _send() {
@@ -296,6 +296,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
     }
     widget.input.clear();
     _follow = true;
+    _toBottom();
     setState(() {
       _mentioned = const [];
       _attachments = const [];
@@ -408,15 +409,23 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
   @override
   Widget build(BuildContext context) {
     final messages = widget.vm.messages;
-    return DropTarget(
-      onDragEntered: (_) => setState(() => _dragging = true),
-      onDragExited: (_) => setState(() => _dragging = false),
-      onDragDone: _drop,
+    return PennaDropTarget(
+      onHover: (over) => setState(() => _dragging = over),
+      onDrop: _drop,
       child: ColoredBox(color: PennaColors.editorBg, child: _build(messages)),
     );
   }
 
-  Widget _row(List<ChatMessage> messages, ChatRow row) {
+  List<PickItem> get _draftSections => [
+    for (final s in widget.vm.sectionsHere)
+      (label: s.label, detail: s.text.trim()),
+  ];
+
+  Widget _row(
+    List<ChatMessage> messages,
+    ChatRow row,
+    List<PickItem> sections,
+  ) {
     final (index: i, :message, :lookups) = row;
     final last = i == messages.length - 1;
     return PopIn(
@@ -462,10 +471,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
             : (text) => _edit(i, text),
         // 只有最新那条回复的选项能点;点了就当成用户的回答发出去。
         onOption: !widget.vm.isStreaming && last ? _answer : null,
-        draftSections: [
-          for (final s in widget.vm.sectionsHere)
-            (label: s.label, detail: s.text.trim()),
-        ],
+        draftSections: sections,
       ),
     );
   }
@@ -498,8 +504,9 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
   }
 
   Widget _list(List<ChatMessage> messages, List<ChatRow> rows) {
+    late final sections = _draftSections;
     if (messages.isEmpty) {
-      widget.vm.wantIdeas();
+      if (TickerMode.valuesOf(context).enabled) widget.vm.wantIdeas();
     } else {
       widget.vm.forgetIdeas();
     }
@@ -524,7 +531,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
                   ),
                   itemCount: rows.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 24),
-                  itemBuilder: (_, row) => _row(messages, rows[row]),
+                  itemBuilder: (_, row) => _row(messages, rows[row], sections),
                 ),
               ),
               Positioned(
@@ -714,6 +721,10 @@ mixin _Attachments<T extends StatefulWidget> on State<T> {
 
   /// 加上一个附件;它是压缩过的图就提醒一句(压缩能在软件设置里关掉)。
   void _add(Attachment attachment) {
+    // 多个文件可以同时读完,写入输入框时以当前数量为准。
+    if (_attachments.length >= maxAttachments) {
+      return showToast(context, tr('最多 {0} 个附件', [maxAttachments]), warn: true);
+    }
     setState(() {
       _attachments = List.unmodifiable([..._attachments, attachment]);
     });
@@ -725,10 +736,6 @@ mixin _Attachments<T extends StatefulWidget> on State<T> {
 
   /// 对话里以前发过的图(看大图时点「附到输入框」)再附一次。
   void _reuse(Attachment attachment) {
-    if (_attachments.length >= maxAttachments) {
-      showToast(context, tr('最多 {0} 个附件', [maxAttachments]), warn: true);
-      return;
-    }
     // 已经附着同一张的不再加。
     if (!_attachments.contains(attachment)) _add(attachment);
     _inputFocus.requestFocus();
@@ -741,11 +748,13 @@ mixin _Attachments<T extends StatefulWidget> on State<T> {
   /// 把选中或拖进来的文件加成附件;读不了的逐个提示,不影响其余的。
   Future<void> _attach(Iterable<String> paths) async {
     for (final path in paths) {
+      if (!mounted) return;
       if (_attachments.length >= maxAttachments) {
-        if (mounted) {
-          showToast(context, tr('最多 {0} 个附件', [maxAttachments]), warn: true);
-        }
-        return;
+        return showToast(
+          context,
+          tr('最多 {0} 个附件', [maxAttachments]),
+          warn: true,
+        );
       }
       try {
         final attachment = await readAttachment(
@@ -777,12 +786,9 @@ mixin _Attachments<T extends StatefulWidget> on State<T> {
       if (attachment == null) {
         return showToast(context, tr('读不了这张图'), warn: true);
       }
-      final problem = attachment.bytes!.length > maxImageBytes
-          ? tr('图片超过 {0}', [maxImageLabel])
-          : _attachments.length >= maxAttachments
-          ? tr('最多 {0} 个附件', [maxAttachments])
-          : null;
-      if (problem != null) return showToast(context, problem, warn: true);
+      if (attachment.bytes!.length > maxImageBytes) {
+        return showToast(context, tr('图片超过 {0}', [maxImageLabel]), warn: true);
+      }
       _add(attachment);
     } on Object {
       // 剪贴板读不了就当里面没有图,不打扰用户。
@@ -792,7 +798,7 @@ mixin _Attachments<T extends StatefulWidget> on State<T> {
   Future<void> _pickFiles() async {
     final picked = await openFiles();
     await _attach(picked.map((f) => f.path));
-    _inputFocus.requestFocus();
+    if (mounted) _inputFocus.requestFocus();
   }
 
   /// Ctrl+V:剪贴板里是图片或文件就加成附件。不拦这次按键,文字照常由输入框粘贴。

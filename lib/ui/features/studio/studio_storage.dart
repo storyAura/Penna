@@ -111,24 +111,26 @@ extension StudioStorage on StudioViewModel {
     final closedTabs = Set<String>.unmodifiable(
       ((j['closedTabs'] as List?) ?? const []).cast<String>(),
     );
-    _pages = pages;
-    _page = page;
-    _seriesChats = seriesChats;
-    _seriesNames = seriesNames;
     // 以前的存档没记哪个系列什么时候用过:都按现在算,不会一升级就被归档。
     final loadedAt = DateTime.now().millisecondsSinceEpoch;
     final used = (j['seriesUsed'] as Map?) ?? const {};
-    _seriesUsed = {
+    final seriesUsed = {
       for (final p in pages)
         p.series: switch (used['${p.series}']) {
           final int at => at,
           _ => loadedAt,
         },
     };
-    _seriesPinned = Set.unmodifiable({
+    final seriesPinned = Set<int>.unmodifiable({
       for (final s in (j['seriesPinned'] as List?) ?? const [])
         if (s is int) s,
     });
+    _pages = pages;
+    _page = page;
+    _seriesChats = seriesChats;
+    _seriesNames = seriesNames;
+    _seriesUsed = seriesUsed;
+    _seriesPinned = seriesPinned;
     _blocks = pages[page].blocks;
     _pending = null;
     _queued = const [];
@@ -257,6 +259,43 @@ extension StudioStorage on StudioViewModel {
     return problem;
   }
 
+  /// 同名系列的页名、正文和顺序都一致时复用已有存档。写入失败返回 null。
+  ({int total, int saved, String category})? storeSeries(
+    int s,
+    ArchiveStore store,
+  ) {
+    final all = promptsOf(s);
+    final name = seriesName(s);
+    if (all.isEmpty) return (total: 0, saved: 0, category: name);
+    final versions = <String, List<({String title, String text})>>{};
+    final numbered = RegExp('^${RegExp.escape(name)} (?:[2-9]|[1-9][0-9]+)\$');
+    for (final e in store.entries) {
+      if (e.kind == archivePrompt &&
+          (e.category == name || numbered.hasMatch(e.category))) {
+        (versions[e.category] ??= []).add((title: e.title, text: e.text));
+      }
+    }
+    for (final version in versions.entries) {
+      if (listEquals(version.value, all)) {
+        return (total: all.length, saved: 0, category: version.key);
+      }
+    }
+    var category = name;
+    for (var n = 2; versions.containsKey(category); n++) {
+      category = '$name $n';
+    }
+    final ids = store.addPages(all, category: category);
+    if (ids == null) return null;
+    for (final (i, id) in ids.indexed) {
+      final image = comfy.latestFor(
+        stripSectionLabels(all[i].text),
+        any: false,
+      );
+      if (image != null) unawaited(archivePreview(store, id, image));
+    }
+    return (total: all.length, saved: ids.length, category: category);
+  }
+
   /// 把档案库里的一整个系列放回工作台:另起一个叫 [name] 的系列,[pages] 里一条一页,
   /// 照给的先后排。每页的名字取存档标题里「 · 」后面那一截。放不了返回原因。
   String? restoreSeries(
@@ -265,6 +304,7 @@ extension StudioStorage on StudioViewModel {
   ) {
     if (pages.isEmpty) return tr('这个系列是空的');
     if (isStreaming) return tr('正在生成,稍后再试');
+    if (pages.any((p) => p.text.trim().isEmpty)) return tr('新成稿是空的');
     for (final (i, p) in pages.indexed) {
       final problem = addPage(newSeries: i == 0);
       if (problem != null) return problem;

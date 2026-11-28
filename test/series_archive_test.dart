@@ -85,5 +85,14 @@ void main() {
     expect(vm.pageNumber(vm.pageIndex), 1);
 
     expect(vm.restoreSeries('空', const []), isNotNull);
+    final snapshot = vm.toJson();
+    expect(
+      vm.restoreSeries('损坏', [
+        (title: '第一页', text: 'a fox', time: time),
+        (title: '第二页', text: '  ', time: time),
+      ]),
+      isNotNull,
+    );
+    expect(vm.toJson(), snapshot);
   });
 }

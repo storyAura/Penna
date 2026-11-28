@@ -55,6 +55,7 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")
 
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/onnxruntime.cmake")
 
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.

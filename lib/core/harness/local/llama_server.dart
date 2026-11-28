@@ -123,8 +123,9 @@ class LlamaServer {
   ServerSpec? _spec;
   Future<void>? _exited;
 
-  /// 用户用 [stop] 停掉的那个;启动途中被停时据此说「已停止」而不是「退出了」。
-  Process? _stopped;
+  // 只把领取和交还进程排队。等模型就绪时仍可立即点停止。
+  Future<void>? _transition;
+  int _generation = 0;
 
   /// 最近几行错误输出,启动失败时拿来告诉用户为什么。
   final _tail = <String>[];
@@ -161,7 +162,42 @@ class LlamaServer {
         ]),
       );
     }
+    final generation = ++_generation;
+    final process = await _ordered(() => _launch(spec, generation));
+    final health = Uri.parse('http://127.0.0.1:${spec.port}/health');
+    final deadline = DateTime.now().add(timeout);
+    while (DateTime.now().isBefore(deadline)) {
+      if (generation != _generation) throw LocalServerException(tr('已停止'));
+      if (_process != process) {
+        throw LocalServerException(exitReason(_tail, spec.exe));
+      }
+      if (await _isHealthy(health) &&
+          generation == _generation &&
+          _process == process) {
+        return baseUrl!;
+      }
+      await Future<void>.delayed(poll);
+    }
+    if (generation != _generation) throw LocalServerException(tr('已停止'));
     await stop();
+    throw LocalServerException(tr('等了很久还没准备好,已停下'));
+  }
+
+  Future<T> _ordered<T>(Future<T> Function() action) async {
+    final previous = _transition;
+    final done = Completer<void>();
+    _transition = done.future;
+    try {
+      if (previous != null) await previous;
+      return await action();
+    } finally {
+      if (identical(_transition, done.future)) _transition = null;
+      done.complete();
+    }
+  }
+
+  Future<Process> _launch(ServerSpec spec, int generation) async {
+    await _stopCurrent();
     // 端口被别的程序(比如上次没关掉的 llama-server)占着时,新起的会马上退出,
     // 而 /health 却可能是那个旧程序在回答,看着像起来了。先试着占一下这个端口。
     try {
@@ -174,6 +210,7 @@ class LlamaServer {
         tr('端口 {0} 被占用了,换一个端口,或先关掉占着它的程序', [spec.port]),
       );
     }
+    if (generation != _generation) throw LocalServerException(tr('已停止'));
     _tail.clear();
     final Process process;
     try {
@@ -185,7 +222,6 @@ class LlamaServer {
     _spec = spec;
     // 不读走输出的话,程序写满缓冲区会卡住。
     unawaited(process.stdout.drain<void>().catchError((Object _) {}));
-    var exited = false;
     final done = Completer<void>();
     _exited = done.future;
     process.stderr
@@ -198,7 +234,6 @@ class LlamaServer {
           },
           onError: (Object _) {},
           onDone: () {
-            exited = true;
             done.complete();
             // 跑着跑着自己退出了(比如崩了):当成停了。
             if (_process == process) {
@@ -207,18 +242,7 @@ class LlamaServer {
             }
           },
         );
-    final health = Uri.parse('http://127.0.0.1:${spec.port}/health');
-    final deadline = DateTime.now().add(timeout);
-    while (DateTime.now().isBefore(deadline)) {
-      if (_stopped == process) {
-        throw LocalServerException(tr('已停止'));
-      }
-      if (exited) throw LocalServerException(exitReason(_tail, spec.exe));
-      if (await _isHealthy(health) && _process == process) return baseUrl!;
-      await Future<void>.delayed(poll);
-    }
-    await stop();
-    throw LocalServerException(tr('等了很久还没准备好,已停下'));
+    return process;
   }
 
   void _clear(Process process) {
@@ -227,11 +251,15 @@ class LlamaServer {
     _spec = null;
   }
 
-  /// 停掉正在跑的 llama-server;没在跑就什么也不做。
-  Future<void> stop() async {
+  /// 停掉正在启动或运行的 llama-server,包括还没交回进程句柄的启动。
+  Future<void> stop() {
+    _generation++;
+    return _ordered(_stopCurrent);
+  }
+
+  Future<void> _stopCurrent() async {
     final process = _process;
     if (process == null) return;
-    _stopped = process;
     _clear(process);
     process.kill();
     await _exited?.timeout(const Duration(seconds: 10), onTimeout: () {});

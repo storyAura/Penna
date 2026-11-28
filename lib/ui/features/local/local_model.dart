@@ -73,7 +73,7 @@ class LocalModel extends ChangeNotifier {
        hfToken = hfToken ?? (() => ''),
        _loadOnnx = loadOnnx ?? OnnxModel.load {
     // 服务自己退出了(崩了、被别的程序关了),界面跟着变回未启动。
-    this.server.onExit = notifyListeners;
+    this.server.onExit = _changed;
   }
 
   final Directory? dir;
@@ -250,7 +250,7 @@ class LocalModel extends ChangeNotifier {
       debugPrint(tr('扫描模型文件夹失败:{0}', [e.runtimeType]));
     }
     // 扫的时候文件夹又变了:以后面那次为准。
-    if (!identical(folders, modelFolders)) return;
+    if (_disposed || !identical(folders, modelFolders)) return;
     _found = result;
     _scanning = false;
     notifyListeners();
@@ -258,8 +258,12 @@ class LocalModel extends ChangeNotifier {
 
   // —— 改设置 ——
 
-  /// 通知界面。扩展里不能直接调 notifyListeners(它是受保护的)。
-  void _changed() => notifyListeners();
+  bool _disposed = false;
+
+  /// 原生推理、下载或子进程可能在界面释放后才完成。
+  void _changed() {
+    if (!_disposed) notifyListeners();
+  }
 
   void update(void Function() change) {
     change();
@@ -320,7 +324,7 @@ class LocalModel extends ChangeNotifier {
               received: before + got,
               total: total ?? (files.length == 1 ? all : null),
             );
-            notifyListeners();
+            _changed();
           },
         );
         before += File(f.path).lengthSync();
@@ -332,7 +336,7 @@ class LocalModel extends ChangeNotifier {
     }
     _downloads.remove(key);
     _cancels.remove(key);
-    notifyListeners();
+    _changed();
     return problem;
   }
 
@@ -506,11 +510,15 @@ class LocalModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _round++;
+    _llmRound++;
+    server.onExit = null;
     for (final c in _cancels.values) {
       c.cancel();
     }
-    _dropTagger();
-    _dropFlorence();
+    if (!_tagging) _dropTagger();
+    if (!_captioning) _dropFlorence();
     server.stop();
     super.dispose();
   }

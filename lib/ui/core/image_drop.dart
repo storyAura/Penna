@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +10,7 @@ import 'theme.dart';
 import 'widgets.dart';
 import '../../l10n/l10n.dart';
 import 'motion.dart';
+import 'native_drop.dart';
 
 /// 一张图的位置:点一下选图或直接拖进来;有图时显示它,右上角可以换图、移除。
 class ImageDrop extends StatefulWidget {
@@ -41,16 +41,13 @@ class _ImageDropState extends State<ImageDrop> {
   /// 有文件拖在上面:亮起来告诉用户可以松手。
   bool _over = false;
 
-  void _hover(bool over) {
-    if (over != _over) setState(() => _over = over);
-  }
-
   Future<void> _use(BuildContext context, String path) async {
     try {
       final picked = await readAttachment(
         File(path),
         compress: widget.compress,
       );
+      if (!mounted) return;
       if (!picked.isImage) throw AttachmentException(tr('这不是图片'));
       widget.onChanged(picked);
       if (picked.compressed && context.mounted) {
@@ -111,11 +108,9 @@ class _ImageDropState extends State<ImageDrop> {
   @override
   Widget build(BuildContext context) {
     final image = widget.image;
-    final drop = DropTarget(
-      onDragEntered: (_) => _hover(true),
-      onDragExited: (_) => _hover(false),
-      onDragDone: (d) {
-        _hover(false);
+    final drop = PennaDropTarget(
+      onHover: (over) => setState(() => _over = over),
+      onDrop: (d) {
         if (d.files.isNotEmpty) _use(context, d.files.first.path);
       },
       child: Stack(
@@ -137,7 +132,7 @@ class _ImageDropState extends State<ImageDrop> {
             child: IgnorePointer(
               child: AnimatedOpacity(
                 opacity: _over ? 1 : 0,
-                duration: Motion.snap,
+                duration: Motion.of(context, Motion.snap),
                 child: const _DropHint(),
               ),
             ),

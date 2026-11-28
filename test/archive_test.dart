@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -28,8 +29,113 @@ void main() {
   });
 
   group('档案库', () {
+    test('整组存盘保持页序、同一时刻的编号唯一,换分类名按原分类一次完成', () async {
+      final dir = Directory.systemTemp.createTempSync('penna_archive');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/archive.json');
+      final store = ArchiveStore(file);
+      final time = DateTime(2026, 1, 1);
+      final first = store.add(text: 'old', category: 'B', now: time)!;
+      var changes = 0;
+      store.addListener(() => changes++);
+      final ids = store.addPages(
+        [(title: '1', text: 'first'), (title: '2', text: 'second')],
+        category: 'A',
+        now: time,
+      )!;
+      expect(changes, 1);
+      expect({...ids, first}, hasLength(3));
+      expect(store.entries.map((e) => e.id), [...ids, first]);
+      expect(
+        store.renameCategories(archivePrompt, {'A': 'B', 'B': 'A'}),
+        isTrue,
+      );
+      expect(changes, 2);
+      final reopened = ArchiveStore(file);
+      await reopened.load();
+      expect(reopened.entries.map((e) => (e.text, e.category)), [
+        ('first', 'B'),
+        ('second', 'B'),
+        ('old', 'A'),
+      ]);
+    });
+
+    test('索引写失败保留原存档与预览,恢复后可重试', () async {
+      final dir = Directory.systemTemp.createTempSync('penna_archive');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/archive.json');
+      final store = ArchiveStore(file);
+      final id = store.add(text: 'old', category: 'A')!;
+      expect(store.setImage(id, Uint8List.fromList([1])), isTrue);
+      final image = File(store.entries.single.image);
+      var changes = 0;
+      store.addListener(() => changes++);
+      final blocked = Directory('${file.path}.tmp')..createSync();
+
+      expect(store.add(text: 'new'), isNull);
+      expect(
+        store.addPages([(title: '1', text: 'a'), (title: '2', text: 'b')]),
+        isNull,
+      );
+      expect(store.renameCategories(archivePrompt, {'A': 'B'}), isFalse);
+      expect(store.setImage(id, Uint8List.fromList([2])), isFalse);
+      expect(store.removeCategories(archivePrompt, {'A'}), isFalse);
+      expect(changes, 0);
+      expect(store.entries.single.category, 'A');
+      expect(image.parent.listSync().map((e) => e.path), [image.path]);
+      expect(image.readAsBytesSync(), [1]);
+      final reopened = ArchiveStore(file);
+      await reopened.load();
+      expect(reopened.entries, store.entries);
+
+      blocked.deleteSync();
+      expect(store.remove(id), isTrue);
+      expect(image.existsSync(), isFalse);
+      expect(changes, 1);
+    });
+
+    test('旧档案共用预览图时,换图只回收最后一份引用', () async {
+      final dir = Directory.systemTemp.createTempSync('penna_shared_preview');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/archive.json');
+      final store = ArchiveStore(file);
+      final first = store.add(text: 'a')!;
+      store.setImage(first, Uint8List.fromList([1]));
+      final image = File(store.entries.single.image);
+      final row = (jsonDecode(file.readAsStringSync()) as List).single as Map;
+      file.writeAsStringSync(
+        jsonEncode([
+          row,
+          {...row, 'id': 'second'},
+        ]),
+      );
+      await store.load();
+      expect(store.setImage(first, Uint8List.fromList([2])), isTrue);
+      expect(image.readAsBytesSync(), [1]);
+      expect(store.remove('second'), isTrue);
+      expect(image.existsSync(), isFalse);
+    });
+
+    test('迁移后的档案换图或删除,原数据目录的预览继续可用', () async {
+      final dir = Directory.systemTemp.createTempSync('penna_archive');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final original = ArchiveStore(File('${dir.path}/original/archive.json'));
+      final id = original.add(text: 'scene')!;
+      expect(original.setImage(id, Uint8List.fromList([1])), isTrue);
+      final originalImage = File(original.entries.single.image);
+      final copy = File('${dir.path}/copy/archive.json');
+      copy.parent.createSync();
+      original.file!.copySync(copy.path);
+      final moved = ArchiveStore(copy);
+      await moved.load();
+      expect(moved.setImage(id, Uint8List.fromList([2])), isTrue);
+      expect(moved.remove(id), isTrue);
+      expect(originalImage.readAsBytesSync(), [1]);
+    });
+
     test('拖着换顺序;换预览图存成文件,存盘读回还在,删条目时图跟着删', () async {
       final dir = Directory.systemTemp.createTempSync('penna_archive');
+      addTearDown(() => dir.deleteSync(recursive: true));
       final store = ArchiveStore(File('${dir.path}/archive.json'));
       for (final (i, t) in ['a', 'b', 'c'].indexed) {
         store.add(text: t, now: DateTime(2026, 1, 1, i));

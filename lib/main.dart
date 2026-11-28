@@ -41,16 +41,16 @@ Future<void> main() async {
   // 所有用户数据都放在「文档\Penna」下,方便找到和备份。
   // 设了环境变量 PENNA_HOME 就改用它指的文件夹(便携使用,或不碰真实数据地试用)。
   final sep = Platform.pathSeparator;
-  final override = Platform.environment['PENNA_HOME'];
-  final home = override != null && override.trim().isNotEmpty
-      ? Directory(override.trim())
+  final override = Platform.environment['PENNA_HOME']?.trim() ?? '';
+  final home = override.isNotEmpty
+      ? Directory(override)
       : Directory(
           '${(await getApplicationDocumentsDirectory()).path}${sep}Penna',
         );
   pennaHome = home;
   final config = ConfigService(
     dir: home,
-    legacyFile: ConfigService.defaultLegacyFile(),
+    legacyFile: override.isEmpty ? ConfigService.defaultLegacyFile() : null,
     locale: ConfigService.systemLocale(),
   );
   _logErrors(

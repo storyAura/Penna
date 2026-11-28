@@ -8,6 +8,8 @@ import 'package:penna/data/models/app_config.dart';
 import 'package:penna/ui/core/scroll_strip.dart';
 import 'package:penna/ui/core/smooth_scroll.dart';
 import 'package:penna/ui/core/theme.dart';
+import 'package:penna/ui/features/studio/chat_message_view.dart';
+import 'package:penna/ui/features/studio/chat_pane.dart';
 import 'package:penna/ui/features/studio/chat_tabs.dart';
 import 'package:penna/ui/features/studio/studio_view_model.dart';
 import 'package:penna/ui/shell.dart';
@@ -255,6 +257,124 @@ void main() {
     expect(scroll.offset, 240);
   });
 
+  testWidgets('同帧反向滚轮抵消后不会继续向原方向滚动', (tester) async {
+    final scroll = SmoothScrollController();
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ListView(
+          controller: scroll,
+          children: const [SizedBox(height: 2000)],
+        ),
+      ),
+    );
+    scroll.jumpTo(500);
+    final at = tester.getCenter(find.byType(ListView));
+    for (final delta in [120.0, -120.0]) {
+      await tester.sendEventToBinding(
+        PointerScrollEvent(position: at, scrollDelta: Offset(0, delta)),
+      );
+    }
+    await tester.pumpAndSettle();
+    expect(scroll.offset, 500);
+  });
+
+  testWidgets('拖动或跳转打断滚轮动画后不再沿用旧目标', (tester) async {
+    final scroll = SmoothScrollController();
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ListView(
+          controller: scroll,
+          children: const [SizedBox(height: 2000)],
+        ),
+      ),
+    );
+    scroll.jumpTo(500);
+    scroll.position.pointerScroll(120);
+    scroll.jumpTo(800);
+    scroll.position.pointerScroll(40);
+    await tester.pumpAndSettle();
+    expect(scroll.offset, 840);
+  });
+
+  testWidgets('连续滚向同一边界沿用当前动画', (tester) async {
+    final scroll = SmoothScrollController();
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ListView(
+          controller: scroll,
+          children: const [SizedBox(height: 2000)],
+        ),
+      ),
+    );
+    final end = scroll.position.maxScrollExtent;
+    scroll.jumpTo(end - 100);
+    scroll.position.pointerScroll(200);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    scroll.position.pointerScroll(200);
+    await tester.pump(const Duration(milliseconds: 165));
+    expect(scroll.offset, end);
+    expect(scroll.position.isScrollingNotifier.value, isFalse);
+  });
+
+  testWidgets('等待回复的打字点随减少动画设置停止和恢复', (tester) async {
+    Future<void> show(bool reduce) => tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: reduce),
+          child: const TypingDots(),
+        ),
+      ),
+    );
+    await show(false);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.binding.transientCallbackCount, greaterThan(0));
+    await show(true);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(find.byType(TypingDots), findsOneWidget);
+    await show(false);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.binding.transientCallbackCount, greaterThan(0));
+  });
+
+  testWidgets('跳点不会推动或重建等候时间,后台计时暂停', (tester) async {
+    final since = DateTime.now();
+    Future<void> show(bool visible) => tester.pumpWidget(
+      MaterialApp(
+        home: TickerMode(
+          enabled: visible,
+          child: TypingDots(since: since),
+        ),
+      ),
+    );
+    await show(true);
+    final clock = find.descendant(
+      of: find.byType(Elapsed),
+      matching: find.byType(Text),
+    );
+    final labels = {tester.widget<Text>(clock)};
+    final positions = {tester.getTopLeft(clock)};
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      labels.add(tester.widget<Text>(clock));
+      positions.add(tester.getTopLeft(clock));
+    }
+    expect((labels.length, positions.length), (1, 1));
+    await show(false);
+    final hiddenLabel = tester.widget<Text>(clock);
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.widget<Text>(clock), same(hiddenLabel));
+    await show(true);
+    final visibleLabel = tester.widget<Text>(clock);
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.widget<Text>(clock), isNot(same(visibleLabel)));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('切页暂停后台打字动画,返回时恢复', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
@@ -297,6 +417,78 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(vm.isStreaming, isTrue);
     expect(tester.binding.transientCallbackCount, greaterThan(0));
+  });
+
+  testWidgets('回复与向上翻阅落在同一帧时保留阅读位置', (tester) async {
+    final config = tempConfig()
+      ..update(
+        const AppConfig(
+          llms: [
+            LlmProfile(
+              id: 'a',
+              name: 'A',
+              baseUrl: 'http://localhost/v1',
+              model: 'm',
+            ),
+          ],
+        ),
+      );
+    final reply = StreamController<String>();
+    final vm = StudioViewModel(
+      config: config,
+      streamChat: (_) => reply.stream,
+      messages: [
+        for (var i = 0; i < 15; i++)
+          ChatMessage(fromUser: true, text: '第 $i 条', time: DateTime(2026)),
+      ],
+    );
+    final input = TextEditingController();
+    final focus = FocusNode();
+    addTearDown(input.dispose);
+    addTearDown(focus.dispose);
+    addTearDown(() async {
+      vm.dispose();
+      await reply.close();
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: vm,
+            builder: (_, _) => ChatPane(
+              vm: vm,
+              config: config,
+              input: input,
+              inputFocus: focus,
+              onQuickAction: (_) {},
+              onOpenSettings: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final scroll = tester
+        .widget<ListView>(
+          find.byWidgetPredicate(
+            (w) => w is ListView && w.controller is SmoothScrollController,
+          ),
+        )
+        .controller!;
+    expect(vm.send('下一条'), isNull);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(scroll.position.extentAfter, lessThan(1));
+    reply.add('开始回复');
+    await tester.idle();
+    final reading = scroll.offset - 240;
+    scroll.jumpTo(reading);
+    await tester.pump();
+    expect(scroll.offset, reading);
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.byTooltip('回到底部'));
+    await tester.pumpAndSettle();
+    expect(scroll.position.extentAfter, lessThan(1));
   });
 
   testWidgets('减少动画时切换页面和导航选中态立即完成', (tester) async {

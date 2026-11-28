@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
@@ -9,6 +8,7 @@ import '../../../core/harness/attachment.dart';
 import '../../../core/harness/characters/character_dict.dart';
 import '../../../data/services/character_store.dart';
 import '../../core/gallery.dart';
+import '../../core/native_drop.dart';
 import '../../core/smooth_scroll.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -18,18 +18,6 @@ import '../../core/motion.dart';
 
 part 'character_cards.dart';
 part 'character_dialog.dart';
-
-/// 添加或修改角色的窗口交回来的内容;[image] 为 null 表示图没动。
-typedef _Draft = ({
-  String name,
-  String ip,
-  String alias,
-  String intro,
-  String prompt,
-  String clothing,
-  List<CharacterOutfit> outfits,
-  CharacterImage? image,
-});
 
 /// 内置角色一次最多列出几个。
 const _maxBuiltin = 30;
@@ -88,12 +76,16 @@ class _CharactersPageState extends State<CharactersPage> {
     });
   }
 
+  void _reportSave(bool saved) {
+    if (!saved) showToast(context, tr('保存失败'), warn: true);
+  }
+
   Widget _builtinCard(CharacterHit hit) => _BuiltinCard(
     hit: hit,
     formOf: widget.dict?.parentOf(hit.name),
     onSave: () => _edit(null, hit),
     favorite: widget.store.isFavoriteCharacter(hit.name),
-    onFavorite: () => widget.store.toggleCharacter(hit.name),
+    onFavorite: () => _reportSave(widget.store.toggleCharacter(hit.name)),
   );
 
   /// 收藏页:收藏的系列在上,角色在下,新收藏的在前。
@@ -135,7 +127,9 @@ class _CharactersPageState extends State<CharactersPage> {
   /// 换图:[source] 是选的或拖上来的图转成的 WebP。
   Future<void> _setImage(CharacterCard card, Future<Uint8List?> source) async {
     final webp = await source;
-    if (webp != null && mounted) widget.store.setImage(card.id, webp);
+    if (webp != null && mounted && !widget.store.setImage(card.id, webp)) {
+      showToast(context, tr('预览图没存上'), warn: true);
+    }
   }
 
   Widget _mine(CharacterCard card) {
@@ -147,7 +141,7 @@ class _CharactersPageState extends State<CharactersPage> {
     return GalleryItem(
       key: ValueKey(card.id),
       id: card.id,
-      onMove: (dragged) => widget.store.move(dragged, card.id),
+      onMove: (dragged) => _reportSave(widget.store.move(dragged, card.id)),
       onImage: (path) => _setImage(card, readPreview(context, path)),
       child: _grid
           ? _MineTile(card: card, actions: actions)
@@ -172,9 +166,11 @@ class _CharactersPageState extends State<CharactersPage> {
   );
 
   Future<void> _edit([CharacterCard? card, CharacterHit? from]) async {
-    final draft = await showDialog<_Draft>(
+    final saved = await showDialog<bool>(
       context: context,
       builder: (_) => _CharacterDialog(
+        store: widget.store,
+        id: card?.id,
         name: card?.name ?? from?.name ?? '',
         ip: card?.ip ?? from?.series ?? '',
         alias: card?.alias ?? from?.alias ?? '',
@@ -183,28 +179,9 @@ class _CharactersPageState extends State<CharactersPage> {
         clothing: card?.clothing ?? from?.outfit ?? '',
         outfits: card?.outfits ?? const [],
         image: card?.image ?? '',
-        editing: card != null,
       ),
     );
-    if (draft == null || !mounted) return;
-    // 新选的图转成 WebP 存;转不了就原样存。
-    final picked = draft.image;
-    final webp = picked == null
-        ? null
-        : await toPreviewWebP(Uint8List.fromList(picked.bytes));
-    if (!mounted) return;
-    final saved = widget.store.put(
-      id: card?.id,
-      name: draft.name,
-      ip: draft.ip,
-      alias: draft.alias,
-      intro: draft.intro,
-      prompt: draft.prompt,
-      clothing: draft.clothing,
-      outfits: draft.outfits,
-      image: webp == null ? picked : (bytes: webp, ext: 'webp'),
-    );
-    if (saved != null) showToast(context, tr('已存进角色库'));
+    if (saved == true && mounted) showToast(context, tr('已存进角色库'));
   }
 
   /// 导入标准 JSON 的角色文件(导出的、Agent 整理的):同名的改那一个。
@@ -222,7 +199,13 @@ class _CharactersPageState extends State<CharactersPage> {
         return showToast(context, tr('没有能导入的角色'), warn: true);
       }
       final names = widget.store.importAll(entries);
-      showToast(context, tr('已导入 {0} 个角色', [names.length]));
+      final count = tr('已导入 {0} 个角色', [names.length]);
+      final partial = names.length < entries.length;
+      showToast(
+        context,
+        partial ? '$count · ${tr('保存失败')}' : count,
+        warn: partial,
+      );
     } on FormatException {
       if (mounted) showToast(context, tr('不是角色 JSON 文件'), warn: true);
     } on FileSystemException catch (e) {
@@ -252,13 +235,12 @@ class _CharactersPageState extends State<CharactersPage> {
   }
 
   Future<void> _delete(CharacterCard card) async {
-    if (await confirmDelete(
+    final confirmed = await confirmDelete(
       context,
       tr('删除角色「{0}」?', [card.name]),
       tr('删掉后找不回来。'),
-    )) {
-      widget.store.remove(card.id);
-    }
+    );
+    if (confirmed && mounted) _reportSave(widget.store.remove(card.id));
   }
 
   /// 一格一个系列,格子一样大,排成整齐的几列(宽的时候 5 列)。
@@ -280,7 +262,8 @@ class _CharactersPageState extends State<CharactersPage> {
                     count: s.count,
                     onTap: () => _openSeries(s.name),
                     favorite: widget.store.isFavoriteSeries(s.name),
-                    onFavorite: () => widget.store.toggleSeries(s.name),
+                    onFavorite: () =>
+                        _reportSave(widget.store.toggleSeries(s.name)),
                   ),
                 ),
             ],
@@ -328,7 +311,7 @@ class _CharactersPageState extends State<CharactersPage> {
               ),
               _star(
                 widget.store.isFavoriteSeries(series),
-                () => widget.store.toggleSeries(series),
+                () => _reportSave(widget.store.toggleSeries(series)),
               ),
             ],
           ),

@@ -6,7 +6,8 @@ class _CharacterDialog extends StatefulWidget {
     required this.name,
     required this.prompt,
     required this.image,
-    required this.editing,
+    required this.store,
+    this.id,
     this.ip = '',
     this.alias = '',
     this.intro = '',
@@ -24,7 +25,8 @@ class _CharacterDialog extends StatefulWidget {
 
   /// 现在的图(文件路径),没有就是空串。
   final String image;
-  final bool editing;
+  final CharacterStore store;
+  final String? id;
 
   @override
   State<_CharacterDialog> createState() => _CharacterDialogState();
@@ -104,6 +106,43 @@ class _CharacterDialogState extends State<_CharacterDialog> {
 
   /// 正拖着文件悬在窗口上。
   var _over = false;
+  var _saving = false, _failed = false;
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    var saved = false;
+    try {
+      final picked = _image;
+      final webp = picked == null
+          ? null
+          : await toPreviewWebP(Uint8List.fromList(picked.bytes));
+      if (!mounted) return;
+      final card = widget.store.put(
+        id: widget.id,
+        name: _name,
+        ip: _ip,
+        alias: _alias,
+        intro: _intro,
+        prompt: _prompt,
+        clothing: _clothing,
+        outfits: [for (final o in _outfits) (name: o.name, prompt: o.prompt)],
+        image: webp == null ? picked : (bytes: webp, ext: 'webp'),
+      );
+      saved = card != null;
+      if (saved) Navigator.pop(context, true);
+    } finally {
+      if (mounted && !saved) {
+        setState(() {
+          _saving = false;
+          _failed = true;
+        });
+      }
+    }
+  }
 
   void _useImage(String path) {
     final dot = path.lastIndexOf('.');
@@ -138,16 +177,14 @@ class _CharacterDialogState extends State<_CharacterDialog> {
   @override
   Widget build(BuildContext context) {
     final ready = _name.trim().isNotEmpty && _prompt.trim().isNotEmpty;
-    return DropTarget(
-      onDragEntered: (_) => setState(() => _over = true),
-      onDragExited: (_) => setState(() => _over = false),
-      onDragDone: (d) {
-        setState(() => _over = false);
+    final dialog = PennaDropTarget(
+      onHover: (over) => setState(() => _over = over),
+      onDrop: (d) {
         if (d.files.isNotEmpty) _useImage(d.files.first.path);
       },
       child: AlertDialog(
         title: Text(
-          widget.editing ? tr('修改角色') : tr('添加角色'),
+          widget.id == null ? tr('添加角色') : tr('修改角色'),
           style: const TextStyle(fontSize: 16),
         ),
         content: SizedBox(
@@ -161,7 +198,7 @@ class _CharacterDialogState extends State<_CharacterDialog> {
                   onTap: _pick,
                   borderRadius: BorderRadius.circular(8),
                   child: AnimatedContainer(
-                    duration: Motion.snap,
+                    duration: Motion.of(context, Motion.snap),
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: _over
@@ -246,29 +283,24 @@ class _CharacterDialogState extends State<_CharacterDialog> {
           ),
         ),
         actions: [
+          if (_failed)
+            Text(tr('保存失败'), style: TextStyle(color: PennaColors.diffDelText)),
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: Text(tr('取消')),
           ),
           TextButton(
-            onPressed: ready
-                ? () => Navigator.pop<_Draft>(context, (
-                    name: _name,
-                    ip: _ip,
-                    alias: _alias,
-                    clothing: _clothing,
-                    intro: _intro,
-                    prompt: _prompt,
-                    outfits: [
-                      for (final o in _outfits)
-                        (name: o.name, prompt: o.prompt),
-                    ],
-                    image: _image,
-                  ))
-                : null,
+            onPressed: ready && !_saving ? _save : null,
             child: Text(tr('保存')),
           ),
         ],
+      ),
+    );
+    return PopScope(
+      canPop: !_saving,
+      child: IgnorePointer(
+        ignoring: _saving,
+        child: ExcludeFocus(excluding: _saving, child: dialog),
       ),
     );
   }

@@ -61,7 +61,7 @@ Penna 是面向文生图**正面提示词**的创作工具,覆盖撰写、修改
 
 ## 开发
 
-需要 [Flutter](https://flutter.dev)(Dart 3.13 及以上):
+项目使用 [Flutter](https://flutter.dev) 3.47.2 和 Dart 3.13.2。Windows 构建需要 Visual Studio 的「使用 C++ 的桌面开发」和对应工具集的 ATL 组件。首次原生构建会优先查找本机的 ONNX Runtime SDK，缺少时从微软 NuGet 下载校验过的 1.32.0 包，保存在 `dist/cache`。
 
 ```bash
 flutter pub get
@@ -71,7 +71,7 @@ flutter test                     # 全部测试
 pwsh tool/build_release.ps1      # 打包 Windows 版;Linux 版用 bash tool/build_release.sh
 ```
 
-代码分三层,依赖自上而下:`lib/ui`(界面)→ `lib/core/harness`(模型调用、成稿格式、Skills、标签、角色库、本地反推)→ `lib/data`(配置、存盘、翻译、加密)。
+`lib/main.dart` 在启动时装配界面、视图模型和服务。`lib/ui` 处理桌面交互，调用 `lib/core/harness` 中的模型、成稿、Skills、标签与反推逻辑，也直接使用 `lib/data` 中的配置、存储和翻译服务。核心与数据模块共同使用角色格式、模型配置及推理类型。
 
 ## 参与贡献
 

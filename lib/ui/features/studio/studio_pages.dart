@@ -62,10 +62,7 @@ extension StudioPages on StudioViewModel {
   String seriesName(int s) {
     final named = _seriesNames[s];
     if (named != null) return named;
-    final order = <int>[];
-    for (final p in _pages) {
-      if (!order.contains(p.series)) order.add(p.series);
-    }
+    final order = {for (final p in _pages) p.series}.toList();
     return tr('系列 {0}', [order.indexOf(s) + 1]);
   }
 
@@ -120,7 +117,6 @@ extension StudioPages on StudioViewModel {
     if (i == _page || i < 0 || i >= _pages.length) return null;
     if (isStreaming) return tr('正在生成,稍后再换页');
     _show(i);
-    _touchSeries();
     _leftPage();
     return null;
   }
@@ -392,11 +388,11 @@ extension StudioPages on StudioViewModel {
 
   /// 第 [s] 个系列里有字的每一页:页名和带标注的全文(存档案库、归档用)。
   List<({String title, String text})> promptsOf(int s) => [
-    for (final (i, p) in pages.indexed)
-      if (p.series == s && p.blocks.any((b) => b.text.trim().isNotEmpty))
+    for (final (i, p) in pages.where((p) => p.series == s).indexed)
+      if (p.blocks.any((b) => b.text.trim().isNotEmpty))
         (
           title: tr('第 {0} 页{1}', [
-            pageNumber(i),
+            i + 1,
             p.name.isEmpty ? '' : ' · ${p.name}',
           ]),
           text: _joined(labels: true, blocks: p.blocks),
@@ -411,8 +407,8 @@ extension StudioPages on StudioViewModel {
 
   /// 有哪些系列(按页的先后)。
   List<int> get seriesIds => [
-    for (final (i, p) in pages.indexed)
-      if (i == 0 || pages[i - 1].series != p.series) p.series,
+    for (final (i, p) in _pages.indexed)
+      if (i == 0 || _pages[i - 1].series != p.series) p.series,
   ];
 
   /// Agent 写的 `<draft page="N" delete></draft>`:删掉本系列的这几页([pages] 是标签上的页码,

@@ -245,6 +245,43 @@ void main() {
       await check;
     });
 
+    test('进程句柄还没返回时点停止,会等它退出,下一次可正常启动', () async {
+      final launching = Completer<void>();
+      final lateProcess = Completer<Process>();
+      final first = FakeProcess(), next = FakeProcess();
+      final server = LlamaServer(
+        start: (_, _) async {
+          if (launching.isCompleted) return next;
+          launching.complete();
+          return lateProcess.future;
+        },
+        health: (_) async => true,
+      );
+      addTearDown(server.stop);
+      final spec = fakeServerSpec(tmp);
+      final canceled = expectLater(
+        server.start(spec, poll: Duration.zero),
+        throwsA(
+          isA<LocalServerException>().having(
+            (e) => e.message,
+            'message',
+            '已停止',
+          ),
+        ),
+      );
+      await launching.future;
+      final stopped = server.stop();
+      lateProcess.complete(first);
+      await stopped;
+      expect(first.killed, isTrue);
+      expect(server.running, isFalse);
+      await canceled;
+
+      await server.start(spec);
+      expect(server.running, isTrue);
+      expect(next.killed, isFalse);
+    });
+
     test('找不到文件时不启动', () async {
       final server = LlamaServer(start: (_, _) => fail('不该启动'));
       await expectLater(
