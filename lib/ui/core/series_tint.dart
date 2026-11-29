@@ -50,3 +50,26 @@ int seriesTintIndex(String name, Map<String, int> chosen) {
 
 SeriesTint seriesTintOf(String name, Map<String, int> chosen) =>
     seriesTints[seriesTintIndex(name, chosen)];
+
+/// 图片自检测的字能用的颜色(2026-11-29 用户要求默认金色、能自己改):第一种是金色,后面同系列的。
+List<SeriesTint> get reviewTints => [
+  PennaColors.isDark ? _darkGold : _lightGold,
+  for (final (i, t) in seriesTints.indexed)
+    // 系列里的琥珀色和金色分不清,不重复列。
+    if (i != 5) t,
+];
+
+const _lightGold = (
+  bg: Color(0xFFFEFCE8),
+  border: Color(0xFFF1D98A),
+  text: Color(0xFF9A6B00),
+);
+const _darkGold = (
+  bg: Color(0xFF292312),
+  border: Color(0xFF6B5320),
+  text: Color(0xFFF5CF6B),
+);
+
+/// 第 [i] 种自检的颜色;对不上就是金色。
+SeriesTint reviewTintAt(int i) =>
+    reviewTints[i >= 0 && i < reviewTints.length ? i : 0];

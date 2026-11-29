@@ -204,4 +204,34 @@ void main() {
     expect(splitVerdict('<verd').text, '<verd');
     expect(splitVerdict('<verdict>fi').text, '');
   });
+
+  test('自检的意见拆成一条条:类别、图里、应该、改法;没照格式写的留着', () {
+    final r = parseReview('- 【姿势】侧躺 → 仰躺 → 写明胸口朝上\n2. 少了枕头 -> 有枕头\n整体不错。');
+    expect(r.issues, [
+      (kind: '姿势', seen: '侧躺', want: '仰躺', fix: '写明胸口朝上'),
+      (kind: '', seen: '少了枕头', want: '有枕头', fix: ''),
+    ]);
+    expect(r.note, '整体不错。');
+  });
+
+  test('自检的意见里去掉权重写法,比例不动', () {
+    expect(
+      dropWeights('增强 (bare head:1.5),画面 (3:4),(光着头: 1.2)'),
+      '增强 bare head,画面 (3:4),光着头',
+    );
+  });
+
+  test('自检的设置:默认重试 1 次、金色;填的次数收在范围里', () {
+    const cfg = AppConfig();
+    expect((cfg.imageCheckTries, cfg.imageCheckTint), (1, 0));
+    final back = AppConfig.fromJson(
+      cfg.copyWith(imageCheckTries: 7, imageCheckTint: 3).toJson(),
+    );
+    expect((back.imageCheckTries, back.imageCheckTint), (7, 3));
+    expect(
+      AppConfig.fromJson({...cfg.toJson(), 'imageCheckTries': 999})
+          .imageCheckTries,
+      maxImageCheckTries,
+    );
+  });
 }

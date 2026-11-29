@@ -441,6 +441,10 @@ const thinkingLevels = ['low', 'medium', 'high', 'xhigh'];
 const contextPageChoices = [2, 4, 8, 16, 0];
 const defaultContextPages = 4;
 
+/// [AppConfig.imageCheckTries] 的快捷档,和最多能填几次。
+const imageCheckTriesChoices = [1, 2, 5];
+const maxImageCheckTries = 20;
+
 /// 深色模式的几种选法,见 [AppConfig.darkTheme]。
 const darkThemes = ['system', 'on', 'off', 'schedule'];
 
@@ -496,6 +500,8 @@ class AppConfig {
     this.imageCheck = false,
     this.imageCheckLlmId,
     this.imageCheckModel,
+    this.imageCheckTries = 1,
+    this.imageCheckTint = 0,
     this.failover = failoverAll,
     this.llmRetries = 0,
     this.autoArchiveDays = 0,
@@ -632,6 +638,14 @@ class AppConfig {
       imageCheck: m['imageCheck'] as bool? ?? false,
       imageCheckLlmId: m['imageCheckLlmId'] as String?,
       imageCheckModel: m['imageCheckModel'] as String?,
+      imageCheckTries: switch (m['imageCheckTries']) {
+        final int n => n.clamp(1, maxImageCheckTries),
+        _ => 1,
+      },
+      imageCheckTint: switch (m['imageCheckTint']) {
+        final int n => n,
+        _ => 0,
+      },
       failover: failoverModes.contains(m['failover'])
           ? m['failover'] as String
           : failoverAll,
@@ -912,11 +926,17 @@ class AppConfig {
   final String? imageCheckLlmId;
   final String? imageCheckModel;
 
+  /// 不合格时最多自动改稿重出几次(2026-11-29 用户要求能设,默认 1,快捷档 1、2、5)。
+  final int imageCheckTries;
+
+  /// 自检的字用第几种颜色(`reviewTints`),0 是默认的金色。
+  final int imageCheckTint;
+
   /// 看图依次尝试的模型,[chain] 是这场对话用的。
   List<LlmProfile> imageCheckChain(List<LlmProfile> chain) =>
       imageCheckOther ? _llmChain(imageCheckLlmId, imageCheckModel) : chain;
 
-  /// 看图指定了别的模型(它在对话里用自己的名字和颜色说话);指定的接口删了、关了不算。
+  /// 看图指定了别的模型(它在对话里用自己的名字说话);指定的接口删了、关了不算。
   bool get imageCheckOther =>
       llms.any((l) => l.enabled && l.id == imageCheckLlmId);
 
@@ -1027,6 +1047,8 @@ class AppConfig {
     'imageCheck': imageCheck,
     'imageCheckLlmId': ?imageCheckLlmId,
     'imageCheckModel': ?imageCheckModel,
+    'imageCheckTries': imageCheckTries,
+    'imageCheckTint': imageCheckTint,
     'failover': failover,
     'llmRetries': llmRetries,
     'autoArchiveDays': autoArchiveDays,
@@ -1140,6 +1162,8 @@ class AppConfig {
     bool? imageCheck,
     String? Function()? imageCheckLlmId,
     String? Function()? imageCheckModel,
+    int? imageCheckTries,
+    int? imageCheckTint,
     String? failover,
     int? llmRetries,
     int? autoArchiveDays,
@@ -1220,6 +1244,8 @@ class AppConfig {
     imageCheckModel: imageCheckModel == null
         ? this.imageCheckModel
         : imageCheckModel(),
+    imageCheckTries: imageCheckTries ?? this.imageCheckTries,
+    imageCheckTint: imageCheckTint ?? this.imageCheckTint,
     failover: failover ?? this.failover,
     llmRetries: llmRetries ?? this.llmRetries,
     autoArchiveDays: autoArchiveDays ?? this.autoArchiveDays,

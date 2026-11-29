@@ -423,6 +423,7 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
       lookups: row.lookups,
       agentAvatar: cfg.agentAvatar,
       userAvatar: cfg.userAvatar,
+      reviewTint: cfg.imageCheckTint,
       onAdoptDraft: (draft) => pane._adoptDraft(draft, null),
       draftStatus: pane._draftStatus,
       userSkills: vm.skills?.skills ?? const [],

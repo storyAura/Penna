@@ -40,6 +40,7 @@ import '../../core/motion.dart';
 
 part 'chat_message_bits.dart';
 part 'chat_message_timing.dart';
+part 'chat_review.dart';
 
 /// ComfyUI 出的图在回复下面显示多高。
 const _generatedHeight = 280.0;
@@ -93,7 +94,11 @@ class ChatMessageView extends StatelessWidget {
     this.comfy,
     this.soul,
     this.onGenerate,
+    this.reviewTint = 0,
   });
+
+  /// 图片自检测的字用第几种颜色(`reviewTints`)。
+  final int reviewTint;
 
   /// 当前页成稿的各段(标注 + 提示词开头)。回复问"转哪几段"时直接从这里列。
   final List<PickItem> draftSections;
@@ -566,7 +571,13 @@ class ChatMessageView extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = message;
     if (m.reviewer != null) {
-      return _ReviewRow(message: m, streaming: streaming, avatar: agentAvatar);
+      return _ReviewRow(
+        message: m,
+        streaming: streaming,
+        avatar: agentAvatar,
+        tint: reviewTintAt(reviewTint),
+        onReuse: onReuseAttachment,
+      );
     }
     final found = [
       for (final l in lookups)

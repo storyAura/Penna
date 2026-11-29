@@ -2,10 +2,12 @@ import 'dart:math' show max;
 
 import 'package:flutter/material.dart';
 
+import '../../../data/models/app_config.dart';
 import '../../../data/services/config_service.dart';
 import '../../../data/services/soul_store.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';
+import '../../core/series_tint.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'settings_agent_sections.dart' show hintStyle;
@@ -86,6 +88,10 @@ class _ImageCheckCard extends StatelessWidget {
 
   final ConfigService service;
 
+  void _setTries(int n) => service.update(
+    service.config.copyWith(imageCheckTries: n.clamp(1, maxImageCheckTries)),
+  );
+
   @override
   Widget build(BuildContext context) {
     final cfg = service.config;
@@ -114,7 +120,7 @@ class _ImageCheckCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(tr('图片自检测'), style: titleStyle),
-                    Text(tr('看图不合格就改稿再出,最多 2 次,改动直接写进成稿'), style: hintStyle),
+                    Text(tr('看图不合格就改稿再出,改动直接写进成稿'), style: hintStyle),
                   ],
                 ),
               ),
@@ -165,10 +171,85 @@ class _ImageCheckCard extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(tr('最多重试'), style: hintStyle),
+              for (final n in imageCheckTriesChoices)
+                PennaChip(
+                  label: tr('{0} 次', [n]),
+                  selected: cfg.imageCheckTries == n,
+                  onTap: () => _setTries(n),
+                ),
+              // 快捷档以外的自己填。
+              PennaChip(
+                label: imageCheckTriesChoices.contains(cfg.imageCheckTries)
+                    ? tr('自定义')
+                    : tr('{0} 次', [cfg.imageCheckTries]),
+                selected: !imageCheckTriesChoices.contains(cfg.imageCheckTries),
+                onTap: () async {
+                  final text = await askName(
+                    context,
+                    tr('最多重试几次(1–{0})', [maxImageCheckTries]),
+                    '${cfg.imageCheckTries}',
+                  );
+                  final n = int.tryParse(text?.trim() ?? '');
+                  if (n != null) _setTries(n);
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(tr('字的颜色'), style: hintStyle),
+              for (final (i, t) in reviewTints.indexed)
+                _TintDot(
+                  tint: t,
+                  selected: i == cfg.imageCheckTint,
+                  onTap: () => service.update(
+                    service.config.copyWith(imageCheckTint: i),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
         ],
       ),
     );
   }
+}
+
+/// 一个能点的色块。
+class _TintDot extends StatelessWidget {
+  const _TintDot({
+    required this.tint,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final SeriesTint tint;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    customBorder: const CircleBorder(),
+    onTap: onTap,
+    child: Container(
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(color: tint.text, shape: BoxShape.circle),
+      child: selected
+          ? Icon(Icons.check, size: 14, color: PennaColors.card)
+          : null,
+    ),
+  );
 }
 
 /// PennaSoul:Agent 记着的约定和偏好。在这里看、加约定、删掉不要的。

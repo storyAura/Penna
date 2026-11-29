@@ -426,6 +426,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
         lookups: lookups,
         agentAvatar: widget.config.config.agentAvatar,
         userAvatar: widget.config.config.userAvatar,
+        reviewTint: widget.config.config.imageCheckTint,
         skillNames: _namesOf(message.skillIds),
         // 中间可能隔着查标签的那几条,所以找用户自己发的最后一条。
         onAdoptDraft: (draft) => _adoptDraft(

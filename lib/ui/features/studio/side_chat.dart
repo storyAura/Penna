@@ -364,12 +364,13 @@ class SideChat extends ChangeNotifier {
     final run = ++_run;
     _waiting = true;
     final before = _messages;
-    _messages = List.unmodifiable([..._messages, main.newReview()]);
+    _messages = List.unmodifiable([..._messages, main.newReview(shots)]);
     notifyListeners();
     final pass = await main.reviewImages(
       before,
       shots,
       main.config.config.sideChain,
+      main.config.config.sidePreset,
       update: (change) {
         if (!_disposed && run == _run) _update(change);
       },
@@ -379,10 +380,16 @@ class SideChat extends ChangeNotifier {
     _waiting = false;
     main.sideChanged();
     if (pass ?? true) return notifyListeners();
-    if (!StudioImageCheck.canFixAgain(_messages)) {
+    if (!StudioImageCheck.canFixAgain(
+      _messages,
+      main.config.config.imageCheckTries,
+    )) {
       return _update(
-        (m) =>
-            m.copyWith(toolSummary: tr('已自动改了 {0} 次,不再继续改', [maxImageFixes])),
+        (m) => m.copyWith(
+          toolSummary: tr('已自动改了 {0} 次,不再继续改', [
+            main.config.config.imageCheckTries,
+          ]),
+        ),
       );
     }
     _rounds = 0;

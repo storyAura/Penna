@@ -773,7 +773,7 @@ void main() {
       final seen = <LlmRequest>[];
       final replies = [
         '<draft>\n【主体】a cat\n</draft><generate-image></generate-image>',
-        '<verdict>fix</verdict>\n图里是狗 → 应该是猫 → 写明 cat',
+        '<verdict>fix</verdict>\n【主体】是狗 → 是猫 → 加强 (a cat:1.5)',
         // 忘了写出图标签也会再出一张。
         '改了主体。<draft>\n【主体】a small cat\n</draft>',
         '<verdict>pass</verdict>\n是猫。',
@@ -792,7 +792,18 @@ void main() {
       await pumpEventQueue();
       expect(vm.isStreaming, isFalse);
       final reviews = vm.messages.where((m) => m.reviewer != null).toList();
-      expect(reviews.map((m) => m.text), ['图里是狗 → 应该是猫 → 写明 cat', '是猫。']);
+      expect(reviews.map((m) => m.text), [
+        // 结论留在最前面,权重写法去掉。
+        '<verdict>fix</verdict>\n【主体】是狗 → 是猫 → 加强 a cat',
+        '<verdict>pass</verdict>\n是猫。',
+      ]);
+      // 意见下面带着看的那张图。
+      expect(reviews.first.images, hasLength(1));
+      // 看图的模型照这场对话的 Preset 判断,不许建议负面词和权重。
+      final system = seen[1].messages.first['content']!;
+      expect(system, contains(service.config.activePreset.systemPrompt));
+      expect(system, contains('没有负面提示词'));
+      expect(system, contains('不用权重'));
       expect(reviews.first.reviewer, reviewerOther);
       expect(reviews.first.by, 'B');
       // 看图的请求发给指定的模型,带着图、需求和提示词。
@@ -826,7 +837,7 @@ void main() {
       );
     });
 
-    test('图片自检测:一直不合格最多改两次;关着不看', () async {
+    test('图片自检测:一直不合格最多改设置里那么多次;关着不看', () async {
       final service = tempConfig();
       service.update(
         service.config
@@ -838,7 +849,11 @@ void main() {
                 model: 'm',
               ),
             )
-            .copyWith(comfy: _at(server.port), imageCheck: true),
+            .copyWith(
+              comfy: _at(server.port),
+              imageCheck: true,
+              imageCheckTries: 2,
+            ),
       );
       var n = 0;
       final vm = StudioViewModel(
@@ -859,7 +874,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
       expect(done(), isTrue);
-      expect(n, 1 + maxImageFixes);
+      expect(n, 1 + 2);
       expect(vm.isStreaming, isFalse);
 
       service.update(service.config.copyWith(imageCheck: false));
