@@ -405,7 +405,13 @@ class _ChatOptions extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(tr('同系列带全文的页数'), style: titleStyle),
-              Text(tr('其余只给页名'), style: hintStyle),
+              // 跟着选的档位变,看得出眼前这一档到底带哪几页。
+              Text(
+                cfg.contextPages == 0
+                    ? tr('Agent 看整个系列的全文')
+                    : tr('Agent 看前后各 {0} 页的全文,其余只看页名', [cfg.contextPages ~/ 2]),
+                style: hintStyle,
+              ),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 6,
