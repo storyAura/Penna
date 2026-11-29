@@ -27,6 +27,10 @@ Penna 是面向文生图**正面提示词**的创作工具,覆盖撰写、修改
 - [Penna 项目介绍](https://www.bilibili.com/video/BV1PLpj62EDu) · storyAura
 - [用 Penna 设计漫画分镜](https://www.bilibili.com/video/BV1yUso6AE92) · 雷昂
 
+## 交流群
+
+Penna 反馈交流群(QQ 群):**1136061419**
+
 ## 功能
 
 - **协同写词**:Agent 的改动以红绿对比呈现,逐段采纳或驳回;提示词按【主体】【光影】等标注分段,支持分页与系列。

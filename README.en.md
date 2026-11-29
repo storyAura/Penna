@@ -26,6 +26,10 @@ Penna is a tool for writing **positive prompts** for text-to-image models, cover
 - [Introducing Penna](https://www.bilibili.com/video/BV1PLpj62EDu) · storyAura
 - [Designing comic storyboards with Penna](https://www.bilibili.com/video/BV1yUso6AE92) · 雷昂
 
+## Community
+
+Penna feedback and discussion group on QQ (Chinese): **1136061419**
+
 ## Features
 
 - **Co-writing**: Agent changes arrive as a red/green diff, accepted or rejected section by section; prompts are split into labeled sections such as 【Subject】 and 【Lighting】, across pages and series.
