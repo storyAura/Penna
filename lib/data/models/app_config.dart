@@ -205,8 +205,10 @@ class LlmProfile {
   final String protocol;
 
   /// 这个接口要用的模型,按先后顺序;前一个失败了换下一个。
-  List<String> get models => [
-    for (final m in model.split(RegExp(r'[,,\n]')))
+  List<String> get models => splitModels(model);
+
+  static List<String> splitModels(String text) => [
+    for (final m in text.split(RegExp(r'[,，\n]')))
       if (m.trim().isNotEmpty) m.trim(),
   ];
 

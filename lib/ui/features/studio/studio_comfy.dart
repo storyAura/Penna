@@ -267,7 +267,7 @@ extension StudioComfy on StudioViewModel {
     });
     return (
       count: count,
-      rest: rest.replaceAll(RegExp(r'[\s,,;;]+'), ' ').trim(),
+      rest: rest.replaceAll(RegExp(r'[\s,，;；]+'), ' ').trim(),
       note: notes.isEmpty ? null : notes.join(' · '),
     );
   }

@@ -111,28 +111,32 @@ extension StudioStorage on StudioViewModel {
       ...((j['closedTabs'] as List?) ?? const []).cast<String>(),
       for (final c in fromSeries) c.id,
     ]);
-    _pages = pages;
-    _page = page;
-    _batch = clampBatch(j['batch']);
-    _seriesBatch = {
+    final batch = clampBatch(j['batch']);
+    final seriesBatch = {
       for (final e in ((j['seriesBatch'] as Map?) ?? const {}).entries)
         int.parse(e.key as String): clampBatch(e.value),
     };
-    _seriesNames = seriesNames;
     // 以前的存档没记哪个系列什么时候用过:都按现在算,不会一升级就被归档。
     final loadedAt = DateTime.now().millisecondsSinceEpoch;
     final used = (j['seriesUsed'] as Map?) ?? const {};
-    _seriesUsed = {
+    final seriesUsed = {
       for (final p in pages)
         p.series: switch (used['${p.series}']) {
           final int at => at,
           _ => loadedAt,
         },
     };
-    _seriesPinned = Set.unmodifiable({
+    final seriesPinned = Set<int>.unmodifiable({
       for (final s in (j['seriesPinned'] as List?) ?? const [])
         if (s is int) s,
     });
+    _pages = pages;
+    _page = page;
+    _batch = batch;
+    _seriesBatch = seriesBatch;
+    _seriesNames = seriesNames;
+    _seriesUsed = seriesUsed;
+    _seriesPinned = seriesPinned;
     _blocks = pages[page].blocks;
     _pending = null;
     _queued = const [];
@@ -263,6 +267,44 @@ extension StudioStorage on StudioViewModel {
     return problem;
   }
 
+  /// 档案库里已有的那份(同名的,或「名字 2」这样编号的)有这个系列每一页的正文,一字不差,
+  /// 就不再存(只改了页名、顺序不算;2026-11-25 用户定的)。写入失败返回 null。
+  ({int total, int saved, String category})? storeSeries(
+    int s,
+    ArchiveStore store,
+  ) {
+    final all = promptsOf(s);
+    final name = seriesName(s);
+    if (all.isEmpty) return (total: 0, saved: 0, category: name);
+    final versions = <String, Set<String>>{};
+    final numbered = RegExp('^${RegExp.escape(name)} (?:[2-9]|[1-9][0-9]+)\$');
+    for (final e in store.entries) {
+      if (e.kind == archivePrompt &&
+          (e.category == name || numbered.hasMatch(e.category))) {
+        (versions[e.category] ??= {}).add(e.text);
+      }
+    }
+    for (final version in versions.entries) {
+      if (all.every((p) => version.value.contains(p.text))) {
+        return (total: all.length, saved: 0, category: version.key);
+      }
+    }
+    var category = name;
+    for (var n = 2; versions.containsKey(category); n++) {
+      category = '$name $n';
+    }
+    final ids = store.addPages(all, category: category);
+    if (ids == null) return null;
+    for (final (i, id) in ids.indexed) {
+      final image = comfy.latestFor(
+        stripSectionLabels(all[i].text),
+        any: false,
+      );
+      if (image != null) unawaited(archivePreview(store, id, image));
+    }
+    return (total: all.length, saved: ids.length, category: category);
+  }
+
   /// 把档案库里的一整个系列放回工作台:另起一个叫 [name] 的系列,[pages] 里一条一页,
   /// 照给的先后排。每页的名字取存档标题里「 · 」后面那一截。放不了返回原因。
   String? restoreSeries(
@@ -271,6 +313,12 @@ extension StudioStorage on StudioViewModel {
   ) {
     if (pages.isEmpty) return tr('这个系列是空的');
     if (isStreaming) return tr('正在生成,稍后再试');
+    // 没有字的页跳过(放不回来);一页有字的都没有就不放。
+    pages = [
+      for (final p in pages)
+        if (p.text.trim().isNotEmpty) p,
+    ];
+    if (pages.isEmpty) return tr('这个系列是空的');
     for (final (i, p) in pages.indexed) {
       final problem = addPage(newSeries: i == 0);
       if (problem != null) return problem;

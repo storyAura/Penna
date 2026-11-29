@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import 'package:penna/data/models/app_config.dart';
 import 'package:penna/data/services/archive_store.dart';
 import 'package:penna/ui/core/theme.dart';
 import 'package:penna/ui/features/studio/markdown_text.dart';
+import 'package:penna/ui/features/studio/page_strip.dart';
 import 'package:penna/ui/features/studio/studio_page.dart';
 import 'package:penna/ui/features/studio/studio_view_model.dart';
 import 'package:penna/ui/shell.dart';
@@ -511,6 +513,19 @@ void main() {
       expect(vm.pages, hasLength(1));
       expect(vm.finalPrompt, 'a fox');
     });
+
+    test('系列元数据损坏时保留原工作台的页、选中位置和成稿', () {
+      final vm = _studio(blocks: const [(text: '已写好的稿', pinned: false)]);
+      final before = vm.toJson();
+      final replacement = _studio()..addPage(newSeries: true);
+      for (final key in ['seriesUsed', 'seriesPinned']) {
+        expect(
+          () => vm.restore({...replacement.toJson(), key: '损坏'}),
+          throwsA(isA<TypeError>()),
+        );
+        expect(vm.toJson(), before);
+      }
+    });
   });
 
   testWidgets('保存系列:一字不差存过的不再存;改过再存,同名的系列接上数字', (tester) async {
@@ -556,6 +571,54 @@ void main() {
       ],
       ['a fox', 'a crow', 'an owl'],
     );
+    await tester.tap(find.text('保存系列'));
+    await tester.pump();
+    expect(archive.entries, hasLength(5));
+
+    // 只少了一页、改了页名:正文都一字不差地存着,不再存一份。
+    vm.removePage(2);
+    vm.renamePage(1, '乌鸦');
+    await tester.pump();
+    await tester.tap(find.text('保存系列'));
+    await tester.pump();
+    expect(archive.entries, hasLength(5));
+  });
+
+  testWidgets('归档写盘失败时保留工作区的系列,修好路径后可重试', (tester) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final dir = Directory.systemTemp.createTempSync('penna_series_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final blocked = File('${dir.path}/blocked')..createSync();
+    final archive = ArchiveStore(File('${blocked.path}/archive.json'));
+    final vm = _studio(blocks: const [(text: '保留这页', pinned: false)]);
+    final first = vm.series;
+    vm.addPage(newSeries: true);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: pennaTheme(),
+        home: AppShell(
+          vm: vm,
+          config: vm.config,
+          skills: tempSkills(),
+          archive: archive,
+        ),
+      ),
+    );
+    final strip = tester.widget<PageStrip>(_inStudio(find.byType(PageStrip)));
+    strip.onArchive!({first});
+    await tester.pump();
+    expect(archive.entries, isEmpty);
+    expect(vm.promptsOf(first).single.text, '保留这页');
+    expect(find.text('保存失败'), findsOneWidget);
+
+    blocked.deleteSync();
+    strip.onArchive!({first});
+    await tester.pump();
+    expect(vm.seriesIds, isNot(contains(first)));
+    expect(archive.entries.single.text, '保留这页');
+    expect(jsonDecode(archive.file!.readAsStringSync()).single['text'], '保留这页');
   });
 
   testWidgets('页签:按住 Ctrl 多选,右键批量改名', (tester) async {

@@ -336,7 +336,7 @@ int commonLead(List<String> texts, {int least = 16}) {
     n = i;
   }
   final lead = texts.first.substring(0, n);
-  final cut = lead.lastIndexOf(RegExp(r'[\s,,。.;;、]'));
+  final cut = lead.lastIndexOf(RegExp(r'[\s,，。.;；、]'));
   final at = cut < 0 ? 0 : cut + 1;
   return at < least ? 0 : at;
 }

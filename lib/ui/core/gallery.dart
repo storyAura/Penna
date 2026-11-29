@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
@@ -11,6 +10,7 @@ import 'blur_veil.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'motion.dart';
+import 'native_drop.dart';
 
 // 档案库、角色库共用的零件:列表 / 大缩略图两种看法、拖着换顺序、
 // 把图片拖上来当预览图(转成 WebP)。
@@ -153,11 +153,9 @@ class _GalleryItemState extends State<GalleryItem> {
 
   @override
   Widget build(BuildContext context) {
-    return DropTarget(
-      onDragEntered: (_) => setState(() => _fileOver = true),
-      onDragExited: (_) => setState(() => _fileOver = false),
-      onDragDone: (d) {
-        setState(() => _fileOver = false);
+    return PennaDropTarget(
+      onHover: (over) => setState(() => _fileOver = over),
+      onDrop: (d) {
         if (d.files.isNotEmpty) widget.onImage(d.files.first.path);
       },
       child: DragTarget<String>(

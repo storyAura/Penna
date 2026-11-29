@@ -53,6 +53,13 @@ String _layout(String name, {String cast = '', String page = ''}) =>
     '"bbox_coord_space": "abs", "bbox_format": "xyxy"}</layout>';
 
 void main() {
+  test('角色卡一行一个:全角冒号也认', () {
+    expect(parseCastText('凛：red hair\n葵: blue hair'), {
+      '凛': 'red hair',
+      '葵': 'blue hair',
+    });
+  });
+
   test('交出去时角色卡原样接在人物块描述前面,整体描述末尾列出这页的角色;草稿不带', () {
     final out = jsonDecode(mossLayoutJson(_page)) as Map;
     final items = out['items'] as List;

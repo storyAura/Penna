@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../../l10n/l10n.dart';
@@ -27,19 +26,15 @@ class TourOverlay extends StatefulWidget {
   State<TourOverlay> createState() => _TourOverlayState();
 }
 
-class _TourOverlayState extends State<TourOverlay>
-    with SingleTickerProviderStateMixin {
+class _TourOverlayState extends State<TourOverlay> {
   var _steps = tourSteps;
   int _at = 0;
   Rect? _hole;
 
-  // 每帧量一次要高亮的那块:切页时它跟着动画滑进来,窗口大小也会变。
-  late final Ticker _ticker = createTicker((_) => _measure());
-
   @override
   void initState() {
     super.initState();
-    _ticker.start();
+    WidgetsBinding.instance.addPostFrameCallback(_measure);
     // 不管焦点在哪(比如对话输入框),教程开着时方向键都归它。
     HardwareKeyboard.instance.addHandler(_onKey);
     // 切页会让外壳 setState,不能在它 build 的时候做。
@@ -57,7 +52,6 @@ class _TourOverlayState extends State<TourOverlay>
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
-    _ticker.dispose();
     super.dispose();
   }
 
@@ -68,7 +62,10 @@ class _TourOverlayState extends State<TourOverlay>
     if (_steps[i].page case final page?) widget.onPage(page);
   }
 
-  void _measure() {
+  void _measure(Duration _) {
+    if (!mounted) return;
+    // 跟着已有帧的最终布局走;读完当前帧不为静止的教程再申请一帧。
+    WidgetsBinding.instance.addPostFrameCallback(_measure);
     final id = _steps[_at].spot;
     final me = context.findRenderObject();
     final box = id == null ? null : tourKey(id).currentContext;

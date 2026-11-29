@@ -37,7 +37,7 @@ String castText(Map<String, String> cast) =>
 /// [castText] 反过来;冒号全角半角都认,没写冒号或冒号后面是空的那行不要。
 Map<String, String> parseCastText(String text) => parseCast({
   for (final line in text.split('\n'))
-    if (RegExp('^([^::]+)[::](.*)\$').firstMatch(line) case final m?)
+    if (RegExp('^([^:：]+)[:：](.*)\$').firstMatch(line) case final m?)
       m[1]!: m[2]!,
 });
 

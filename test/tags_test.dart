@@ -108,6 +108,11 @@ void main() {
         'long_hair',
         'witch_hat',
       ]);
+      expect(tagsIn('(1girl，long hair:1.1)；witch hat'), [
+        '1girl',
+        'long_hair',
+        'witch_hat',
+      ]);
     });
   });
 
@@ -119,11 +124,11 @@ void main() {
     });
 
     test('英文按标签名找,中文按含义找;完全对上的排最前', () {
-      expect(_dictionary.search('long hair').map((h) => h.tag), [
+      expect(_dictionary.search('long hair', perTerm: 2).map((h) => h.tag), [
         'long_hair',
         'very_long_hair',
       ]);
-      expect(_dictionary.search('银发, 女巫帽').map((h) => h.tag), [
+      expect(_dictionary.search('银发，女巫帽；灰发').map((h) => h.tag), [
         'grey_hair',
         'witch_hat',
       ]);

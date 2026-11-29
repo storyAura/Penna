@@ -60,7 +60,7 @@ extension StudioPoses on StudioViewModel {
     if (!_posesReady) return null;
     final ask = splitToolTag(prose, poseRefTag).queries.firstOrNull;
     if (ask == null) return null;
-    final words = ask.toLowerCase().split(RegExp(r'[\s,,、]+'));
+    final words = ask.toLowerCase().split(RegExp(r'[\s,，、]+'));
     bool said(String id, String zh) =>
         words.contains(id) || zh.split('/').any(ask.contains);
     final category = _poseCategoryZh.entries

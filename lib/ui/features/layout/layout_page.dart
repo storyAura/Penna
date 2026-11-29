@@ -549,20 +549,17 @@ class _TopBar extends StatelessWidget {
 
   /// 把整张布局(连同画布尺寸和各块的名字)存进档案库的「区域控制」分区。
   Future<void> _save(BuildContext context) async {
-    final picked = await showSaveDialog(
+    final prompt = board.json;
+    final id = await saveToArchive(
       context,
-      archive.categoriesOf(archiveLayout),
-      title: title(),
-    );
-    if (picked == null) return;
-    final id = archive.add(
+      archive,
       text: jsonEncode(board.layout.toJson()),
-      title: picked.title,
-      category: picked.category,
+      title: title(),
       kind: archiveLayout,
     );
+    if (id == null) return;
     if (context.mounted) showToast(context, tr('已存进档案库'));
-    await archivePreview(archive, id, comfy.latestFor(board.json));
+    await archivePreview(archive, id, comfy.latestFor(prompt));
   }
 
   @override
@@ -598,7 +595,7 @@ class _TopBar extends StatelessWidget {
 
     return PennaBar(
       color: PennaColors.card,
-      children: [
+      leading: [
         Icon(Icons.crop_free, size: 15, color: PennaColors.primary),
         const SizedBox(width: 6),
         Text(
@@ -639,7 +636,8 @@ class _TopBar extends StatelessWidget {
             onTap: onToggle3D,
           ),
         ),
-        const Spacer(),
+      ],
+      children: [
         const SizedBox(width: 6),
         // 同工作台「最终提示词」上的出图:交出去的布局 JSON 排进出图队列,进度在左边的队列里。
         PennaButton(

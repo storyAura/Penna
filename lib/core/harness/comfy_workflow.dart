@@ -326,7 +326,7 @@ const _setKeys = {
 ) {
   var out = wf;
   final changed = <String>[];
-  final pairs = RegExp(r'([A-Za-z_]+)\s*[=:]\s*([^\s,,;;]+)');
+  final pairs = RegExp(r'([A-Za-z_]+)\s*[=:]\s*([^\s,，;；]+)');
   for (final m in pairs.allMatches(spec)) {
     final key = m[1]!.toLowerCase(), value = m[2]!;
     if (key == 'size' || key == 'ratio') {

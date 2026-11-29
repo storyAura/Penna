@@ -244,6 +244,36 @@ void main() {
   });
 
   group('用户自己存的角色', () {
+    test('角色索引写失败保留提示词和图片,同一时刻重试换图也能读回', () async {
+      final dir = Directory.systemTemp.createTempSync('penna_chars');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final store = CharacterStore(dir);
+      final time = DateTime(2026);
+      CharacterCard? put(int pixel) => store.put(
+        name: 'A',
+        prompt: 'version $pixel',
+        image: (bytes: [pixel], ext: 'png'),
+        now: time,
+      );
+      final original = put(1)!;
+      final image = File(original.image);
+      final blocked = Directory('${dir.path}/my_characters.json.tmp')
+        ..createSync();
+      expect(put(2), isNull);
+      expect(store.remove(original.id), isFalse);
+      expect(store.cards.single, original);
+      expect(image.parent.listSync().map((f) => f.path), [image.path]);
+      expect(image.readAsBytesSync(), [1]);
+      blocked.deleteSync();
+
+      final updated = put(2)!;
+      final again = CharacterStore(dir);
+      await again.load();
+      expect(again.cards.single.prompt, updated.prompt);
+      expect(File(again.cards.single.image).readAsBytesSync(), [2]);
+      expect(image.existsSync(), isFalse);
+    });
+
     test('存、同名换掉、带图、删;重开读得回来', () async {
       final dir = Directory.systemTemp.createTempSync('penna_chars');
       final store = CharacterStore(dir);
@@ -274,7 +304,7 @@ void main() {
       final store = CharacterStore(dir);
       store.put(
         name: 'phoenix reffaella',
-        alias: '菲欧妮,小菲',
+        alias: '菲欧妮，小菲',
         intro: '王女',
         prompt: 'blonde hair',
         outfits: [
@@ -292,7 +322,7 @@ void main() {
       final card = again.cards.single;
       expect(
         (card.alias, card.intro, card.prompt),
-        ('菲欧妮,小菲', '王女', 'long blonde hair'),
+        ('菲欧妮，小菲', '王女', 'long blonde hair'),
       );
       expect(card.outfits, [
         (name: '礼服', prompt: 'white dress'),
@@ -302,13 +332,22 @@ void main() {
 
     test('拖着换顺序;改一个不挪位置;只换图时存成 WebP', () {
       final dir = Directory.systemTemp.createTempSync('penna_chars');
+      addTearDown(() => dir.deleteSync(recursive: true));
       final store = CharacterStore(dir);
       for (final n in ['a', 'b', 'c']) {
         store.put(name: n, prompt: n);
       }
       String order() => store.cards.map((c) => c.name).join();
       expect(order(), 'cba');
-      store.move(store.cards.last.id, store.cards.first.id);
+      final index = File('${dir.path}/my_characters.json');
+      final before = index.readAsStringSync();
+      final blocked = Directory('${index.path}.tmp')..createSync();
+      bool moveLast() => store.move(store.cards.last.id, store.cards.first.id);
+      expect(moveLast(), isFalse);
+      expect(order(), 'cba');
+      expect(index.readAsStringSync(), before);
+      blocked.deleteSync();
+      expect(moveLast(), isTrue);
       expect(order(), 'acb');
       store.put(name: 'b', prompt: 'bb');
       expect(order(), 'acb');
@@ -388,7 +427,11 @@ void main() {
 
     test('旧版本的 characters.json 启动时搬成新格式,旧文件不动', () async {
       final dir = Directory.systemTemp.createTempSync('penna_chars');
+      addTearDown(() => dir.deleteSync(recursive: true));
       final legacy = File('${dir.path}/characters.json');
+      final image = File('${dir.path}/characters/x.webp');
+      image.parent.createSync();
+      image.writeAsBytesSync([1]);
       final old = jsonEncode([
         {
           'id': '1',
@@ -398,7 +441,7 @@ void main() {
           'outfits': [
             {'name': '泳装', 'prompt': 'swimsuit'},
           ],
-          'image': 'x.webp',
+          'image': image.path,
           'time': '2026-11-01T00:00:00.000',
         },
       ]);
@@ -416,7 +459,7 @@ void main() {
           card.clothing,
           card.image,
         ),
-        ('1', '小蓝', 'Lan', 'blue hair, school uniform', '', 'x.webp'),
+        ('1', '小蓝', 'Lan', 'blue hair, school uniform', '', image.path),
       );
       expect(card.outfits, [(name: '泳装', prompt: 'swimsuit')]);
       expect(legacy.readAsStringSync(), old);
@@ -426,7 +469,12 @@ void main() {
       expect((saved as List).single['Traits'], 'blue hair, school uniform');
 
       // 再开一次读的是新文件:旧文件改了也不再搬。
-      store.put(name: '小蓝', prompt: 'long blue hair');
+      store.put(
+        name: '小蓝',
+        prompt: 'long blue hair',
+        image: (bytes: [2], ext: 'webp'),
+      );
+      expect(image.readAsBytesSync(), [1]);
       legacy.writeAsStringSync('[]');
       final again = CharacterStore(dir);
       await again.load();
@@ -438,13 +486,23 @@ void main() {
   group('收藏内置的系列和角色', () {
     test('点一下收藏、再点取消;新收藏的在前;重开读得回来;坏文件留底', () async {
       final dir = Directory.systemTemp.createTempSync('penna_chars');
+      addTearDown(() => dir.deleteSync(recursive: true));
       final store = CharacterStore(dir)..put(name: '小蓝', prompt: 'blue');
       store.toggleSeries('vocaloid');
       store.toggleSeries('genshin impact');
-      store.toggleCharacter('hatsune miku');
+      final index = File('${dir.path}/character_favorites.json');
+      final before = index.readAsStringSync();
+      final blocked = Directory('${index.path}.tmp')..createSync();
+      expect(store.toggleCharacter('hatsune miku'), isFalse);
+      expect(store.toggleSeries('vocaloid'), isFalse);
+      expect(store.favoriteCharacters, isEmpty);
+      expect(store.favoriteSeries, ['genshin impact', 'vocaloid']);
+      expect(index.readAsStringSync(), before);
+      blocked.deleteSync();
+      expect(store.toggleCharacter('hatsune miku'), isTrue);
       expect(store.favoriteSeries, ['genshin impact', 'vocaloid']);
       expect(store.isFavoriteCharacter('hatsune miku'), isTrue);
-      store.toggleSeries('vocaloid');
+      expect(store.toggleSeries('vocaloid'), isTrue);
       expect(store.favoriteSeries, ['genshin impact']);
 
       final again = CharacterStore(dir);

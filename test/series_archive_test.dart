@@ -85,5 +85,20 @@ void main() {
     expect(vm.pageNumber(vm.pageIndex), 1);
 
     expect(vm.restoreSeries('空', const []), isNotNull);
+    final snapshot = vm.toJson();
+    expect(
+      vm.restoreSeries('全空', [(title: '第一页', text: '  ', time: time)]),
+      isNotNull,
+    );
+    expect(vm.toJson(), snapshot);
+    // 有一页是空的:跳过它,别的照放。
+    expect(
+      vm.restoreSeries('缺一页', [
+        (title: '第一页', text: ' ', time: time),
+        (title: '第二页', text: 'a fox', time: time),
+      ]),
+      isNull,
+    );
+    expect(vm.promptsOf(vm.series).map((p) => p.text), ['a fox']);
   });
 }

@@ -18,7 +18,17 @@ class _TypingDotsState extends State<TypingDots>
   late final _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1900),
-  )..repeat();
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 0;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
 
   @override
   void dispose() {
@@ -30,44 +40,54 @@ class _TypingDotsState extends State<TypingDots>
   Widget build(BuildContext context) {
     return SizedBox(
       height: 22,
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (_, _) => Row(
-          children: [
-            for (var i = 0; i < 3; i++)
-              Builder(
-                builder: (_) {
-                  // 三个点依次亮起:每个点比前一个晚 150ms(一圈 1.9 秒)。
-                  final t = (_controller.value - i * 0.08) % 1;
-                  // 前一半里亮起再暗下(0→1→0,缓入缓出),后一半歇着。
-                  final up = t < 0.5
-                      ? Curves.easeInOut.transform(1 - (t / 0.25 - 1).abs())
-                      : 0.0;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 3.5),
-                    child: Transform.translate(
-                      offset: Offset(0, -2 * up),
-                      child: CircleAvatar(
-                        radius: 1.5 + 0.5 * up,
-                        backgroundColor: Color.lerp(
-                          PennaColors.slate400,
-                          PennaColors.primary,
-                          up,
-                        ),
-                      ),
-                    ),
-                  );
-                },
+      child: Row(
+        children: [
+          RepaintBoundary(
+            child: CustomPaint(
+              size: const Size(22, 12),
+              painter: _DotsPainter(
+                _controller,
+                PennaColors.slate400,
+                PennaColors.primary,
               ),
-            if (widget.since case final since?) ...[
-              const SizedBox(width: 6),
-              Elapsed(since: since, waiting: true),
-            ],
+            ),
+          ),
+          if (widget.since case final since?) ...[
+            const SizedBox(width: 6),
+            Elapsed(since: since, waiting: true),
           ],
-        ),
+        ],
       ),
     );
   }
+}
+
+class _DotsPainter extends CustomPainter {
+  _DotsPainter(this.phase, this.base, this.accent) : super(repaint: phase);
+
+  final Animation<double> phase;
+  final Color base, accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint();
+    for (var i = 0; i < 3; i++) {
+      final t = (phase.value - i * 0.08) % 1;
+      final up = t < 0.5
+          ? Curves.easeInOut.transform(1 - (t / 0.25 - 1).abs())
+          : 0.0;
+      paint.color = Color.lerp(base, accent, up)!;
+      canvas.drawCircle(
+        Offset(2.0 + i * 7, size.height / 2 - 2 * up),
+        1.5 + 0.5 * up,
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotsPainter old) =>
+      old.phase != phase || old.base != base || old.accent != accent;
 }
 
 /// 用了多久的写法:不到一分钟写秒,往上写「1 分 05 秒」。
@@ -90,20 +110,25 @@ class Elapsed extends StatefulWidget {
 }
 
 class _ElapsedState extends State<Elapsed> {
-  late final Timer _tick = Timer.periodic(
-    const Duration(seconds: 1),
-    (_) => setState(() {}),
-  );
+  Timer? _tick;
 
   @override
-  void initState() {
-    super.initState();
-    _tick;
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (TickerMode.valuesOf(context).enabled) {
+      _tick ??= Timer.periodic(
+        const Duration(seconds: 1),
+        (_) => setState(() {}),
+      );
+    } else {
+      _tick?.cancel();
+      _tick = null;
+    }
   }
 
   @override
   void dispose() {
-    _tick.cancel();
+    _tick?.cancel();
     super.dispose();
   }
 

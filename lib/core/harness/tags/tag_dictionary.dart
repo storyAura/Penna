@@ -2,7 +2,7 @@
 typedef TagHit = ({String tag, String zh});
 
 final _weight = RegExp(r':\s*[\d.]+\s*$');
-final _separators = RegExp(r'[,,、;;\n]+');
+final _separators = RegExp(r'[,，、;；\n]+');
 final _ascii = RegExp(r'^[\x00-\x7f]+$');
 
 /// 把提示词里的一个标签还原成 Danbooru 的标准写法:
@@ -49,7 +49,7 @@ bool _paired(String t) {
 }
 
 /// 整组加权的写法:`(masterpiece, best quality:1.2)`。
-final _weightedGroup = RegExp(r'\(([^()]*,[^()]*):\s*[\d.]+\s*\)');
+final _weightedGroup = RegExp(r'\(([^()]*[,，、;；\n][^()]*):\s*[\d.]+\s*\)');
 
 /// 不是标签的东西:分区用的关键字,和 `<lora:xxx:1>` 这类写法。
 bool _notATag(String piece) =>
@@ -80,11 +80,11 @@ class TagDictionary {
               final parts => (tag: parts.first, zh: ''),
             },
       ]) {
-    _known = {for (final r in _rows) r.tag};
+    _byTag = {for (final r in _rows) r.tag: r};
   }
 
   final List<TagHit> _rows;
-  late final Set<String> _known;
+  late final Map<String, TagHit> _byTag;
 
   int get length => _rows.length;
 
@@ -92,7 +92,7 @@ class TagDictionary {
   Iterable<TagHit> get all => _rows;
 
   /// 词库里有没有这个标签;写成空格、带权重、带转义的都认。
-  bool has(String tag) => _known.contains(normalizeTag(tag));
+  bool has(String tag) => _byTag.containsKey(normalizeTag(tag));
 
   /// 按关键词找标签:[query] 用逗号隔开几个词,每个词各找 [perTerm] 个最常用的。
   /// 英文按标签名找,中文按中文含义找;完全对上的排最前。
@@ -105,11 +105,14 @@ class TagDictionary {
       if (term.isEmpty) continue;
       final english = _ascii.hasMatch(term);
       final needle = english ? term.replaceAll(RegExp(r'\s+'), '_') : term;
-      final exact = _rows.where((r) => english && r.tag == needle);
+      final exact = english ? _byTag[needle] : null;
       final partial = _rows.where(
-        (r) => english ? r.tag.contains(needle) : r.zh.contains(needle),
+        (r) => english
+            ? r.tag != needle && r.tag.contains(needle)
+            : r.zh.contains(needle),
       );
-      for (final hit in [...exact, ...partial.take(perTerm)].take(perTerm)) {
+      final hits = exact == null ? partial : [exact].followedBy(partial);
+      for (final hit in hits.take(perTerm)) {
         out[hit.tag] = hit;
       }
     }

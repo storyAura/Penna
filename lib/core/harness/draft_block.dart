@@ -52,7 +52,7 @@ const zhMark = '〔译〕';
 final _zhInBody = RegExp('(?:^|\n)$zhMark[^\n]*');
 
 /// 模型写的中文对照行;繁体、日文的〔譯〕〔訳〕和「译:」这种写法也认。
-final _zhLine = RegExp(r'^(?:〔[译譯訳]〕|[译譯訳][::])[ \t]*');
+final _zhLine = RegExp(r'^(?:〔[译譯訳]〕|[译譯訳][:：])[ \t]*');
 
 /// 写在提示词同一行里的〔译〕(模型常这样):拆成单独一行。
 final _zhInline = RegExp(r'[ \t]*(?=〔[译譯訳]〕)');

@@ -64,7 +64,11 @@ void main() {
     setUp(TestWidgetsFlutterBinding.ensureInitialized);
 
     test('新位置没有设置时,把旧设置和 Key 搬过来并清掉旧的', () async {
-      FlutterSecureStorage.setMockInitialValues({llmSecretKey('a'): 'sk-old'});
+      const otherHome = 'penna.keys:other-home';
+      FlutterSecureStorage.setMockInitialValues({
+        llmSecretKey('a'): 'sk-old',
+        otherHome: '{"other":"test-only"}',
+      });
       final old = _write(
         'config.json',
         jsonEncode(const AppConfig().putLlm(_llm).toJson()),
@@ -81,11 +85,13 @@ void main() {
       expect(service.config.llmKey('a'), 'sk-old');
       expect(service.file.existsSync(), isTrue);
       expect(old.existsSync(), isFalse);
-      // 旧凭据只有 Windows 上是另一个地方;别的平台上系统钥匙串就是 Key 现在的
-      // 存放处,搬完 Key 还得留在里面。
-      if (Platform.isWindows) {
-        expect(await const FlutterSecureStorage().readAll(), isEmpty);
-      }
+      final left = await const FlutterSecureStorage().readAll();
+      expect(left.containsKey(llmSecretKey('a')), isFalse);
+      expect(left[otherHome], '{"other":"test-only"}');
+      expect(service.config.secrets.containsKey(otherHome), isFalse);
+      final restarted = ConfigService(dir: service.dir);
+      await restarted.load();
+      expect(restarted.config.llmKey('a'), 'sk-old');
     });
 
     test('新位置已有设置时不碰旧的', () async {
