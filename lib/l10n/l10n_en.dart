@@ -354,7 +354,6 @@ const en = <String, String>{
   '请求': 'Requests',
   '最近 40 次': 'Last 40',
   '进行中': 'Running',
-  '发 {0} 条': '{0} sent',
   '回复 {0} 字': '{0} chars replied',
   '发给模型的': 'Sent to the model',
   '{0} 条消息': '{0} messages',
@@ -1878,4 +1877,8 @@ const en = <String, String>{
   '没有能看的图': 'no image to review',
   '符合要求': 'Matches the request',
   '不符合要求': 'Does not match the request',
+  '输入': 'Input',
+  '缓存': 'Cached',
+  '输出': 'Output',
+  '用时': 'Time',
 };

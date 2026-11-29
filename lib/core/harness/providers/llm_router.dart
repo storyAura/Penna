@@ -153,26 +153,33 @@ Stream<String> streamWithFailover(
     final seen = StringBuffer();
     final done = waiting = Completer<Object?>();
     final call = llmLog.startCall(name, request);
-    inner = stream(request).listen(
-      (delta) {
-        call.output.write(delta);
-        if (!started) {
-          seen.write(delta);
-          if (splitThinking('$seen', done: false).rest.trim().isNotEmpty) {
-            started = true;
-            onAnswering?.call(name);
-          }
-        }
-        out.add(delta);
-      },
-      onError: (Object e) {
-        if (!done.isCompleted) done.complete(e);
-      },
-      onDone: () {
-        if (!done.isCompleted) done.complete(null);
-      },
-      cancelOnError: true,
-    );
+    // 用量顺便记进日志(2026-11-29 用户要求能看到输入、缓存、输出)。
+    inner =
+        stream(
+          request.withUsage((u) {
+            llmLog.reportUsage(call, u);
+            request.onUsage?.call(u);
+          }),
+        ).listen(
+          (delta) {
+            call.output.write(delta);
+            if (!started) {
+              seen.write(delta);
+              if (splitThinking('$seen', done: false).rest.trim().isNotEmpty) {
+                started = true;
+                onAnswering?.call(name);
+              }
+            }
+            out.add(delta);
+          },
+          onError: (Object e) {
+            if (!done.isCompleted) done.complete(e);
+          },
+          onDone: () {
+            if (!done.isCompleted) done.complete(null);
+          },
+          cancelOnError: true,
+        );
     // 先等它跑完再读 started;写成一行会在等待之前就把 started 读走。
     final error = await done.future;
     llmLog.finishCall(call, error: error == null ? null : _brief(error));

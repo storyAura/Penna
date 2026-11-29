@@ -302,7 +302,7 @@ void main() {
       // 还没发过话:预计加载系统提示那么多。
       expect(vm.contextMeter!.estimated, isTrue);
       expect(vm.contextMeter!.used, greaterThan(0));
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byKey(contextRingKey), findsOneWidget);
 
       vm.send('你好');
       await tester.runAsync(pumpEventQueue);
@@ -329,9 +329,7 @@ void main() {
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
       addTearDown(mouse.removePointer);
-      await mouse.moveTo(
-        tester.getCenter(find.byType(CircularProgressIndicator)),
-      );
+      await mouse.moveTo(tester.getCenter(find.byKey(contextRingKey)));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('1.2%'), findsOneWidget);

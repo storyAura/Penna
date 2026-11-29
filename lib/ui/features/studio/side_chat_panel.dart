@@ -5,7 +5,7 @@ part of 'chat_pane.dart';
 
 /// 浮窗底色的不透明度:后面的对话透得出来,字也看得清。
 const _sideOpacity = 0.9;
-const _sideWidth = 440.0;
+const _sideWidth = 480.0;
 
 /// 浮窗里的快捷操作最多露出几个,多的用两头的箭头翻。
 const _maxSideQuickActions = 4;
@@ -211,9 +211,9 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
                   // 同主聊天:整场都排好版,总高度是量出来的;只排看得见的几条时
                   // 估出的总高度偏差大,拖滚动条会乱跳(用户反馈)。
                   scrollCacheExtent: const ScrollCacheExtent.pixels(1e6),
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(16),
                   itemCount: rows.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 14),
+                  separatorBuilder: (_, _) => const SizedBox(height: 18),
                   itemBuilder: (_, i) => _row(rows[i], last: i == 0),
                 ),
               ),
@@ -466,11 +466,14 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
     if (problem != null) showToast(context, problem, warn: true);
   }
 
+  /// 输入区和主聊天同一个样子:外框里上面打字,下面一排按钮,发送键在最右
+  /// (2026-11-29 用户反馈太挤、圆环浮在半中间)。
   Widget _composer() {
     final streaming = widget.chat.isStreaming;
-    final quick = widget.config.config.quickActions;
+    final cfg = widget.config.config;
+    final quick = cfg.quickActions;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -480,40 +483,37 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
               visible: _maxSideQuickActions,
               onTap: _quick,
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
           ],
-          if (_attachments.isNotEmpty) ...[
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
+          _ComposerFrame(
+            focus: _focus,
+            dragging: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final (i, a) in _attachments.indexed)
-                  AttachmentChip(
-                    attachment: a,
-                    onRemove: () => _removeAttachment(i),
+                if (_attachments.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6, right: 8),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final (i, a) in _attachments.indexed)
+                          AttachmentChip(
+                            attachment: a,
+                            onRemove: () => _removeAttachment(i),
+                          ),
+                      ],
+                    ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 6),
-          ],
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              IconButton(
-                tooltip: tr('添加图片或文本文件'),
-                onPressed: _pickFiles,
-                color: PennaColors.slate500,
-                icon: const Icon(Icons.attach_file, size: 17),
-              ),
-              Expanded(
-                child: Focus(
+                Focus(
                   onKeyEvent: _onKey,
                   child: TextField(
                     controller: _input,
                     focusNode: _focus,
-                    minLines: 1,
-                    maxLines: 5,
-                    style: const TextStyle(fontSize: 13),
+                    minLines: 2,
+                    maxLines: 8,
+                    style: const TextStyle(fontSize: 13.5, height: 1.5),
                     contextMenuBuilder: (context, state) => pennaTextMenu(
                       context,
                       state,
@@ -521,84 +521,113 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
                     ),
                     decoration: InputDecoration(
                       isDense: true,
+                      border: InputBorder.none,
                       hintText: tr('问问工作区里的提示词'),
-                      hintStyle: TextStyle(
-                        fontSize: 13,
-                        color: PennaColors.slate400,
-                      ),
-                      filled: true,
-                      fillColor: PennaColors.card,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: PennaColors.border),
-                      ),
+                      hintStyle: TextStyle(color: PennaColors.slate400),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              IconButton(
-                tooltip: streaming ? tr('停止') : tr('发送'),
-                onPressed: streaming ? widget.chat.stop : _send,
-                icon: Icon(
-                  streaming
-                      ? Icons.stop_circle_outlined
-                      : Icons.arrow_circle_up,
-                  color: PennaColors.primary,
-                ),
-              ),
-            ],
-          ),
-          // 思考强度(和主聊天是同一个设置)、上下文圆环。
-          Row(
-            children: [
-              _ThinkingButton(
-                level: widget.config.config.thinking,
-                compact: false,
-                onChanged: (level) => widget.config.update(
-                  widget.config.config.copyWith(thinking: level),
-                ),
-              ),
-              // 副聊天自己的 Preset(2026-11-29 用户要求):不选就跟主聊天。
-              Flexible(
-                child: PopupMenuButton<String>(
-                  popUpAnimationStyle: Motion.menu(context),
-                  tooltip: tr('副聊天单独的 Preset'),
-                  onSelected: (id) => widget.config.update(
-                    widget.config.config.copyWith(sidePresetId: id),
-                  ),
-                  itemBuilder: (_) => _presetMenu(widget.config.config),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 6,
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Transform.translate(
+                      offset: const Offset(-6, 0),
+                      child: IconButton(
+                        tooltip: tr('添加图片或文本文件'),
+                        onPressed: _pickFiles,
+                        color: PennaColors.slate500,
+                        icon: const Icon(Icons.attach_file, size: 17),
+                        style: _roundButton,
+                      ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.tune, size: 14, color: PennaColors.slate500),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            _presetLabel(widget.config.config),
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: PennaColors.slate500,
-                            ),
+                    Expanded(child: _options(cfg)),
+                    if (widget.chat.meter case final m?) _ContextRing(meter: m),
+                    Bouncy(
+                      child: IconButton.filled(
+                        tooltip: streaming ? tr('停止') : tr('发送'),
+                        onPressed: streaming ? widget.chat.stop : _send,
+                        icon: Icon(
+                          streaming ? Icons.stop : Icons.arrow_upward,
+                          size: 16,
+                        ),
+                        style: _roundButton.copyWith(
+                          backgroundColor: WidgetStatePropertyAll(
+                            PennaColors.text,
+                          ),
+                          foregroundColor: WidgetStatePropertyAll(
+                            PennaColors.card,
                           ),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-              ),
-              const Spacer(),
-              if (widget.chat.meter case final m?) _ContextRing(meter: m),
-            ],
+              ],
+            ),
           ),
         ],
       ),
     );
   }
+
+  static final _roundButton = IconButton.styleFrom(
+    minimumSize: const Size.square(28),
+    padding: EdgeInsets.zero,
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  );
+
+  /// 思考强度(和主聊天是同一个设置)、副聊天自己的 Preset(2026-11-29 用户要求,不选就跟主聊天)。
+  /// 放不下时思考强度只留图标,Preset 的名字截短。
+  Widget _options(AppConfig cfg) => LayoutBuilder(
+    builder: (context, box) {
+      final compact =
+          box.maxWidth <
+          pennaButtonsWidth(context, [
+            _thinkingLabel(cfg.thinking),
+            _presetLabel(cfg),
+          ]);
+      return Row(
+        children: [
+          _ThinkingButton(
+            level: cfg.thinking,
+            compact: compact,
+            onChanged: (level) => widget.config.update(
+              widget.config.config.copyWith(thinking: level),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Flexible(
+            child: PopupMenuButton<String>(
+              popUpAnimationStyle: Motion.menu(context),
+              tooltip: tr('副聊天单独的 Preset'),
+              borderRadius: BorderRadius.circular(6),
+              onSelected: (id) => widget.config.update(
+                widget.config.config.copyWith(sidePresetId: id),
+              ),
+              itemBuilder: (_) => _presetMenu(widget.config.config),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.tune, size: 14, color: PennaColors.slate500),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        _presetLabel(cfg),
+                        overflow: TextOverflow.ellipsis,
+                        style: pennaButtonText.copyWith(
+                          color: PennaColors.slate500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
 }

@@ -43,6 +43,70 @@ void main() {
     expect(llmLog.calls, isEmpty);
   });
 
+  test('接口报的用量记在那次请求上,照样交给要它的人;合计只算报过的', () async {
+    LlmUsage? told;
+    final req = LlmRequest(
+      baseUrl: 'https://a.example',
+      model: 'm-a',
+      apiKey: 'a',
+      messages: const [
+        {'role': 'user', 'content': '画一只猫'},
+      ],
+      onUsage: (u) => told = u,
+    );
+    Stream<String> say(LlmRequest r) {
+      r.onUsage?.call((input: 12000, cached: 9000, output: 345));
+      return Stream.value('好的');
+    }
+
+    await streamWithFailover([('甲', req)], say).join();
+    // 没人要用量的请求(润色、反推)也记。
+    await streamWithFailover([('乙', _req('b'))], say).join();
+    await streamWithFailover([
+      ('丙', _req('c')),
+    ], (_) => Stream.value('好')).join();
+    expect(told, (input: 12000, cached: 9000, output: 345));
+    expect(llmLog.calls.map((c) => c.usage?.input), [null, 12000, 12000]);
+    expect(llmLog.totalUsage, (input: 24000, cached: 18000, output: 690));
+    llmLog.clear();
+    expect(llmLog.totalUsage, isNull);
+  });
+
+  testWidgets('模型日志的「请求」列出输入、缓存(占比)、输出;没报的是「—」', (tester) async {
+    await tester.runAsync(() async {
+      await streamWithFailover([('甲', _req('a'))], (r) {
+        r.onUsage?.call((input: 12000, cached: 9000, output: 345));
+        return Stream.value('好的');
+      }).join();
+      await streamWithFailover([
+        ('乙', _req('b')),
+      ], (_) => Stream.value('好')).join();
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: pennaTheme(),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showLlmLog(context),
+            child: const Text('开'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('开'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('请求'));
+    await tester.pumpAndSettle();
+    expect(find.text('12.0K'), findsOneWidget);
+    expect(find.text('9.0K (75%)'), findsOneWidget);
+    expect(find.text('0.3K'), findsOneWidget);
+    expect(find.text('—'), findsNWidgets(3));
+    expect(
+      find.text('最近 40 次 · 输入 12.0K · 缓存 9.0K (75%) · 输出 0.3K'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('模型日志的「请求」里点一条:看得到发出去的话、思考和回复', (tester) async {
     await tester.runAsync(
       () => streamWithFailover([

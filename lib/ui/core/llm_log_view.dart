@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../core/harness/context_meter.dart' show formatKilo;
 import '../../core/harness/llm_log.dart';
+import '../../core/harness/providers/llm_http.dart' show LlmUsage;
 import '../../core/harness/thinking.dart';
 import '../../l10n/l10n.dart';
 import 'theme.dart';
@@ -44,7 +46,7 @@ Future<void> showLlmLog(BuildContext context) {
           ),
         ],
       ),
-      content: SizedBox(width: 720, height: 520, child: const _LogBody()),
+      content: SizedBox(width: 820, height: 560, child: const _LogBody()),
     ),
   );
 }
@@ -79,15 +81,30 @@ class _LogBodyState extends State<_LogBody> {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              _calls ? tr('最近 40 次') : '',
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: PennaColors.slate500),
-            ),
+            child: !_calls
+                ? const SizedBox.shrink()
+                : ListenableBuilder(
+                    listenable: llmLog,
+                    builder: (context, _) => Text(
+                      [
+                        tr('最近 40 次'),
+                        if (llmLog.totalUsage case final u?) _usageText(u),
+                      ].join(' · '),
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: PennaColors.slate500,
+                      ),
+                    ),
+                  ),
           ),
         ],
       ),
       const SizedBox(height: 8),
+      if (_calls) ...[
+        const _CallHead(),
+        Divider(height: 1, color: PennaColors.border),
+      ],
       Expanded(
         child: ListenableBuilder(
           listenable: llmLog,
@@ -123,6 +140,79 @@ class _LogBodyState extends State<_LogBody> {
     ? (tr('出错'), PennaColors.diffDelText)
     : (tr('完成'), PennaColors.slate500);
 
+/// 缓存占输入的比例。
+String _cachedShare(LlmUsage u) =>
+    u.input == 0 ? '0%' : '${(u.cached / u.input * 100).round()}%';
+
+/// 一行写完的用量:输入、缓存(占比)、输出。
+String _usageText(LlmUsage u) => [
+  tr('输入 {0}', [formatKilo(u.input)]),
+  tr('缓存 {0}', ['${formatKilo(u.cached)} (${_cachedShare(u)})']),
+  tr('输出 {0}', [formatKilo(u.output)]),
+].join(' · ');
+
+/// 「请求」右边几列的宽度:输入、缓存、输出、用时。
+const _cellWidths = [72.0, 118.0, 72.0, 64.0];
+
+/// 一次请求的那几列;接口没报用量的写「—」。
+List<String> _cells(LlmCall call) {
+  final u = call.usage;
+  return [
+    u == null ? '—' : formatKilo(u.input),
+    u == null
+        ? '—'
+        : u.cached == 0
+        ? '0'
+        : '${formatKilo(u.cached)} (${_cachedShare(u)})',
+    u == null ? '—' : formatKilo(u.output),
+    if (call.took case final t?) tr('{0} 秒', [t.inSeconds]) else '',
+  ];
+}
+
+/// 右对齐的一格。
+class _Cell extends StatelessWidget {
+  const _Cell(this.text, {required this.width, required this.color});
+
+  final String text;
+  final double width;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: width,
+    child: Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.right,
+      style: monoStyle.copyWith(fontSize: 12, color: color),
+    ),
+  );
+}
+
+/// 「请求」的表头。
+class _CallHead extends StatelessWidget {
+  const _CallHead();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    // 右边让出每行末尾的箭头。
+    padding: const EdgeInsets.fromLTRB(0, 2, 20, 6),
+    child: Row(
+      children: [
+        const Spacer(),
+        for (final (i, name) in [
+          tr('输入'),
+          tr('缓存'),
+          tr('输出'),
+          tr('用时'),
+        ].indexed)
+          _Cell(name, width: _cellWidths[i], color: PennaColors.slate500),
+      ],
+    ),
+  );
+}
+
 class _CallRow extends StatelessWidget {
   const _CallRow(this.call);
 
@@ -131,7 +221,6 @@ class _CallRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, color) = _callLook(call);
-    final took = call.took;
     return InkWell(
       onTap: () => showLlmCall(context, call),
       child: Padding(
@@ -170,14 +259,15 @@ class _CallRow extends StatelessWidget {
                 style: const TextStyle(fontSize: 12.5),
               ),
             ),
-            Text(
-              [
-                tr('发 {0} 条', [call.messages.length]),
-                tr('回复 {0} 字', [call.output.length]),
-                if (took != null) tr('{0} 秒', [took.inSeconds]),
-              ].join(' · '),
-              style: TextStyle(fontSize: 12, color: PennaColors.slate500),
-            ),
+            for (final (i, text) in _cells(call).indexed)
+              _Cell(
+                text,
+                width: _cellWidths[i],
+                // 命中了缓存的标绿:省钱的那部分一眼看得到。
+                color: i == 1 && (call.usage?.cached ?? 0) > 0
+                    ? PennaColors.diffAddText
+                    : PennaColors.slate700,
+              ),
             const SizedBox(width: 4),
             Icon(Icons.chevron_right, size: 16, color: PennaColors.slate400),
           ],
@@ -222,6 +312,7 @@ Future<void> showLlmCall(BuildContext context, LlmCall call) {
             );
             return ListView(
               children: [
+                _CallUsage(call),
                 _CallPart(
                   tr('发给模型的'),
                   call.images == 0
@@ -237,7 +328,12 @@ Future<void> showLlmCall(BuildContext context, LlmCall call) {
                   _CallPart(tr('模型的思考'), ''),
                   _CallText('', said.thinking),
                 ],
-                _CallPart(tr('模型回的'), call.took == null ? tr('生成中') : ''),
+                _CallPart(
+                  tr('模型回的'),
+                  call.took == null
+                      ? tr('生成中')
+                      : tr('回复 {0} 字', [said.rest.length]),
+                ),
                 _CallText('', said.rest.isEmpty ? tr('(空)') : said.rest),
                 if (call.error case final error?) ...[
                   _CallPart(tr('出错'), ''),
@@ -250,6 +346,63 @@ Future<void> showLlmCall(BuildContext context, LlmCall call) {
       ),
     ),
   );
+}
+
+/// 细节最上面:输入、缓存、输出、用时各一格。
+class _CallUsage extends StatelessWidget {
+  const _CallUsage(this.call);
+
+  final LlmCall call;
+
+  @override
+  Widget build(BuildContext context) {
+    final cells = _cells(call);
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        children: [
+          for (final (i, name) in [
+            tr('输入'),
+            tr('缓存'),
+            tr('输出'),
+            tr('用时'),
+          ].indexed) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: PennaCard(
+                color: PennaColors.slate50,
+                radius: 8,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: PennaColors.slate500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      cells[i].isEmpty ? '—' : cells[i],
+                      style: monoStyle.copyWith(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 /// 细节里的小标题。

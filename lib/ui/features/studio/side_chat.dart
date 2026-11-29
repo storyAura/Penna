@@ -216,15 +216,17 @@ class SideChat extends ChangeNotifier {
 
   /// 输入框旁边的上下文圆环。生成时每来一段字都重建界面,所以正在生成时用上一次算的。
   ContextMeter? get meter {
-    if (_meter != null && (isStreaming || identical(_meterFor, _messages))) {
+    // 对话没变,成稿、页、设置(Preset、模型)变了也要重算。
+    final now = [_messages, main.blocks, main.pageIndex, main.config.config];
+    if (_meter != null && (isStreaming || listEquals(_meterFor, now))) {
       return _meter;
     }
-    _meterFor = _messages;
+    _meterFor = now;
     return _meter = main.sideMeter(_systemPrompt, _messages);
   }
 
   ContextMeter? _meter;
-  List<ChatMessage>? _meterFor;
+  List<Object>? _meterFor;
 
   String get _systemPrompt => main.mangaOnly
       ? _mangaPrompt

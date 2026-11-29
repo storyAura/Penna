@@ -215,7 +215,8 @@ class _Composer extends StatelessWidget {
                         ),
                         style: IconButton.styleFrom(
                           backgroundColor: PennaColors.text,
-                          foregroundColor: Colors.white,
+                          // 深色模式下底色是浅的,箭头用卡片底色才看得见。
+                          foregroundColor: PennaColors.card,
                           minimumSize: const Size.square(28),
                           padding: EdgeInsets.zero,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,

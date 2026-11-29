@@ -13,6 +13,10 @@ List<Color> get _partColors => [
   PennaColors.slate400,
 ];
 
+/// 小圆环的画布(测试里找它)。
+@visibleForTesting
+const contextRingKey = ValueKey('context-ring');
+
 /// 小圆环:占上限的比例,换对话、用量变了时转过去。悬停浮出 [_ContextPanel]。
 class _ContextRing extends StatelessWidget {
   const _ContextRing({required this.meter});
@@ -49,17 +53,64 @@ class _ContextRing extends StatelessWidget {
             ),
             duration: Motion.of(context, Motion.base),
             curve: Motion.expand,
-            builder: (_, value, _) => CircularProgressIndicator(
-              value: value,
-              strokeWidth: 2.5,
-              color: PennaColors.slate500,
-              backgroundColor: PennaColors.border,
+            builder: (_, value, _) => CustomPaint(
+              key: contextRingKey,
+              painter: _RingPainter(
+                value: value,
+                // 用到七成变黄,九成变红。
+                color: value >= 0.9
+                    ? PennaColors.diffDelText
+                    : value >= 0.7
+                    ? PennaColors.amber
+                    : PennaColors.primary,
+                track: PennaColors.slate400.withValues(alpha: 0.35),
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// 小圆环:一整圈淡的底,上面从十二点起一段圆头的弧。只用了一两成以下也画出看得见的一段
+/// (2026-11-29 用户反馈:100 万上限的模型只剩一个小点,看着像坏了)。
+class _RingPainter extends CustomPainter {
+  const _RingPainter({
+    required this.value,
+    required this.color,
+    required this.track,
+  });
+
+  final double value;
+  final Color color;
+  final Color track;
+
+  static const _stroke = 2.5;
+  static const _least = 0.06;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(_stroke / 2);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(rect, 0, math.pi * 2, false, paint..color = track);
+    if (value <= 0) return;
+    final shown = value < _least ? _least : value;
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      shown * math.pi * 2,
+      false,
+      paint..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.value != value || old.color != color || old.track != track;
 }
 
 /// 浮出来的毛玻璃卡片:跟着 [animation] 淡入、从下往上浮 6 像素、从 97% 放大到原样,收起时倒着走。

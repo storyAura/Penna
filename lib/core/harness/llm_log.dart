@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../l10n/l10n.dart';
-import 'providers/llm_http.dart' show LlmCut, LlmRequest;
+import 'providers/llm_http.dart' show LlmCut, LlmRequest, LlmUsage;
 
 // 模型日志(2026-11-13 用户要求):自动换接口时前一个为什么失败、回复中途出错、
 // 写到一半被截断、用户停止、联网搜索换接口,都记一条,左侧栏「模型日志」里看。
@@ -63,6 +63,9 @@ class LlmCall {
   /// 模型回的全部文字;接口单独给的思考包在 `<think>` 里。
   final output = StringBuffer();
 
+  /// 接口报的用量(输入、其中命中缓存的、输出);没报是 null。
+  LlmUsage? usage;
+
   /// 出错的原因;没出错是 null。
   String? error;
 
@@ -99,6 +102,28 @@ class LlmLog extends ChangeNotifier {
       ..error = error
       ..took = DateTime.now().difference(call.time);
     notifyListeners();
+  }
+
+  /// 接口报了这次请求的用量。
+  void reportUsage(LlmCall call, LlmUsage usage) {
+    if (call.usage == usage) return;
+    call.usage = usage;
+    notifyListeners();
+  }
+
+  /// 记着的这些请求一共用了多少;一次都没报过是 null。
+  LlmUsage? get totalUsage {
+    LlmUsage? sum;
+    for (final c in _calls) {
+      if (c.usage case final u?) {
+        sum = (
+          input: (sum?.input ?? 0) + u.input,
+          cached: (sum?.cached ?? 0) + u.cached,
+          output: (sum?.output ?? 0) + u.output,
+        );
+      }
+    }
+    return sum;
   }
 
   List<LlmEvent> _events = const [];
