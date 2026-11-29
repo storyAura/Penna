@@ -288,6 +288,7 @@ class _LayoutPageState extends State<LayoutPage> {
               board: board,
               archive: widget.archive,
               comfy: widget.vm.comfy,
+              onGenerate: widget.vm.queuePrompt,
               title: () => widget.chat.pageName,
               snap: () => widget.config.config.layoutSnap,
               onToggle3D: _toggle3D,
@@ -523,6 +524,7 @@ class _TopBar extends StatelessWidget {
     required this.board,
     required this.archive,
     required this.comfy,
+    required this.onGenerate,
     required this.title,
     required this.snap,
     required this.onToggle3D,
@@ -533,6 +535,10 @@ class _TopBar extends StatelessWidget {
 
   /// 「出图」交给它(和工作台同一条出图队列),存档案库时配它出过的图。
   final ComfyRunner comfy;
+
+  /// 把提示词排进出图队列(照每次出几张)。
+  final void Function(String prompt, {({int width, int height})? size})
+  onGenerate;
 
   /// 眼前这页的名字,存档案库时先填进名称。
   final String Function() title;
@@ -644,7 +650,7 @@ class _TopBar extends StatelessWidget {
           foreground: Colors.white,
           onPressed: l.isEmpty
               ? null
-              : () => comfy.generate(
+              : () => onGenerate(
                   board.json,
                   size: (width: l.width, height: l.height),
                 ),

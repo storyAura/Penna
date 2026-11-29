@@ -62,6 +62,45 @@ File saveCloudCopy(String root, String name, Uint8List bytes, DateTime time) {
   return file;
 }
 
+/// [root](见 [cloudImageDir])里存着的云端原图:文件名(去掉重名加的 (1)、小写)→ 各份。
+Future<Map<String, List<File>>> cloudCopies(String root) async {
+  final dir = Directory(root);
+  final out = <String, List<File>>{};
+  if (!dir.existsSync()) return out;
+  await for (final f in dir.list(recursive: true, followLinks: false)) {
+    if (f is File) (out[_plainName(f)] ??= []).add(f);
+  }
+  return out;
+}
+
+String _plainName(File f) => f.uri.pathSegments.last.toLowerCase().replaceFirst(
+  RegExp(r' \(\d+\)(?=\.[^.]*$|$)'),
+  '',
+);
+
+/// [saved] 里云端那张 [name](ComfyUI 里的文件名)的一份。知道它是什么时候出的([time])时
+/// 只认那天前后一天的文件夹:ComfyUI 清过输出文件夹后文件名会从头数,同名的不一定是同一张。
+// ponytail: 按文件名和日子认,不比内容;两台云端同一天出了同名的会认错,只是多提醒一句。
+File? cloudCopyOf(Map<String, List<File>> saved, String name, DateTime? time) {
+  final all =
+      saved[name.split(RegExp(r'[\\/]')).last.toLowerCase()] ?? const [];
+  if (time == null) return all.firstOrNull;
+  final local = time.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  final days = {
+    for (final d in const [-1, 0, 1])
+      if (DateTime(local.year, local.month, local.day + d) case final at)
+        '${two(at.year % 100)}_${two(at.month)}_${two(at.day)}',
+  };
+  return all
+      .where(
+        (f) => days.contains(
+          f.parent.uri.pathSegments.lastWhere((s) => s.isNotEmpty),
+        ),
+      )
+      .firstOrNull;
+}
+
 /// 换存图的位置:把 [from] 里 Penna 出的图搬到 [to],返回搬了几张。
 /// 跨盘时 rename 不行,就复制再删。重名的不盖掉,留在原处。
 Future<int> moveComfyImages(String from, String to) async {

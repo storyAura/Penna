@@ -21,7 +21,7 @@ class _GenerateButton extends StatelessWidget {
     // 和旁边的「一键复制」分开:实心主题色,深色模式下也看得清。
     background: PennaColors.primary,
     foreground: Colors.white,
-    onPressed: () => unawaited(vm.comfy.generate(vm.finalPrompt)),
+    onPressed: () => vm.queuePrompt(vm.finalPrompt),
   );
 }
 
@@ -36,21 +36,22 @@ class _SeriesGenerateButton extends StatelessWidget {
     if (prompts.isEmpty) {
       return showToast(context, tr('这个系列还是空的'), warn: true);
     }
-    if (prompts.length > _seriesConfirmAt &&
+    final total = prompts.length * vm.batch;
+    if (total > _seriesConfirmAt &&
         !await confirmDelete(
           context,
           tr('系列出图'),
-          tr('这个系列有 {0} 页,要全部排进出图队列吗?', [prompts.length]),
+          tr('这个系列一共要出 {0} 张,全部排进出图队列吗?', [total]),
           action: tr('全部出图'),
         )) {
       return;
     }
     // 按页的先后排:队列先进先出,第 1 页最先出。
     for (final p in prompts) {
-      unawaited(vm.comfy.generate(p));
+      vm.queuePrompt(p);
     }
     if (context.mounted) {
-      showToast(context, tr('已排进出图队列 {0} 张', [prompts.length]));
+      showToast(context, tr('已排进出图队列 {0} 张', [total]));
     }
   }
 

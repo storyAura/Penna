@@ -145,13 +145,13 @@ class ComfyRunner extends ChangeNotifier {
   /// 连眼前那台 ComfyUI(读历史、下图用)。
   ComfyClient get client => _client;
 
-  ComfyClient get _client {
-    final server = config.config.comfy.server;
-    return ComfyClient(
-      server.url,
-      key: config.config.secrets[comfyKeyName(server.id)] ?? '',
-    );
-  }
+  ComfyClient get _client => clientOf(config.config.comfy.server);
+
+  /// 连 [server] 那台(档案库的「图片」能看不是眼前用的那台)。
+  ComfyClient clientOf(ComfyServer server) => ComfyClient(
+    server.url,
+    key: config.config.secrets[comfyKeyName(server.id)] ?? '',
+  );
 
   /// 测连接(侧栏定时来问);[full] 时连带重读节点和模型、LoRA 的名单。
   /// 换了一台也重读。刚测过不久的不再测。测的中途换了一台,测完再测新的那台。

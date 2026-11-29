@@ -18,6 +18,7 @@ import 'comfy_runner.dart';
 import 'lora_gallery.dart';
 import 'lora_strength.dart';
 import 'lora_syntax_editor.dart';
+import 'studio_view_model.dart' show maxBatch;
 
 import 'image_viewer.dart';
 
@@ -43,7 +44,17 @@ String comfyStatusText(ComfyStatus? status) => switch (status) {
 /// 侧栏里的 ComfyUI:换哪台、换工作流、模型、要上传的素材、画面大小、采样参数、
 /// LoRA 配置和每个 LoRA。
 class ComfyPanel extends StatelessWidget {
-  const ComfyPanel({super.key, required this.runner, required this.config});
+  const ComfyPanel({
+    super.key,
+    required this.runner,
+    required this.config,
+    this.batch = 1,
+    this.onBatch,
+  });
+
+  /// 每次出图出几张,和改它([onBatch] 不给就不显示)。
+  final int batch;
+  final ValueChanged<int>? onBatch;
 
   final ComfyRunner runner;
   final ConfigService config;
@@ -112,6 +123,8 @@ class ComfyPanel extends StatelessWidget {
               ),
             ),
           ),
+        if (onBatch case final change?)
+          _BatchRow(count: batch, onChanged: change),
         if (wf != null) ..._params(context, runner, wf, report),
         if (wf != null) ..._uploads(context, runner, wf, report),
         if (wf != null) ..._loras(context, wf, report),

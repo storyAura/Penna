@@ -83,17 +83,16 @@ extension StudioStorage on StudioViewModel {
     });
     if (pages.isEmpty) throw const FormatException('没有页');
     final page = ((j['page'] as int?) ?? 0).clamp(0, pages.length - 1);
-    final seriesChats = Map<int, ChatSession>.unmodifiable({
-      for (final e in ((j['seriesChats'] as Map?) ?? const {}).entries)
-        int.parse(e.key as String): (
-          id: e.value['id'] as String,
-          messages: messages(e.value['messages']),
-        ),
-    });
+    // 旧存档里别的系列各有一场对话:都收进对话历史(不占标签)。
+    final fromSeries = <ChatSession>[
+      for (final c in ((j['seriesChats'] as Map?) ?? const {}).values)
+        (id: c['id'] as String, messages: messages(c['messages'])),
+    ];
     final current = messages(j['messages']);
     final archive = List<ChatSession>.unmodifiable([
       for (final c in (j['chats'] as List?) ?? const [])
         (id: c['id'] as String, messages: messages(c['messages'])),
+      ...fromSeries,
     ]);
     ChatSession session(Object? c) =>
         (id: (c as Map)['id'] as String, messages: messages(c['messages']));
@@ -108,12 +107,17 @@ extension StudioStorage on StudioViewModel {
     final translation = j['translation'] as String?;
     final translationBy = j['translationBy'] as String?;
     final chatId = (j['chatId'] as String?) ?? _newId();
-    final closedTabs = Set<String>.unmodifiable(
-      ((j['closedTabs'] as List?) ?? const []).cast<String>(),
-    );
+    final closedTabs = Set<String>.unmodifiable([
+      ...((j['closedTabs'] as List?) ?? const []).cast<String>(),
+      for (final c in fromSeries) c.id,
+    ]);
     _pages = pages;
     _page = page;
-    _seriesChats = seriesChats;
+    _batch = clampBatch(j['batch']);
+    _seriesBatch = {
+      for (final e in ((j['seriesBatch'] as Map?) ?? const {}).entries)
+        int.parse(e.key as String): clampBatch(e.value),
+    };
     _seriesNames = seriesNames;
     // 以前的存档没记哪个系列什么时候用过:都按现在算,不会一升级就被归档。
     final loadedAt = DateTime.now().millisecondsSinceEpoch;
@@ -168,6 +172,7 @@ extension StudioStorage on StudioViewModel {
     _chatId = next?.id ?? _newId();
     _messages = next?.messages ?? const [];
     _quote = null;
+    if (next == null) _resetBatch();
     // 重新打开的对话又占一个标签。
     _closedTabs = Set.unmodifiable({..._closedTabs}..remove(_chatId));
     _changed();
@@ -211,6 +216,7 @@ extension StudioStorage on StudioViewModel {
       _chatId = next?.id ?? _newId();
       _messages = next?.messages ?? const [];
       _quote = null;
+      if (next == null) _resetBatch();
     } else {
       _archive = List.unmodifiable(_archive.where((c) => c.id != id));
     }

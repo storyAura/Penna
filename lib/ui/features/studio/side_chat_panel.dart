@@ -59,6 +59,29 @@ List<PopupMenuEntry<String>> _piercingMenu(AppConfig cfg) {
   ];
 }
 
+/// 副聊天挑过 Preset(还在的)。
+bool _ownPreset(AppConfig cfg) =>
+    cfg.presets.any((p) => p.id == cfg.sidePresetId);
+
+String _presetLabel(AppConfig cfg) =>
+    _ownPreset(cfg) ? cfg.sidePreset.displayName : tr('跟主聊天');
+
+List<PopupMenuEntry<String>> _presetMenu(AppConfig cfg) => [
+  for (final (id, name) in [
+    ('', tr('跟主聊天')),
+    for (final p in cfg.presets) (p.id, p.displayName),
+  ])
+    PopupMenuItem(
+      value: id,
+      height: 34,
+      padding: EdgeInsets.zero,
+      child: _PresetMenuRow(
+        name: name,
+        selected: id == (_ownPreset(cfg) ? cfg.sidePresetId : ''),
+      ),
+    ),
+];
+
 /// 快捷操作那一排最右边的开关。
 class _SideToggle extends StatelessWidget {
   const _SideToggle({required this.open, required this.onTap});
@@ -534,6 +557,40 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
                 compact: false,
                 onChanged: (level) => widget.config.update(
                   widget.config.config.copyWith(thinking: level),
+                ),
+              ),
+              // 副聊天自己的 Preset(2026-11-29 用户要求):不选就跟主聊天。
+              Flexible(
+                child: PopupMenuButton<String>(
+                  popUpAnimationStyle: Motion.menu(context),
+                  tooltip: tr('副聊天单独的 Preset'),
+                  onSelected: (id) => widget.config.update(
+                    widget.config.config.copyWith(sidePresetId: id),
+                  ),
+                  itemBuilder: (_) => _presetMenu(widget.config.config),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.tune, size: 14, color: PennaColors.slate500),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            _presetLabel(widget.config.config),
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: PennaColors.slate500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
               const Spacer(),

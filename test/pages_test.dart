@@ -332,24 +332,25 @@ void main() {
       expect(near, isNot(contains('page six')));
     });
 
-    test('每个系列有自己的对话;删掉整个系列,它的对话收进历史', () async {
+    test('换页、换系列、删系列都不换对话;眼前这页空着时告诉 Agent 要写全', () async {
       final vm = _studio();
       vm.send('第一个系列');
       await pumpEventQueue();
       expect(vm.messages, hasLength(2));
 
+      final chat = vm.chatId;
       vm.addPage(newSeries: true);
-      expect(vm.messages, isEmpty);
+      expect(vm.messages, hasLength(2));
       vm.send('第二个系列');
       await pumpEventQueue();
+      expect(vm.messages, hasLength(4));
 
       vm.openPage(0);
-      expect(vm.messages.first.text, '第一个系列');
-      // 发给模型的上文里没有另一个系列说过的话。
-      expect(vm.messages.map((m) => m.text), isNot(contains('第二个系列')));
-
+      expect(vm.messages, hasLength(4));
       expect(vm.removePage(1), isNull);
-      expect(vm.pastChats.single.messages.first.text, '第二个系列');
+      expect(vm.messages, hasLength(4));
+      expect(vm.chatId, chat);
+      expect(vm.pastChats, isEmpty);
     });
 
     test('生成中不能换页', () {
@@ -467,7 +468,7 @@ void main() {
   });
 
   group('存盘', () {
-    test('各页、当前页、别的系列的对话都存得回来', () async {
+    test('各页、当前页、对话都存得回来;旧存档里别的系列的对话收进历史', () async {
       final vm = _studio(blocks: const [(text: 'a fox', pinned: true)]);
       vm.addPage(newSeries: true);
       vm.setText(0, 'a city');
@@ -481,10 +482,22 @@ void main() {
       expect(loaded.pageIndex, 0);
       expect(loaded.blocks, const [(text: 'a fox', pinned: true)]);
       expect(loaded.pages.map((p) => p.series), [0, 1]);
-      expect(loaded.messages, isEmpty);
+      expect(loaded.messages.first.text, '第二个系列');
       loaded.openPage(1);
       expect(loaded.finalPrompt, 'a city');
       expect(loaded.messages.first.text, '第二个系列');
+
+      final old = jsonDecode(jsonEncode(vm.toJson())) as Map<String, dynamic>;
+      old['seriesChats'] = {
+        '1': {
+          'id': '7',
+          'messages': [vm.messages.first.toJson()],
+        },
+      };
+      loaded.restore(old);
+      expect(loaded.pastChats.single.id, '7');
+      // 收进历史,不占标签。
+      expect(loaded.chatTabs.map((c) => c.id), isNot(contains('7')));
     });
 
     test('旧版只有一页的存档照样读得进来', () {
@@ -803,7 +816,7 @@ void main() {
       expect(vm.seriesName(vm.series), '系列 1');
     });
 
-    test('最后一个系列也能删:留一张空白页,对话收进历史', () async {
+    test('最后一个系列也能删:留一张空白页,对话不动', () async {
       final vm = three();
       vm.renameSeries(vm.series, '动物');
       vm.send('聊过的话');
@@ -814,9 +827,8 @@ void main() {
       expect(texts(vm), ['']);
       expect(vm.finalPrompt, isEmpty);
       expect(vm.pending, isNull);
-      expect(vm.messages, isEmpty);
       expect(vm.seriesName(vm.series), '系列 1');
-      expect(vm.pastChats.single.messages.first.text, '聊过的话');
+      expect(vm.messages.first.text, '聊过的话');
     });
 
     test('操作记录:新的在前,说得出是哪个系列的第几页', () {
@@ -892,7 +904,7 @@ void main() {
       expect(chatTitle(vm.messages), '新对话');
     });
 
-    test('脱离系列:这一页自成一个新系列,对话从空白开始', () async {
+    test('脱离系列:这一页自成一个新系列,对话不动', () async {
       final vm = three();
       vm.send('聊过的话');
       await pumpEventQueue();
@@ -904,12 +916,12 @@ void main() {
       expect(vm.finalPrompt, 'C');
       expect(vm.messages, isNotEmpty);
 
-      // 脱离的就是眼前这页:人跟过去,那边还没聊过。
+      // 脱离的就是眼前这页:人跟过去。
       expect(vm.detachPage(vm.pageIndex), isNull);
       expect(texts(vm), ['B', 'A', 'C']);
       expect(vm.pages.map((p) => p.series), [0, 1, 2]);
       expect(vm.finalPrompt, 'C');
-      expect(vm.messages, isEmpty);
+      expect(vm.messages, isNotEmpty);
 
       expect(vm.detachPage(0), '这一页已经自成一个系列了');
       vm.openPage(0);

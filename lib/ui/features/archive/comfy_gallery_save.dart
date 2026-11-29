@@ -44,3 +44,88 @@ Future<String> saveShots(
   await File(path).writeAsBytes(ZipEncoder().encodeBytes(zip), flush: true);
   return path;
 }
+
+/// 下载前看云端的图是不是已经存在电脑上了。
+extension _SavedCheck on _ComfyGalleryState {
+  /// 云端的图里「云端出图存到本地」已经存过的先提醒(2026-11-29 用户要求):
+  /// 打开存的位置、只下没存过的、照样全下。返回要下的,空的是不下了。
+  Future<List<ComfyShot>> _skipSaved(List<ComfyShot> shots) async {
+    final cloud = [
+      for (final s in shots)
+        if (s.path == null) s,
+    ];
+    if (cloud.isEmpty) return shots;
+    final Map<String, List<File>> saved;
+    try {
+      saved = await cloudCopies(
+        await cloudImageDir(runner.config.config.comfy.cloudDir),
+      );
+    } on FileSystemException {
+      return shots;
+    }
+    final have = <ComfyShot, File>{
+      for (final s in cloud)
+        s: ?cloudCopyOf(saved, '${s.file['filename']}', s.time),
+    };
+    if (have.isEmpty || !mounted) return shots;
+    final rest = [
+      for (final s in shots)
+        if (!have.containsKey(s)) s,
+    ];
+    final pick = await _askSaved(
+      shots.length,
+      rest.length,
+      have.values.toList(),
+    );
+    return switch (pick) {
+      'all' => shots,
+      'rest' => rest,
+      _ => const [],
+    };
+  }
+
+  /// 「已经存到电脑上了」:返回 all / rest,别的是不下了。
+  Future<String?> _askSaved(int total, int rest, List<File> have) async {
+    final pick = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('已经存到电脑上了'), style: const TextStyle(fontSize: 16)),
+        content: SelectableText(
+          total == 1
+              ? have.first.path
+              : tr('{0} 张里有 {1} 张已经存过,在:\n{2}', [
+                  total,
+                  have.length,
+                  {for (final f in have) f.parent.path}.join('\n'),
+                ]),
+          style: const TextStyle(fontSize: 13),
+          contextMenuBuilder: pennaTextMenu,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(tr('取消')),
+          ),
+          if (Platform.isWindows)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'open'),
+              child: Text(tr('在文件夹中显示')),
+            ),
+          if (rest > 0)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'rest'),
+              child: Text(tr('只下没存过的({0})', [rest])),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'all'),
+            child: Text(total == 1 ? tr('仍然下载') : tr('全部下载')),
+          ),
+        ],
+      ),
+    );
+    if (pick == 'open') {
+      unawaited(Process.run('explorer', ['/select,', have.first.path]));
+    }
+    return pick;
+  }
+}

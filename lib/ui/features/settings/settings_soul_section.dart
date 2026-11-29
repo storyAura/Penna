@@ -5,13 +5,14 @@ import 'package:flutter/material.dart';
 import '../../../data/services/config_service.dart';
 import '../../../data/services/soul_store.dart';
 import '../../../l10n/l10n.dart';
+import '../../core/motion.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'settings_agent_sections.dart' show hintStyle;
 import 'settings_sections.dart';
 
 /// 「设置 → 实验性功能」(2026-11-23 用户要求):还没定型的功能各一个开关,默认关。
-/// 现在只有 PennaSoul;以后的实验性功能也加在这一页。
+/// 有 PennaSoul 和图片自检测;以后的实验性功能也加在这一页。
 class ExperimentalSection extends StatelessWidget {
   const ExperimentalSection({
     super.key,
@@ -50,6 +51,8 @@ class ExperimentalSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeading(tr('实验性功能'), tr('尚在试验')),
+        _ImageCheckCard(service: service),
+        gap,
         PennaCard(
           padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
           child: Row(
@@ -75,6 +78,97 @@ class ExperimentalSection extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// 图片自检测(2026-11-29 用户要求):开关,和用哪个模型看图。
+class _ImageCheckCard extends StatelessWidget {
+  const _ImageCheckCard({required this.service});
+
+  final ConfigService service;
+
+  @override
+  Widget build(BuildContext context) {
+    final cfg = service.config;
+    // 菜单里的值:空的是跟对话一样,不然是「接口下标 模型下标」。
+    final choices = <(String, String, String?, String?)>[
+      ('', tr('和对话同一个模型'), null, null),
+      for (final (i, l) in cfg.llms.indexed)
+        if (l.enabled)
+          for (final (k, m) in l.models.indexed)
+            ('$i $k', '${l.name} · $m', l.id, m),
+    ];
+    final mine = choices.where((c) => c.$3 == cfg.imageCheckLlmId).toList();
+    final now = !cfg.imageCheckOther || mine.isEmpty
+        ? choices.first
+        : mine.where((c) => c.$4 == cfg.imageCheckModel).firstOrNull ??
+              mine.first;
+    return PennaCard(
+      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('图片自检测'), style: titleStyle),
+                    Text(tr('看图不合格就改稿再出,最多 2 次,改动直接写进成稿'), style: hintStyle),
+                  ],
+                ),
+              ),
+              Switch(
+                value: cfg.imageCheck,
+                onChanged: (v) =>
+                    service.update(service.config.copyWith(imageCheck: v)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Text(tr('看图的模型'), style: hintStyle),
+              const SizedBox(width: 8),
+              Flexible(
+                child: PopupMenuButton<String>(
+                  popUpAnimationStyle: Motion.menu(context),
+                  tooltip: tr('看图的模型'),
+                  position: PopupMenuPosition.under,
+                  onSelected: (v) {
+                    final c = choices.firstWhere((c) => c.$1 == v);
+                    service.update(
+                      service.config.copyWith(
+                        imageCheckLlmId: () => c.$3,
+                        imageCheckModel: () => c.$4,
+                      ),
+                    );
+                  },
+                  itemBuilder: (_) => [
+                    for (final c in choices)
+                      CheckedPopupMenuItem(
+                        value: c.$1,
+                        checked: c == now,
+                        height: 34,
+                        child: Text(
+                          c.$2,
+                          style: const TextStyle(fontSize: 12.5),
+                        ),
+                      ),
+                  ],
+                  child: PennaChip(
+                    label: now.$2,
+                    selected: cfg.imageCheckOther,
+                    onTap: null,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// PennaSoul:Agent 记着的约定和偏好。在这里看、加约定、删掉不要的。

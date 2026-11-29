@@ -103,27 +103,32 @@ extension StudioChat on StudioViewModel {
       for (final d in all)
         if (d.delete && d.complete) d.page,
     ];
-    final page = draftPageFor(drafts, ask);
+    // 照自检的意见改的:还是那张画,直接写进成稿。
+    final fixing = _answeringReview;
+    final page = fixing ? null : draftPageFor(drafts, ask);
     if (page != null) _note(tr('另一张画,放到了新的一页'));
     // 一条回复可以有好几份,各去各的页;删页、新开页、起名、采纳在操作记录里合成一笔。
     final written = <int>{};
     final problems = asAgentStep(written, () {
+      if (fixing) acceptForReview(drafts);
       final deleted = gone.isEmpty ? null : deleteDraftPages(gone);
       if (deleted?.note case final note?) _note(note);
       if (deleted?.problem case final why?) _note(tr('页没删掉:{0}', [why]));
-      return [
+      final problems = [
         for (final draft in drafts)
           if (draft.complete)
             placeDraft(
               draft.text,
               page: draft.page ?? page,
-              replacing: quote,
+              replacing: fixing ? null : quote,
               written: written,
               name: draft.name,
               seriesTitle: draft.series,
               replace: draft.replace,
             ),
       ];
+      if (fixing) acceptPages(written);
+      return problems;
     });
     // 放不上要说出来(以前悄悄丢掉了);系列满了时页签下面还会亮提醒。
     for (final problem in problems.nonNulls) {
@@ -246,11 +251,11 @@ extension StudioChat on StudioViewModel {
     // 在这个系列里说话就算用过它(自动归档看的是多久没用)。
     _touchSeries();
 
-    // 出错的、被停在开头的空回复不算历史,有的接口会拒收空内容;
+    // 出错的、被停在开头的空回复不算历史,有的接口会拒收空内容(没看成的自检也不算);
     // 写了半截才出错的留下写好的部分(去掉出错原因),模型知道自己写到了哪。
     final sent = [
       for (final m in history)
-        if (m.fromUser || !m.failed && m.text.isNotEmpty)
+        if (m.fromUser && m.reviewer == null || !m.failed && m.text.isNotEmpty)
           m
         else if (partialReply(m) case final part?)
           m.copyWith(text: part),
@@ -287,7 +292,10 @@ extension StudioChat on StudioViewModel {
                     forgetLayouts(
                       // 旧存档里的回复还夹着思考,发回去前拆掉。
                       splitThinking(text).rest,
-                      placed: i + 1 >= sent.length || !sent[i + 1].tool,
+                      placed:
+                          i + 1 >= sent.length ||
+                          !sent[i + 1].tool ||
+                          sent[i + 1].reviewer != null,
                     ),
                   ),
                 ),
@@ -397,29 +405,6 @@ extension StudioChat on StudioViewModel {
       last.by ?? '',
       last.text.isEmpty ? tr('还没出字就停了') : tr('写到一半停了'),
     );
-  }
-
-  /// 发一条消息,等这条回复彻底说完(查标签那几轮也算)。主工作区把排布局的活
-  /// 交给区域控制的 Agent 时用。正在生成、发不出去时抛 [LlmException]。
-  Future<void> sendAndWait(
-    String text, {
-    List<Attachment> attachments = const [],
-  }) async {
-    if (isStreaming) throw LlmException(tr('区域控制的 Agent 正在忙'));
-    final problem = send(text, attachments: attachments);
-    if (problem != null) throw LlmException(problem);
-    final done = Completer<void>();
-    // 一轮说完到下一轮查标签之间会有一下子不在生成:等这一刻过去再看。
-    void check() => scheduleMicrotask(() {
-      if (!isStreaming && !done.isCompleted) done.complete();
-    });
-    addListener(check);
-    check();
-    try {
-      await done.future;
-    } finally {
-      removeListener(check);
-    }
   }
 
   /// 只问 [llm] 接口的 [model] 一次,等它说完,不换后备模型(本地反推页的 LLM 反推用)。

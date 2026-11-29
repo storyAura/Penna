@@ -318,3 +318,55 @@ class _ParamRow extends StatelessWidget {
     ),
   );
 }
+
+/// 每次出几张:− 数 +,点数字直接输。开新对话时程序调回 1。
+class _BatchRow extends StatelessWidget {
+  const _BatchRow({required this.count, required this.onChanged});
+
+  final int count;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget step(IconData icon, int to) => IconButton(
+      iconSize: 14,
+      visualDensity: VisualDensity.compact,
+      color: PennaColors.slate500,
+      icon: Icon(icon),
+      onPressed: to < 1 || to > maxBatch ? null : () => onChanged(to),
+    );
+    return _heading(
+      tr('每次出图'),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          step(Icons.remove, count - 1),
+          InkWell(
+            borderRadius: BorderRadius.circular(4),
+            onTap: () async {
+              final asked = await _askText(
+                context,
+                tr('每次出图几张(1–{0})', [maxBatch]),
+                initial: '$count',
+              );
+              final n = int.tryParse(asked?.trim() ?? '');
+              if (n != null && n > 0) onChanged(n);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Text(
+                tr('{0} 张', [count]),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: count > 1 ? PennaColors.primary : PennaColors.slate700,
+                ),
+              ),
+            ),
+          ),
+          step(Icons.add, count + 1),
+        ],
+      ),
+    );
+  }
+}

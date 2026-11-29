@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' show Random;
+import 'dart:math' show Random, max;
 
 import 'package:flutter/foundation.dart';
 
@@ -57,8 +57,10 @@ part 'studio_auto_lookup.dart';
 part 'studio_chat.dart';
 part 'studio_comfy.dart';
 part 'studio_context.dart';
+part 'studio_dispatch.dart';
 part 'studio_draft.dart';
 part 'studio_history.dart';
+part 'studio_image_check.dart';
 part 'studio_ideas.dart';
 part 'studio_layout_pages.dart';
 part 'studio_manga.dart';
@@ -145,7 +147,6 @@ typedef _Snapshot = ({
   List<DraftPage> pages,
   int page,
   Map<int, String> seriesNames,
-  Map<int, ChatSession> seriesChats,
   List<ChatMessage> messages,
   String chatId,
   List<ChatSession> archive,
@@ -351,15 +352,18 @@ class StudioViewModel extends ChangeNotifier {
   // 换页或还原工作台后,旧页上尚未返回的润色/翻译不再写入。
   int _pageEpoch = 0;
 
-  /// 不在眼前的那些系列各自的对话。
-  Map<int, ChatSession> _seriesChats = const {};
-
   /// 起过名字的系列;没起的显示成「系列 N」。
   Map<int, String> _seriesNames = const {};
 
   /// 各系列最后一次用到是什么时候(毫秒时间戳);没记过的在读档时按当时算。
   /// 自动归档看它:一段时间没用的系列收进档案库(见 [StudioPages.staleSeries])。
   Map<int, int> _seriesUsed = {};
+
+  /// 每次出图出几张([StudioComfy.batch]),开新对话时调回 1。
+  int _batch = 1;
+
+  /// 单独定了张数的系列(「这个系列每次都跑 4 张」)。
+  Map<int, int> _seriesBatch = {};
 
   /// 用户固定的系列:不自动归档。
   Set<int> _seriesPinned = const {};
@@ -427,7 +431,7 @@ class StudioViewModel extends ChangeNotifier {
   List<Block> get blocks => _blocks;
   DiffProposal? get pending => _pending;
 
-  /// 眼前这场对话的编号:换了对话(新对话、打开历史、换系列)就变。
+  /// 眼前这场对话的编号:换了对话(新对话、打开历史)就变;换页、换系列不变。
   String get chatId => _chatId;
 
   /// 排在 [pending] 后面等确认的改动(成稿被固定区隔成几栏时,每栏一处)。
@@ -515,5 +519,5 @@ class StudioViewModel extends ChangeNotifier {
 
 String _newId() => DateTime.now().microsecondsSinceEpoch.toString();
 
-const _maxChats = 50;
+const _maxChats = 100;
 const _maxPrompts = 100;

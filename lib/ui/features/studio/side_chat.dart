@@ -65,7 +65,7 @@ class SideChat extends ChangeNotifier {
       _messages = now.messages;
     }
     _past = past;
-    _seen = _workspace;
+    _seen = main.chatId;
     main.addListener(_follow);
   }
 
@@ -104,27 +104,17 @@ class SideChat extends ChangeNotifier {
   List<ChatMessage> get messages => _messages;
   bool get isStreaming => _reply != null || _waiting;
 
-  /// 眼前是哪个系列的哪一页、主聊天是哪一场。
-  (int, int, String) get _workspace =>
-      (main.series, main.pageIndex, main.chatId);
-  late (int, int, String) _seen;
+  /// 主聊天是哪一场。
+  late String _seen;
 
-  bool _checking = false;
   bool _disposed = false;
 
-  /// 换了页、换了系列或主聊天开了新对话:副聊天也从头开始,
-  /// 不带着上一页的话(用户反馈:上下文会串)。
-  /// 等这一下改完再比:放成稿时会暂时换到别的页再换回来,那不算换页。
+  /// 主聊天换了一场对话:副聊天也从头开始。换页、换系列不换
+  /// (2026-11-29 用户要求;以前换页也会从头开始)。
   void _follow() {
-    if (_checking) return;
-    _checking = true;
-    scheduleMicrotask(() {
-      _checking = false;
-      final now = _workspace;
-      if (_disposed || now == _seen) return;
-      _seen = now;
-      if (_messages.isNotEmpty) newChat();
-    });
+    if (main.chatId == _seen) return;
+    _seen = main.chatId;
+    if (_messages.isNotEmpty) newChat();
   }
 
   /// 发一句话(可以带图和文本文件);不能发时返回原因。
@@ -251,6 +241,7 @@ class SideChat extends ChangeNotifier {
     '用户要你参考主聊天里说过的话、或问主聊天的 Agent 说了什么时,只输出 <$readMainChat></$readMainChat>,'
         '程序把主聊天最近的记录交给你,你再接着回答。',
     main.mangaGuide,
+    '【用户给副聊天选的 Preset】只参考其中的画风和用词:\n${main.config.config.sidePreset.systemPrompt}',
     main.soulGuide,
     main.webSearchGuide,
     main.localGuide,
@@ -277,6 +268,7 @@ class SideChat extends ChangeNotifier {
     '你是 Penna 的副聊天助手。Penna 是写文生图提示词的工作台:用户在主聊天里和另一个 Agent 写提示词,'
         '在这里和你另开一场对话,让你帮着看、帮着改:回答问题、点评、出主意,要改提示词时直接写好放进 <draft>,'
         '程序会把它放进工作区(用户眼前那一页;已有内容时变成待确认的改动)。不写 <layout>。',
+    '【Preset】写提示词照下面的要求:\n${main.config.config.sidePreset.systemPrompt}',
     main.draftFormat,
     main.comfyGuide,
     main.askLayoutGuide,
@@ -304,7 +296,9 @@ class SideChat extends ChangeNotifier {
         if (d.delete && d.complete) d.page,
     ];
     final ask = _messages.where((m) => m.fromUser && !m.tool).lastOrNull;
-    final page = ask == null ? null : main.draftPageFor(drafts, ask);
+    // 照自检的意见改的:还是那张画,直接写进成稿。
+    final fixing = StudioImageCheck.answersReview(_messages);
+    final page = ask == null || fixing ? null : main.draftPageFor(drafts, ask);
     if (page != null) {
       _update(
         (m) => m.copyWith(
@@ -316,13 +310,14 @@ class SideChat extends ChangeNotifier {
     // 新开页、起名、采纳在操作记录里合成一笔,和主聊天一样。
     final notes = <String>[];
     final problems = main.asAgentStep(written, () {
+      if (fixing) main.acceptForReview(drafts);
       // 删页和主聊天一样(见 deleteDraftPages)。
       final deleted = gone.isEmpty ? null : main.deleteDraftPages(gone);
       if (deleted?.note case final note?) notes.add(note);
       if (deleted?.problem case final why?) {
         notes.add(tr('页没删掉:{0}', [why]));
       }
-      return [
+      final problems = [
         for (final d in drafts)
           if (d.complete)
             main.placeDraft(
@@ -334,6 +329,8 @@ class SideChat extends ChangeNotifier {
               replace: d.replace,
             ),
       ];
+      if (fixing) main.acceptPages(written);
+      return problems;
     });
     notes.addAll([
       for (final problem in problems.nonNulls) tr('成稿没放上:{0}', [problem]),
@@ -345,8 +342,6 @@ class SideChat extends ChangeNotifier {
     }
     // 写到了别的页就换过去,和主聊天一样。
     main.showWritten(written);
-    // 自己的成稿开了新页、新系列:是这场对话做的事,不用从头开始。
-    _seen = _workspace;
     // 出图、换工作流和主聊天一样,图贴在副聊天这条回复下面(成稿放好之后再出)。
     final reply = _messages.last;
     main.deliverComfy(
@@ -355,7 +350,41 @@ class SideChat extends ChangeNotifier {
       _updateAt(reply.time),
       written: written,
       refs: StudioComfy.refImagesBefore(_messages, reply.time),
+      onMade: (shots) => unawaited(_checkImages(reply.time, shots)),
+      force: fixing,
     );
+  }
+
+  /// 图片自检测:和主聊天一样(见 [StudioImageCheck]),看图的意见写进副聊天。
+  Future<void> _checkImages(DateTime at, List<CheckShot> shots) async {
+    if (!main.config.config.imageCheck || _disposed || isStreaming) return;
+    if (!StudioImageCheck.canCheckImages(_messages, at)) return;
+    final run = ++_run;
+    _waiting = true;
+    final before = _messages;
+    _messages = List.unmodifiable([..._messages, main.newReview()]);
+    notifyListeners();
+    final pass = await main.reviewImages(
+      before,
+      shots,
+      main.config.config.sideChain,
+      update: (change) {
+        if (!_disposed && run == _run) _update(change);
+      },
+      canceled: () => _disposed || run != _run,
+    );
+    if (_disposed || run != _run) return;
+    _waiting = false;
+    main.sideChanged();
+    if (pass ?? true) return notifyListeners();
+    if (!StudioImageCheck.canFixAgain(_messages)) {
+      return _update(
+        (m) =>
+            m.copyWith(toolSummary: tr('已自动改了 {0} 次,不再继续改', [maxImageFixes])),
+      );
+    }
+    _rounds = 0;
+    _start(_messages, DateTime.now());
   }
 
   /// 改 [at] 那条回复(按时刻找,出图期间可能又多了几条);不在了就不改。
@@ -379,6 +408,7 @@ class SideChat extends ChangeNotifier {
     _updateAt(reply.time),
     prompt: prompt,
     refs: StudioComfy.refImagesBefore(_messages, reply.time),
+    onMade: (shots) => unawaited(_checkImages(reply.time, shots)),
   );
 
   /// 区域控制那边:写完的 `<layout>` 和主聊天的一样放到画板上(照 page 新开一页、
@@ -386,8 +416,6 @@ class SideChat extends ChangeNotifier {
   // ponytail: 只收布局本身;<perspective>、<lighting> 这些只有主聊天会放,要的话照 _deliverLayout 补。
   void _deliverLayout() {
     final note = main.placeLayout(_messages.last.text);
-    // 新开的页是这场对话做的事,不用从头开始。
-    _seen = _workspace;
     if (note != null && note.isNotEmpty) {
       _update(
         (m) => m.copyWith(toolSummary: [?m.toolSummary, note].join(' · ')),
@@ -400,6 +428,8 @@ class SideChat extends ChangeNotifier {
       reply.time,
       _updateAt(reply.time),
       refs: StudioComfy.refImagesBefore(_messages, reply.time),
+      onMade: (shots) => unawaited(_checkImages(reply.time, shots)),
+      force: StudioImageCheck.answersReview(_messages),
     );
   }
 
@@ -417,7 +447,8 @@ class SideChat extends ChangeNotifier {
   String? _start(List<ChatMessage> history, DateTime time) {
     final sent = [
       for (final m in history)
-        if (m.fromUser || !m.failed && m.text.isNotEmpty) m,
+        if (m.fromUser && m.reviewer == null || !m.failed && m.text.isNotEmpty)
+          m,
     ];
     // 用户这次的话里提到的角色,和主聊天一样先替模型查好。
     final (:ask, text: lookup, :note) = main.autoLookupFor(sent);
@@ -533,21 +564,43 @@ class SideChat extends ChangeNotifier {
   /// 返回是否接手了。
   bool _askLayout() {
     if (_rounds >= _maxRounds || main.askLayoutGuide.isEmpty) return false;
-    final ask = splitAskLayout(_messages.last.text).asks.firstOrNull;
-    if (ask == null) return false;
+    final asks = splitAskLayout(_messages.last.text).asks;
+    if (asks.isEmpty) return false;
     _rounds++;
     final run = ++_run;
     _waiting = true;
     notifyListeners();
     final image = _lastImage;
     unawaited(() async {
-      final result = await main.askLayoutFor(ask, image);
+      final (:results, :finished) = await main.askLayoutsFor(
+        asks,
+        image,
+        canceled: () => _disposed || run != _run,
+      );
       if (_disposed || run != _run) return;
       _waiting = false;
-      if (result.text.isEmpty) return notifyListeners();
-      // JSON 放进了成稿区新开的一页:是这场对话做的事,不用从头开始。
-      _seen = _workspace;
-      _continue(result.text, result.note);
+      if (results.isEmpty) return notifyListeners();
+      final text = main.localResults(results);
+      final note = results.map((r) => r.note).join(' · ');
+      if (finished == null) {
+        _continue(text, note);
+        return;
+      }
+      // 全排好了:程序自己收尾,不用再请模型说一轮。
+      final time = DateTime.now();
+      _messages = List.unmodifiable([
+        ..._messages,
+        ChatMessage(
+          fromUser: true,
+          tool: true,
+          time: time,
+          text: text,
+          toolSummary: note,
+        ),
+        ChatMessage(fromUser: false, text: finished, time: time),
+      ]);
+      main.sideChanged();
+      notifyListeners();
     }());
     return true;
   }

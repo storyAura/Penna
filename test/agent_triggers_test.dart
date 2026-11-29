@@ -87,7 +87,8 @@ void main() {
                   '"bbox_coord_space": "abs", "bbox_format": "xyxy"}</layout>',
       );
     }, layout: board);
-    await vm.sendAndWait('$handoffMark排一只猫');
+    vm.send('$handoffMark排一只猫');
+    await pumpEventQueue();
     expect(calls, 2);
     expect(board.layout.boxes, hasLength(1));
     expect(vm.messages.where((m) => m.tool).single.text, contains('没交出布局'));

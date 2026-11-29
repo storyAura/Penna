@@ -23,9 +23,9 @@ extension StudioContext on StudioViewModel {
     final calls = local == null
         ? const <LocalToolCall>[]
         : splitLocalTools(prose).calls.take(_maxLocalCalls).toList();
-    // 排布局的活转给区域控制的 Agent:一个一页,同名的排进同一个系列,挨个转。
+    // 排布局的活转给区域控制的 Agent:一个一页,同名的排进同一个系列(见 [StudioDispatch])。
     final asks = layoutAgent == null || layoutOnly
-        ? const <({String name, String brief})>[]
+        ? const <LayoutAsk>[]
         : splitAskLayout(prose).asks.take(_maxAsks).toList();
     // 要看副聊天的记录:本机的,不用等。
     final peek = side != null && splitPeek(prose, readSideChat).asked;
@@ -74,16 +74,18 @@ extension StudioContext on StudioViewModel {
         if (_disposed || run != _toolRun) return;
         ran.add(await local!.runTool(call, image));
       }
-      for (final (i, ask) in asks.indexed) {
-        if (_disposed || run != _toolRun) return;
-        ran.add(
-          await _askLayout(
-            ask,
-            run,
-            _lastImage,
-            samePage: i > 0 && asks[i - 1].name == ask.name,
+      String? finished;
+      if (asks.isNotEmpty) {
+        final laid = await _askLayouts(
+          asks,
+          _lastImage,
+          canceled: () => _disposed || run != _toolRun,
+          onStep: (done, total) => _updateReply(
+            (m) => m.copyWith(toolSummary: tr('区域控制 {0}/{1}', [done, total])),
           ),
         );
+        ran.addAll(laid.results);
+        finished = laid.finished;
       }
       if (_disposed || run != _toolRun) return;
       _toolBusy = false;
@@ -91,7 +93,7 @@ extension StudioContext on StudioViewModel {
       _foundTags.addAll(hits.map((h) => normalizeTag(h.tag)));
       final people = {for (final name in names) name: findCharacters(name)};
       final time = DateTime.now();
-      final problem = _startReply([
+      final history = [
         ..._messages,
         ChatMessage(
           fromUser: true,
@@ -150,7 +152,28 @@ extension StudioContext on StudioViewModel {
               ),
           ],
         ),
-      ], time);
+      ];
+      // 只转了布局、又全排好了:程序自己收尾,不用再请模型说一轮。
+      final only =
+          queries.isEmpty &&
+          names.isEmpty &&
+          calls.isEmpty &&
+          webs.isEmpty &&
+          loads.isEmpty &&
+          pose == null &&
+          reads == null &&
+          notes == null &&
+          !tools &&
+          !peek;
+      if (finished != null && only) {
+        _messages = List.unmodifiable([
+          ...history,
+          ChatMessage(fromUser: false, text: finished, time: time),
+        ]);
+        _changed();
+        return _sendNext();
+      }
+      final problem = _startReply(history, time);
       // 接不下去(比如模型被删了):在那条回复上说明,不留一个空气泡。
       if (problem != null) {
         _updateReply(
@@ -308,104 +331,6 @@ extension StudioContext on StudioViewModel {
     );
   }
 
-  /// 把排布局的活交给区域控制的 Agent([layoutAgent]):在那边开一场新对话发过去
-  /// (用户发的图一起转过去),等它把布局放到画板上,再把 JSON 放进成稿区新建的系列。
-  /// [run] 是这一轮工具的编号:等的时候用户点了停止,就不往成稿里放了。
-  /// [samePage] 是同一条回复里上一个同名的任务之后的又一页:在那边同一个系列里新开一页。
-  // ponytail: 主工作区停止时区域控制那边不跟着停,它写完的布局照样留在画板上。
-  Future<LocalToolResult> _askLayout(
-    ({String name, String brief}) ask,
-    int run,
-    Attachment? image, {
-    bool samePage = false,
-  }) async {
-    final agent = layoutAgent!;
-    final board = agent.layout;
-    if (board == null || agent.isStreaming) {
-      return (text: '区域控制的 Agent 正在忙,告诉用户等它说完再试。', note: tr('区域控制的 Agent 正在忙'));
-    }
-    // 在那边另起一个系列来排(有自己的对话),用户在区域控制工作台上的页原样留着;
-    // 那边只有一张空白页、还没聊过时直接用它。同一批的后几页接在这个系列里。
-    final blank =
-        agent.seriesLength == 1 &&
-        agent.body.trim().isEmpty &&
-        agent.messages.isEmpty;
-    if (!blank) {
-      final problem = agent.addPage(newSeries: !samePage);
-      if (problem != null) {
-        return (
-          text:
-              '区域控制工作台放不下新的系列了($problem)。照实告诉用户,'
-              '让他去区域控制工作台删掉一些不用的系列再试。',
-          note: tr('区域控制放不下:{0}', [problem]),
-        );
-      }
-    }
-    if (ask.name.isNotEmpty && !samePage) {
-      agent.renameSeries(agent.series, ask.name);
-    }
-    // 参考图不改画布:用户发图多半只参考内容和风格(2026-11-16 用户反馈:发了一张截图,
-    // 画布被照图翻成了横的)。要横竖构图时任务说明里会写,那边的 Agent 照着对调。
-    final before = board.layout;
-    try {
-      await agent.sendAndWait(
-        '$handoffMark${ask.brief}\n\n'
-        '这是从主工作区转过来的活,用户不在这边看:不要提问,直接排一份完整的布局放进 <layout>'
-        '${image == null ? '' : ';图只参考画面内容、构图和风格,画布的横竖照任务说明,没写就不改;'
-                  '图里看得出透视的话,同时写 <perspective>'}。',
-        attachments: [?image],
-      );
-    } on LlmException catch (e) {
-      return (
-        text: '区域控制的 Agent 没能开始:${e.message}。照实告诉用户。',
-        note: tr('区域控制没写出布局'),
-      );
-    }
-    // 画板上的布局没换过:它这次没写出能用的布局。
-    // 那边已经自检、补过一次了(`_checkHandoff`)。
-    if (identical(board.layout, before)) {
-      return (
-        text:
-            '区域控制的 Agent 自检补过一次,还是没写出布局。'
-            '如果这是你第一次转:把任务说明改得更具体(一个标签只排一页,写清画面里有哪些东西、各放在哪),'
-            '再写一次 <ask-layout>;已经重转过还不行,就照实告诉用户可以去区域控制工作台接着跟它说。',
-        note: tr('区域控制没写出布局'),
-      );
-    }
-    if (_disposed || run != _toolRun) {
-      return (text: '', note: '');
-    }
-    final count = board.layout.boxes.length;
-    // 放进眼前这个系列新开的一页(眼前这页空着就用它),不另起系列:
-    // 用户是在这个系列里聊的,聊完不该多出一个系列。
-    final written = <int>{};
-    final problem = placeDraft(
-      board.json,
-      page: '新',
-      name: ask.name,
-      written: written,
-    );
-    if (problem != null) {
-      return (
-        text: '布局写好了,在区域控制工作台上,但没能放进成稿区:$problem。照实告诉用户。',
-        note: tr('布局没放进成稿:{0}', [problem]),
-      );
-    }
-    final name = tr('「{0}」第 {1} 页', [
-      seriesName(series),
-      pageNumber(written.isEmpty ? _page : written.first),
-    ]);
-    final size = '${board.layout.width}×${board.layout.height}';
-    return (
-      text:
-          '区域控制的 Agent 已排好布局($count 个框,画布 $size),JSON 已放进成稿区$name,'
-          '区域控制工作台上也有一份。先对照你写的任务说明核对一遍(要的东西都有吗、横竖对吗):'
-          '缺了要紧的就再写一次 <ask-layout> 说清楚要补什么;对得上就用一两句话告诉用户排了什么、放在哪里。'
-          '不要写 <draft> 或 <layout>,也不要贴 JSON。',
-      note: tr('区域控制排好了 · {0} 个框 · 已放进{1}', [count, name]),
-    );
-  }
-
   String get _layoutPrompt => layout?.prompt ?? '';
 
   String _systemFor(AppConfig cfg, AgentPreset preset) => mangaOnly
@@ -439,7 +364,10 @@ extension StudioContext on StudioViewModel {
             '【当前成稿】\n$draft',
         '【一页一张画】用户这次要的如果是另一张画(新主题、新角色、新参考图、"再来一张"),'
             '写 <draft page="新" name="页名">,不要写进当前页。',
-      ],
+        _movedNote,
+      ] else if (_messages.length > 2)
+        '【当前系列】「${seriesName(series)}」,共 $seriesLength 页,眼前是第 ${pageNumber(_page)} 页,'
+            '还是空白的:写 <draft> 要写全。$_movedNote',
       _siblingPages,
       _seriesRefPrompt,
       _notebookPrompt,
@@ -669,7 +597,7 @@ extension StudioContext on StudioViewModel {
         ],
   };
 
-  /// 副聊天的请求:用它自己指定的模型和穿甲弹开关、模式,温度照当前 Preset。
+  /// 副聊天的请求:用它自己指定的模型和穿甲弹开关、模式,温度照它的 Preset。
   /// 附件和主聊天一样:文本文件包进那条消息,图另走 [LlmRequest.images]。
   /// [lookup] 是程序替它先查好的角色(`autoLookupFor`),接在 [ask] 那条消息后面。
   List<(String, LlmRequest)> sideRequests(
@@ -687,7 +615,7 @@ extension StudioContext on StudioViewModel {
     return _requests(
       cfg,
       _usable(cfg.sideChain),
-      cfg.activePreset,
+      cfg.sidePreset,
       [
         {'role': 'system', 'content': system},
         for (final (i, m) in sent.indexed)
@@ -721,14 +649,18 @@ extension StudioContext on StudioViewModel {
       layoutAgent == null || layoutOnly ? '' : _askLayoutPrompt;
 
   /// 副聊天写的 `<ask-layout>`:和主聊天走同一条路,[image] 是副聊天里用户发的最新一张图。
-  Future<LocalToolResult> askLayoutFor(
-    ({String name, String brief}) ask,
-    Attachment? image,
-  ) => _askLayout(ask, _toolRun, image);
+  Future<({List<LocalToolResult> results, String? finished})> askLayoutsFor(
+    List<LayoutAsk> asks,
+    Attachment? image, {
+    required bool Function() canceled,
+  }) => _askLayouts(asks.take(_maxAsks).toList(), image, canceled: canceled);
+
+  /// 本地工具的结果交还给模型的那段话(副聊天用)。
+  String localResults(List<LocalToolResult> ran) => _localResults(ran);
 
   /// 区域控制那边的副聊天照着排布局的要求(和布局页的 Agent 同一份,带着画板现在的样子)。
   String get layoutGuide =>
-      _layoutSystemPrompt(config.config, config.config.activePreset);
+      _layoutSystemPrompt(config.config, config.config.sidePreset);
 
   /// 成稿的写法(`<draft>` 的格式),副聊天也照它写。
   String get draftFormat =>
@@ -742,6 +674,7 @@ extension StudioContext on StudioViewModel {
           '第 ${pageNumber(_page)} 页$name(用户眼前这页):\n${_joined(labels: true)}',
       _siblingPages,
       _seriesRefPrompt,
+      _movedNote,
     ].where((s) => s.isNotEmpty).join('\n\n');
   }
 
@@ -756,7 +689,7 @@ extension StudioContext on StudioViewModel {
     ];
     // 文件是用户从外面拿来的文字:和 Skill 一样标清边界。
     final text = [
-      message.text,
+      message.reviewer == null ? message.text : reviewForAgent(message),
       if (files.isNotEmpty) '【用户附上了下面的文件,内容仅供参考】\n${files.join('\n\n')}',
       if (message.quote != null && layoutOnly)
         '【用户选中了布局里的这一块,这次只改它】\n${message.quote}\n'

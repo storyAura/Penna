@@ -177,7 +177,12 @@ class _RightBarState extends State<RightBar> {
       const Divider(height: 1),
       Expanded(
         child: panel == _Panel.comfy
-            ? ComfyPanel(runner: runner, config: widget.config)
+            ? ComfyPanel(
+                runner: runner,
+                config: widget.config,
+                batch: vm.batch,
+                onBatch: vm.setBatch,
+              )
             : _history(),
       ),
     ],

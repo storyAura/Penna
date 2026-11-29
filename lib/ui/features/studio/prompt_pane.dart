@@ -398,9 +398,7 @@ class _DraftSectionState extends State<_DraftSection> {
           tooltip: tip(tr('出图'), tr('用 ComfyUI 出图')),
           background: PennaColors.primary,
           foreground: Colors.white,
-          onPressed: prompt.isEmpty
-              ? null
-              : () => unawaited(vm.comfy.generate(prompt)),
+          onPressed: prompt.isEmpty ? null : () => vm.queuePrompt(prompt),
         ),
       ],
     );

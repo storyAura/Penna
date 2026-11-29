@@ -1,7 +1,7 @@
 part of 'studio_view_model.dart';
 
 /// 成稿的一页:一条独立的提示词。[series] 相同的页是一个系列,
-/// 共用一场对话,Agent 写其中一页时看得到同系列的其他页;不同系列互不相见。
+/// Agent 写其中一页时看得到同系列的其他页。对话不跟着页和系列换(2026-11-29 用户要求)。
 /// [name] 是这页的名字(可以没有),显示在页码后面。
 typedef DraftPage = ({
   int series,
@@ -80,9 +80,8 @@ extension StudioPages on StudioViewModel {
     queued: _queued,
   );
 
-  /// 把第 [i] 页摆到眼前;换了系列,对话也跟着换。
+  /// 把第 [i] 页摆到眼前;对话不动(2026-11-29 用户要求:以前换系列会换成那个系列的对话)。
   void _show(int i) {
-    final from = series;
     _pages = List.unmodifiable(pages);
     _page = i;
     final next = _pages[i];
@@ -91,18 +90,6 @@ extension StudioPages on StudioViewModel {
     _queued = next.queued;
     // 换到哪个系列就算用过它(自动归档看的是多久没用)。
     _touchSeries();
-    if (next.series == from) return;
-    final chat = _seriesChats[next.series];
-    _seriesChats = Map.unmodifiable({
-      for (final e in _seriesChats.entries)
-        if (e.key != next.series) e.key: e.value,
-      if (_messages.isNotEmpty) from: (id: _chatId, messages: _messages),
-    });
-    _chatId = chat?.id ?? _newId();
-    _messages = chat?.messages ?? const [];
-    _toolRounds = 0;
-    _wakes = 0;
-    _foundTags.clear();
   }
 
   /// 换页之后,只属于上一页的零碎状态作废。
@@ -126,7 +113,7 @@ extension StudioPages on StudioViewModel {
   }
 
   /// 新开一页并换过去:默认加在眼前这个系列的最后;[toSeries] 指定加到哪个系列,
-  /// [newSeries] 为真则另起一个系列(它有自己的对话)。
+  /// [newSeries] 为真则另起一个系列。
   String? addPage({int? toSeries, bool newSeries = false}) {
     if (isStreaming) return tr('正在生成,稍后再加页');
     final before = _snapshot();
@@ -158,7 +145,7 @@ extension StudioPages on StudioViewModel {
     return at;
   }
 
-  /// 删掉第 [i] 页。一个系列的最后一页没了,它的对话收进对话历史。
+  /// 删掉第 [i] 页。
   String? removePage(int i) {
     if (i < 0 || i >= _pages.length) return null;
     if (isStreaming) return tr('正在生成,稍后再删');
@@ -175,25 +162,18 @@ extension StudioPages on StudioViewModel {
     return null;
   }
 
-  /// 删掉整个系列:它的每一页都删,对话收进对话历史。
+  /// 删掉整个系列:它的每一页都删,对话不动。
   String? removeSeries(int s) {
     if (isStreaming) return tr('正在生成,稍后再删');
     final stay = _pages.indexWhere((p) => p.series != s);
     _log(tr('删除「{0}」', [seriesName(s)]));
     if (stay < 0) {
-      // 这是最后一个系列:删完留一张空白页,对话收进历史,从头开始。
-      if (_messages.isNotEmpty) {
-        _archive = List.unmodifiable(
-          [(id: _chatId, messages: _messages), ..._archive].take(_maxChats),
-        );
-      }
+      // 这是最后一个系列:删完留一张空白页。
       _pages = List.unmodifiable([_newPage(s + 1)]);
       _page = 0;
       _blocks = const [];
       _pending = null;
       _queued = const [];
-      _chatId = _newId();
-      _messages = const [];
       _forgetSeries(s);
       _leftPage();
       return null;
@@ -209,7 +189,7 @@ extension StudioPages on StudioViewModel {
     return null;
   }
 
-  /// 让第 [i] 页脱离它的系列,自己成为一个新系列(排到最后,对话从空白开始)。
+  /// 让第 [i] 页脱离它的系列,自己成为一个新系列(排到最后)。
   /// 眼前就是这一页的话,人跟着它过去。
   String? detachPage(int i) {
     if (i < 0 || i >= _pages.length) return null;
@@ -244,21 +224,14 @@ extension StudioPages on StudioViewModel {
     return null;
   }
 
-  /// 一个系列已经没有页了:名字不要了,对话收进对话历史。
+  /// 一个系列已经没有页了:它的名字、单独定的出图张数不要了。
   void _forgetSeries(int s) {
-    final chat = _seriesChats[s];
-    if (chat != null) {
-      _archive = List.unmodifiable([chat, ..._archive].take(_maxChats));
-    }
-    _seriesChats = Map.unmodifiable({
-      for (final e in _seriesChats.entries)
-        if (e.key != s) e.key: e.value,
-    });
     _seriesNames = Map.unmodifiable({
       for (final e in _seriesNames.entries)
         if (e.key != s) e.key: e.value,
     });
     _seriesUsed.remove(s);
+    _seriesBatch.remove(s);
     _seriesPinned = Set.unmodifiable({..._seriesPinned}..remove(s));
   }
 
@@ -503,14 +476,12 @@ extension StudioPages on StudioViewModel {
         );
   }
 
-  /// 另起一个系列并换过去,**眼前这场对话跟着过去**:用户是在这场对话里换的主题,
-  /// 接下来还要接着聊它。原来那个系列的页都留着,只是不再连着这场对话。
+  /// 另起一个系列并换过去,原来那个系列的页都留着。
   String? _startSeries(String title) {
     final before = _snapshot();
     final fresh =
         _pages.map((p) => p.series).reduce((a, b) => a > b ? a : b) + 1;
     final at = _insertPage(fresh);
-    // 不走 _show:它会把对话换成新系列的(空的),这里要的是带着走。
     _pages = List.unmodifiable(pages);
     _page = at;
     _blocks = const [];
@@ -653,14 +624,10 @@ extension StudioPages on StudioViewModel {
     'seriesNames': {for (final e in _seriesNames.entries) '${e.key}': e.value},
     'seriesUsed': {for (final e in _seriesUsed.entries) '${e.key}': e.value},
     'seriesPinned': [..._seriesPinned],
-    'seriesChats': {
-      for (final e in _seriesChats.entries)
-        '${e.key}': {
-          'id': e.value.id,
-          'messages': [
-            for (final m in e.value.messages) m.toJson(files: _files),
-          ],
-        },
-    },
+    if (_batch != 1) 'batch': _batch,
+    if (_seriesBatch.isNotEmpty)
+      'seriesBatch': {
+        for (final e in _seriesBatch.entries) '${e.key}': e.value,
+      },
   };
 }

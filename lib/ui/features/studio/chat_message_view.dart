@@ -22,6 +22,7 @@ import '../../../core/harness/thinking.dart';
 import '../../../core/harness/web_search.dart';
 import '../../../data/services/skill_store.dart';
 import '../../../data/services/soul_store.dart';
+import '../../core/series_tint.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'attachment_view.dart';
@@ -564,6 +565,9 @@ class ChatMessageView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = message;
+    if (m.reviewer != null) {
+      return _ReviewRow(message: m, streaming: streaming, avatar: agentAvatar);
+    }
     final found = [
       for (final l in lookups)
         if (l.toolSummary != '') l,

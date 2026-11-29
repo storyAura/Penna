@@ -12,7 +12,6 @@ extension StudioHistory on StudioViewModel {
     pages: List.unmodifiable(pages),
     page: _page,
     seriesNames: _seriesNames,
-    seriesChats: _seriesChats,
     messages: _messages,
     chatId: _chatId,
     archive: _archive,
@@ -154,7 +153,6 @@ extension StudioHistory on StudioViewModel {
     _pages = s.pages;
     _page = s.page;
     _seriesNames = s.seriesNames;
-    _seriesChats = s.seriesChats;
     _messages = s.messages;
     _chatId = s.chatId;
     _archive = s.archive;

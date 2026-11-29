@@ -27,7 +27,12 @@ class ChatMessage {
     this.images = const [],
     this.thinking = '',
     this.took,
+    this.reviewer,
   });
+
+  /// 这条是图片自检测里看图的模型说的([reviewerSelf] / [reviewerOther]);别的消息是 null。
+  /// 它算一条程序写的消息([tool]),界面上单独一行,用看图的模型的名字说话。
+  final String? reviewer;
 
   /// 这条回复从发出请求到说完用了多久;还在写、旧存档里没记的是 null。
   final Duration? took;
@@ -116,6 +121,7 @@ class ChatMessage {
     images: images ?? this.images,
     thinking: thinking ?? this.thinking,
     took: took ?? this.took,
+    reviewer: reviewer,
   );
 
   /// 存盘用。给了 [files] 才存附件(另存成文件,这里只记文件名)。
@@ -138,6 +144,7 @@ class ChatMessage {
     if (images.isNotEmpty) 'images': images,
     if (thinking.isNotEmpty) 'thinking': thinking,
     if (took case final t?) 'tookMs': t.inMilliseconds,
+    'reviewer': ?reviewer,
     if (otherReplies.isNotEmpty) ...{
       'otherReplies': [
         for (final reply in otherReplies)
@@ -191,6 +198,7 @@ class ChatMessage {
       final int ms => Duration(milliseconds: ms),
       _ => null,
     },
+    reviewer: j['reviewer'] as String?,
   );
 }
 
@@ -314,11 +322,12 @@ List<ChatRow> foldLookups(List<ChatMessage> messages) {
   final rows = <ChatRow>[];
   var lookups = const <ChatMessage>[];
   for (final (i, m) in messages.indexed) {
-    if (m.tool) {
+    if (m.tool && m.reviewer == null) {
       lookups = [...lookups, m];
     } else if (m.fromUser ||
         i + 1 == messages.length ||
-        !messages[i + 1].tool) {
+        !messages[i + 1].tool ||
+        messages[i + 1].reviewer != null) {
       rows.add((index: i, message: m, lookups: lookups));
       lookups = const [];
     }

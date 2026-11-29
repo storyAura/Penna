@@ -4,21 +4,27 @@ part of 'layout.dart';
 
 /// 开始标签上可以带别的属性,name 用单引号也认(有的模型这么写,以前整个标签就不认了)。
 final _ask = RegExp(r'<ask-layout(\s[^>]*)?>([\s\S]*?)</ask-layout>');
-final _askName = RegExp(r'''name\s*=\s*["']([^"'\n]*)["']''');
+final _askAttr = RegExp(r'''([a-z]+)\s*=\s*["']([^"'\n]*)["']''');
 const _askOpen = '<ask-layout';
+
+/// 一个 `<ask-layout>`:系列名、任务说明;[page] 是把成稿的第几页一起带过去,
+/// [then] 是排好之后还要 Agent 接着做事。
+typedef LayoutAsk = ({String name, String brief, String? page, bool then});
 
 /// 主工作区把排布局的活交给区域控制工作台的 Agent:`<ask-layout name="系列名">任务</ask-layout>`。
 /// [asks] 是写完的那几个(任务是空的不算),[prose] 是去掉它们之后给人看的话,
 /// 还没写完的那一个先不显示。
-({String prose, List<({String name, String brief})> asks}) splitAskLayout(
-  String reply,
-) {
-  final asks = [
+({String prose, List<LayoutAsk> asks}) splitAskLayout(String reply) {
+  final asks = <LayoutAsk>[
     for (final m in _ask.allMatches(reply))
-      if (m[2]!.trim().isNotEmpty)
+      if ({for (final a in _askAttr.allMatches(m[1] ?? '')) a[1]!: a[2]!.trim()}
+          case final attrs
+          when m[2]!.trim().isNotEmpty || attrs['page'] != null)
         (
-          name: (_askName.firstMatch(m[1] ?? '')?[1] ?? '').trim(),
+          name: attrs['name'] ?? '',
           brief: m[2]!.trim(),
+          page: attrs['page'],
+          then: attrs['then'] == 'yes',
         ),
   ];
   var prose = reply.replaceAll(_ask, '');

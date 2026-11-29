@@ -6,9 +6,48 @@ const comfyWorkflowTag = 'comfy-workflow';
 /// Agent 改画面大小、采样器参数时写的标签。
 const comfySetTag = 'comfy-set';
 
+/// 每次出图最多几张。
+const maxBatch = 16;
+
+/// 存档里、用户和 Agent 给的张数,收到 1 到 [maxBatch];不是数字算 1。
+int clampBatch(Object? n) => n is num ? n.toInt().clamp(1, maxBatch) : 1;
+
 /// Agent 出图:回复里写了 `<generate-image>`,程序交给 ComfyUI,出的图贴回那条回复;
 /// 写了 `<comfy-workflow>` 就先换工作流(用户要换模型时,换成用那个模型的工作流)。
 extension StudioComfy on StudioViewModel {
+  /// 眼前这个系列每次出图出几张(2026-11-29 用户要求)。
+  int get batch => batchOf(series);
+
+  /// 系列 [s] 每次出几张:单独定过的用它的,没有就是全部系列共用的那个数。
+  int batchOf(int s) => _seriesBatch[s] ?? _batch;
+
+  /// 定每次出几张;[seriesOnly] 只管眼前这个系列。
+  void setBatch(int n, {bool seriesOnly = false}) {
+    final count = clampBatch(n);
+    if (seriesOnly) {
+      _seriesBatch[series] = count;
+    } else {
+      _batch = count;
+      _seriesBatch.remove(series);
+    }
+    _changed();
+  }
+
+  /// 开新对话:张数都调回 1。
+  void _resetBatch() {
+    _batch = 1;
+    _seriesBatch.clear();
+  }
+
+  /// 按钮上点的出图:照 [s] 这个系列(不给是眼前的)的张数排进队列,返回排了几张。
+  int queuePrompt(String prompt, {ComfySize? size, int? s}) {
+    final count = batchOf(s ?? series);
+    for (var i = 0; i < count; i++) {
+      unawaited(comfy.generate(prompt, size: size));
+    }
+    return count;
+  }
+
   /// 告诉模型怎么出图、怎么换工作流(工作台和区域控制的对话都有)。
   String get _comfyPrompt => [
     '【出图】Penna 接着 ComfyUI,可以出图。用户要出图、要看效果时,在回复最后写 '
@@ -76,6 +115,9 @@ extension StudioComfy on StudioViewModel {
         '${layoutOnly ? '这里的图像大小跟着画板的画布尺寸走,不写 size;' : 'size 写宽x高(832x1216)或比例(3:4、16:9),'}'
         '还能写 steps、cfg、sampler、scheduler、denoise,视频工作流还能写 duration(秒数,参数里写的是 length 时是帧数);'
         '和换工作流、出图可以写在同一条回复里(先换工作流再改参数)。'
+        '【每次出几张】现在是 $batch 张。用户说以后每次都出几张,写 <$comfySetTag>batch=张数</$comfySetTag>;'
+        '只说这个系列每次出几张,写 series_batch=张数;只有这一次要几张,写 count=张数,和出图写在同一条回复里。'
+        '最多 $maxBatch 张,开新对话时程序会调回 1 张。'
         '用户没提的参数不要改。'
         '${_orientationNote.isEmpty ? '' : '\n$_orientationNote'}';
   }
@@ -108,6 +150,8 @@ extension StudioComfy on StudioViewModel {
       _updateAt(reply.time),
       written: written,
       refs: refImagesBefore(_messages, reply.time),
+      onMade: (shots) => unawaited(_checkImages(reply.time, shots)),
+      force: _answeringReview,
     );
   }
 
@@ -118,18 +162,23 @@ extension StudioComfy on StudioViewModel {
     _updateAt(reply.time),
     prompt: prompt,
     refs: refImagesBefore(_messages, reply.time),
+    onMade: (shots) => unawaited(_checkImages(reply.time, shots)),
   );
 
   /// 回复里的 ComfyUI 标签(主聊天、副聊天共用):写了 `<comfy-workflow>` 先换工作流,
   /// 换不成就不出图;写了 `<generate-image>` 就出图(设置成手动确认时等用户点回复下面的「出图」)。
   /// [update] 改那条回复。[written] 是这条回复的成稿写到的页:不止一页时
   /// 不自动出图,设置里开了「系列连续出图」才按页的先后全部排进队列(2026-11-11 用户要求)。
+  /// [onMade] 在图都出完之后调(图片自检测用);[force] 是照自检意见改的:
+  /// 写了成稿就一定再出一张,不管是不是手动确认、模型写没写出图标签。
   void deliverComfy(
     String reply,
     DateTime at,
     void Function(ChatMessage Function(ChatMessage)) update, {
     Set<int> written = const {},
     List<Attachment> refs = const [],
+    void Function(List<CheckShot> shots)? onMade,
+    bool force = false,
   }) {
     final prose = splitNewSkill(reply).prose;
     final flows = splitToolTag(prose, comfyWorkflowTag).queries;
@@ -144,8 +193,10 @@ extension StudioComfy on StudioViewModel {
       if (done.flow == null) return;
     }
     final sets = splitToolTag(prose, comfySetTag).queries;
-    if (sets.isNotEmpty) {
-      final done = comfy.applySet(sets.join(' '));
+    final (:count, :rest, note: batched) = _takeBatch(sets.join(' '));
+    if (batched != null) _noteOn(update, batched);
+    if (rest.isNotEmpty) {
+      final done = comfy.applySet(rest);
       _noteOn(
         update,
         done.problem == null
@@ -153,22 +204,32 @@ extension StudioComfy on StudioViewModel {
             : tr('没改成出图参数:{0}', [done.problem]),
       );
     }
-    if (!splitGenerate(prose).asked) return;
+    final must =
+        force &&
+        (written.isNotEmpty || layoutOnly && splitLayout(prose).complete);
+    if (!splitGenerate(prose).asked && !must) return;
     if (written.length > 1) {
-      if (!config.config.seriesGenerate) {
+      if (!config.config.seriesGenerate && !must) {
         return _noteOn(update, tr('写了 {0} 页,没有自动出图', [written.length]));
       }
       // _pages 的下标就是页的先后。
-      for (final i in written.toList()..sort()) {
-        if (i >= _pages.length) continue;
-        final text = proposedPromptOf(i);
-        if (text.trim().isNotEmpty) {
-          generateFor(reply, at, update, prompt: text, refs: refs);
-        }
-      }
+      _generateAll(
+        at,
+        update,
+        [
+          for (final i in written.toList()..sort())
+            if (i < _pages.length)
+              if (proposedPromptOf(i) case final text
+                  when text.trim().isNotEmpty)
+                (label: tr('第 {0} 页', [pageNumber(i)]), prompt: text),
+        ],
+        count: count,
+        refs: refs,
+        onMade: onMade,
+      );
       return;
     }
-    if (!config.config.comfy.autoGenerate) return;
+    if (!config.config.comfy.autoGenerate && !must) return;
     // 这条回复写了成稿:出那页并进去之后的整条,标签里写的不算
     // (模型常照着 <draft> 只抄改了的几段)。
     final page = written.singleOrNull;
@@ -180,6 +241,34 @@ extension StudioComfy on StudioViewModel {
           ? proposedPromptOf(page)
           : null,
       refs: refs,
+      count: count,
+      onMade: onMade,
+    );
+  }
+
+  /// 从 `<comfy-set>` 里拿走张数那几项(工作流里没有它们):[count] 是只管这一次的张数,
+  /// [rest] 是剩下交给工作流的,[note] 记在回复上。
+  ({int? count, String rest, String? note}) _takeBatch(String spec) {
+    int? count;
+    final notes = <String>[];
+    final rest = spec.replaceAllMapped(_batchSet, (m) {
+      final n = clampBatch(int.parse(m[2]!));
+      switch (m[1]!) {
+        case 'count':
+          count = n;
+        case 'series_batch':
+          setBatch(n, seriesOnly: true);
+          notes.add(tr('「{0}」每次出 {1} 张', [seriesName(series), n]));
+        default:
+          setBatch(n);
+          notes.add(tr('每次出 {0} 张', [n]));
+      }
+      return '';
+    });
+    return (
+      count: count,
+      rest: rest.replaceAll(RegExp(r'[\s,,;;]+'), ' ').trim(),
+      note: notes.isEmpty ? null : notes.join(' · '),
     );
   }
 
@@ -192,9 +281,9 @@ extension StudioComfy on StudioViewModel {
     void Function(ChatMessage Function(ChatMessage)) update, {
     String? prompt,
     List<Attachment> refs = const [],
+    int? count,
+    void Function(List<CheckShot> shots)? onMade,
   }) {
-    final filled = comfy.fillUploads(refs);
-    if (filled > 0) _noteOn(update, tr('已填入参考图 {0} 张', [filled]));
     final asked = splitGenerate(splitNewSkill(reply).prose);
     // 区域控制那边始终用画板上的布局(标签里写的不算,模型拼不对 JSON)。
     final text =
@@ -202,18 +291,59 @@ extension StudioComfy on StudioViewModel {
         (asked.prompt.isNotEmpty && !layoutOnly
             ? stripSectionLabels(asked.prompt)
             : comfyPrompt);
-    unawaited(() async {
-      final done = await comfy.generate(text, owner: at, size: comfySize);
-      if (_disposed) return;
+    _generateAll(
+      at,
+      update,
+      [(label: '', prompt: text)],
+      count: count,
+      refs: refs,
+      onMade: onMade,
+    );
+  }
+
+  /// 几条提示词各出 [count] 张(不给就照这个系列的张数),不等它们:一张出完贴一张,
+  /// 全出完了调 [onMade]。
+  void _generateAll(
+    DateTime at,
+    void Function(ChatMessage Function(ChatMessage)) update,
+    List<({String label, String prompt})> prompts, {
+    int? count,
+    List<Attachment> refs = const [],
+    void Function(List<CheckShot> shots)? onMade,
+  }) {
+    final filled = comfy.fillUploads(refs);
+    if (filled > 0) _noteOn(update, tr('已填入参考图 {0} 张', [filled]));
+    final size = comfySize;
+    final times = count ?? batch;
+    Future<List<String>> one(String prompt) async {
+      final done = await comfy.generate(prompt, owner: at, size: size);
+      final paths = [for (final g in done.images) g.path];
+      if (_disposed) return const [];
       if (done.error != null) {
         _noteOn(update, tr('出图失败:{0}', [done.error]));
-      } else if (done.images.isNotEmpty) {
-        update(
-          (m) => m.copyWith(
-            images: [...m.images, for (final g in done.images) g.path],
-          ),
-        );
+      } else if (paths.isNotEmpty) {
+        update((m) => m.copyWith(images: [...m.images, ...paths]));
       }
+      return paths;
+    }
+
+    unawaited(() async {
+      final made = await Future.wait([
+        for (final p in prompts)
+          Future.wait([
+            // 空的排一次就够(只会报没有提示词)。
+            for (var i = 0; i < (p.prompt.trim().isEmpty ? 1 : times); i++)
+              one(p.prompt),
+          ]),
+      ]);
+      if (_disposed) return;
+      final shots = <CheckShot>[
+        for (final (i, p) in prompts.indexed)
+          if ([...made[i].expand((x) => x)] case final images
+              when images.isNotEmpty)
+            (label: p.label, prompt: p.prompt, images: images),
+      ];
+      if (shots.isNotEmpty) onMade?.call(shots);
     }());
   }
 
@@ -242,3 +372,6 @@ extension StudioComfy on StudioViewModel {
     (m) => m.copyWith(toolSummary: [?m.toolSummary, text].join(' · ')),
   );
 }
+
+/// `<comfy-set>` 里和张数有关的几项。
+final _batchSet = RegExp(r'\b(batch|series_batch|count)\s*[=:]\s*(\d{1,4})');

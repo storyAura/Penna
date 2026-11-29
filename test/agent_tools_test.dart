@@ -1409,6 +1409,15 @@ void main() {
     expect(anime.first.temperature, 0.5);
     expect(anime.first.systemPrompt, contains('不缩成角色名'));
     expect(anime.first.systemPrompt, contains('3. 互动'));
+    expect(anime.first.systemPrompt, contains('正面躺在床上侧着头'));
+    // 用户照着第 3 版原文另建的 Preset(id 不一样)也换。
+    expect(
+      AppConfig.fromJson({
+        'presets': [preset('custom-1', animePromptV3)],
+        'presetsVersion': 5,
+      }).presets.single.systemPrompt,
+      animePreset.systemPrompt,
+    );
     // 测试版发过的第 2 版没改过的也换。
     expect(
       AppConfig.fromJson({

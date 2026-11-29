@@ -691,6 +691,187 @@ void main() {
       expect(vm.comfy.latestFor('a cat'), reply.images.single);
     });
 
+    test('每次出几张:Agent 说了就照办,只管这个系列的不影响别的;开新对话调回 1', () async {
+      final service = tempConfig();
+      service.update(
+        service.config
+            .putLlm(
+              const LlmProfile(
+                id: 'a',
+                name: 'A',
+                baseUrl: 'http://a',
+                model: 'm',
+              ),
+            )
+            .copyWith(comfy: _at(server.port)),
+      );
+      final replies = [
+        '好。<comfy-set>series_batch=2</comfy-set>'
+            '<generate-image>a cat</generate-image>',
+        '<comfy-set>count=3</comfy-set><generate-image>a dog</generate-image>',
+      ];
+      final vm = StudioViewModel(
+        config: service,
+        streamChat: (_) => Stream.value(replies.removeAt(0)),
+      );
+      Future<void> wait(int n) async {
+        for (var i = 0; i < 150 && vm.messages.last.images.length < n; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+        expect(vm.messages.last.images, hasLength(n));
+      }
+
+      vm.send('这个系列每次出两张');
+      await wait(2);
+      expect(vm.batch, 2);
+      expect(vm.messages.last.toolSummary, contains('每次出 2 张'));
+      // 只这一次要三张:不改定好的张数。
+      vm.send('这次出三张');
+      await wait(3);
+      expect(vm.batch, 2);
+
+      // 别的系列不跟着变;全部系列共用的数在侧栏改。
+      vm.addPage(newSeries: true);
+      expect(vm.batch, 1);
+      vm.setBatch(99);
+      expect(vm.batch, maxBatch);
+      final loaded = StudioViewModel(config: service, streamChat: vm.streamChat)
+        ..restore(jsonDecode(jsonEncode(vm.toJson())) as Map<String, dynamic>);
+      expect(loaded.batch, maxBatch);
+      vm.newChat();
+      expect(vm.batch, 1);
+      vm.openPage(0);
+      expect(vm.batch, 1);
+    });
+
+    test('图片自检测:不合格的意见写进对话,Agent 改好再出一张;合格就停', () async {
+      final service = tempConfig();
+      service.update(
+        service.config
+            .putLlm(
+              const LlmProfile(
+                id: 'a',
+                name: 'A',
+                baseUrl: 'http://a',
+                model: 'm',
+              ),
+            )
+            .putLlm(
+              const LlmProfile(
+                id: 'b',
+                name: 'B',
+                baseUrl: 'http://b',
+                model: 'n',
+              ),
+            )
+            .copyWith(
+              comfy: _at(server.port),
+              imageCheck: true,
+              imageCheckLlmId: () => 'b',
+            ),
+      );
+      final seen = <LlmRequest>[];
+      final replies = [
+        '<draft>\n【主体】a cat\n</draft><generate-image></generate-image>',
+        '<verdict>fix</verdict>\n图里是狗 → 应该是猫 → 写明 cat',
+        // 忘了写出图标签也会再出一张。
+        '改了主体。<draft>\n【主体】a small cat\n</draft>',
+        '<verdict>pass</verdict>\n是猫。',
+      ];
+      final vm = StudioViewModel(
+        config: service,
+        streamChat: (req) {
+          seen.add(req);
+          return Stream.value(replies.removeAt(0));
+        },
+      );
+      vm.send('画一只猫');
+      for (var i = 0; i < 200 && replies.isNotEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      await pumpEventQueue();
+      expect(vm.isStreaming, isFalse);
+      final reviews = vm.messages.where((m) => m.reviewer != null).toList();
+      expect(reviews.map((m) => m.text), ['图里是狗 → 应该是猫 → 写明 cat', '是猫。']);
+      expect(reviews.first.reviewer, reviewerOther);
+      expect(reviews.first.by, 'B');
+      // 看图的请求发给指定的模型,带着图、需求和提示词。
+      expect(seen[1].model, 'n');
+      expect(seen[1].images[1], hasLength(1));
+      expect(seen[1].messages[1]['content'], contains('画一只猫'));
+      expect(seen[1].messages[1]['content'], contains('a cat'));
+      // 意见交给对话的模型去改;改好的直接写进成稿。
+      expect(seen[2].model, 'm');
+      expect(seen[2].messages.last['content'], contains('【图片自检测】'));
+      expect(vm.pending, isNull);
+      expect(vm.body, '【主体】a small cat');
+      expect(
+        ((queued['prompt'] as Map)['6'] as Map)['inputs']['text'],
+        'a small cat',
+      );
+      // 意见在对话里自己占一行;存盘读得回来。
+      expect(foldLookups(vm.messages).map((r) => r.message.reviewer), [
+        null,
+        null,
+        reviewerOther,
+        null,
+        reviewerOther,
+      ]);
+      expect(
+        ChatMessage.fromJson(
+          jsonDecode(jsonEncode(reviews.first.toJson()))
+              as Map<String, dynamic>,
+        ).reviewer,
+        reviewerOther,
+      );
+    });
+
+    test('图片自检测:一直不合格最多改两次;关着不看', () async {
+      final service = tempConfig();
+      service.update(
+        service.config
+            .putLlm(
+              const LlmProfile(
+                id: 'a',
+                name: 'A',
+                baseUrl: 'http://a',
+                model: 'm',
+              ),
+            )
+            .copyWith(comfy: _at(server.port), imageCheck: true),
+      );
+      var n = 0;
+      final vm = StudioViewModel(
+        config: service,
+        streamChat: (req) {
+          final review = req.messages.first['content']!.contains('质检员');
+          return Stream.value(
+            review
+                ? '<verdict>fix</verdict>不对'
+                : '<draft>\n【主体】a cat ${++n}\n</draft>'
+                      '<generate-image></generate-image>',
+          );
+        },
+      );
+      vm.send('画一只猫');
+      bool done() => vm.messages.last.toolSummary?.contains('已自动改了') ?? false;
+      for (var i = 0; i < 250 && !done(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      expect(done(), isTrue);
+      expect(n, 1 + maxImageFixes);
+      expect(vm.isStreaming, isFalse);
+
+      service.update(service.config.copyWith(imageCheck: false));
+      final before = vm.messages.length;
+      vm.send('再来');
+      for (var i = 0; i < 100 && vm.messages.last.images.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      await pumpEventQueue();
+      expect(vm.messages, hasLength(before + 2));
+    });
+
     test('小修改只写了改的那段:自动出图出并进去之后的整条,不照标签里抄的半截', () async {
       final service = tempConfig();
       service.update(

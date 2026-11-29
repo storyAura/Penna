@@ -170,7 +170,7 @@ void main() {
     expect(vm.body, '【主体】a garden');
   });
 
-  test('换页、主聊天开新对话时副聊天从头开始;自己的成稿写到别的页不算', () async {
+  test('换页不换副聊天;主聊天开新对话时副聊天从头开始', () async {
     final seen = <LlmRequest>[];
     final (vm, side) = _chats([
       '<draft>【主体】a</draft>',
@@ -190,18 +190,19 @@ void main() {
     expect(side.messages, hasLength(4));
 
     expect(vm.openPage(0), isNull);
+    vm.addPage(newSeries: true);
     await pumpEventQueue();
-    expect(side.messages, isEmpty);
+    expect(side.messages, hasLength(4));
 
     side.send('这页呢');
     await pumpEventQueue();
-    expect(side.messages, hasLength(2));
+    expect(side.messages, hasLength(6));
     vm.newChat();
     await pumpEventQueue();
     expect(side.messages, isEmpty);
   });
 
-  test('副聊天有历史:换页、新对话时收进历史,能接着聊、能删;跟着工作台存盘读回', () async {
+  test('副聊天有历史:新对话时收进历史,能接着聊、能删;跟着工作台存盘读回', () async {
     final seen = <LlmRequest>[];
     final (vm, side) = _chats(['第一场', '第二场'], seen);
 
@@ -301,7 +302,7 @@ void main() {
     expect(side.isStreaming, isFalse);
   });
 
-  test('副聊天写 <ask-layout> 时交给区域控制的 Agent,排好后接着写', () async {
+  test('副聊天写 <ask-layout> 时交给区域控制,排好由程序收尾', () async {
     const json =
         '{"width": 832, "height": 1216, "items": [{"name": "左", '
         '"bbox": [100, 100, 500, 1100]}], "bbox_coord_space": "abs", '
@@ -327,14 +328,47 @@ void main() {
     await pumpEventQueue(times: 50);
     expect(seen.first.messages.first['content'], contains('<ask-layout'));
     expect(board.layout.boxes.single.name, '左');
-    // JSON 放进主工作区新开的一页(眼前空着就用它),副聊天接着说完。
+    // JSON 放进主工作区新开的一页(眼前空着就用它),程序写一句收尾,不再多请求一次。
+    expect(seen, hasLength(2));
     expect(vm.body, board.json);
     expect(
       side.messages.firstWhere((m) => m.tool).toolSummary,
       contains('区域控制排好了'),
     );
-    expect(side.messages.last.text, '排好了。');
+    expect(side.messages.last.text, startsWith('区域控制排好了 1 页'));
     expect(side.isStreaming, isFalse);
+  });
+
+  test('副聊天的 Preset:没设跟主聊天,设了用自己的', () async {
+    final seen = <LlmRequest>[];
+    final (vm, side) = _chats(['好', '好', '好'], seen);
+    side.send('一');
+    await pumpEventQueue();
+    final main = vm.config.config.activePreset;
+    expect(seen.last.messages.first['content'], contains(main.systemPrompt));
+    vm.config.update(
+      vm.config.config
+          .addPreset(
+            const AgentPreset(
+              id: 'mine',
+              name: '副的',
+              systemPrompt: 'SIDE-PRESET',
+              tools: {},
+              temperature: 0.3,
+            ),
+          )
+          .copyWith(activePresetId: main.id, sidePresetId: 'mine'),
+    );
+    side.send('二');
+    await pumpEventQueue();
+    expect(seen.last.messages.first['content'], contains('SIDE-PRESET'));
+    expect(seen.last.temperature, 0.3);
+    vm.send('主');
+    await pumpEventQueue();
+    expect(seen.last.messages.first['content'], isNot(contains('SIDE-PRESET')));
+    // 删了就跟回主聊天。
+    vm.config.update(vm.config.config.removePreset('mine'));
+    expect(vm.config.config.sidePreset.id, main.id);
   });
 
   test('区域控制的副聊天照排布局的要求写,<layout> 放到画板上;那边的主聊天也读得到它', () async {

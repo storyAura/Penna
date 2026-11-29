@@ -71,7 +71,7 @@ extension StudioTriggers on StudioViewModel {
   }
 }
 
-/// 主工作区转给区域控制的任务开头的记号(`_askLayout`)。
+/// 主工作区转给区域控制的任务开头的记号(见 [StudioDispatch])。
 const handoffMark = '【主工作区转来的任务】';
 
 /// 一条用户消息之后程序最多自己叫醒 Agent 几次。

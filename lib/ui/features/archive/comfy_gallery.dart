@@ -8,8 +8,8 @@ import 'package:flutter/material.dart';
 
 import '../../../core/harness/attachment.dart';
 import '../../../core/harness/comfyui.dart';
-import '../../../data/models/app_config.dart' show isLocalComfy;
-import '../../../data/services/comfy_images.dart' show downloadsDir;
+import '../../../data/models/app_config.dart' show ComfyServer, isLocalComfy;
+import '../../../data/services/comfy_images.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/gallery.dart';
 import '../../core/motion.dart';
@@ -97,6 +97,23 @@ class _ComfyGalleryState extends State<ComfyGallery> {
 
   ComfyRunner get runner => widget.vm.comfy;
 
+  /// 看的是哪一台(2026-11-29 用户要求能切换后端);null 是跟着出图用的那台。
+  String? _serverId;
+
+  ComfyServer get _server {
+    final comfy = runner.config.config.comfy;
+    return comfy.servers.where((s) => s.id == _serverId).firstOrNull ??
+        comfy.server;
+  }
+
+  ComfyClient get _client => runner.clientOf(_server);
+
+  /// 眼前列着的图是从哪个地址读的;换了一台(或改了地址)就重读。
+  String? _loadedUrl;
+
+  /// 每读一次加一:读到一半换了一台,之前那次的结果不要。
+  int _run = 0;
+
   @override
   void initState() {
     super.initState();
@@ -111,29 +128,73 @@ class _ComfyGalleryState extends State<ComfyGallery> {
   }
 
   void _onRunner() {
+    if (_server.url != _loadedUrl) return _switched();
     if (runner.images.length != _seen) unawaited(_load());
   }
 
   /// 输出文件夹:设置里选过的;没选过时本机的 ComfyUI 照启动参数找。找不到是 null。
   Future<String?> _outputDir() async {
     final comfy = runner.config.config.comfy;
-    final picked = comfy.outputDirs[comfy.server.id];
+    final picked = comfy.outputDirs[_server.id];
     if (picked != null) return picked;
     // 本机的 ComfyUI 才能直接读硬盘上的输出文件夹。
-    if (!isLocalComfy(comfy.server.url)) return null;
+    if (!isLocalComfy(_server.url)) return null;
     try {
-      final dir = await runner.client.outputDir();
+      final dir = await _client.outputDir();
       return dir != null && Directory(dir).existsSync() ? dir : null;
     } on Object {
       return null;
     }
   }
 
+  /// 换了一台:先清掉上一台的,从头读。
+  void _switched() {
+    setState(() {
+      _shots = null;
+      _error = null;
+      _dir = null;
+      _folder = null;
+      _limit = _page;
+      _picked = null;
+      _loading = false;
+    });
+    unawaited(_load());
+  }
+
+  /// 换看哪一台的下拉,只有一台时不显示。出图用的那台不跟着换。
+  Widget _servers() => PopupMenuButton<String>(
+    popUpAnimationStyle: Motion.menu(context),
+    tooltip: tr('看哪台 ComfyUI 的图'),
+    position: PopupMenuPosition.under,
+    enabled: _saving == null,
+    onSelected: (id) {
+      if (id == _server.id) return;
+      _serverId = id;
+      _switched();
+    },
+    itemBuilder: (_) => [
+      for (final s in runner.config.config.comfy.servers)
+        CheckedPopupMenuItem(
+          value: s.id,
+          checked: s.id == _server.id,
+          height: 34,
+          child: Text(tr(s.name), style: const TextStyle(fontSize: 12.5)),
+        ),
+    ],
+    child: PennaChip(
+      label: '${tr(_server.name)} ▾',
+      selected: true,
+      onTap: null,
+    ),
+  );
+
   Future<void> _load() async {
     if (_loading) return;
+    final run = ++_run;
+    _loadedUrl = _server.url;
     setState(() => _loading = true);
     _seen = runner.images.length;
-    final client = runner.client;
+    final client = _client;
     var history = const <ComfyShot>[];
     String? error;
     try {
@@ -143,6 +204,7 @@ class _ComfyGalleryState extends State<ComfyGallery> {
     } on Object catch (e) {
       error = tr('读取失败({0})', [e.runtimeType]);
     }
+    if (!mounted || run != _run) return;
     final dir = await _outputDir();
     var files = const <ComfyShot>[];
     try {
@@ -161,7 +223,7 @@ class _ComfyGalleryState extends State<ComfyGallery> {
     } on FileSystemException catch (e) {
       error ??= tr('输出文件夹读不了:{0}', [e.message]);
     }
-    if (!mounted) return;
+    if (!mounted || run != _run) return;
     final shots = mergeShots(history, files);
     setState(() {
       _loading = false;
@@ -184,8 +246,8 @@ class _ComfyGalleryState extends State<ComfyGallery> {
       );
       if (path == null) return;
     }
-    final dirs = {...comfy.outputDirs}..remove(comfy.server.id);
-    if (path != null) dirs[comfy.server.id] = path;
+    final dirs = {...comfy.outputDirs}..remove(_server.id);
+    if (path != null) dirs[_server.id] = path;
     config.update(
       config.config.copyWith(comfy: comfy.copyWith(outputDirs: dirs)),
     );
@@ -209,7 +271,7 @@ class _ComfyGalleryState extends State<ComfyGallery> {
       return null;
     }
     try {
-      final bytes = await runner.client.download(shot.file);
+      final bytes = await _client.download(shot.file);
       return Attachment.image(name: name, mime: mime, bytes: bytes);
     } on ComfyException catch (e) {
       if (mounted) showToast(context, e.message, warn: true);
@@ -291,12 +353,14 @@ class _ComfyGalleryState extends State<ComfyGallery> {
     final path = shot.path;
     return path != null
         ? await File(path).readAsBytes()
-        : await runner.client.download(shot.file);
+        : await _client.download(shot.file);
   }
 
   /// 存进「下载」文件夹:一张存图,几张打成 zip;存好退出多选。
   Future<void> _save(List<ComfyShot> shots) async {
     if (shots.isEmpty || _saving != null) return;
+    shots = await _skipSaved(shots);
+    if (shots.isEmpty || _saving != null || !mounted) return;
     setState(() => _saving = 0);
     String? problem, path;
     try {
@@ -381,7 +445,7 @@ class _ComfyGalleryState extends State<ComfyGallery> {
       return;
     }
     try {
-      await runner.client.forget([shot.id]);
+      await _client.forget([shot.id]);
     } on ComfyException catch (e) {
       if (mounted) showToast(context, e.message, warn: true);
       return;
@@ -439,7 +503,7 @@ class _ComfyGalleryState extends State<ComfyGallery> {
   /// 输出文件夹:选一个,或回到自动找(选过时)。
   Widget _dirButton() {
     final comfy = runner.config.config.comfy;
-    final picked = comfy.outputDirs.containsKey(comfy.server.id);
+    final picked = comfy.outputDirs.containsKey(_server.id);
     return PopupMenuButton<bool>(
       popUpAnimationStyle: Motion.menu(context),
       tooltip: _dir == null ? tr('选择输出文件夹') : tr('输出文件夹:{0}', [_dir]),
@@ -486,6 +550,10 @@ class _ComfyGalleryState extends State<ComfyGallery> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Row(
             children: [
+              if (runner.config.config.comfy.servers.length > 1) ...[
+                _servers(),
+                const SizedBox(width: 8),
+              ],
               if (shots != null && shots.isNotEmpty) ...[
                 _folders(shots),
                 const SizedBox(width: 8),
@@ -497,7 +565,7 @@ class _ComfyGalleryState extends State<ComfyGallery> {
                       : [
                           tr('{0} 张 · 读自 {1}', [
                             visible.length,
-                            _dir ?? runner.config.config.comfy.server.url,
+                            _dir ?? _server.url,
                           ]),
                           if (_error != null && shots!.isNotEmpty)
                             tr('出图历史读不了,没有提示词'),
@@ -628,8 +696,8 @@ class _ComfyGalleryState extends State<ComfyGallery> {
       shot: s,
       row: row,
       busy: s == _opening,
-      url: runner.client.viewUrl(s.file, preview: true),
-      headers: runner.client.headers,
+      url: _client.viewUrl(s.file, preview: true),
+      headers: _client.headers,
       onOpen: (shown) => _open(s, shown: shown),
       onMenu: (at) => _menu(s, at),
     );
