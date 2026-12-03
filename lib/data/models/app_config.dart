@@ -520,6 +520,7 @@ class AppConfig {
     this.updateChannel = 'main',
     this.quickActions = defaultQuickActions,
     this.mcpServers = const [],
+    this.pluginsOn = false,
     this.disabledPlugins = const {},
     this.pluginValues = const {},
     this.pluginApi = false,
@@ -696,6 +697,7 @@ class AppConfig {
         for (final s in m['mcpServers'] as List? ?? const [])
           McpServer.fromJson(s as Map<String, dynamic>),
       ],
+      pluginsOn: m['pluginsOn'] == true,
       disabledPlugins: {
         ...(m['disabledPlugins'] as List? ?? const []).cast<String>(),
       },
@@ -1009,13 +1011,16 @@ class AppConfig {
   final List<QuickAction> quickActions;
   final List<McpServer> mcpServers;
 
+  /// 「设置 → 实验性功能 → 插件」开没开(默认关);关着时插件程序、按钮、对外接口都不运行。
+  final bool pluginsOn;
+
   /// 关掉的插件(id);新装的默认开着。
   final Set<String> disabledPlugins;
 
   /// 各插件的设置值和按钮表单上次填的(插件 id → 键 → 值;表单的键是 `@按钮.字段`)。
   final Map<String, Map<String, Object?>> pluginValues;
 
-  /// 「设置 → 插件 → 对外接口」开没开(默认关),听哪个端口。令牌在 [secrets] 的 `plugin.api.token`。
+  /// 「设置 → 实验性功能 → 插件 → 对外接口」开没开(默认关),听哪个端口。令牌在 [secrets] 的 `plugin.api.token`。
   final bool pluginApi;
   final int pluginApiPort;
   final ComfySettings comfy;
@@ -1096,6 +1101,7 @@ class AppConfig {
       for (final a in quickActions) {'label': a.label, 'prompt': a.prompt},
     ],
     'mcpServers': [for (final s in mcpServers) s.toJson()],
+    'pluginsOn': pluginsOn,
     'disabledPlugins': disabledPlugins.toList(),
     'pluginValues': pluginValues,
     'pluginApi': pluginApi,
@@ -1213,6 +1219,7 @@ class AppConfig {
     String? updateChannel,
     List<QuickAction>? quickActions,
     List<McpServer>? mcpServers,
+    bool? pluginsOn,
     Set<String>? disabledPlugins,
     Map<String, Map<String, Object?>>? pluginValues,
     bool? pluginApi,
@@ -1299,6 +1306,7 @@ class AppConfig {
     updateChannel: updateChannel ?? this.updateChannel,
     quickActions: quickActions ?? this.quickActions,
     mcpServers: mcpServers ?? this.mcpServers,
+    pluginsOn: pluginsOn ?? this.pluginsOn,
     disabledPlugins: disabledPlugins ?? this.disabledPlugins,
     pluginValues: pluginValues ?? this.pluginValues,
     pluginApi: pluginApi ?? this.pluginApi,

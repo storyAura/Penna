@@ -36,10 +36,12 @@ File _zip(Map<String, String> files) {
 
 PluginHost _host() {
   final root = Directory.systemTemp.createTempSync('penna_plugins');
+  final config = tempConfig();
+  config.update(config.config.copyWith(pluginsOn: true));
   return PluginHost(
     root: Directory('${root.path}${Platform.pathSeparator}plugins'),
     dataRoot: Directory('${root.path}${Platform.pathSeparator}data'),
-    config: tempConfig(),
+    config: config,
     skills: tempSkills(),
   );
 }
@@ -375,6 +377,26 @@ void main() {
     expect(host.skills.all.any((s) => s.name == '演示技巧'), isFalse);
     expect(after.presets.any((p) => p.name == '演示 Preset'), isFalse);
     expect(after.comfy.flows.any((f) => f.name == 'flux'), isFalse);
+  });
+
+  test('实验性功能里的「插件」关着时,装了带程序的插件也不启动、不开接口', () async {
+    final host = _host();
+    host.config.update(host.config.config.copyWith(pluginsOn: false));
+    await host.load();
+    final zip = _zip({
+      'plugin.json': _manifest({
+        'server': {
+          'command': 'dart',
+          'args': ['server/main.dart'],
+        },
+        'permissions': ['draft.read'],
+      }),
+      'server/main.dart': _server,
+    });
+    await host.install(await host.inspect(zip));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(host.plugins.single.run, PluginRun.off);
+    expect(host.apiPort, isNull);
   });
 
   test('插件包里有跳出目录的路径时整包拒收', () async {

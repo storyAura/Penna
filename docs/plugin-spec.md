@@ -72,7 +72,7 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 |---|---|---|
 | `apiVersion` | 是 | 本规范的版本,现在是 `1`。比 Penna 认得的新时拒绝安装 |
 | `id` | 是 | 小写字母、数字、`-`,3–40 位,全局唯一(插件目录按它登记) |
-| `name` / `description` | 是 | 显示在「设置 → 插件」里 |
+| `name` / `description` | 是 | 显示在「设置 → 实验性功能 → 插件」里 |
 | `version` | 是 | `主.次.补`,更新时比它 |
 | `author` / `homepage` | 否 | 作者和主页 |
 | `minPenna` | 否 | 最低 Penna 版本 |
@@ -210,7 +210,7 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 
 ## 7. 设置项
 
-`settings` 里每一项,Penna 在「设置 → 插件 → 这个插件」里画成对应的控件:
+`settings` 里每一项,Penna 在插件页这个插件的卡片里画成对应的控件:
 
 | type | 控件 | 额外字段 |
 |---|---|---|
@@ -274,7 +274,7 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 
 ## 9. 对外接口(给外部 Agent 用)
 
-「设置 → 插件 → 对外接口」默认关。打开后,本机别的程序(DeepSeek Harness、Claude Code 这类 Agent)可以连第 5 节那个地址,用 Penna 出图、读写成稿。
+「设置 → 实验性功能 → 插件 → 对外接口」默认关。打开后,本机别的程序(DeepSeek Harness、Claude Code 这类 Agent)可以连第 5 节那个地址,用 Penna 出图、读写成稿。
 
 - 页面上显示地址和令牌,能一键复制,能重新生成令牌(旧的立即失效)。端口默认 47860,可以改。
 - 对外的令牌能用第 5 节全部工具。
@@ -284,7 +284,7 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 
 ## 10. 安装、卸载、更新
 
-- **安装**:把 zip 拖进「设置 → 插件」,或点「安装插件」选文件。先校验清单和路径,再弹安全提醒(带程序时),确认后解到「文档\Penna\plugins\<id>\」,附带的 Skill、Preset、工作流加进各自的列表。
+- **安装**:插件是实验性功能,先在「设置 → 实验性功能」打开「插件」。把 zip 拖进插件那一块,或点「安装插件」选文件。先校验清单和路径,再弹安全提醒(带程序时),确认后解到「文档\Penna\plugins\<id>\」,附带的 Skill、Preset、工作流加进各自的列表。
 - **关掉**:插件程序停掉,钩子和工具不再生效,附带的内容留着。
 - **卸载**:删掉插件文件夹和它带进来的内容,`plugins-data` 里插件自己的数据一并删除(确认框里写明)。
 - **更新**:装同一个 `id` 的 zip(`version` 写新的),覆盖程序和内容,保留设置和 `plugins-data`。

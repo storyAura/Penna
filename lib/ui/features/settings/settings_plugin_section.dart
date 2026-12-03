@@ -32,7 +32,7 @@ const _zipTypes = [
   XTypeGroup(label: 'ZIP', extensions: ['zip']),
 ];
 
-/// 「设置 → 插件」:装好的插件、安装、对外接口(docs/plugin-spec.md)。
+/// 「设置 → 实验性功能」里插件开着时显示的一块:装好的插件、安装、对外接口(docs/plugin-spec.md)。
 class PluginSection extends StatefulWidget {
   const PluginSection({super.key, required this.service});
 
@@ -155,7 +155,6 @@ class _PluginSectionState extends State<PluginSection> {
         builder: (context, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SectionHeading(tr('插件'), tr('扩展 Penna 的功能')),
             _ApiCard(service: widget.service, host: host),
             gap,
             for (final p in host.plugins) ...[

@@ -1930,7 +1930,6 @@ const en = <String, String>{
   '它要:': 'It requests:',
   '安装': 'Install',
   '更新': 'Update',
-  '扩展 Penna 的功能': 'Extend Penna',
   '安装中…': 'Installing…',
   '安装插件': 'Install plugin',
   '或把插件的 .zip 拖到这里': 'or drop a plugin .zip here',
@@ -1945,4 +1944,5 @@ const en = <String, String>{
   '打开文件夹': 'Open folder',
   '对外接口': 'External API',
   '本机的其他 Agent 可用 Penna 出图、读写成稿': 'Other agents on this computer can generate images and read or write drafts through Penna',
+  '载入插件,扩展 Penna 的功能': 'Load plugins to extend Penna',
 };

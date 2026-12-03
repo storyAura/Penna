@@ -15,7 +15,6 @@ import 'settings_comfy_section.dart';
 import 'settings_extension_sections.dart';
 import 'settings_llm_section.dart';
 import 'settings_local_section.dart';
-import 'settings_plugin_section.dart';
 import 'settings_soul_section.dart';
 import 'settings_translate_section.dart';
 import '../../../l10n/l10n.dart';
@@ -31,7 +30,6 @@ List<_Tab> get _tabs => [
   (icon: Icons.science_outlined, label: tr('实验性功能')),
   (icon: Icons.tune, label: tr('参数与工具')),
   (icon: Icons.electrical_services, label: 'MCP'),
-  (icon: Icons.extension_outlined, label: tr('插件')),
   (icon: Icons.brush_outlined, label: 'ComfyUI'),
   (icon: Icons.bolt_outlined, label: tr('快捷操作')),
   (icon: Icons.memory_outlined, label: tr('本地反推')),
@@ -162,10 +160,9 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     5 => AbilitySection(service: service),
                     6 => McpSection(service: service),
-                    7 => PluginSection(service: service),
-                    8 => ComfySection(service: service, runner: widget.comfy),
-                    9 => QuickActionSection(service: service),
-                    10 => LocalSection(service: service, local: widget.local),
+                    7 => ComfySection(service: service, runner: widget.comfy),
+                    8 => QuickActionSection(service: service),
+                    9 => LocalSection(service: service, local: widget.local),
                     _ => AppSection(service: service),
                   },
                 ),

@@ -109,6 +109,24 @@ class PluginHost extends ChangeNotifier {
 
   bool enabled(InstalledPlugin p) => !_cfg.disabledPlugins.contains(p.id);
 
+  /// 插件功能开没开(实验性功能里的总开关)。
+  bool get on => _cfg.pluginsOn;
+
+  /// 打开 / 关掉整个插件功能:关掉时停掉全部插件程序和接口。
+  Future<void> setOn(bool value) async {
+    config.update(_cfg.copyWith(pluginsOn: value));
+    if (value) {
+      await refreshApi();
+      for (final p in _plugins) {
+        p._fails = 0;
+        if (enabled(p)) unawaited(_start(p));
+      }
+    } else {
+      await Future.wait([for (final p in _plugins) _stop(p)]);
+      await refreshApi();
+    }
+  }
+
   /// 读出装好的插件,启动开着的。
   Future<void> load() async {
     if (!root.existsSync()) await root.create(recursive: true);
@@ -137,6 +155,7 @@ class PluginHost extends ChangeNotifier {
     _broken = Map.unmodifiable(broken);
     notifyListeners();
     await refreshApi();
+    if (!on) return;
     for (final p in found) {
       if (enabled(p)) unawaited(_start(p));
     }
@@ -150,7 +169,7 @@ class PluginHost extends ChangeNotifier {
 
   Future<void> _start(InstalledPlugin p) async {
     final command = p.manifest.command;
-    if (command == null || p.run == PluginRun.starting) return;
+    if (command == null || p.run == PluginRun.starting || !on) return;
     p._restart?.cancel();
     p._stopping = false;
     p.run = PluginRun.starting;
@@ -344,7 +363,7 @@ class PluginHost extends ChangeNotifier {
   /// 按设置开关接口:对外的开着,或有插件程序在跑,就开在设置的端口上。
   Future<void> refreshApi() async {
     _api.grants.removeWhere((_, g) => g.source == null);
-    final external = _cfg.pluginApi;
+    final external = on && _cfg.pluginApi;
     if (external) {
       var token = _cfg.secrets[pluginApiTokenKey] ?? '';
       if (token.isEmpty) {

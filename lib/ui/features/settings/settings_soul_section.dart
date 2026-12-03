@@ -1,3 +1,6 @@
+import '../plugins/plugin_api.dart';
+import 'settings_plugin_section.dart';
+
 import 'dart:math' show max;
 
 import 'package:flutter/material.dart';
@@ -77,6 +80,28 @@ class ExperimentalSection extends StatelessWidget {
         ),
         gap,
         SoulSection(soul: soul),
+        // 插件(docs/plugin-spec.md;2026-12-03 用户要求放进实验性功能,默认关)。
+        if (activePlugins case final plugins?) ...[
+          gap,
+          PennaCard(
+            padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(tr('插件'), style: titleStyle),
+                      Text(tr('载入插件,扩展 Penna 的功能'), style: hintStyle),
+                    ],
+                  ),
+                ),
+                Switch(value: plugins.on, onChanged: plugins.setOn),
+              ],
+            ),
+          ),
+          if (plugins.on) ...[gap, PluginSection(service: service)],
+        ],
       ],
     ),
   );
