@@ -253,7 +253,7 @@ Map<String, Object?>? _tryJson(String text) {
 
 /// 关掉启动的程序。它是经命令行启动的,只杀命令行会把真正的服务程序留在后台,
 /// 所以 Windows 上连同它启动的子程序一起结束。
-Future<void> _stop(Process process) async {
+Future<void> stopMcpProcess(Process process) async {
   try {
     await process.stdin.close();
   } on IOException {
@@ -352,6 +352,138 @@ Future<T> _stdioSession<T>(
     throw McpException(tr('和程序的通信中断'));
   } finally {
     unawaited(lines.cancel());
-    await _stop(process);
+    await stopMcpProcess(process);
   }
+}
+
+/// 和一个常驻的 MCP 服务(插件程序)一直连着:一行一条 JSON-RPC,
+/// 几个请求可以同时在路上,按编号对回复。服务端主动发来的请求只答 ping。
+class McpSession {
+  McpSession(Stream<List<int>> output, this._input) {
+    _sub = output
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen(_line, onDone: _ended, onError: (Object _) => _ended());
+  }
+
+  final StreamSink<List<int>> _input;
+  late final StreamSubscription<String> _sub;
+  final _waiting = <int, Completer<Map<String, Object?>>>{};
+  var _id = 0;
+  var _closed = false;
+
+  void _write(Map<String, Object?> message) {
+    if (_closed) return;
+    try {
+      _input.add(utf8.encode('${jsonEncode(message)}\n'));
+    } on Object {
+      // 程序已经退出,等 [_ended] 收尾。
+    }
+  }
+
+  void _line(String line) {
+    final message = _tryJson(line);
+    if (message == null) return;
+    final id = message['id'];
+    if (message['method'] is String) {
+      if (id == null) return; // 服务端的通知,不用管。
+      _write(
+        message['method'] == 'ping'
+            ? {'jsonrpc': '2.0', 'id': id, 'result': <String, Object?>{}}
+            : {
+                'jsonrpc': '2.0',
+                'id': id,
+                'error': {'code': -32601, 'message': 'Method not found'},
+              },
+      );
+      return;
+    }
+    if (id is int) _waiting.remove(id)?.complete(message);
+  }
+
+  void _ended() {
+    _closed = true;
+    for (final w in _waiting.values) {
+      w.completeError(McpException(tr('程序没有按 MCP 协议回复就退出了')));
+    }
+    _waiting.clear();
+  }
+
+  /// 发一个请求;返回它的编号(取消用)和结果。超时、程序退出、服务报错时结果抛 [McpException]。
+  ({int id, Future<Map<String, Object?>> result}) start(
+    String method,
+    Object? params, {
+    Duration timeout = const Duration(seconds: 60),
+  }) {
+    final id = ++_id;
+    final done = Completer<Map<String, Object?>>();
+    if (_closed) {
+      return (id: id, result: Future.error(McpException(tr('和程序的通信中断'))));
+    }
+    _waiting[id] = done;
+    _write(_request(id, method, params));
+    final result = done.future
+        .then(_result)
+        .timeout(
+          timeout,
+          onTimeout: () {
+            _waiting.remove(id);
+            throw McpException(tr('等待程序回复超时'));
+          },
+        );
+    return (id: id, result: result);
+  }
+
+  /// 撤回编号为 [id] 的请求:告诉服务端,并让等它的那边收到「已取消」。
+  void cancel(int id) {
+    final waiting = _waiting.remove(id);
+    if (waiting == null) return;
+    _write({
+      'jsonrpc': '2.0',
+      'method': 'notifications/cancelled',
+      'params': {'requestId': id},
+    });
+    waiting.completeError(McpException(tr('已取消')));
+  }
+
+  /// 握手并列出工具。
+  Future<List<McpTool>> open({
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    await start('initialize', _initializeParams, timeout: timeout).result;
+    _write(_initialized);
+    return _tools(await start('tools/list', null, timeout: timeout).result);
+  }
+
+  /// 调一个工具,返回整个结果(`content`、`structuredContent`、`isError`)。
+  ({int id, Future<Map<String, Object?>> result}) call(
+    String tool,
+    Map<String, Object?> args, {
+    Duration timeout = const Duration(seconds: 60),
+  }) =>
+      start('tools/call', {'name': tool, 'arguments': args}, timeout: timeout);
+
+  Future<void> close() async {
+    _ended();
+    await _sub.cancel();
+  }
+}
+
+/// 工具结果里的文字(工具报错时抛 [McpException])。
+String mcpResultText(Map<String, Object?> result) => _callText(result);
+
+/// 工具结果当 JSON 读:先把文字当 JSON,不是再看 `structuredContent`;都不是时给空表。
+/// Python 的 mcp 2.x 把返回字符串的工具另包成 `{"result": "那串字"}` 放进
+/// `structuredContent`,所以文字优先,包着的也拆开。工具报错时抛 [McpException]。
+Map<String, Object?> mcpResultJson(Map<String, Object?> result) {
+  final text = _callText(result);
+  final fromText = _tryJson(text.trim());
+  if (fromText != null) return fromText;
+  final structured = result['structuredContent'];
+  if (structured is! Map) return const {};
+  final map = structured.cast<String, Object?>();
+  if (map.length == 1 && map['result'] is String) {
+    return _tryJson((map['result'] as String).trim()) ?? map;
+  }
+  return map;
 }

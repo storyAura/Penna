@@ -520,6 +520,10 @@ class AppConfig {
     this.updateChannel = 'main',
     this.quickActions = defaultQuickActions,
     this.mcpServers = const [],
+    this.disabledPlugins = const {},
+    this.pluginValues = const {},
+    this.pluginApi = false,
+    this.pluginApiPort = 47860,
     this.comfy = const ComfySettings(),
     this.secrets = const {},
   });
@@ -692,6 +696,19 @@ class AppConfig {
         for (final s in m['mcpServers'] as List? ?? const [])
           McpServer.fromJson(s as Map<String, dynamic>),
       ],
+      disabledPlugins: {
+        ...(m['disabledPlugins'] as List? ?? const []).cast<String>(),
+      },
+      pluginValues: {
+        for (final e
+            in (m['pluginValues'] as Map? ?? const {}).entries)
+          if (e.value is Map)
+            '${e.key}': Map<String, Object?>.unmodifiable(
+              (e.value as Map).cast<String, Object?>(),
+            ),
+      },
+      pluginApi: m['pluginApi'] == true,
+      pluginApiPort: (m['pluginApiPort'] as num?)?.toInt() ?? 47860,
       comfy: ComfySettings.fromJson(m['comfy']),
     );
   }
@@ -991,6 +1008,16 @@ class AppConfig {
   /// 聊天框上方的快捷操作,先后就是显示顺序。
   final List<QuickAction> quickActions;
   final List<McpServer> mcpServers;
+
+  /// 关掉的插件(id);新装的默认开着。
+  final Set<String> disabledPlugins;
+
+  /// 各插件的设置值和按钮表单上次填的(插件 id → 键 → 值;表单的键是 `@按钮.字段`)。
+  final Map<String, Map<String, Object?>> pluginValues;
+
+  /// 「设置 → 插件 → 对外接口」开没开(默认关),听哪个端口。令牌在 [secrets] 的 `plugin.api.token`。
+  final bool pluginApi;
+  final int pluginApiPort;
   final ComfySettings comfy;
   final Map<String, String> secrets;
 
@@ -1069,6 +1096,10 @@ class AppConfig {
       for (final a in quickActions) {'label': a.label, 'prompt': a.prompt},
     ],
     'mcpServers': [for (final s in mcpServers) s.toJson()],
+    'disabledPlugins': disabledPlugins.toList(),
+    'pluginValues': pluginValues,
+    'pluginApi': pluginApi,
+    'pluginApiPort': pluginApiPort,
     'comfy': comfy.toJson(),
   };
 
@@ -1182,6 +1213,10 @@ class AppConfig {
     String? updateChannel,
     List<QuickAction>? quickActions,
     List<McpServer>? mcpServers,
+    Set<String>? disabledPlugins,
+    Map<String, Map<String, Object?>>? pluginValues,
+    bool? pluginApi,
+    int? pluginApiPort,
     ComfySettings? comfy,
     Map<String, String>? secrets,
   }) => AppConfig(
@@ -1264,6 +1299,10 @@ class AppConfig {
     updateChannel: updateChannel ?? this.updateChannel,
     quickActions: quickActions ?? this.quickActions,
     mcpServers: mcpServers ?? this.mcpServers,
+    disabledPlugins: disabledPlugins ?? this.disabledPlugins,
+    pluginValues: pluginValues ?? this.pluginValues,
+    pluginApi: pluginApi ?? this.pluginApi,
+    pluginApiPort: pluginApiPort ?? this.pluginApiPort,
     comfy: comfy ?? this.comfy,
     secrets: secrets ?? this.secrets,
   );

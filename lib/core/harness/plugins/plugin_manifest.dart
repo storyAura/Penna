@@ -1,0 +1,297 @@
+import 'dart:convert';
+
+import '../../../l10n/l10n.dart';
+import '../update/updater.dart' show compareVersions;
+
+/// 这版 Penna 认得的插件规范版本(docs/plugin-spec.md)。
+const pluginApiVersion = 1;
+
+/// 插件能要的权限(规范第 6 节)。
+const pluginPermissions = {
+  'agent.tools',
+  'hook.beforeQueue',
+  'hook.afterImage',
+  'comfy.generate',
+  'draft.read',
+  'draft.write',
+};
+
+/// 按钮能放的位置(规范第 8 节)。
+const pluginPlaces = {'image.menu', 'comfy.panel', 'prompt.card'};
+
+/// 设置项、表单字段的类型(规范第 7 节)。
+const _fieldTypes = {'string', 'number', 'bool', 'choice'};
+
+/// 插件包或清单有问题;[message] 给用户看。
+class PluginException implements Exception {
+  const PluginException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// 按钮上的字、设置项的名字可以按语言写:界面语言 → 规范里的语言键。
+String pluginLang(String language) => language == 'zh-Hans' ? 'zh' : language;
+
+/// 一个设置项或表单字段。
+class PluginField {
+  const PluginField({
+    required this.key,
+    required this.label,
+    required this.type,
+    this.fallback,
+    this.options = const [],
+    this.min,
+    this.max,
+    this.multiline = false,
+  });
+
+  final String key;
+  final Map<String, String> label;
+  final String type;
+
+  /// 清单里写的默认值(`default`)。
+  final Object? fallback;
+  final List<String> options;
+  final num? min;
+  final num? max;
+  final bool multiline;
+
+  String labelIn(String language) => _pick(label, language);
+
+  /// 交给插件程序的文字形式:bool 是 true / false,数字是数字的文字。
+  static String asText(Object? value) => switch (value) {
+    null => '',
+    final num n when n == n.roundToDouble() => '${n.toInt()}',
+    _ => '$value',
+  };
+}
+
+/// 一个放在界面上的按钮。
+class PluginButton {
+  const PluginButton({
+    required this.id,
+    required this.where,
+    required this.label,
+    required this.tool,
+    this.form = const [],
+  });
+
+  final String id;
+  final String where;
+  final Map<String, String> label;
+  final String tool;
+  final List<PluginField> form;
+
+  String labelIn(String language) => _pick(label, language);
+}
+
+/// 读好的 plugin.json。
+class PluginManifest {
+  const PluginManifest({
+    required this.id,
+    required this.name,
+    required this.version,
+    required this.description,
+    this.author = '',
+    this.homepage = '',
+    this.minPenna = '',
+    this.skills = const [],
+    this.presets = const [],
+    this.workflows = const [],
+    this.command,
+    this.args = const [],
+    this.permissions = const {},
+    this.settings = const [],
+    this.buttons = const [],
+  });
+
+  final String id;
+  final String name;
+  final String version;
+  final String description;
+  final String author;
+  final String homepage;
+  final String minPenna;
+  final List<String> skills;
+  final List<String> presets;
+  final List<String> workflows;
+
+  /// 插件程序的启动命令;只带内容的插件是 null。
+  final String? command;
+  final List<String> args;
+  final Set<String> permissions;
+  final List<PluginField> settings;
+  final List<PluginButton> buttons;
+
+  /// 带程序:安装时要弹安全提醒。
+  bool get hasServer => command != null;
+
+  /// 附带的全部文件(相对插件根目录),安装前核对它们都在。
+  Iterable<String> get files => [...skills, ...presets, ...workflows];
+}
+
+final _idPattern = RegExp(r'^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$');
+final _versionPattern = RegExp(r'^\d+\.\d+\.\d+$');
+
+/// 读 plugin.json 并核对(规范第 2 节)。[pennaVersion] 是这个 Penna 的版本。
+/// 不合规时抛 [PluginException],说明哪一项不对。
+PluginManifest parseManifest(String text, {required String pennaVersion}) {
+  final Object? json;
+  try {
+    json = jsonDecode(text);
+  } on FormatException {
+    throw PluginException(tr('plugin.json 不是有效的 JSON'));
+  }
+  if (json is! Map) throw PluginException(tr('plugin.json 不是有效的 JSON'));
+  final m = json.cast<String, Object?>();
+  Never bad(String field) =>
+      throw PluginException(tr('plugin.json 的「{0}」不对', [field]));
+  String need(String key) {
+    final v = m[key];
+    if (v is! String || v.trim().isEmpty) bad(key);
+    return v.trim();
+  }
+
+  final api = m['apiVersion'];
+  if (api is! int) bad('apiVersion');
+  if (api > pluginApiVersion) {
+    throw PluginException(tr('这个插件要更新版本的 Penna'));
+  }
+  final id = need('id');
+  if (!_idPattern.hasMatch(id)) bad('id');
+  final version = need('version');
+  if (!_versionPattern.hasMatch(version)) bad('version');
+  final minPenna = m['minPenna'] is String ? (m['minPenna'] as String) : '';
+  // 只比三段数字:1.0.5 的测试版已经有 1.0.5 的功能(更新时正式版才比测试版新)。
+  final have = pennaVersion.split('-').first;
+  if (minPenna.isNotEmpty && compareVersions(minPenna, have) > 0) {
+    throw PluginException(tr('这个插件要 Penna {0} 或更新的版本', [minPenna]));
+  }
+
+  final contents = m['contents'] is Map
+      ? (m['contents'] as Map).cast<String, Object?>()
+      : const <String, Object?>{};
+  List<String> files(String key) {
+    final v = contents[key];
+    if (v == null) return const [];
+    if (v is! List || v.any((f) => f is! String)) bad('contents.$key');
+    return List.unmodifiable(v.cast<String>());
+  }
+
+  String? command;
+  var args = const <String>[];
+  if (m['server'] case final Object server) {
+    if (server is! Map || server['command'] is! String) bad('server');
+    command = (server['command'] as String).trim();
+    if (command.isEmpty) bad('server.command');
+    final a = server['args'] ?? const [];
+    if (a is! List || a.any((x) => x is! String)) bad('server.args');
+    args = List.unmodifiable(a.cast<String>());
+  }
+
+  final perms = m['permissions'] ?? const [];
+  if (perms is! List || perms.any((p) => !pluginPermissions.contains(p))) {
+    bad('permissions');
+  }
+
+  final buttons = [for (final b in _list(m['ui'], 'ui', bad)) _button(b, bad)];
+  if (buttons.isNotEmpty && command == null) bad('ui');
+  if ({for (final b in buttons) b.id}.length != buttons.length) bad('ui.id');
+
+  return PluginManifest(
+    id: id,
+    name: need('name'),
+    version: version,
+    description: need('description'),
+    author: m['author'] is String ? m['author'] as String : '',
+    homepage: m['homepage'] is String ? m['homepage'] as String : '',
+    minPenna: minPenna,
+    skills: files('skills'),
+    presets: files('presets'),
+    workflows: files('workflows'),
+    command: command,
+    args: args,
+    permissions: Set.unmodifiable(perms.cast<String>()),
+    settings: List.unmodifiable([
+      for (final f in _list(m['settings'], 'settings', bad))
+        _field(f, 'settings', bad),
+    ]),
+    buttons: List.unmodifiable(buttons),
+  );
+}
+
+List<Map<String, Object?>> _list(
+  Object? v,
+  String field,
+  Never Function(String) bad,
+) {
+  if (v == null) return const [];
+  if (v is! List || v.any((x) => x is! Map)) bad(field);
+  return [for (final x in v) (x as Map).cast<String, Object?>()];
+}
+
+/// 按钮上的字、字段名:一个字符串,或按语言写的表(至少有 zh)。
+Map<String, String> _label(
+  Object? v,
+  String field,
+  Never Function(String) bad,
+) {
+  if (v is String && v.trim().isNotEmpty) return {'zh': v.trim()};
+  if (v is Map && v['zh'] is String && v.values.every((x) => x is String)) {
+    return Map.unmodifiable(v.cast<String, String>());
+  }
+  bad(field);
+}
+
+String _pick(Map<String, String> label, String language) =>
+    label[pluginLang(language)] ?? label['zh']!;
+
+PluginField _field(
+  Map<String, Object?> f,
+  String where,
+  Never Function(String) bad,
+) {
+  final key = f['key'];
+  final type = f['type'];
+  if (key is! String || !RegExp(r'^[A-Za-z0-9_]+$').hasMatch(key)) {
+    bad('$where.key');
+  }
+  if (type is! String || !_fieldTypes.contains(type)) bad('$where.type');
+  final options = f['options'] ?? const [];
+  if (options is! List || options.any((o) => o is! String)) {
+    bad('$where.options');
+  }
+  if (type == 'choice' && options.isEmpty) bad('$where.options');
+  return PluginField(
+    key: key,
+    label: _label(f['label'], '$where.label', bad),
+    type: type,
+    fallback: f['default'],
+    options: List.unmodifiable(options.cast<String>()),
+    min: f['min'] is num ? f['min'] as num : null,
+    max: f['max'] is num ? f['max'] as num : null,
+    multiline: f['multiline'] == true,
+  );
+}
+
+PluginButton _button(Map<String, Object?> b, Never Function(String) bad) {
+  final id = b['id'];
+  final where = b['where'];
+  final tool = b['tool'];
+  if (id is! String || id.trim().isEmpty) bad('ui.id');
+  if (where is! String || !pluginPlaces.contains(where)) bad('ui.where');
+  if (tool is! String || !tool.startsWith('ui_')) bad('ui.tool');
+  return PluginButton(
+    id: id,
+    where: where,
+    label: _label(b['label'], 'ui.label', bad),
+    tool: tool,
+    form: List.unmodifiable([
+      for (final f in _list(b['form'], 'ui.form', bad))
+        _field(f, 'ui.form', bad),
+    ]),
+  );
+}

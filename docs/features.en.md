@@ -207,6 +207,12 @@ Penna checks GitHub for new versions on every start, and you can also check by h
 
 Add MCP servers over HTTP or stdio, test the connection and list their tools. Tools from enabled servers are available to the Agent: the Workbench, Region Control and Manga Storyboard chats and their side chats call them when needed, hand the results back to the Agent to continue the reply, and list the tools used on the reply. APIs with function calling (OpenAI-compatible, Google and Responses) receive the tools as native function calls; other APIs, and models that reject function calling, switch to text tags automatically.
 
+## Plugins
+
+Plugins are installed as zip packages in **Settings → Plugins**. A plugin can bring Skills, Presets and ComfyUI workflows, and can include a program written in any language that talks MCP. Plugins with a program can give the Agent new tools, modify the workflow before generation and the image after it, add buttons to the image context menu, the ComfyUI sidebar and the Final prompt card, and use the Penna API to generate images, read the draft and propose draft changes (shown as pending changes). Before a plugin with a program is installed, the permissions it requests are listed; each plugin can be switched on or off, configured, restarted, exported and uninstalled on its own.
+
+With **External API** on, other agents on this PC (such as DeepSeek Harness or Claude Code) can connect to Penna over MCP to generate images and read or write drafts. The API listens on the local address only and requires a token. See the [plugin spec](plugin-spec.md) (Chinese) for how to write plugins; an example plugin is in `examples/plugins/`.
+
 ## Data files
 
 All data is stored on this PC in `Documents\Penna` (`~/Documents/Penna` on Linux).

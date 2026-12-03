@@ -1,0 +1,34 @@
+{
+  "apiVersion": 1,
+  "id": "watermark",
+  "name": "出图加水印",
+  "version": "1.0.0",
+  "author": "storyAura",
+  "description": "出图后在角上加一行文字水印",
+  "homepage": "https://github.com/storyAura/Penna/tree/dev/examples/plugins/watermark",
+  "minPenna": "1.0.5",
+
+  "server": {
+    "command": "python",
+    "args": ["server/main.py"]
+  },
+
+  "permissions": ["hook.afterImage"],
+
+  "settings": [
+    { "key": "text", "label": { "zh": "水印文字", "en": "Text" }, "type": "string", "default": "Penna" },
+    { "key": "size", "label": { "zh": "字号", "en": "Font size" }, "type": "number", "default": 32, "min": 8, "max": 256 },
+    { "key": "corner", "label": { "zh": "位置", "en": "Corner" }, "type": "choice",
+      "options": ["右下", "左下", "右上", "左上"], "default": "右下" },
+    { "key": "enabled", "label": { "zh": "出图后自动加", "en": "Add after generation" }, "type": "bool", "default": true }
+  ],
+
+  "ui": [
+    { "id": "add", "where": "image.menu",
+      "label": { "zh": "加水印", "en": "Add watermark" },
+      "tool": "ui_add_watermark",
+      "form": [
+        { "key": "text", "label": { "zh": "水印文字", "en": "Text" }, "type": "string", "default": "Penna" }
+      ] }
+  ]
+}

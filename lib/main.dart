@@ -11,6 +11,7 @@ import 'package:window_manager/window_manager.dart';
 import 'core/harness/characters/character_dict.dart';
 import 'core/harness/local/model_scan.dart';
 import 'core/harness/mcp/mcp_hub.dart';
+import 'core/harness/plugins/plugin_host.dart';
 import 'core/harness/providers/llm_router.dart';
 import 'core/harness/tags/tag_dictionary.dart';
 import 'core/harness/tags/tag_search.dart';
@@ -28,6 +29,7 @@ import 'ui/core/look_switcher.dart';
 import 'ui/core/theme.dart';
 import 'ui/features/manga/manga_board.dart';
 import 'ui/features/local/local_model.dart';
+import 'ui/features/plugins/plugin_api.dart';
 import 'ui/features/poses/pose_library.dart';
 import 'ui/features/layout/layout_board.dart';
 import 'ui/features/studio/studio_view_model.dart';
@@ -166,6 +168,19 @@ Future<void> main() async {
   vm.mcp = mcp;
   layoutChat.mcp = mcp;
   mangaChat.mcp = mcp;
+  // 插件(docs/plugin-spec.md):出图前后的钩子、Agent 的工具、Penna 接口。
+  PluginHost.pennaVersion = appVersion;
+  final plugins = PluginHost(
+    root: Directory('${home.path}${sep}plugins'),
+    dataRoot: Directory('${home.path}${sep}plugins-data'),
+    config: config,
+    skills: skills,
+  )..onApi = pennaApiFor(vm);
+  vm.comfy.beforeQueue = plugins.beforeQueue;
+  vm.comfy.afterImage = plugins.afterImage;
+  mcp.plugins = plugins;
+  activePlugins = plugins;
+  unawaited(plugins.load());
   vm.soul = soul;
   layoutChat.soul = soul;
   mangaChat.soul = soul;
@@ -339,6 +354,7 @@ class _PennaAppState extends State<PennaApp> with WindowListener {
       await widget.config.flushed();
       await widget.vm.comfy.flushed();
       await widget.local.stopServer();
+      await activePlugins?.stopAll();
     } finally {
       // 该存的都存完了,直接退出。以前走 windowManager.destroy() 让引擎正常收尾,
       // 这些步骤 20 毫秒就做完,进程却时常还要再等 5 秒才退(2026-11-23 用户反馈关软件卡半天,实测)。

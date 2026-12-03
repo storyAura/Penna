@@ -1,0 +1,515 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:archive/archive.dart';
+import 'package:flutter/foundation.dart';
+
+import '../../../data/models/app_config.dart';
+import '../../../data/services/config_service.dart';
+import '../../../data/services/skill_store.dart';
+import '../../../l10n/l10n.dart';
+import '../comfyui.dart' show ComfyImage;
+import '../mcp/mcp_client.dart';
+import 'penna_api_server.dart';
+import 'plugin_manifest.dart';
+
+part 'plugin_install.dart';
+
+/// 插件程序的状态。
+enum PluginRun { off, starting, running, failed }
+
+/// 钩子、按钮、Agent 工具各等多久(规范第 4、8 节)。
+const _beforeQueueWait = Duration(seconds: 10);
+const _afterImageWait = Duration(seconds: 60);
+const _buttonWait = Duration(minutes: 10);
+const _toolWait = Duration(seconds: 60);
+
+/// 插件程序意外退出后连着重启几次。
+const _maxRestarts = 3;
+
+/// 对外接口的令牌存在 [AppConfig.secrets] 的这个键下。
+const pluginApiTokenKey = 'plugin.api.token';
+
+/// 装好的一个插件:清单、文件夹,以及它的程序跑得怎么样。
+class InstalledPlugin {
+  InstalledPlugin(this.manifest, this.dir);
+
+  final PluginManifest manifest;
+  final Directory dir;
+
+  PluginRun run = PluginRun.off;
+
+  /// 出错的原因(启动不了、退出了);正常时是 null。
+  String? problem;
+
+  /// 程序提供的全部工具(含钩子和按钮的)。
+  List<McpTool> tools = const [];
+
+  Process? _process;
+  McpSession? _session;
+  String _token = '';
+  String _lastErr = '';
+  int _fails = 0;
+  bool _stopping = false;
+  Timer? _restart;
+
+  String get id => manifest.id;
+  String get name => manifest.name;
+
+  File get log => File('${dir.path}${Platform.pathSeparator}plugin.log');
+
+  bool _has(String tool) => tools.any((t) => t.name == tool);
+}
+
+/// 插件管家(规范 docs/plugin-spec.md):装在「文档\Penna\plugins\<id>\」的插件,
+/// 启动、停止它们的程序,出图前后调钩子,给界面按钮、给 Agent 工具,开 Penna 接口。
+class PluginHost extends ChangeNotifier {
+  PluginHost({
+    required this.root,
+    required this.dataRoot,
+    required this.config,
+    required this.skills,
+  }) {
+    _api = PennaApiServer((tool, args, source) {
+      final call = onApi;
+      if (call == null) throw const PennaApiError('Penna is not ready');
+      return call(tool, args, source);
+    });
+  }
+
+  /// 插件装在这里(一个插件一个文件夹)。
+  final Directory root;
+
+  /// 插件自己的数据(`PENNA_DATA_DIR`),更新插件时不清。
+  final Directory dataRoot;
+  final ConfigService config;
+  final SkillStore skills;
+
+  late final PennaApiServer _api;
+
+  /// 替 Penna 接口做事(出图、读写成稿),由界面那层在 main() 里接上。
+  PennaApiCall? onApi;
+
+  List<InstalledPlugin> _plugins = const [];
+
+  /// 文件夹里有、但清单读不了的(文件夹名 → 原因),设置页列出来好删掉。
+  Map<String, String> _broken = const {};
+
+  /// 对外接口开不了的原因(端口被占用之类);正常时是 null。
+  String? apiProblem;
+
+  List<InstalledPlugin> get plugins => _plugins;
+  Map<String, String> get broken => _broken;
+
+  /// 对外接口正在听的端口;没开是 null。
+  int? get apiPort => _api.port;
+
+  AppConfig get _cfg => config.config;
+
+  bool enabled(InstalledPlugin p) => !_cfg.disabledPlugins.contains(p.id);
+
+  /// 读出装好的插件,启动开着的。
+  Future<void> load() async {
+    if (!root.existsSync()) await root.create(recursive: true);
+    final found = <InstalledPlugin>[];
+    final broken = <String, String>{};
+    for (final entry in root.listSync()) {
+      if (entry is! Directory) continue;
+      final folder = entry.uri.pathSegments.where((s) => s.isNotEmpty).last;
+      if (folder.startsWith('.')) continue;
+      final file = File('${entry.path}${Platform.pathSeparator}plugin.json');
+      try {
+        final m = parseManifest(
+          await file.readAsString(),
+          pennaVersion: _pennaVersion,
+        );
+        if (m.id != folder) throw PluginException(tr('文件夹名和 id 对不上'));
+        found.add(InstalledPlugin(m, entry));
+      } on PluginException catch (e) {
+        broken[folder] = e.message;
+      } on FileSystemException {
+        broken[folder] = tr('没有 plugin.json');
+      }
+    }
+    found.sort((a, b) => a.name.compareTo(b.name));
+    _plugins = List.unmodifiable(found);
+    _broken = Map.unmodifiable(broken);
+    notifyListeners();
+    await refreshApi();
+    for (final p in found) {
+      if (enabled(p)) unawaited(_start(p));
+    }
+  }
+
+  /// 这个 Penna 的版本,由 main() 填上(测试里用默认值)。
+  static String _pennaVersion = '1.0.0';
+  static set pennaVersion(String v) => _pennaVersion = v;
+
+  // ---- 启动、停止 ----
+
+  Future<void> _start(InstalledPlugin p) async {
+    final command = p.manifest.command;
+    if (command == null || p.run == PluginRun.starting) return;
+    p._restart?.cancel();
+    p._stopping = false;
+    p.run = PluginRun.starting;
+    p.problem = null;
+    notifyListeners();
+    final sep = Platform.pathSeparator;
+    // 写的是包里的文件(server/x.exe)就用它的完整路径,否则当成系统里的命令(python)。
+    final local = File('${p.dir.path}$sep${command.replaceAll('/', sep)}');
+    final exe = local.existsSync() ? local.path : command;
+    p._token = newPennaToken();
+    _api.grants[p._token] = (
+      tools: pennaToolsFor(p.manifest.permissions),
+      source: p.name,
+    );
+    await refreshApi();
+    final data = Directory('${dataRoot.path}$sep${p.id}');
+    await data.create(recursive: true);
+    final env = {
+      'PENNA_API_URL':
+          'http://127.0.0.1:${_api.port ?? _cfg.pluginApiPort}/mcp',
+      'PENNA_TOKEN': p._token,
+      'PENNA_PLUGIN_DIR': p.dir.path,
+      'PENNA_DATA_DIR': data.path,
+      'PENNA_LANG': pluginLang(_cfg.language),
+      // Python 默认按系统编码写 stdout,中文在 Windows 上会乱。
+      'PYTHONIOENCODING': 'utf-8',
+      for (final f in p.manifest.settings)
+        'PENNA_SETTING_${f.key.toUpperCase()}': PluginField.asText(
+          valueOf(p, f),
+        ),
+    };
+    final Process process;
+    try {
+      process = await Process.start(
+        exe,
+        p.manifest.args,
+        workingDirectory: p.dir.path,
+        environment: env,
+        runInShell: true,
+      );
+    } on ProcessException {
+      return _fail(p, tr('启动不了:{0}', [command]));
+    }
+    p._process = process;
+    p._lastErr = '';
+    final log = p.log.openWrite(mode: FileMode.append);
+    process.stderr
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen(
+          (line) {
+            log.writeln(line);
+            if (line.trim().isNotEmpty) p._lastErr = line.trim();
+          },
+          onDone: () => unawaited(log.close()),
+          onError: (Object _) {},
+        );
+    unawaited(process.stdin.done.catchError((Object _) {}));
+    final session = McpSession(process.stdout, process.stdin);
+    p._session = session;
+    unawaited(process.exitCode.then((code) => _exited(p, process, code)));
+    try {
+      p.tools = List.unmodifiable(await session.open());
+      if (p._process != process) return;
+      p.run = PluginRun.running;
+      p._fails = 0;
+      notifyListeners();
+    } on McpException catch (e) {
+      if (p._process != process) return;
+      // 程序自己写的最后一行错误最能说明问题(比如缺了 Python 的包)。
+      _fail(p, p._lastErr.isEmpty ? e.message : _short(p._lastErr));
+      await _kill(p);
+    }
+  }
+
+  void _exited(InstalledPlugin p, Process process, int code) {
+    if (p._process != process || p._stopping) return;
+    p._process = null;
+    unawaited(p._session?.close());
+    p._session = null;
+    p._fails++;
+    _fail(
+      p,
+      p._lastErr.isEmpty ? tr('插件程序退出了({0})', [code]) : _short(p._lastErr),
+    );
+    if (p._fails < _maxRestarts && enabled(p)) {
+      p._restart = Timer(const Duration(seconds: 2), () => _start(p));
+    }
+  }
+
+  void _fail(InstalledPlugin p, String why) {
+    p.run = PluginRun.failed;
+    p.problem = why;
+    p.tools = const [];
+    _api.grants.remove(p._token);
+    _writeLog(p, why);
+    notifyListeners();
+  }
+
+  static String _short(String s) =>
+      s.length > 200 ? '${s.substring(0, 200)}…' : s;
+
+  Future<void> _kill(InstalledPlugin p) async {
+    p._stopping = true;
+    p._restart?.cancel();
+    final process = p._process;
+    p._process = null;
+    await p._session?.close();
+    p._session = null;
+    _api.grants.remove(p._token);
+    if (process != null) await stopMcpProcess(process);
+  }
+
+  Future<void> _stop(InstalledPlugin p) async {
+    await _kill(p);
+    p.run = PluginRun.off;
+    p.tools = const [];
+    p.problem = null;
+    notifyListeners();
+  }
+
+  /// 重启一个插件(改了设置、点了「重启」)。
+  Future<void> restart(InstalledPlugin p) async {
+    await _stop(p);
+    p._fails = 0;
+    if (enabled(p)) await _start(p);
+  }
+
+  /// 停掉全部插件程序,关掉接口(关窗时)。
+  Future<void> stopAll() async {
+    await Future.wait([for (final p in _plugins) _kill(p)]);
+    await _api.close();
+  }
+
+  void _writeLog(InstalledPlugin p, String line) {
+    try {
+      p.log.writeAsStringSync(
+        '[Penna ${DateTime.now().toIso8601String()}] $line\n',
+        mode: FileMode.append,
+      );
+    } on FileSystemException {
+      // 写不了日志不影响别的。
+    }
+  }
+
+  // ---- 设置 ----
+
+  /// 一个设置项(或按钮 [button] 表单里的一项)现在的值:存过的,或清单里的默认值。
+  Object? valueOf(InstalledPlugin p, PluginField f, {String? button}) =>
+      _cfg.pluginValues[p.id]?[button == null ? f.key : '@$button.${f.key}'] ??
+      f.fallback ??
+      (f.type == 'bool'
+          ? false
+          : f.type == 'choice'
+          ? f.options.first
+          : '');
+
+  Timer? _settingsRestart;
+
+  /// 存一个值。设置项改了,停手 1 秒后重启插件(值经环境变量交给它);表单的不重启。
+  void setValue(
+    InstalledPlugin p,
+    PluginField f,
+    Object? value, {
+    String? button,
+  }) {
+    final key = button == null ? f.key : '@$button.${f.key}';
+    final values = {..._cfg.pluginValues};
+    values[p.id] = Map.unmodifiable({...?values[p.id], key: value});
+    config.update(_cfg.copyWith(pluginValues: Map.unmodifiable(values)));
+    if (button != null) return;
+    _settingsRestart?.cancel();
+    _settingsRestart = Timer(const Duration(seconds: 1), () => restart(p));
+  }
+
+  /// 打开 / 关掉一个插件。
+  Future<void> setEnabled(InstalledPlugin p, bool on) async {
+    final off = {..._cfg.disabledPlugins};
+    on ? off.remove(p.id) : off.add(p.id);
+    config.update(_cfg.copyWith(disabledPlugins: off));
+    if (on) {
+      p._fails = 0;
+      await _start(p);
+    } else {
+      await _stop(p);
+    }
+  }
+
+  // ---- 对外接口(规范第 9 节) ----
+
+  /// 按设置开关接口:对外的开着,或有插件程序在跑,就开在设置的端口上。
+  Future<void> refreshApi() async {
+    _api.grants.removeWhere((_, g) => g.source == null);
+    final external = _cfg.pluginApi;
+    if (external) {
+      var token = _cfg.secrets[pluginApiTokenKey] ?? '';
+      if (token.isEmpty) {
+        token = newPennaToken();
+        config.update(_cfg.setSecret(pluginApiTokenKey, token));
+      }
+      _api.grants[token] = (
+        tools: {for (final t in pennaApiTools) t.name},
+        source: null,
+      );
+    }
+    final needed = external || _api.grants.isNotEmpty;
+    try {
+      if (needed) {
+        await _api.open(_cfg.pluginApiPort);
+      } else {
+        await _api.close();
+      }
+      apiProblem = null;
+    } on SocketException {
+      apiProblem = tr('端口 {0} 被占用', [_cfg.pluginApiPort]);
+    }
+    notifyListeners();
+  }
+
+  /// 换一把对外的令牌,旧的立即失效。
+  Future<void> newApiToken() async {
+    config.update(_cfg.setSecret(pluginApiTokenKey, newPennaToken()));
+    await refreshApi();
+  }
+
+  // ---- 钩子(规范第 4 节) ----
+
+  Iterable<InstalledPlugin> _hooked(String permission, String tool) =>
+      _plugins.where(
+        (p) =>
+            p.run == PluginRun.running &&
+            p.manifest.permissions.contains(permission) &&
+            p._has(tool),
+      );
+
+  /// 出图前:工作流依次交给声明了的插件改。出错、超时的当没改。
+  Future<Map<String, Object?>> beforeQueue(
+    Map<String, Object?> workflow,
+    String prompt,
+  ) async {
+    var current = workflow;
+    for (final p in _hooked('hook.beforeQueue', 'hook_comfy_before_queue')) {
+      try {
+        final out = mcpResultJson(
+          await p._session!.call('hook_comfy_before_queue', {
+            'workflow': current,
+            'prompt': prompt,
+            'flow': _cfg.comfy.flow?.name ?? '',
+            'server': _cfg.comfy.server.url,
+          }, timeout: _beforeQueueWait).result,
+        );
+        if (out['workflow'] is Map) {
+          current = (out['workflow'] as Map).cast<String, Object?>();
+        }
+      } on Object catch (e) {
+        _writeLog(p, 'hook_comfy_before_queue: ${_why(e)}');
+      }
+    }
+    return current;
+  }
+
+  /// 传回一张图、存盘之前:写成临时文件交给声明了的插件改。出错、超时的当没改。
+  Future<ComfyImage> afterImage(
+    ComfyImage image,
+    String prompt, {
+    bool video = false,
+  }) async {
+    final hooked = _hooked(
+      'hook.afterImage',
+      'hook_comfy_after_image',
+    ).toList();
+    if (hooked.isEmpty) return image;
+    final temp = await Directory.systemTemp.createTemp('penna-plugin-');
+    try {
+      var path = '${temp.path}${Platform.pathSeparator}${image.name}';
+      await File(path).writeAsBytes(image.bytes);
+      for (final p in hooked) {
+        try {
+          final out = mcpResultJson(
+            await p._session!.call('hook_comfy_after_image', {
+              'path': path,
+              'prompt': prompt,
+              'flow': _cfg.comfy.flow?.name ?? '',
+              'video': video,
+            }, timeout: _afterImageWait).result,
+          );
+          if (out['path'] case final String next when File(next).existsSync()) {
+            path = next;
+          }
+        } on Object catch (e) {
+          _writeLog(p, 'hook_comfy_after_image: ${_why(e)}');
+        }
+      }
+      return (
+        name: File(path).uri.pathSegments.last,
+        bytes: await File(path).readAsBytes(),
+      );
+    } on FileSystemException catch (e) {
+      debugPrint('插件改过的图读不了,用原图:${e.message}');
+      return image;
+    } finally {
+      unawaited(temp.delete(recursive: true).catchError((Object _) => temp));
+    }
+  }
+
+  static String _why(Object e) =>
+      e is McpException ? e.message : '${e.runtimeType}';
+
+  // ---- 按钮(规范第 8 节) ----
+
+  /// 放在 [where] 的按钮(只算程序在跑、提供了那个工具的)。
+  List<({InstalledPlugin plugin, PluginButton button})> buttonsAt(
+    String where,
+  ) => [
+    for (final p in _plugins)
+      if (p.run == PluginRun.running)
+        for (final b in p.manifest.buttons)
+          if (b.where == where && p._has(b.tool)) (plugin: p, button: b),
+  ];
+
+  /// 点了按钮:调它的工具,返回结果(规范的 message / text / images)和取消的办法。
+  ({void Function() cancel, Future<Map<String, Object?>> result}) press(
+    InstalledPlugin p,
+    PluginButton b,
+    Map<String, Object?> args,
+  ) {
+    final session = p._session;
+    if (session == null) {
+      return (cancel: () {}, result: Future.error(McpException(tr('插件没有在运行'))));
+    }
+    final call = session.call(b.tool, args, timeout: _buttonWait);
+    return (
+      cancel: () => session.cancel(call.id),
+      result: call.result.then(mcpResultJson),
+    );
+  }
+
+  // ---- 给 Agent 的工具 ----
+
+  /// 声明了 agent.tools 的插件的普通工具(不含 hook_、ui_ 开头的)。
+  List<({InstalledPlugin plugin, McpTool tool})> get agentTools => [
+    for (final p in _plugins)
+      if (p.run == PluginRun.running &&
+          p.manifest.permissions.contains('agent.tools'))
+        for (final t in p.tools)
+          if (!t.name.startsWith('hook_') && !t.name.startsWith('ui_'))
+            (plugin: p, tool: t),
+  ];
+
+  /// 替 Agent 调插件的一个工具,返回结果里的文字;调不成抛 [McpException]。
+  Future<String> callTool(
+    InstalledPlugin p,
+    String tool,
+    Map<String, Object?> args,
+  ) async {
+    final session = p._session;
+    if (session == null) throw McpException(tr('插件没有在运行'));
+    return mcpResultText(
+      await session.call(tool, args, timeout: _toolWait).result,
+    );
+  }
+}

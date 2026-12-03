@@ -1,0 +1,470 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:penna/core/harness/mcp/mcp_client.dart';
+import 'package:penna/core/harness/plugins/penna_api_server.dart';
+import 'package:penna/core/harness/plugins/plugin_host.dart';
+import 'package:penna/core/harness/plugins/plugin_manifest.dart';
+
+import 'fixtures.dart';
+
+String _manifest(Map<String, Object?> extra) => jsonEncode({
+  'apiVersion': 1,
+  'id': 'demo-plugin',
+  'name': '演示',
+  'version': '1.0.0',
+  'description': '测试用',
+  ...extra,
+});
+
+File _zip(Map<String, String> files) {
+  final archive = Archive();
+  for (final MapEntry(:key, :value) in files.entries) {
+    archive.addFile(ArchiveFile.typedData(key, utf8.encode(value)));
+  }
+  final file = File(
+    '${Directory.systemTemp.createTempSync('penna_plugin_zip').path}'
+    '${Platform.pathSeparator}p.zip',
+  );
+  file.writeAsBytesSync(ZipEncoder().encodeBytes(archive));
+  return file;
+}
+
+PluginHost _host() {
+  final root = Directory.systemTemp.createTempSync('penna_plugins');
+  return PluginHost(
+    root: Directory('${root.path}${Platform.pathSeparator}plugins'),
+    dataRoot: Directory('${root.path}${Platform.pathSeparator}data'),
+    config: tempConfig(),
+    skills: tempSkills(),
+  );
+}
+
+/// 假插件程序:钩子、按钮、给 Agent 的工具,还有一个回头调 Penna 接口的工具。
+const _server = r'''
+import 'dart:convert';
+import 'dart:io';
+
+Future<Object?> penna(String tool) async {
+  final client = HttpClient();
+  final req = await client.postUrl(Uri.parse(Platform.environment['PENNA_API_URL']!));
+  req.headers.set('Authorization', 'Bearer ${Platform.environment['PENNA_TOKEN']}');
+  req.headers.contentType = ContentType.json;
+  req.write(jsonEncode({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call',
+      'params': {'name': tool, 'arguments': {}}}));
+  final res = await req.close();
+  final body = jsonDecode(await res.transform(utf8.decoder).join()) as Map;
+  client.close();
+  return body['result'];
+}
+
+Map<String, Object?> text(Object? v) => {'content': [{'type': 'text', 'text': v is String ? v : jsonEncode(v)}]};
+
+Future<Map<String, Object?>> call(String name, Map args) async {
+  switch (name) {
+    case 'hook_comfy_after_image':
+      final path = args['path'] as String;
+      final out = '$path.out.png';
+      File(out).writeAsBytesSync([...File(path).readAsBytesSync(), 33]);
+      return text({'path': out});
+    case 'hook_comfy_before_queue':
+      return text({'workflow': {...args['workflow'] as Map, 'added': {'class_type': 'X'}}});
+    case 'ui_echo':
+      return text({'message': 'hi ${(args['form'] as Map)['who']}'});
+    case 'shout':
+      return text((args['text'] as String).toUpperCase());
+    case 'ask_penna':
+      return text(await penna('draft_get'));
+    case 'ask_forbidden':
+      return text(await penna('comfy_generate'));
+  }
+  return {'content': [], 'isError': true};
+}
+
+void main() {
+  stderr.writeln('setting=${Platform.environment['PENNA_SETTING_WHO']}');
+  stdin.transform(utf8.decoder).transform(const LineSplitter()).listen((line) async {
+    final m = jsonDecode(line) as Map;
+    if (m['id'] == null) return;
+    Object? result;
+    switch (m['method']) {
+      case 'initialize':
+        result = {'protocolVersion': '2025-03-26'};
+      case 'tools/list':
+        result = {'tools': [
+          for (final n in ['hook_comfy_after_image', 'hook_comfy_before_queue',
+              'ui_echo', 'shout', 'ask_penna', 'ask_forbidden'])
+            {'name': n, 'inputSchema': {'type': 'object'}},
+        ]};
+      case 'tools/call':
+        final p = m['params'] as Map;
+        result = await call(p['name'] as String, (p['arguments'] ?? {}) as Map);
+    }
+    stdout.writeln(jsonEncode({'jsonrpc': '2.0', 'id': m['id'], 'result': result}));
+  });
+}
+''';
+
+Future<void> _until(bool Function() ok) async {
+  for (var i = 0; i < 600 && !ok(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+}
+
+Future<Map<String, Object?>> _post(
+  int port,
+  Map<String, Object?> body, {
+  String? token,
+  String? origin,
+  void Function(int status)? status,
+}) async {
+  final client = HttpClient();
+  try {
+    final req = await client.postUrl(Uri.parse('http://127.0.0.1:$port/mcp'));
+    if (token != null) req.headers.set('Authorization', 'Bearer $token');
+    if (origin != null) req.headers.set('Origin', origin);
+    req.headers.contentType = ContentType.json;
+    req.write(jsonEncode(body));
+    final res = await req.close();
+    status?.call(res.statusCode);
+    final text = await res.transform(utf8.decoder).join();
+    return text.isEmpty ? const {} : (jsonDecode(text) as Map).cast();
+  } finally {
+    client.close();
+  }
+}
+
+Map<String, Object?> _callTool(String name) => {
+  'jsonrpc': '2.0',
+  'id': 7,
+  'method': 'tools/call',
+  'params': {'name': name, 'arguments': <String, Object?>{}},
+};
+
+void main() {
+  group('清单', () {
+    test('读出各项,按钮的字按语言取', () {
+      final m = parseManifest(
+        _manifest({
+          'server': {
+            'command': 'python',
+            'args': ['main.py'],
+          },
+          'permissions': ['hook.afterImage'],
+          'settings': [
+            {'key': 'who', 'label': '名字', 'type': 'string', 'default': 'a'},
+          ],
+          'ui': [
+            {
+              'id': 'go',
+              'where': 'image.menu',
+              'label': {'zh': '加水印', 'en': 'Watermark'},
+              'tool': 'ui_go',
+            },
+          ],
+        }),
+        pennaVersion: '1.0.5',
+      );
+      expect(m.hasServer, isTrue);
+      expect(m.args, ['main.py']);
+      expect(m.buttons.single.labelIn('en'), 'Watermark');
+      expect(m.buttons.single.labelIn('ja'), '加水印');
+      expect(m.buttons.single.labelIn('zh-Hans'), '加水印');
+    });
+
+    test('要求 1.0.5 的插件在 1.0.5 的测试版上也能装', () {
+      final m = parseManifest(
+        _manifest({'minPenna': '1.0.5'}),
+        pennaVersion: '1.0.5-261203-1-dev',
+      );
+      expect(m.minPenna, '1.0.5');
+      expect(
+        () => parseManifest(
+          _manifest({'minPenna': '1.0.6'}),
+          pennaVersion: '1.0.5-261203-1-dev',
+        ),
+        throwsA(isA<PluginException>()),
+      );
+    });
+
+    test('不合规的清单说清哪一项不对', () {
+      void bad(Map<String, Object?> extra) => expect(
+        () => parseManifest(_manifest(extra), pennaVersion: '1.0.5'),
+        throwsA(isA<PluginException>()),
+      );
+      bad({'id': 'Bad_ID'});
+      bad({'version': '1.0'});
+      bad({'apiVersion': 2});
+      bad({'minPenna': '9.0.0'});
+      bad({
+        'permissions': ['root'],
+      });
+      // 有按钮就得有程序;按钮的工具要以 ui_ 开头。
+      bad({
+        'ui': [
+          {'id': 'a', 'where': 'image.menu', 'label': 'x', 'tool': 'ui_a'},
+        ],
+      });
+      bad({
+        'server': {'command': 'x'},
+        'ui': [
+          {'id': 'a', 'where': 'image.menu', 'label': 'x', 'tool': 'go'},
+        ],
+      });
+      bad({
+        'settings': [
+          {'key': 'k', 'label': 'x', 'type': 'choice'},
+        ],
+      });
+    });
+  });
+
+  group('Penna 接口', () {
+    late PennaApiServer server;
+    late int port;
+    final calls = <(String, String?)>[];
+
+    setUp(() async {
+      calls.clear();
+      server = PennaApiServer((tool, args, source) async {
+        calls.add((tool, source));
+        return {'draft': 'D'};
+      });
+      await server.open(0);
+      port = server.port!;
+      server.grants['read'] = (
+        tools: pennaToolsFor(['draft.read']),
+        source: '插件A',
+      );
+    });
+    tearDown(() => server.close());
+
+    test('没令牌、令牌不对、网页里发来的都拒绝', () async {
+      final codes = <int>[];
+      await _post(port, _callTool('draft_get'), status: codes.add);
+      await _post(
+        port,
+        _callTool('draft_get'),
+        token: 'nope',
+        status: codes.add,
+      );
+      await _post(
+        port,
+        _callTool('draft_get'),
+        token: 'read',
+        origin: 'https://evil.example',
+        status: codes.add,
+      );
+      expect(codes, [401, 401, 403]);
+      expect(calls, isEmpty);
+    });
+
+    test('只列出、只让调令牌声明过的工具', () async {
+      final list = await _post(port, {
+        'jsonrpc': '2.0',
+        'id': 1,
+        'method': 'tools/list',
+      }, token: 'read');
+      final tools = (list['result'] as Map)['tools'] as List;
+      expect([for (final t in tools) (t as Map)['name']], ['draft_get']);
+
+      final denied = await _post(port, _callTool('draft_set'), token: 'read');
+      expect((denied['result'] as Map)['isError'], isTrue);
+
+      final ok = await _post(port, _callTool('draft_get'), token: 'read');
+      expect((ok['result'] as Map)['structuredContent'], {'draft': 'D'});
+      expect(calls, [('draft_get', '插件A')]);
+    });
+  });
+
+  test('常驻连接:按编号对回复,服务端的 ping 有回应,取消后等的那边收到「已取消」', () async {
+    final fromServer = StreamController<List<int>>();
+    final toServer = StreamController<List<int>>();
+    final sent = <Map<String, Object?>>[];
+    toServer.stream
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen((l) => sent.add((jsonDecode(l) as Map).cast()));
+    final session = McpSession(fromServer.stream, toServer.sink);
+    void reply(Object json) =>
+        fromServer.add(utf8.encode('${jsonEncode(json)}\n'));
+
+    final a = session.start('tools/list', null);
+    final b = session.start('tools/call', {'name': 'x'});
+    reply({'jsonrpc': '2.0', 'id': 99, 'method': 'ping'});
+    reply({
+      'jsonrpc': '2.0',
+      'id': b.id,
+      'result': {'n': 2},
+    });
+    final aFailed = expectLater(a.result, throwsA(isA<McpException>()));
+    session.cancel(a.id);
+    expect(await b.result, {'n': 2});
+    await aFailed;
+    await pumpEventQueue();
+    expect(sent.any((m) => m['id'] == 99 && m['result'] != null), isTrue);
+    expect(sent.any((m) => m['method'] == 'notifications/cancelled'), isTrue);
+    await session.close();
+  });
+
+  test('工具结果:文字是 JSON 就用它,mcp 2.x 包成 {result: 字符串} 的也拆开', () {
+    const json = '{"message": "ok"}';
+    expect(
+      mcpResultJson({
+        'content': [
+          {'type': 'text', 'text': json},
+        ],
+        'structuredContent': {'result': json},
+      }),
+      {'message': 'ok'},
+    );
+    expect(
+      mcpResultJson({
+        'content': <Object>[],
+        'structuredContent': {'result': json},
+      }),
+      {'message': 'ok'},
+    );
+    expect(
+      mcpResultJson({
+        'content': [
+          {'type': 'text', 'text': 'not json'},
+        ],
+        'structuredContent': {'images': <String>[]},
+      }),
+      {'images': <String>[]},
+    );
+  });
+
+  test('只带内容的插件:装上带进 Skill、Preset、工作流,卸载时一起删掉', () async {
+    final host = _host();
+    await host.load();
+    final zip = _zip({
+      'demo/plugin.json': _manifest({
+        'contents': {
+          'skills': ['skills/tips.md'],
+          'presets': ['presets/story.json'],
+          'workflows': ['workflows/flux.json'],
+        },
+      }),
+      'demo/skills/tips.md': '---\nname: 演示技巧\ndescription: 测试\n---\n正文',
+      'demo/presets/story.json': jsonEncode({
+        'name': '演示 Preset',
+        'systemPrompt': 'hi',
+      }),
+      'demo/workflows/flux.json':
+          '{"1": {"class_type": "KSampler", "inputs": {}}}',
+    });
+    final pkg = await host.inspect(zip);
+    expect(pkg.manifest.hasServer, isFalse);
+    await host.install(pkg);
+
+    final cfg = host.config.config;
+    expect(host.plugins.single.id, 'demo-plugin');
+    expect(host.skills.all.any((s) => s.name == '演示技巧'), isTrue);
+    expect(cfg.presets.any((p) => p.name == '演示 Preset'), isTrue);
+    expect([for (final f in cfg.comfy.flows) f.name], contains('flux'));
+
+    await host.uninstall(host.plugins.single);
+    final after = host.config.config;
+    expect(host.plugins, isEmpty);
+    expect(host.skills.all.any((s) => s.name == '演示技巧'), isFalse);
+    expect(after.presets.any((p) => p.name == '演示 Preset'), isFalse);
+    expect(after.comfy.flows.any((f) => f.name == 'flux'), isFalse);
+  });
+
+  test('插件包里有跳出目录的路径时整包拒收', () async {
+    final host = _host();
+    await host.load();
+    final zip = _zip({'plugin.json': _manifest({}), '../evil.txt': 'x'});
+    await expectLater(host.inspect(zip), throwsA(isA<PluginException>()));
+  });
+
+  test('带程序的插件:启动、钩子、按钮、Agent 工具、回头调 Penna 接口', () async {
+    final host = _host();
+    host.onApi = (tool, args, source) async => {'draft': 'D from $source'};
+    // 用随机端口,免得和真开着的 Penna 撞。
+    host.config.update(
+      host.config.config.copyWith(
+        pluginApiPort: 47000 + DateTime.now().millisecond,
+      ),
+    );
+    await host.load();
+    addTearDown(host.stopAll);
+    final zip = _zip({
+      'plugin.json': _manifest({
+        'server': {
+          'command': 'dart',
+          'args': ['server/main.dart'],
+        },
+        'permissions': [
+          'hook.afterImage',
+          'hook.beforeQueue',
+          'agent.tools',
+          'draft.read',
+        ],
+        'settings': [
+          {'key': 'who', 'label': '名字', 'type': 'string', 'default': 'cat'},
+        ],
+        'ui': [
+          {
+            'id': 'echo',
+            'where': 'image.menu',
+            'label': '打招呼',
+            'tool': 'ui_echo',
+          },
+        ],
+      }),
+      'server/main.dart': _server,
+    });
+    await host.install(await host.inspect(zip));
+    final p = host.plugins.single;
+    await _until(() => p.run != PluginRun.starting && p.run != PluginRun.off);
+    expect(p.run, PluginRun.running, reason: p.problem);
+
+    final image = await host.afterImage((
+      name: 'a.png',
+      bytes: Uint8List.fromList([1, 2]),
+    ), 'prompt');
+    expect(image.bytes, [1, 2, 33]);
+
+    final wf = await host.beforeQueue({
+      '1': {'class_type': 'KSampler'},
+    }, 'prompt');
+    expect(wf.containsKey('added'), isTrue);
+
+    final spot = host.buttonsAt('image.menu').single;
+    final pressed = host.press(spot.plugin, spot.button, {
+      'path': 'x',
+      'form': {'who': 'Penna'},
+    });
+    expect(await pressed.result, {'message': 'hi Penna'});
+
+    // 给 Agent 的只有普通工具,钩子和按钮的不给。
+    final names = [for (final t in host.agentTools) t.tool.name];
+    expect(names, containsAll(['shout', 'ask_penna']));
+    expect(
+      names.where((n) => n.startsWith('hook_') || n.startsWith('ui_')),
+      isEmpty,
+    );
+    expect(await host.callTool(p, 'shout', {'text': 'hello'}), 'HELLO');
+
+    // 插件拿自己的令牌回头调 Penna:声明过的能调,没声明的不行。
+    expect(await host.callTool(p, 'ask_penna', {}), contains('D from 演示'));
+    expect(await host.callTool(p, 'ask_forbidden', {}), contains('isError'));
+
+    // 设置项经环境变量交给插件程序。
+    await _until(
+      () => p.log.existsSync() && p.log.readAsStringSync().contains('setting='),
+    );
+    expect(p.log.readAsStringSync(), contains('setting=cat'));
+
+    await host.setEnabled(p, false);
+    expect(p.run, PluginRun.off);
+    expect(host.buttonsAt('image.menu'), isEmpty);
+  }, timeout: const Timeout(Duration(seconds: 120)));
+}

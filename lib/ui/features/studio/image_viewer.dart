@@ -11,6 +11,7 @@ import '../../core/blur_veil.dart';
 import '../../core/motion.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../plugins/plugin_buttons.dart';
 
 /// 点对话里的图片看大图:铺满窗口,滚轮缩放、拖着看;能复制到剪贴板,
 /// 给了 [onReuse] 时还能直接附到输入框再发一次。点空白处或 Esc 关掉。
@@ -152,16 +153,37 @@ class _ViewerState extends State<_Viewer> {
   Future<void> _menu(Offset at) async {
     final file = _image.file;
     final copy = tr('复制图片'), reuse = tr('附到输入框'), reveal = tr('在文件夹中显示');
+    // 插件放在图片右键菜单里的按钮(规范第 8 节 image.menu),排在最后。
+    final plugins = pluginButtonsAt('image.menu');
+    final pluginLabels = [for (final s in plugins) pluginButtonLabel(s)];
     final picked = await popMenu(context, at, [
       copy,
       if (widget.onReuse != null) reuse,
       if (file != null && Platform.isWindows) reveal,
+      ...pluginLabels,
     ]);
+    final plugin = pluginLabels.indexOf(picked ?? '');
+    if (plugin >= 0) return _runPlugin(plugins[plugin]);
     if (picked == copy) return _copy();
     if (picked == reuse) return _reuse();
     if (picked == reveal) {
       await Process.run('explorer', ['/select,', file!]);
     }
+  }
+
+  /// 交给插件的是图片文件;这次运行里刚出的图只在内存里,先写成临时文件。
+  Future<void> _runPlugin(PluginSpot spot) async {
+    final image = _image;
+    var path = image.file;
+    if (path == null) {
+      final bytes = image.bytes;
+      if (bytes == null) return;
+      final dir = await Directory.systemTemp.createTemp('penna-image-');
+      path = '${dir.path}${Platform.pathSeparator}${image.name}';
+      await File(path).writeAsBytes(bytes);
+    }
+    if (!mounted) return;
+    await runPluginButton(context, spot, {'path': path, 'video': false});
   }
 
   @override

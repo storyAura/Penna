@@ -14,6 +14,7 @@ import '../../core/motion.dart';
 import '../../core/size_panel.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../plugins/plugin_buttons.dart';
 import 'comfy_runner.dart';
 import 'lora_gallery.dart';
 import 'lora_strength.dart';
@@ -128,6 +129,13 @@ class ComfyPanel extends StatelessWidget {
         if (wf != null) ..._params(context, runner, wf, report),
         if (wf != null) ..._uploads(context, runner, wf, report),
         if (wf != null) ..._loras(context, wf, report),
+        // 插件放在侧栏的按钮(规范第 8 节 comfy.panel)。
+        PluginPanelButtons(
+          args: () => {
+            'flow': runner.workflowName,
+            'server': config.config.comfy.server.url,
+          },
+        ),
       ],
     );
   }

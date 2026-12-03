@@ -1,0 +1,267 @@
+part of 'plugin_host.dart';
+
+/// 插件包最大多少、解开最多多少、最多几个文件。
+const _maxZip = 50 << 20;
+const _maxUnpacked = 200 << 20;
+const _maxFiles = 5000;
+
+/// 导出时不打进去的:日志、Python 的缓存。
+bool _skipOnExport(String path) =>
+    path == 'plugin.log' || path.split('/').contains('__pycache__');
+
+/// 读好、核对过的插件包,等用户确认后再装。
+class PluginPackage {
+  const PluginPackage(this.manifest, this.files, this.installed);
+
+  final PluginManifest manifest;
+
+  /// 包里的文件:相对插件根目录的路径 → 内容。
+  final Map<String, List<int>> files;
+
+  /// 已经装着的同一个插件(这次是更新);新装是 null。
+  final InstalledPlugin? installed;
+
+  /// 比装着的那版多要的权限;新装时是全部权限。
+  Set<String> get newPermissions => installed == null
+      ? manifest.permissions
+      : manifest.permissions.difference(installed!.manifest.permissions);
+}
+
+/// 装插件时带进来的内容(卸载、更新时删掉它们)。
+typedef _Contents = ({
+  List<String> skills,
+  List<String> presets,
+  List<String> flows,
+});
+
+extension PluginInstall on PluginHost {
+  File _contentsFile(String id) =>
+      File('${root.path}${Platform.pathSeparator}.$id.contents.json');
+
+  /// 读一个插件包并核对(规范第 1、2 节),还没动磁盘。不合规时抛 [PluginException]。
+  Future<PluginPackage> inspect(File zip) async {
+    if (await zip.length() > _maxZip) {
+      throw PluginException(tr('插件包太大(上限 50 MB)'));
+    }
+    final Archive archive;
+    try {
+      archive = ZipDecoder().decodeBytes(await zip.readAsBytes());
+    } on Object {
+      throw PluginException(tr('不是有效的 ZIP 压缩包'));
+    }
+    final entries = <String, ArchiveFile>{};
+    final seen = <String>{};
+    var size = 0;
+    for (final entry in archive.files) {
+      if (!entry.isFile || entry.isSymbolicLink) continue;
+      final path = safeZipPath(entry.name);
+      if (path == null) throw PluginException(tr('压缩包里有不安全的路径,已拒绝安装'));
+      if (path.isEmpty) continue;
+      if (!seen.add(path.toLowerCase())) {
+        throw PluginException(tr('压缩包里有重名的文件:{0}', [path]));
+      }
+      size += entry.size;
+      if (size > _maxUnpacked || entries.length >= _maxFiles) {
+        throw PluginException(tr('插件包解开后太大'));
+      }
+      entries[path] = entry;
+    }
+    // plugin.json 可以在最外层,也可以在唯一的一个文件夹里。
+    var prefix = '';
+    if (!entries.containsKey('plugin.json')) {
+      final tops = {for (final p in entries.keys) p.split('/').first};
+      if (tops.length == 1 &&
+          entries.containsKey('${tops.first}/plugin.json')) {
+        prefix = '${tops.first}/';
+      } else {
+        throw PluginException(tr('压缩包里没有 plugin.json'));
+      }
+    }
+    final files = <String, List<int>>{
+      for (final MapEntry(:key, :value) in entries.entries)
+        if (key.startsWith(prefix)) key.substring(prefix.length): value.content,
+    };
+    final PluginManifest manifest;
+    try {
+      manifest = parseManifest(
+        utf8.decode(files['plugin.json']!),
+        pennaVersion: PluginHost._pennaVersion,
+      );
+    } on FormatException {
+      throw PluginException(tr('plugin.json 不是 UTF-8 文本'));
+    }
+    for (final f in manifest.files) {
+      final path = safeZipPath(f);
+      if (path == null || path.isEmpty || !files.containsKey(path)) {
+        throw PluginException(tr('清单里写的文件不在包里:{0}', [f]));
+      }
+    }
+    for (final s in manifest.skills) {
+      if (!s.toLowerCase().endsWith('.md')) {
+        throw PluginException(tr('Skill 要是 .md 文件:{0}', [s]));
+      }
+    }
+    for (final p in manifest.presets) {
+      _presetFrom(manifest.id, p, files[safeZipPath(p)]!);
+    }
+    return PluginPackage(
+      manifest,
+      Map.unmodifiable(files),
+      plugins.where((p) => p.id == manifest.id).firstOrNull,
+    );
+  }
+
+  /// 装上(或更新)一个核对过的插件包,带进它的内容,打开并启动它。
+  Future<void> install(PluginPackage pkg) async {
+    final m = pkg.manifest;
+    final sep = Platform.pathSeparator;
+    final target = Directory('${root.path}$sep${m.id}');
+    final temp = Directory('${root.path}$sep.tmp-${m.id}');
+    if (temp.existsSync()) await temp.delete(recursive: true);
+    // 先全部写进临时文件夹,写完才替换,写到一半出错不会留下半个插件。
+    for (final MapEntry(:key, :value) in pkg.files.entries) {
+      final file = File('${temp.path}$sep${key.replaceAll('/', sep)}');
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(value);
+    }
+    if (pkg.installed case final old?) await _kill(old);
+    await _removeContents(m.id);
+    if (target.existsSync()) await target.delete(recursive: true);
+    await temp.rename(target.path);
+    final skillIds = <String>[];
+    for (final s in m.skills) {
+      final file = File(
+        '${target.path}$sep${safeZipPath(s)!.replaceAll('/', sep)}',
+      );
+      try {
+        skillIds.addAll([for (final k in await skills.import(file)) k.id]);
+      } on SkillException catch (e) {
+        debugPrint('插件「${m.name}」的 Skill 没加上:${e.message}');
+      }
+    }
+    var next = config.config;
+    final presetIds = <String>[];
+    for (final p in m.presets) {
+      final preset = _presetFrom(m.id, p, pkg.files[safeZipPath(p)]!);
+      next = next.presets.any((x) => x.id == preset.id)
+          ? next.putPreset(preset)
+          : next.copyWith(presets: [...next.presets, preset]);
+      presetIds.add(preset.id);
+    }
+    final flowIds = <String>[];
+    var comfy = next.comfy;
+    for (final w in m.workflows) {
+      final id = 'plugin-${m.id}-${_stem(w)}';
+      comfy = comfy.putFlow((
+        id: id,
+        name: _stem(w),
+        text: utf8.decode(pkg.files[safeZipPath(w)]!, allowMalformed: true),
+      ));
+      flowIds.add(id);
+    }
+    config.update(
+      next.copyWith(
+        comfy: comfy,
+        disabledPlugins: {...next.disabledPlugins}..remove(m.id),
+      ),
+    );
+    await _contentsFile(m.id).writeAsString(
+      jsonEncode({'skills': skillIds, 'presets': presetIds, 'flows': flowIds}),
+    );
+    await load();
+  }
+
+  /// 卸载:停掉程序,删掉它带进来的内容、文件夹和它自己的数据。
+  Future<void> uninstall(InstalledPlugin p) async {
+    await _kill(p);
+    await _removeContents(p.id);
+    await _deleteFolders(p.id);
+    final values = {...config.config.pluginValues}..remove(p.id);
+    config.update(
+      config.config.copyWith(
+        pluginValues: values,
+        disabledPlugins: {...config.config.disabledPlugins}..remove(p.id),
+      ),
+    );
+    await load();
+  }
+
+  /// 删掉一个清单读不了的插件文件夹([broken] 里的)。
+  Future<void> removeBroken(String folder) async {
+    if (!broken.containsKey(folder)) return;
+    await _removeContents(folder);
+    await _deleteFolders(folder);
+    await load();
+  }
+
+  Future<void> _deleteFolders(String id) async {
+    final sep = Platform.pathSeparator;
+    for (final d in [
+      Directory('${root.path}$sep$id'),
+      Directory('${dataRoot.path}$sep$id'),
+    ]) {
+      if (d.existsSync()) await d.delete(recursive: true);
+    }
+  }
+
+  Future<void> _removeContents(String id) async {
+    final file = _contentsFile(id);
+    if (!file.existsSync()) return;
+    _Contents c;
+    try {
+      final j = jsonDecode(await file.readAsString()) as Map;
+      List<String> list(String k) => [
+        for (final x in j[k] as List? ?? []) '$x',
+      ];
+      c = (
+        skills: list('skills'),
+        presets: list('presets'),
+        flows: list('flows'),
+      );
+    } on Object {
+      c = (skills: const [], presets: const [], flows: const []);
+    }
+    for (final s in c.skills) {
+      await skills.remove(s);
+    }
+    var next = config.config;
+    for (final p in c.presets) {
+      if (next.presets.any((x) => x.id == p)) next = next.removePreset(p);
+    }
+    var comfy = next.comfy;
+    for (final f in c.flows) {
+      if (comfy.flows.any((x) => x.id == f)) comfy = comfy.removeFlow(f);
+    }
+    config.update(next.copyWith(comfy: comfy));
+    await file.delete();
+  }
+
+  /// 把装着的插件重新打成 zip(不带日志和缓存),写到 [path]。
+  Future<void> export(InstalledPlugin p, String path) async {
+    final zip = Archive();
+    final base = p.dir.path.length + 1;
+    for (final f in p.dir.listSync(recursive: true).whereType<File>()) {
+      final name = f.path.substring(base).replaceAll('\\', '/');
+      if (_skipOnExport(name)) continue;
+      zip.addFile(ArchiveFile.typedData(name, await f.readAsBytes()));
+    }
+    await File(path).writeAsBytes(ZipEncoder().encodeBytes(zip), flush: true);
+  }
+}
+
+String _stem(String path) =>
+    path.split('/').last.replaceFirst(RegExp(r'\.[^.]+$'), '');
+
+/// 插件带的 Preset:id 换成插件专用的,没写工具就不给工具。读不了抛 [PluginException]。
+AgentPreset _presetFrom(String plugin, String path, List<int> bytes) {
+  try {
+    final j = (jsonDecode(utf8.decode(bytes)) as Map).cast<String, dynamic>();
+    return AgentPreset.fromJson({
+      ...j,
+      'id': 'plugin-$plugin-${_stem(path)}',
+      'tools': j['tools'] ?? const <String>[],
+    });
+  } on Object {
+    throw PluginException(tr('Preset 文件读不了:{0}', [path]));
+  }
+}

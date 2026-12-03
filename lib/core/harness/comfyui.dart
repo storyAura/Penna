@@ -687,6 +687,8 @@ class ComfyClient {
     ComfyNodeInfo info = const {},
     void Function(ComfyTransfer)? onDownload,
     String loraSyntax = '',
+    Future<Map<String, Object?>> Function(Map<String, Object?> workflow)?
+    beforeQueue,
   }) async {
     Map<String, Object?> base;
     if (workflow.trim().isEmpty) {
@@ -697,12 +699,14 @@ class ComfyClient {
       base = parseApiWorkflow(workflow);
     }
     base = adaptToServer(await _withUploads(base, uploads), info);
-    final prepared = prepareWorkflow(
+    final filled = prepareWorkflow(
       base,
       prompt,
       size: size,
       loraSyntax: loraSyntax,
     );
+    // 插件的出图前钩子:填好提示词、尺寸、种子之后,排队之前。
+    final prepared = beforeQueue == null ? filled : await beforeQueue(filled);
     // 进度按 client_id 发到对应的 WebSocket 上:先连上再排队。
     final clientId = 'penna-${Random().nextInt(1 << 32)}';
     String? id;

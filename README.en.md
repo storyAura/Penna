@@ -41,7 +41,7 @@ Penna feedback and discussion group on QQ (Chinese): **1136061419**
 - **ComfyUI generation**: connects to a local or cloud ComfyUI, generates from the final prompt in one click with live progress, supports video output and reference uploads, lets the Agent generate in chat and creates an Archive preview on save.
 - **PennaSoul** (experimental): remembers your long-term rules and loads them with every conversation, so chats fit your habits.
 - **Model APIs**: OpenAI-compatible APIs, the Google API and Grok account sign-in, chained as ordered fallbacks.
-- **More**: Skills, Archive, a Pose library, Notes, an Activity tree, MCP, four interface languages, dark mode, a guided tour with the mascot Story and in-app updates.
+- **More**: Skills, Archive, a Pose library, Notes, an Activity tree, MCP, plugins, four interface languages, dark mode, a guided tour with the mascot Story and in-app updates.
 
 The [feature guide](docs/features.en.md) covers everything in full. A three-page comic laid out in Penna and rendered with MOSS-Image:
 

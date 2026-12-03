@@ -97,6 +97,15 @@ class ComfyRunner extends ChangeNotifier {
   /// 正在往回传图:传到哪了;没在传是 null。
   ComfyTransfer? _transfer;
 
+  /// 插件的钩子(规范第 4 节):出图前改工作流、每张图传回后改图。没装插件时是 null。
+  Future<Map<String, Object?>> Function(
+    Map<String, Object?> workflow,
+    String prompt,
+  )?
+  beforeQueue;
+  Future<ComfyImage> Function(ComfyImage image, String prompt, {bool video})?
+  afterImage;
+
   /// 每次开始、停止加一,作废之前那次的结果。
   int _run = 0;
 
@@ -257,6 +266,7 @@ class ComfyRunner extends ChangeNotifier {
         info: _optionsOf == comfy.server.url ? _info : const {},
         // 工作流里写着 {{lora}} 的框换成这里存的语法;没存过就是空串。
         loraSyntax: config.config.comfy.loraTextOf(config.config.comfy.flowId),
+        beforeQueue: beforeQueue == null ? null : (w) => beforeQueue!(w, prompt),
         canceled: () => run != _run,
         onDownload: (t) {
           if (run != _run) return;
@@ -276,7 +286,11 @@ class ComfyRunner extends ChangeNotifier {
       final downloads = comfy.cloudDownload && !isLocalComfy(comfy.server.url)
           ? await cloudImageDir(comfy.cloudDir)
           : null;
-      for (final image in out) {
+      for (final got in out) {
+        final image = afterImage == null
+            ? got
+            : await afterImage!(got, prompt, video: isVideoFile(got.name));
+        if (run != _run) return (images: none, error: null);
         final small = await _forDisk(image);
         final path = saveComfyImage(
           imageDir,

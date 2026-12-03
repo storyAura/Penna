@@ -122,6 +122,16 @@ class _SummarySectionState extends State<_SummarySection> {
                                           ),
                                         ),
                                 ),
+                                // 插件放在这里的按钮(规范第 8 节 prompt.card)。
+                                PluginMenuButton(
+                                  where: 'prompt.card',
+                                  args: () => {
+                                    'series': vm.seriesName(vm.series),
+                                    'page': vm.pageNumber(vm.pageIndex),
+                                    'prompt': vm.finalPrompt,
+                                    'draft': vm.body,
+                                  },
+                                ),
                                 if (vm.seriesLength > 1) ...[
                                   _SeriesGenerateButton(vm: vm),
                                   const SizedBox(width: 6),

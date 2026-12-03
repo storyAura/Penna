@@ -1,0 +1,377 @@
+# Penna 插件规范(草稿 v0.1)
+
+> 草稿,接口名和字段可能还会改。第一版实现后定稿为 `apiVersion: 1`。
+
+插件给 Penna 加功能,不用改 Penna 的源码。一个插件可以:
+
+- **带内容**:附带 Skill、Preset、ComfyUI 工作流,装上就能用。
+- **带程序**:附带一个小程序(任何语言),给 Agent 提供新工具、在出图前后插一手,也能反过来请 Penna 出图、读写成稿。
+- **加按钮**:在图片右键菜单、ComfyUI 侧栏、最终提示词卡片上放按钮,点了运行插件的功能。
+
+## 1. 插件包
+
+一个插件是一个 zip:
+
+```
+watermark.zip
+├─ plugin.json          必有:清单
+├─ skills/              可选:Skill(.md)
+├─ presets/             可选:Preset(.json)
+├─ workflows/           可选:ComfyUI 工作流(.json,「导出 (API)」或普通保存都行)
+└─ server/              可选:插件程序
+```
+
+zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包拒收。
+
+## 2. 清单 plugin.json
+
+```json
+{
+  "apiVersion": 1,
+  "id": "watermark",
+  "name": "出图加水印",
+  "version": "1.0.0",
+  "author": "your-github-name",
+  "description": "出图后在右下角加一行文字水印",
+  "homepage": "https://github.com/your-github-name/penna-watermark",
+  "minPenna": "1.0.5",
+
+  "contents": {
+    "skills": ["skills/watermark-tips.md"],
+    "presets": [],
+    "workflows": []
+  },
+
+  "server": {
+    "command": "python",
+    "args": ["server/main.py"]
+  },
+
+  "permissions": ["hook.afterImage"],
+
+  "settings": [
+    { "key": "text", "label": "水印文字", "type": "string", "default": "Penna" },
+    { "key": "size", "label": "字号", "type": "number", "default": 32 },
+    { "key": "corner", "label": "位置", "type": "choice",
+      "options": ["右下", "左下", "右上", "左上"], "default": "右下" },
+    { "key": "enabled", "label": "出图后自动加", "type": "bool", "default": true }
+  ],
+
+  "ui": [
+    { "id": "add", "where": "image.menu",
+      "label": { "zh": "加水印", "en": "Add watermark" },
+      "tool": "ui_add_watermark",
+      "form": [
+        { "key": "text", "label": "水印文字", "type": "string", "default": "Penna" }
+      ] }
+  ]
+}
+```
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `apiVersion` | 是 | 本规范的版本,现在是 `1`。比 Penna 认得的新时拒绝安装 |
+| `id` | 是 | 小写字母、数字、`-`,3–40 位,全局唯一(插件目录按它登记) |
+| `name` / `description` | 是 | 显示在「设置 → 插件」里 |
+| `version` | 是 | `主.次.补`,更新时比它 |
+| `author` / `homepage` | 否 | 作者和主页 |
+| `minPenna` | 否 | 最低 Penna 版本 |
+| `contents` | 否 | 附带的内容,路径相对 zip 根目录 |
+| `server` | 否 | 插件程序怎么启动,见第 3 节。有它就是「带程序的插件」 |
+| `permissions` | 有 `server` 时必填 | 插件要用的能力,见第 6 节 |
+| `settings` | 否 | 设置项,Penna 画在插件的设置页里,见第 7 节 |
+| `ui` | 否 | 放在 Penna 界面上的按钮,见第 8 节。要有 `server` |
+
+## 3. 插件程序
+
+插件程序是一个**标准的 MCP 服务**(stdio 方式),用哪种语言、哪个 MCP SDK 都行。
+
+- **启动**:Penna 启动时(或刚装好、刚打开时),在插件文件夹里运行 `command` + `args`,一直开着,Penna 关闭时结束它。意外退出时自动重启,连续失败 3 次就停下,在插件页上标出来。
+- **运行环境**:Penna 不带 Python、Node 这类运行环境。`command` 找不到时,插件页上会提示缺什么。也可以把程序打包成 exe,写 `"command": "server/watermark.exe"`。
+- **日志**:插件写到 stderr 的内容存进「文档\Penna\plugins\<id>\plugin.log」。stdout 是给 MCP 用的,别往里 print。
+- **环境变量**:Penna 启动插件时给它这些:
+
+| 变量 | 内容 |
+|---|---|
+| `PENNA_API_URL` | Penna 接口地址,见第 5 节 |
+| `PENNA_TOKEN` | 这个插件专用的令牌,只能用它声明过的能力 |
+| `PENNA_PLUGIN_DIR` | 插件文件夹 |
+| `PENNA_DATA_DIR` | 给插件存自己数据的文件夹(「文档\Penna\plugins-data\<id>」,更新插件时不清) |
+| `PENNA_LANG` | 界面语言:`zh` / `zh-Hant` / `en` / `ja` |
+| `PENNA_SETTING_<KEY>` | 每个设置项的当前值(KEY 转成大写)。用户改了设置,Penna 会重启插件 |
+
+### 插件程序提供的工具
+
+- 普通工具:**Agent 能调**,和用户添加的 MCP 服务一样。名字和简介要写清楚做什么、什么时候用,模型靠它们决定调不调。需要权限 `agent.tools`。
+- 以 `hook_` 开头的工具是**钩子**,Agent 看不到,只由 Penna 在固定的时刻调用,见第 4 节。
+- 以 `ui_` 开头的工具给**按钮**用,Agent 也看不到,用户点了按钮才调用,见第 8 节。
+
+## 4. 钩子
+
+钩子就是插件程序里一个约定好名字的工具。Penna 到了那个时刻就调它,参数和返回值都是 JSON。返回值写在工具结果的文字里(或 `structuredContent`),返回 `{}` 表示不改。
+
+装了好几个插件时,按安装先后一个接一个调,前一个的结果交给后一个。
+
+| 钩子 | 权限 | 什么时候调 | 等多久 |
+|---|---|---|---|
+| `hook_comfy_before_queue` | `hook.beforeQueue` | 工作流交给 ComfyUI 之前 | 10 秒 |
+| `hook_comfy_after_image` | `hook.afterImage` | 每张图(或视频)传回来之后、Penna 存盘之前 | 60 秒 |
+
+超时、出错或者返回的东西读不了,就当这个插件没改,出图照常进行,原因记在插件日志和那一单出图上。
+
+### hook_comfy_before_queue
+
+参数:
+
+```json
+{
+  "workflow": { "3": { "class_type": "KSampler", "inputs": { "...": "..." } } },
+  "prompt": "1girl, solo, ...",
+  "flow": "Penna General",
+  "server": "http://127.0.0.1:8188"
+}
+```
+
+`workflow` 是 Penna 已经填好提示词、尺寸、LoRA 和随机种子的 API 格式工作流。
+
+返回:`{ "workflow": { ... } }` 换成改过的整份工作流,或者 `{}` 不改。
+
+### hook_comfy_after_image
+
+参数:
+
+```json
+{
+  "path": "C:\\Users\\...\\Temp\\penna-xxxx\\ComfyUI_00012_.png",
+  "prompt": "1girl, solo, ...",
+  "flow": "Penna General",
+  "video": false
+}
+```
+
+`path` 是传回的原文件,存在临时文件夹里。插件可以直接改它,也可以另存一份再把新路径交回。
+
+返回:`{ "path": "新文件的路径" }`,或者 `{}`(没改,或已经在原文件上改好了)。
+
+> 钩子里别调 `comfy_generate`:出图队列正在等这个钩子,会互相等住。
+
+## 5. Penna 接口
+
+插件程序反过来请 Penna 做事,走的是 Penna 在本机开的一个 **MCP 接口(HTTP)**。外部 Agent 也用它,见第 9 节。
+
+- 地址:`PENNA_API_URL`,形如 `http://127.0.0.1:47860/mcp`,只开在本机。
+- 每个请求带请求头 `Authorization: Bearer <令牌>`。
+- 不用先握手:直接 `POST` 一条 `tools/call` 就行,返回普通 JSON(不是 SSE)。用 MCP 客户端连也可以。
+
+第一版的工具:
+
+| 工具 | 权限 | 参数 | 返回 |
+|---|---|---|---|
+| `comfy_generate` | `comfy.generate` | `prompt`(必填)、`workflow`(工作流名字,不写用当前的)、`count`(张数,默认 1,最多 8) | 出完才返回:`{ "images": ["路径", ...] }` |
+| `draft_get` | `draft.read` | 无 | 工作台眼前这页:`{ "series": "夏天", "page": 1, "draft": "成稿原文", "prompt": "最终提示词" }` |
+| `draft_set` | `draft.write` | `draft`(整份成稿,分段格式同 Agent)、`note`(一句说明) | `{ "ok": true }` |
+
+- `comfy_generate` 排进 Penna 的出图队列,和别的出图一样有进度、能取消,图显示在「出图」页签里。写了 `workflow` 时先换成那个工作流(和 Agent 换工作流一样,侧栏里也跟着换)。
+- `draft_set` 不直接改成稿,而是变成「待确认改动」,用户点采纳才生效,和 Agent 改稿一样。
+
+Python 调用的例子(只用标准库):
+
+```python
+import json, os, urllib.request
+
+def penna(tool, args):
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": tool, "arguments": args}}
+    req = urllib.request.Request(
+        os.environ["PENNA_API_URL"], data=json.dumps(body).encode(),
+        headers={"Authorization": "Bearer " + os.environ["PENNA_TOKEN"],
+                 "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=600) as r:
+        return json.load(r)["result"]["structuredContent"]
+
+images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["images"]
+```
+
+## 6. 权限与安全
+
+| 权限 | 能做什么 |
+|---|---|
+| `agent.tools` | 插件的普通工具让 Agent 调 |
+| `hook.beforeQueue` | 出图前改工作流 |
+| `hook.afterImage` | 出图后改图 |
+| `comfy.generate` | 请 Penna 出图 |
+| `draft.read` | 读工作台的成稿 |
+| `draft.write` | 提交待确认改动 |
+
+- 没声明的权限,Penna 不给:令牌调不了对应的工具,钩子也不会被调用。
+- **安装带程序的插件时**,Penna 弹一次确认框,写明:这个插件会在本机运行程序,和用户本人一样能读写文件、联网;只装信得过的来源。框里列出它要的权限。只带内容的插件不弹。
+- 更新后权限变多了,再弹一次。
+- 权限只管插件能找 Penna 做什么。插件程序本身在系统里能做的事,Penna 管不了,所以才要安装前提醒。
+
+## 7. 设置项
+
+`settings` 里每一项,Penna 在「设置 → 插件 → 这个插件」里画成对应的控件:
+
+| type | 控件 | 额外字段 |
+|---|---|---|
+| `string` | 输入框 | `multiline`(可选) |
+| `number` | 数字框 | `min` / `max`(可选) |
+| `bool` | 开关 | |
+| `choice` | 下拉 | `options`(必填) |
+
+`label` 照 Penna 界面文案的要求写短。值存在 Penna 的设置里,通过环境变量 `PENNA_SETTING_<KEY>` 交给插件程序:`bool` 是 `true` / `false`,`number` 是数字的文字,`choice` 是选中的那一项。
+
+## 8. 界面上的按钮
+
+插件不画界面,只在清单的 `ui` 里声明「在哪放一个按钮、点了调哪个工具」,Penna 用自己的部件画出来,深浅色和界面风格跟着 Penna 走。
+
+```json
+"ui": [
+  { "id": "upscale", "where": "image.menu", "label": "高清放大",
+    "tool": "ui_upscale",
+    "form": [ { "key": "scale", "label": "倍数", "type": "choice",
+                "options": ["2", "4"], "default": "2" } ] }
+]
+```
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `id` | 是 | 这个插件里不重复 |
+| `where` | 是 | 放在哪,见下表 |
+| `label` | 是 | 按钮上的字。可以是一个字符串,也可以按语言写:`{ "zh": "…", "zh-Hant": "…", "en": "…", "ja": "…" }`,缺的语言用 `zh` |
+| `tool` | 是 | 点了调插件程序里的哪个工具,名字以 `ui_` 开头 |
+| `form` | 否 | 点了先弹一个小表单,字段写法同第 7 节的设置项。Penna 记着上次填的值 |
+
+### 放在哪
+
+| `where` | 位置 | 工具收到的参数 |
+|---|---|---|
+| `image.menu` | 看大图时的右键菜单(对话、「出图」页签、档案库里的图点开都是它),插件的项排在菜单最后 | `path`(图片文件)、`video` |
+| `comfy.panel` | ComfyUI 侧栏最下面的「插件」一栏,每个按钮一行 | `flow`(当前工作流的名字)、`server`(当前 ComfyUI 地址) |
+| `prompt.card` | 「最终提示词」卡片上的「插件」菜单 | `series`、`page`、`prompt`(最终提示词)、`draft`(成稿原文) |
+
+有 `form` 时,填的值放在参数 `form` 里,例如 `{ "path": "…", "form": { "scale": "2" } }`。
+
+### 显示结果
+
+工具的返回值(JSON)决定显示什么,几项都可以没有:
+
+```json
+{
+  "message": "放大完成",
+  "text": "一段可以复制的文字",
+  "images": ["C:\\…\\upscaled.png"]
+}
+```
+
+- `message`:一句话,显示在结果卡片顶上。
+- `text`:显示在卡片里,带「复制」按钮。
+- `images`:显示在卡片里,点开是 Penna 的大图(能复制、附到输入框、在文件夹中显示)。
+- 结果显示在一个小窗口里,三个位置都一样。
+- 跑的时候显示转圈和「取消」,点取消 Penna 给插件发 MCP 的 `notifications/cancelled`。最多等 10 分钟。
+- 工具报错(结果的 `isError` 为真)时,卡片上显示它给的错误文字(截到 300 字)。
+- 想改成稿,在工具里调 `draft_set`(要 `draft.write` 权限),同样变成待确认改动;想出图,调 `comfy_generate`。
+
+## 9. 对外接口(给外部 Agent 用)
+
+「设置 → 插件 → 对外接口」默认关。打开后,本机别的程序(DeepSeek Harness、Claude Code 这类 Agent)可以连第 5 节那个地址,用 Penna 出图、读写成稿。
+
+- 页面上显示地址和令牌,能一键复制,能重新生成令牌(旧的立即失效)。端口默认 47860,可以改。
+- 对外的令牌能用第 5 节全部工具。
+- 有带程序的插件在跑时,这个地址也开着(插件要用),但只认插件自己的令牌;对外接口打开后才认对外的那把。
+- 只监听 `127.0.0.1`,同一网络里的别的电脑连不上。
+- 在外部 Agent 的 MCP 设置里加一个 HTTP 服务:地址填上面的地址,请求头加 `Authorization: Bearer <令牌>`。具体写法看那个 Agent 的文档。
+
+## 10. 安装、卸载、更新
+
+- **安装**:把 zip 拖进「设置 → 插件」,或点「安装插件」选文件。先校验清单和路径,再弹安全提醒(带程序时),确认后解到「文档\Penna\plugins\<id>\」,附带的 Skill、Preset、工作流加进各自的列表。
+- **关掉**:插件程序停掉,钩子和工具不再生效,附带的内容留着。
+- **卸载**:删掉插件文件夹和它带进来的内容,`plugins-data` 里插件自己的数据一并删除(确认框里写明)。
+- **更新**:装同一个 `id` 的 zip(`version` 写新的),覆盖程序和内容,保留设置和 `plugins-data`。
+- **导出**:把装着的插件重新打成 zip,方便发给别人。
+
+## 11. 分发(第二版)
+
+- 插件作者把插件放在自己的 GitHub 仓库,用 Release 发 zip。
+- 向插件目录仓库(暂定 `storyAura/Penna-plugins`)提 PR,加一个 `plugins/<id>.json`:
+
+```json
+{
+  "id": "watermark",
+  "name": "出图加水印",
+  "description": "出图后在右下角加一行文字水印",
+  "author": "your-github-name",
+  "repo": "https://github.com/your-github-name/penna-watermark",
+  "version": "1.0.0",
+  "download": "https://github.com/your-github-name/penna-watermark/releases/download/v1.0.0/watermark.zip",
+  "sha256": "…",
+  "permissions": ["hook.afterImage"]
+}
+```
+
+- PR 上有自动检查:字段齐不齐、`id` 撞没撞、下载下来的 zip 和 `sha256` 对不对、zip 里的清单和登记的一不一致。
+- Penna 的插件页读这个目录,可以浏览、一键安装、提示更新。下载时核对 `sha256`。
+
+## 12. 完整例子:出图加水印
+
+这个插件做两件事:出图后自动加水印(钩子),以及图片右键菜单里「加水印」,先填文字再加(按钮)。`plugin.json` 见第 2 节。`server/main.py`(要装 `mcp`(2.x)和 `pillow`):
+
+```python
+import json, os
+from mcp.server.mcpserver import MCPServer
+from PIL import Image, ImageDraw, ImageFont
+
+mcp = MCPServer("watermark")
+
+def setting(key, default):
+    return os.environ.get("PENNA_SETTING_" + key.upper(), default)
+
+# 系统里的中文字体;都没有时用 Pillow 自带的(只有英文)。
+FONTS = [
+    "C:/Windows/Fonts/msyh.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+]
+
+
+def font(size: int):
+    for f in FONTS:
+        if os.path.exists(f):
+            return ImageFont.truetype(f, size)
+    return ImageFont.load_default(size)
+
+
+def stamp(src: str, dst: str, text: str) -> None:
+    img = Image.open(src).convert("RGB")
+    size = int(float(setting("size", "32")))
+    face = font(size)
+    draw = ImageDraw.Draw(img)
+    w, h = draw.textbbox((0, 0), text, font=face)[2:]
+    pad = size // 2
+    corner = setting("corner", "右下")
+    x = img.width - w - pad if "右" in corner else pad
+    y = img.height - h - pad if "下" in corner else pad
+    draw.text((x, y), text, font=face, fill=(255, 255, 255))
+    img.save(dst)
+
+@mcp.tool()
+def hook_comfy_after_image(path: str, prompt: str = "", flow: str = "",
+                           video: bool = False) -> str:
+    """出图后加水印。Penna 调用,Agent 看不到。"""
+    if not video and setting("enabled", "true") == "true":
+        stamp(path, path, setting("text", "Penna"))
+    return "{}"
+
+@mcp.tool()
+def ui_add_watermark(path: str, form: dict, prompt: str = "",
+                     video: bool = False) -> str:
+    """图片右键菜单的「加水印」。另存一份,原图不动。"""
+    if video:
+        return json.dumps({"message": "视频不支持"})
+    root, _ = os.path.splitext(path)
+    out = root + "-watermark.png"
+    stamp(path, out, form.get("text") or "Penna")
+    return json.dumps({"message": "已加水印", "images": [out]})
+
+mcp.run()
+```

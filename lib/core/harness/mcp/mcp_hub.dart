@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../data/models/app_config.dart';
+import '../plugins/plugin_host.dart';
 import '../providers/llm_http.dart' show LlmTool;
 import 'mcp_client.dart';
 import 'mcp_tools.dart';
@@ -68,6 +69,9 @@ class McpHub {
   final McpLister _lister;
   final McpCaller _caller;
 
+  /// 插件提供给 Agent 的工具也从这里给(声明了 agent.tools 的,规范第 3 节)。
+  PluginHost? plugins;
+
   /// 列过工具的服务:服务的样子([_sig])→ 它的工具。地址、命令改了算另一个,要重列。
   final _listed = <String, List<McpTool>>{};
   final _failedAt = <String, DateTime>{};
@@ -117,19 +121,37 @@ class McpHub {
   }
 
   /// 启用着、列过工具的服务的全部工具:交给模型的函数名 → 哪个服务的哪个工具。
-  Map<String, ({McpServer server, McpTool tool})> get _all {
-    final out = <String, ({McpServer server, McpTool tool})>{};
+  Map<String, ({McpServer? server, InstalledPlugin? plugin, McpTool tool})>
+  get _all {
+    final out =
+        <
+          String,
+          ({McpServer? server, InstalledPlugin? plugin, McpTool tool})
+        >{};
+    void add(String name, McpServer? s, InstalledPlugin? p, McpTool t) {
+      var key = name;
+      // 两个服务起出了同一个名字:后来的带上序号。
+      for (var n = 2; out.containsKey(key); n++) {
+        key = '${name.length > 61 ? name.substring(0, 61) : name}_$n';
+      }
+      out[key] = (server: s, plugin: p, tool: t);
+    }
+
     for (final (i, s) in _config().mcpServers.indexed) {
       if (!_usable(s)) continue;
       for (final t in _listed[_sig(s)] ?? const <McpTool>[]) {
         if (out.length >= mcpMaxTools) return out;
-        var name = _functionName(s.name, i, t.name);
-        // 两个服务起出了同一个名字:后来的带上序号。
-        for (var n = 2; out.containsKey(name); n++) {
-          name = '${_functionName(s.name, i, t.name, room: 3)}_$n';
-        }
-        out[name] = (server: s, tool: t);
+        add(_functionName(s.name, i, t.name), s, null, t);
       }
+    }
+    for (final (:plugin, :tool) in plugins?.agentTools ?? _noPluginTools) {
+      if (out.length >= mcpMaxTools) return out;
+      add(
+        _functionName(plugin.id, 0, tool.name, prefix: 'plugin'),
+        null,
+        plugin,
+        tool,
+      );
     }
     return out;
   }
@@ -140,8 +162,8 @@ class McpHub {
       (
         name: key,
         description: value.tool.description.isEmpty
-            ? '${value.server.name}:${value.tool.name}'
-            : '${value.tool.description}(来自 ${value.server.name})',
+            ? '${_source(value)}:${value.tool.name}'
+            : '${value.tool.description}(来自 ${_source(value)})',
         schema: value.tool.schema,
       ),
   ];
@@ -153,12 +175,14 @@ class McpHub {
     final found = _all[call.tool];
     if (found == null) return failed('没有叫这个名字的工具');
     try {
-      final text = await _caller(
-        found.server,
-        _config().secrets,
-        found.tool.name,
-        call.args,
-      );
+      final text = found.plugin != null
+          ? await plugins!.callTool(found.plugin!, found.tool.name, call.args)
+          : await _caller(
+              found.server!,
+              _config().secrets,
+              found.tool.name,
+              call.args,
+            );
       return (
         tool: call.tool,
         text: text.length > mcpMaxResult
@@ -175,15 +199,27 @@ class McpHub {
   }
 }
 
+String _source(
+  ({McpServer? server, InstalledPlugin? plugin, McpTool tool}) v,
+) => v.plugin?.name ?? v.server!.name;
+
+const _noPluginTools = <({InstalledPlugin plugin, McpTool tool})>[];
+
 final _unsafe = RegExp('[^A-Za-z0-9]+');
 
 /// 交给模型的函数名:各家接口只收字母、数字、下划线,最长 64,字母开头。
 /// 服务名全是中文时用它排第几个。[room] 是末尾留给序号的位置。
-String _functionName(String server, int index, String tool, {int room = 0}) {
+String _functionName(
+  String server,
+  int index,
+  String tool, {
+  int room = 0,
+  String prefix = 'mcp',
+}) {
   String slug(String s) =>
       s.replaceAll(_unsafe, '_').replaceAll(RegExp(r'^_+|_+$'), '');
   final from = slug(server).isEmpty ? 's${index + 1}' : slug(server);
-  final name = 'mcp_${from}_${slug(tool).isEmpty ? 'tool' : slug(tool)}';
+  final name = '${prefix}_${from}_${slug(tool).isEmpty ? 'tool' : slug(tool)}';
   final max = 64 - room;
   return name.length > max ? name.substring(0, max) : name;
 }
