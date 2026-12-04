@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 
 import '../../l10n/l10n.dart';
@@ -40,7 +43,7 @@ typedef LlmEvent = ({
 });
 
 /// 一次发给模型的请求:发了什么、回了什么(2026-11-24 用户要求:日志里要看得到
-/// 每次请求的输入、输出和思考)。只在内存里,不写进任何文件。
+/// 每次请求的输入、输出和思考)。说完后写进 llm_log.jsonl(见 [LlmLog.attach])。
 class LlmCall {
   LlmCall({
     required this.time,
@@ -49,6 +52,44 @@ class LlmCall {
     required this.messages,
     required this.images,
   });
+
+  factory LlmCall._fromJson(Map<String, dynamic> j) {
+    final u = j['usage'];
+    return LlmCall(
+        time: DateTime.parse(j['time'] as String),
+        name: j['name'] as String,
+        model: j['model'] as String,
+        messages: List.unmodifiable([
+          for (final m in j['messages'] as List)
+            Map<String, String>.from(m as Map),
+        ]),
+        images: j['images'] as int,
+      )
+      ..output.write(j['output'] as String)
+      ..usage = u is Map
+          ? (
+              input: u['input'] as int,
+              cached: u['cached'] as int,
+              output: u['output'] as int,
+            )
+          : null
+      ..error = j['error'] as String?
+      ..took = Duration(milliseconds: j['took'] as int);
+  }
+
+  Map<String, dynamic> _toJson() => {
+    'call': true,
+    'time': time.toIso8601String(),
+    'name': name,
+    'model': model,
+    'messages': messages,
+    'images': images,
+    'output': '$output',
+    if (usage case final u?)
+      'usage': {'input': u.input, 'cached': u.cached, 'output': u.output},
+    'error': ?error,
+    'took': took?.inMilliseconds ?? 0,
+  };
 
   final DateTime time;
 
@@ -73,11 +114,96 @@ class LlmCall {
   Duration? took;
 }
 
-/// 最近的模型事件,新的在前,只在内存里。
-// ponytail: 全局一份;只留 [_max] 条,重启就清空。要长期留就写进 error.log 旁边的文件。
+/// 最近的模型事件和请求,新的在前。
+// 2026-12-04 用户要求留长记录、重开软件还在:事件和说完的请求一条一行追加进
+// 「文档\Penna\llm_log.jsonl」,启动时读回最近的。
+// ponytail: 全局一份;关软件时还没说完的那次不记;文件只在启动时裁到上限,一次用很久会大一些。
 class LlmLog extends ChangeNotifier {
-  static const _max = 300;
-  static const _maxCalls = 40;
+  static const _max = 1000;
+  static const maxCalls = 200;
+
+  File? _file;
+  Future<void> _write = Future.value();
+
+  /// 接上日志文件:读回上次留下的,之后的都追加进去。测试里不接,只在内存里。
+  Future<void> attach(File file) async {
+    _file = file;
+    final calls = <LlmCall>[];
+    final events = <LlmEvent>[];
+    var lines = 0;
+    try {
+      if (await file.exists()) {
+        for (final line in await file.readAsLines()) {
+          if (line.trim().isEmpty) continue;
+          lines++;
+          try {
+            final j = jsonDecode(line) as Map<String, dynamic>;
+            if (j['call'] == true) {
+              calls.add(LlmCall._fromJson(j));
+            } else {
+              events.add((
+                time: DateTime.parse(j['time'] as String),
+                kind: LlmEventKind.values.byName(j['kind'] as String),
+                model: j['model'] as String,
+                message: j['message'] as String,
+              ));
+            }
+          } catch (_) {
+            // 坏掉的一行(写到一半关了机)跳过。
+          }
+        }
+      }
+    } on FileSystemException catch (e) {
+      debugPrint('读模型日志失败:$e');
+      return;
+    }
+    // 追加的顺序是说完的先后;界面按开始的时间,新的在前。
+    calls.sort((a, b) => b.time.compareTo(a.time));
+    _calls = List.unmodifiable([..._calls, ...calls].take(maxCalls));
+    _events = List.unmodifiable([..._events, ...events.reversed].take(_max));
+    notifyListeners();
+    // 超出上限的旧记录丢掉,文件跟着重写成只剩留下的这些。
+    if (lines >
+        calls.length.clamp(0, maxCalls) + events.length.clamp(0, _max)) {
+      _append(rewrite: true);
+    }
+  }
+
+  /// 排队写文件;[line] 为 null 且 [rewrite] 时把内存里的整份重写进去。
+  void _append({Map<String, dynamic>? line, bool rewrite = false}) {
+    final file = _file;
+    if (file == null) return;
+    final text = rewrite
+        ? [
+            for (final e in _events.reversed) _eventJson(e),
+            for (final c in _calls.reversed)
+              if (c.took != null) c._toJson(),
+          ].map((j) => '${jsonEncode(j)}\n').join()
+        : '${jsonEncode(line)}\n';
+    _write = _write.then((_) async {
+      try {
+        await file.parent.create(recursive: true);
+        await file.writeAsString(
+          text,
+          mode: rewrite ? FileMode.write : FileMode.append,
+          flush: true,
+        );
+      } on FileSystemException catch (e) {
+        debugPrint('写模型日志失败:$e');
+      }
+    });
+  }
+
+  static Map<String, dynamic> _eventJson(LlmEvent e) => {
+    'time': e.time.toIso8601String(),
+    'kind': e.kind.name,
+    'model': e.model,
+    'message': e.message,
+  };
+
+  /// 排着的都写完了(关窗前等它)。
+  /// 没接文件时现给一个:[_write] 可能建在测试的假时钟里,在真时钟里等不来。
+  Future<void> flushed() => _file == null ? Future.value() : _write;
 
   /// 最近的请求,新的在前。
   List<LlmCall> _calls = const [];
@@ -92,7 +218,7 @@ class LlmLog extends ChangeNotifier {
       messages: request.messages,
       images: request.images.values.fold(0, (n, list) => n + list.length),
     );
-    _calls = List.unmodifiable([call, ..._calls.take(_maxCalls - 1)]);
+    _calls = List.unmodifiable([call, ..._calls.take(maxCalls - 1)]);
     notifyListeners();
     return call;
   }
@@ -101,6 +227,7 @@ class LlmLog extends ChangeNotifier {
     call
       ..error = error
       ..took = DateTime.now().difference(call.time);
+    _append(line: call._toJson());
     notifyListeners();
   }
 
@@ -134,10 +261,14 @@ class LlmLog extends ChangeNotifier {
   int get unseen => _unseen;
 
   void add(LlmEventKind kind, String model, String message) {
-    _events = List.unmodifiable([
-      (time: DateTime.now(), kind: kind, model: model, message: message),
-      ..._events.take(_max - 1),
-    ]);
+    final event = (
+      time: DateTime.now(),
+      kind: kind,
+      model: model,
+      message: message,
+    );
+    _events = List.unmodifiable([event, ..._events.take(_max - 1)]);
+    _append(line: _eventJson(event));
     // 停止和「回覆走工具呼叫」不是问题,不点亮左侧栏的提醒。
     if (kind != LlmEventKind.stopped && kind != LlmEventKind.replyTool) {
       _unseen++;
@@ -156,6 +287,7 @@ class LlmLog extends ChangeNotifier {
     _events = const [];
     _calls = const [];
     _unseen = 0;
+    _append(rewrite: true);
     notifyListeners();
   }
 }

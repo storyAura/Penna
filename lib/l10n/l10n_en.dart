@@ -352,7 +352,7 @@ const en = <String, String>{
   '让 AI 决定': 'Let the AI decide',
   '事件': 'Events',
   '请求': 'Requests',
-  '最近 40 次': 'Last 40',
+  '最近 {0} 次': 'Last {0}',
   '进行中': 'Running',
   '回复 {0} 字': '{0} chars replied',
   '发给模型的': 'Sent to the model',

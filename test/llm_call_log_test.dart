@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:penna/core/harness/llm_log.dart';
@@ -72,6 +74,41 @@ void main() {
     expect(llmLog.totalUsage, isNull);
   });
 
+  test('日志写进文件,重开软件读回来;清空连文件一起清', () async {
+    final dir = await Directory.systemTemp.createTemp('penna-llmlog');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/llm_log.jsonl');
+
+    final log = LlmLog();
+    await log.attach(file);
+    log.add(LlmEventKind.failover, 'A', '429');
+    final call = log.startCall('甲', _req('a'));
+    call.output.write('<think>想</think>好的');
+    log.reportUsage(call, (input: 100, cached: 40, output: 7));
+    log.finishCall(call);
+    // 还没说完的不写。
+    log.startCall('乙', _req('b'));
+    await log.flushed();
+
+    final again = LlmLog();
+    await again.attach(file);
+    final c = again.calls.single;
+    expect(c.name, '甲');
+    expect(c.messages.last['content'], '画一只猫');
+    expect('${c.output}', '<think>想</think>好的');
+    expect(c.usage, (input: 100, cached: 40, output: 7));
+    expect(c.took, isNotNull);
+    expect(again.events.single.message, '429');
+    expect(again.unseen, 0);
+
+    again.clear();
+    await again.flushed();
+    final third = LlmLog();
+    await third.attach(file);
+    expect(third.calls, isEmpty);
+    expect(third.events, isEmpty);
+  });
+
   testWidgets('模型日志的「请求」列出输入、缓存(占比)、输出;没报的是「—」', (tester) async {
     await tester.runAsync(() async {
       await streamWithFailover([('甲', _req('a'))], (r) {
@@ -102,7 +139,7 @@ void main() {
     expect(find.text('0.3K'), findsOneWidget);
     expect(find.text('—'), findsNWidgets(3));
     expect(
-      find.text('最近 40 次 · 输入 12.0K · 缓存 9.0K (75%) · 输出 0.3K'),
+      find.text('最近 200 次 · 输入 12.0K · 缓存 9.0K (75%) · 输出 0.3K'),
       findsOneWidget,
     );
   });

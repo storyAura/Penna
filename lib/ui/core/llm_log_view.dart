@@ -87,7 +87,7 @@ class _LogBodyState extends State<_LogBody> {
                     listenable: llmLog,
                     builder: (context, _) => Text(
                       [
-                        tr('最近 40 次'),
+                        tr('最近 {0} 次', [LlmLog.maxCalls]),
                         if (llmLog.totalUsage case final u?) _usageText(u),
                       ].join(' · '),
                       overflow: TextOverflow.ellipsis,

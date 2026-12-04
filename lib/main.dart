@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'core/harness/characters/character_dict.dart';
+import 'core/harness/llm_log.dart';
 import 'core/harness/local/model_scan.dart';
 import 'core/harness/mcp/mcp_hub.dart';
 import 'core/harness/plugins/plugin_host.dart';
@@ -63,6 +64,8 @@ Future<void> main() async {
   );
   final skills = SkillStore(Directory('${home.path}${sep}skills'));
   await config.load();
+  // 模型日志:上次留下的读回来,之后的接着写进去。
+  await llmLog.attach(File('${home.path}${sep}llm_log.jsonl'));
   applyLook(config.config);
   await skills.load();
   unawaited(clearOldUpdates());
@@ -353,6 +356,7 @@ class _PennaAppState extends State<PennaApp> with WindowListener {
       widget.vm.layout?.flush();
       await widget.config.flushed();
       await widget.vm.comfy.flushed();
+      await llmLog.flushed();
       await widget.local.stopServer();
       await activePlugins?.stopAll();
     } finally {
