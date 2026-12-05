@@ -34,7 +34,8 @@ import 'fixtures.dart';
 const _deepseek = LlmProfile(
   id: 'ds',
   name: 'DeepSeek',
-  baseUrl: 'https://api.deepseek.com/v1',
+  // 中转站:没有搜索工具(官方地址能搜,见「DeepSeek 官方用 deepseek-flash 搜」)。
+  baseUrl: 'https://relay.example.com/v1',
   model: 'deepseek-flash',
 );
 const _gemini = LlmProfile(
@@ -1082,6 +1083,19 @@ void main() {
         ),
         isTrue,
       );
+    });
+
+    test('DeepSeek 官方用 deepseek-flash 搜,别的接口不换模型', () {
+      const official = 'https://api.deepseek.com/v1';
+      expect(canWebSearch(_deepseek.copyWith(baseUrl: official)), isTrue);
+      expect(chatSearchBody(official), {
+        'tools': [
+          {'type': 'deepseek_web_search'},
+        ],
+        'thinking': {'type': 'disabled'},
+      });
+      expect(searchModel(official, 'deepseek-v4-pro'), 'deepseek-flash');
+      expect(searchModel('https://open.bigmodel.cn/api/paas/v4', 'glm'), 'glm');
     });
 
     test('Google 协议带搜索工具,并读出引用的网页', () {

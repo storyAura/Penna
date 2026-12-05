@@ -163,7 +163,7 @@ Stream<String> _send(
     llmEndpoint(req.baseUrl, '/chat/completions'),
     {if (apiKey.isNotEmpty) HttpHeaders.authorizationHeader: 'Bearer $apiKey'},
     {
-      'model': req.model,
+      'model': req.webSearch ? searchModel(req.baseUrl, req.model) : req.model,
       'messages': openAiMessages(req),
       'temperature': req.temperature,
       if (req.topP < 1) 'top_p': req.topP,

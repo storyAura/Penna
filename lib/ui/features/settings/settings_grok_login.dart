@@ -223,7 +223,7 @@ class WebSearchPicker extends StatelessWidget {
             Expanded(
               child: Text(
                 usable.isEmpty
-                    ? tr('需要 Gemini、Grok、OpenAI、智谱、百炼或 OpenRouter 的接口')
+                    ? tr('需要 Gemini、Grok、OpenAI、DeepSeek、智谱、百炼或 OpenRouter 的接口')
                     : tr('可多选,按勾选的先后轮换'),
                 overflow: TextOverflow.ellipsis,
                 style: hintStyle,

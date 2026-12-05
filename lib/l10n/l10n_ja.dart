@@ -1167,8 +1167,8 @@ const ja = <String, String>{
   '等待确认…': '確認を待っています…',
   '联网搜索': 'ウェブ検索',
   '不联网': 'オフ',
-  '需要 Gemini、Grok、OpenAI、智谱、百炼或 OpenRouter 的接口':
-      'Gemini、Grok、OpenAI、智譜、百煉、OpenRouter のいずれかの API が必要です',
+  '需要 Gemini、Grok、OpenAI、DeepSeek、智谱、百炼或 OpenRouter 的接口':
+      'Gemini、Grok、OpenAI、DeepSeek、智譜、百煉、OpenRouter のいずれかの API が必要です',
   '核心': 'コア',
   '核心常驻 · 其余用到时加载': 'コアは常時 · ほかは必要なときに読み込み',
   '另一张画,放到了新的一页': '別の絵なので新しいページに置きました',

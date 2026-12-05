@@ -52,7 +52,7 @@ Penna 左侧图标栏最下方的齿轮 →「设置」→「**API 管理**」�
 
 ### 联网搜索
 
-页面顶部「联网搜索」一行选「不联网」「自动」或指定接口。Agent 需要查资料时,搜索交给所选接口自带的搜索工具完成,所以写回复的模型本身不必支持联网,例如 DeepSeek 写回复、Gemini 搜索。支持搜索的接口:Google 协议、Grok 账号,以及 Base URL 为 OpenAI、xAI、智谱、阿里云百炼、OpenRouter 官方地址的 OpenAI 协议接口。
+页面顶部「联网搜索」一行选「不联网」「自动」或指定接口。Agent 需要查资料时,搜索交给所选接口自带的搜索工具完成,所以写回复的模型本身不必支持联网,例如 Claude 订阅写回复、Gemini 搜索。支持搜索的接口:Google 协议、Grok 账号,以及 Base URL 为 OpenAI、xAI、DeepSeek、智谱、阿里云百炼、OpenRouter 官方地址的 OpenAI 协议接口。DeepSeek 搜索时固定用 `deepseek-flash`,和接口里填的模型无关,按 DeepSeek 联网搜索单独计费。
 
 ### 地址如何拼接
 

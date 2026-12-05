@@ -1182,8 +1182,7 @@ const en = <String, String>{
   '等待确认…': 'Waiting for confirmation…',
   '联网搜索': 'Web search',
   '不联网': 'Off',
-  '需要 Gemini、Grok、OpenAI、智谱、百炼或 OpenRouter 的接口':
-      'Needs a Gemini, Grok, OpenAI, Zhipu, Bailian or OpenRouter API',
+  '需要 Gemini、Grok、OpenAI、DeepSeek、智谱、百炼或 OpenRouter 的接口': 'Needs a Gemini, Grok, OpenAI, DeepSeek, Zhipu, Bailian or OpenRouter API',
   '核心': 'Core',
   '核心常驻 · 其余用到时加载': 'Core always on · others load when needed',
   '另一张画,放到了新的一页': 'A different picture, placed on a new page',

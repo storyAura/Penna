@@ -25,6 +25,13 @@ const _chatSearchBody = <String, Map<String, Object>>{
       },
     ],
   },
+  // DeepSeek 官方 2026-11 的内置搜索,服务端自己搜完再答;关掉思考,深度搜索要搜十几轮,60 秒等不完。
+  'api.deepseek.com': {
+    'tools': [
+      {'type': 'deepseek_web_search'},
+    ],
+    'thinking': {'type': 'disabled'},
+  },
   'dashscope.aliyuncs.com': {'enable_search': true},
   'dashscope-intl.aliyuncs.com': {'enable_search': true},
   'openrouter.ai': {
@@ -43,6 +50,13 @@ bool searchesByResponses(String baseUrl) =>
 /// 搜索时要加进 `/chat/completions` 请求的字段。
 Map<String, Object>? chatSearchBody(String baseUrl) =>
     _chatSearchBody[_host(baseUrl)];
+
+/// 搜索只认某个模型的服务:搜的时候换成它,不管接口里勾的是哪个。
+const _searchModels = {'api.deepseek.com': 'deepseek-flash'};
+
+/// 搜索时用的模型;没要求就是原来的 [model]。
+String searchModel(String baseUrl, String model) =>
+    _searchModels[_host(baseUrl)] ?? model;
 
 /// 这个接口有没有自家的搜索工具。
 bool canWebSearch(LlmProfile llm) =>

@@ -1160,8 +1160,8 @@ const zhHant = <String, String>{
   '等待确认…': '等待確認…',
   '联网搜索': '聯網搜尋',
   '不联网': '不聯網',
-  '需要 Gemini、Grok、OpenAI、智谱、百炼或 OpenRouter 的接口':
-      '需要 Gemini、Grok、OpenAI、智譜、百煉或 OpenRouter 的介面',
+  '需要 Gemini、Grok、OpenAI、DeepSeek、智谱、百炼或 OpenRouter 的接口':
+      '需要 Gemini、Grok、OpenAI、DeepSeek、智譜、百煉或 OpenRouter 的介面',
   '核心': '核心',
   '核心常驻 · 其余用到时加载': '核心常駐 · 其餘用到時載入',
   '另一张画,放到了新的一页': '另一張畫,放到了新的一頁',
