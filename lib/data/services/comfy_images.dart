@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -67,6 +68,7 @@ File saveCloudCopy(
   Uint8List bytes,
   DateTime time, {
   String? folder,
+  String? prompt,
 }) {
   String two(int n) => n.toString().padLeft(2, '0');
   final sep = Platform.pathSeparator;
@@ -84,7 +86,39 @@ File saveCloudCopy(
     file = File('$dir$sep$stem ($n)$ext');
   }
   file.writeAsBytesSync(bytes, flush: true);
+  if (prompt != null && prompt.trim().isNotEmpty) {
+    try {
+      final index = File('$dir$sep$promptIndexName');
+      index.writeAsStringSync(
+        jsonEncode({
+          ...readPromptIndex(dir),
+          file.uri.pathSegments.last: prompt,
+        }),
+        flush: true,
+      );
+    } on FileSystemException {
+      // 图存上了,提示词没记上不算失败。
+    }
+  }
   return file;
+}
+
+/// 每个放原图的文件夹里记提示词的小文件:文件名 → 出这张图用的提示词。
+/// 出图插件的图没有 ComfyUI 的出图历史可查,档案库靠它才有「复制提示词」「放回成稿」。
+const promptIndexName = '.penna.json';
+
+/// 读 [dir] 里记的提示词;没有、读不了都是空的。
+Map<String, String> readPromptIndex(String dir) {
+  try {
+    final text = File('$dir${Platform.pathSeparator}$promptIndexName')
+        .readAsStringSync();
+    return {
+      for (final MapEntry(:key, :value) in (jsonDecode(text) as Map).entries)
+        '$key': '$value',
+    };
+  } on Object {
+    return {};
+  }
 }
 
 /// [root](见 [cloudImageDir])里存着的云端原图:文件名(去掉重名加的 (1)、小写)→ 各份。
@@ -164,6 +198,13 @@ Future<int> moveCloudImages(String from, String to) async {
     await for (final file in day.list()) {
       if (file is! File) continue;
       final target = File('$into$sep${file.uri.pathSegments.last}');
+      // 记提示词的小文件:那边已经有一份时两份合起来,不算一张图。
+      if (file.uri.pathSegments.last == promptIndexName) {
+        final merged = {...readPromptIndex(day.path), ...readPromptIndex(into)};
+        await target.writeAsString(jsonEncode(merged), flush: true);
+        await file.delete();
+        continue;
+      }
       if (target.existsSync()) continue;
       try {
         await file.rename(target.path);

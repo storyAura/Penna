@@ -11,6 +11,7 @@ import 'package:penna/core/harness/plugins/penna_api_server.dart';
 import 'package:penna/core/harness/plugins/plugin_github.dart';
 import 'package:penna/core/harness/plugins/plugin_agent_set.dart';
 import 'package:penna/core/harness/plugins/plugin_host.dart';
+import 'package:penna/data/services/comfy_images.dart';
 import 'package:penna/core/harness/plugins/plugin_manifest.dart';
 
 import 'fixtures.dart';
@@ -863,8 +864,11 @@ void main() {
     final kept = Directory(await host.originalsRoot!())
         .listSync(recursive: true)
         .whereType<File>()
+        .where((f) => !f.path.endsWith(promptIndexName))
         .toList();
     expect(kept, hasLength(1));
+    // 提示词记在旁边的小文件里。
+    expect(readPromptIndex(kept.single.parent.path).values, ['a cat']);
     expect(kept.single.readAsBytesSync(), made.single.bytes);
     expect(p.run, PluginRun.running, reason: '面板里改设置不重启插件');
 

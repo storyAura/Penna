@@ -1100,6 +1100,21 @@ void main() {
         '$root${sep}26_12_07${sep}x.png',
       );
       expect(folderNameOf('CON'), '');
+      // 提示词记在同一个文件夹的小文件里,档案库靠它复制提示词、放回成稿。
+      final c = saveCloudCopy(
+        root,
+        'y.png',
+        bytes,
+        at,
+        folder: 'set',
+        prompt: '1girl',
+      );
+      saveCloudCopy(root, 'z.png', bytes, at, folder: 'set', prompt: '2girls');
+      expect(readPromptIndex(c.parent.path), {
+        'y.png': '1girl',
+        'z.png': '2girls',
+      });
+      expect(readPromptIndex(a.parent.path), isEmpty);
       expect(folderNameOf(' a. '), 'a');
       expect(folderNameOf(r'a\b|c'), 'a_b_c');
     });

@@ -664,7 +664,7 @@ class PluginHost extends ChangeNotifier {
       final bytes = await file.readAsBytes();
       images.add((name: name, bytes: bytes));
       try {
-        saveCloudCopy(root, name, bytes, now, folder: folder);
+        saveCloudCopy(root, name, bytes, now, folder: folder, prompt: prompt);
         // 存好了,插件数据文件夹里那份就不留了(别处的文件不碰)。
         if (file.absolute.path.startsWith(own)) file.deleteSync();
       } on FileSystemException catch (e) {

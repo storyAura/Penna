@@ -263,7 +263,25 @@ class _ComfyGalleryState extends State<ComfyGallery> {
     var files = const <ComfyShot>[];
     String? error;
     try {
-      files = await listOutputFolder(dir);
+      // 这里的图没有出图历史,提示词记在各文件夹的小文件里。
+      final prompts = <String, Map<String, String>>{};
+      files = [
+        for (final s in await listOutputFolder(dir))
+          if (s.path case final path?)
+            (
+              id: s.id,
+              file: s.file,
+              prompt:
+                  (prompts[File(path).parent.path] ??= readPromptIndex(
+                    File(path).parent.path,
+                  ))['${s.file['filename']}'] ??
+                  '',
+              time: s.time,
+              path: s.path,
+            )
+          else
+            s,
+      ];
     } on FileSystemException catch (e) {
       error = tr('输出文件夹读不了:{0}', [e.message]);
     }
