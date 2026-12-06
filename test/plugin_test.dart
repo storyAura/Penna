@@ -9,6 +9,7 @@ import 'package:penna/core/harness/comfyui.dart' show ComfyException;
 import 'package:penna/core/harness/mcp/mcp_client.dart';
 import 'package:penna/core/harness/plugins/penna_api_server.dart';
 import 'package:penna/core/harness/plugins/plugin_github.dart';
+import 'package:penna/core/harness/plugins/plugin_agent_set.dart';
 import 'package:penna/core/harness/plugins/plugin_host.dart';
 import 'package:penna/core/harness/plugins/plugin_manifest.dart';
 
@@ -722,10 +723,42 @@ void main() {
         'settings': [
           {'key': 'who', 'label': '名字', 'type': 'string', 'default': 'cat'},
           {'key': 'token', 'label': '令牌', 'type': 'secret'},
+          {
+            'key': 'steps',
+            'label': '步数',
+            'type': 'number',
+            'min': 1,
+            'max': 50,
+            'default': 23,
+          },
+          {
+            'key': 'mode',
+            'label': '模型',
+            'type': 'choice',
+            'options': ['V5 Full', 'V4.5 Full'],
+          },
+          {
+            'key': 'refs',
+            'label': '参考图',
+            'type': 'list',
+            'toggle': true,
+            'fields': [
+              {'key': 'image', 'label': '图', 'type': 'image'},
+              {
+                'key': 'strength',
+                'label': '强度',
+                'type': 'number',
+                'min': 0,
+                'max': 1,
+                'default': 0.6,
+                'when': {'mode': 'V4.5 Full'},
+              },
+            ],
+          },
         ],
         'backend': {
           'name': '假出图',
-          'settings': ['who'],
+          'settings': ['who', 'steps', 'mode', 'refs'],
           'folds': [
             {
               'label': '机密',
@@ -819,7 +852,13 @@ void main() {
     expect(sent['prompt'], 'a cat');
     expect(sent['draft'], '【角色·A】a cat');
     expect(sent['width'], 832);
-    expect(sent['settings'], {'who': 'cat', 'token': 'pst-secret-xyz'});
+    expect(sent['settings'], {
+      'who': 'cat',
+      'token': 'pst-secret-xyz',
+      'steps': 23,
+      'mode': 'V5 Full',
+      'refs': <Object?>[],
+    });
     // 原图另存进 Penna_Image 下当天的文件夹(档案库「图片」读这里)。
     final kept = Directory(await host.originalsRoot!())
         .listSync(recursive: true)
@@ -828,6 +867,41 @@ void main() {
     expect(kept, hasLength(1));
     expect(kept.single.readAsBytesSync(), made.single.bytes);
     expect(p.run, PluginRun.running, reason: '面板里改设置不重启插件');
+
+    // Agent 改面板里的参数:数字夹在范围里,选项不分大小写,列表里的一项按第几项改;
+    // 文字、图片、眼前藏着的项不让改;一处不对就都不改。
+    final refs = p.manifest.settings.firstWhere((f) => f.key == 'refs');
+    host.setValue(p, refs, [
+      {'_id': '1', 'image': 'a.png', 'strength': 0.6},
+    ], restart: false);
+    Object? now(String key) =>
+        host.valueOf(p, p.manifest.settings.firstWhere((f) => f.key == key));
+    expect(host.backendSettingsForAgent, contains('steps=23(步数;1~50)'));
+    expect(
+      host.backendSettingsForAgent,
+      contains('mode=V5_Full(模型;V5_Full|V4.5_Full)'),
+    );
+    expect(host.backendSettingsForAgent, isNot(contains('strength=0.6(')));
+    expect(host.backendSettingsForAgent, isNot(contains('who=')));
+    final done = host.applyBackendSet('steps=99 mode=V6')!;
+    expect(done.problem, contains('V5_Full|V4.5_Full'), reason: '一处不对,整条不改');
+    expect(now('steps'), 23);
+    expect(host.applyBackendSet('mode=v4.5_full')!.problem, isNull);
+    expect(now('mode'), 'V4.5 Full');
+    expect(host.backendSettingsForAgent, contains('refs.1(参考图 1): on=true'));
+    expect(host.backendSettingsForAgent, contains('strength=0.6(0~1)'));
+    final ok = host.applyBackendSet(
+      'steps=99 refs.1.strength=0.85 refs.1.on=false',
+    )!;
+    expect(ok.problem, isNull);
+    expect(now('steps'), 50);
+    expect(now('refs'), [
+      {'_id': '1', 'image': 'a.png', 'strength': 0.85, '_on': false},
+    ]);
+    expect(host.applyBackendSet('who=dog')!.problem, isNotNull);
+    expect(host.applyBackendSet('refs.2.strength=1')!.problem, isNotNull);
+    expect(host.applyBackendSet('refs.1.image=b.png')!.problem, isNotNull);
+    expect(now('who'), 'cat');
 
     await host.setEnabled(p, false);
     expect(p.run, PluginRun.off);

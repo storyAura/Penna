@@ -102,6 +102,13 @@ extension StudioComfy on StudioViewModel {
 
   /// 有哪些工作流、各用什么模型;没连上就只说一句。
   String get _comfyFlowNote {
+    final plugin = comfy.backendSettingsNote?.call() ?? '';
+    if (plugin.isNotEmpty) {
+      return '$plugin'
+          '【每次出几张】现在是 $batch 张。用户说以后每次都出几张,写 <$comfySetTag>batch=张数</$comfySetTag>;'
+          '只说这个系列每次出几张,写 series_batch=张数;只有这一次要几张,写 count=张数,和出图写在同一条回复里。'
+          '最多 $maxBatch 张,开新对话时程序会调回 1 张。';
+    }
     final status = comfy.status;
     if (status == null) return '';
     if (!status.connected) {
@@ -198,7 +205,8 @@ extension StudioComfy on StudioViewModel {
     final (:count, :rest, note: batched) = _takeBatch(sets.join(' '));
     if (batched != null) _noteOn(update, batched);
     if (rest.isNotEmpty) {
-      final done = comfy.applySet(rest);
+      // 选了插件出图(NovelAI 这类)时改的是插件面板里的参数,不是 ComfyUI 的工作流。
+      final done = comfy.backendSet?.call(rest) ?? comfy.applySet(rest);
       _noteOn(
         update,
         done.problem == null

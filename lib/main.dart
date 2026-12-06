@@ -12,6 +12,7 @@ import 'core/harness/characters/character_dict.dart';
 import 'core/harness/llm_log.dart';
 import 'core/harness/local/model_scan.dart';
 import 'core/harness/mcp/mcp_hub.dart';
+import 'core/harness/plugins/plugin_agent_set.dart';
 import 'core/harness/plugins/plugin_host.dart';
 import 'core/harness/providers/llm_router.dart';
 import 'core/harness/tags/tag_dictionary.dart';
@@ -190,6 +191,8 @@ Future<void> main() async {
     settings: settings,
   );
   vm.comfy.backendSnapshot = () => plugins.backendSnapshot;
+  vm.comfy.backendSettingsNote = () => plugins.backendSettingsForAgent;
+  vm.comfy.backendSet = plugins.applyBackendSet;
   vm.comfy.backendNote = () => plugins.backendNote;
   vm.comfy.backendUsing = () => plugins.backendUsing;
   mcp.plugins = plugins;
