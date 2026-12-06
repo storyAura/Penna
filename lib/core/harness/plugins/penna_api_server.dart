@@ -138,6 +138,10 @@ class PennaApiServer {
   /// 认得的令牌 → 能做什么。插件的令牌每次启动换一把,对外的那把在设置里。
   final grants = <String, PennaApiGrant>{};
 
+  /// 配对:本机的程序或网页(SillyTavern 扩展)不带令牌来要一把,由这里决定给不给
+  /// ([origin] 是网页的来源,不是网页时是空的;[name] 是它自报的名字)。没接上就一律不给。
+  Future<String?> Function(String origin, String name)? onPair;
+
   /// 正在听的端口;没开是 null。
   int? get port => _server?.port;
 
@@ -175,6 +179,9 @@ class PennaApiServer {
             ..set('Access-Control-Max-Age', '600');
           return await _status(res, HttpStatus.noContent);
         }
+      }
+      if (request.uri.path == '/pair' && request.method == 'POST') {
+        return await _pairWith(request, origin ?? '');
       }
       if (request.uri.path != '/mcp') {
         return await _status(res, HttpStatus.notFound);
@@ -277,6 +284,25 @@ class PennaApiServer {
       default:
         return _error(id, -32601, 'Method not found');
     }
+  }
+
+  /// `POST /pair`,正文 `{"name": "SillyTavern"}`:给了回 `{"token": …}`,不给回 403。
+  Future<void> _pairWith(HttpRequest request, String origin) async {
+    final res = request.response;
+    final body = await utf8.decoder.bind(request).join();
+    if (body.length > 4096) {
+      return _status(res, HttpStatus.requestEntityTooLarge);
+    }
+    var name = '';
+    try {
+      final m = jsonDecode(body);
+      if (m is Map && m['name'] is String) name = (m['name'] as String).trim();
+    } on FormatException {
+      // 没写名字也行。
+    }
+    final token = await onPair?.call(origin, name.isEmpty ? origin : name);
+    if (token == null) return _status(res, HttpStatus.forbidden);
+    return _reply(res, {'token': token});
   }
 
   /// 本机开的网页:http(s)://127.0.0.1、localhost、[::1],端口不限。

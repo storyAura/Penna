@@ -21,6 +21,8 @@ import 'features/local/local_page.dart';
 import 'features/manga/manga_board.dart';
 import 'features/manga/manga_page.dart';
 import 'features/notebook/notebook_page.dart';
+import 'features/plugins/plugin_api.dart' show activePlugins;
+import 'features/plugins/plugin_pair.dart';
 import 'features/poses/pose_library.dart';
 import 'features/poses/poses_page.dart';
 import 'features/settings/settings_page.dart';
@@ -127,6 +129,9 @@ class _AppShellState extends State<AppShell> {
     widget.vm.side ??= SideChat(widget.vm);
     _layoutChat.side ??= SideChat(_layoutChat);
     _mangaChat.side ??= SideChat(_mangaChat);
+    // SillyTavern 扩展这类来配对时在这里问用户。
+    activePlugins?.askPair = (origin, name) =>
+        askPairDialog(context, origin, name);
     if (widget.checkUpdates) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => checkForUpdate(

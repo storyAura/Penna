@@ -280,6 +280,40 @@ void main() {
       expect(calls, isEmpty);
     });
 
+    test('配对:用户允许才给令牌,拒绝回 403,外面网站的不问', () async {
+      final asked = <(String, String)>[];
+      var allow = true;
+      server.onPair = (origin, name) async {
+        asked.add((origin, name));
+        return allow ? 'read' : null;
+      };
+      Future<(int, String)> pair(String origin) async {
+        final client = HttpClient();
+        try {
+          final req = await client.postUrl(
+            Uri.parse('http://127.0.0.1:$port/pair'),
+          );
+          req.headers
+            ..set('Origin', origin)
+            ..contentType = ContentType.json;
+          req.write(jsonEncode({'name': 'SillyTavern'}));
+          final res = await req.close();
+          return (res.statusCode, await res.transform(utf8.decoder).join());
+        } finally {
+          client.close();
+        }
+      }
+
+      final (code, body) = await pair('http://127.0.0.1:8000');
+      expect(code, 200);
+      expect(jsonDecode(body), {'token': 'read'});
+      expect(asked.single, ('http://127.0.0.1:8000', 'SillyTavern'));
+      allow = false;
+      expect((await pair('http://localhost:8000')).$1, 403);
+      expect((await pair('https://evil.example')).$1, 403);
+      expect(asked, hasLength(2));
+    });
+
     test('本机网页(SillyTavern)带令牌能调,先回预检、回复带允许跨域的头', () async {
       final client = HttpClient();
       try {

@@ -75,7 +75,25 @@ class PluginHost extends ChangeNotifier {
       final call = onApi;
       if (call == null) throw const PennaApiError('Penna is not ready');
       return call(tool, args, source);
-    });
+    })..onPair = _pair;
+  }
+
+  /// 有程序来配对时问用户给不给对外接口的令牌(界面在 AppShell 里接上);没接上就不给。
+  Future<bool> Function(String origin, String name)? askPair;
+  bool _pairing = false;
+
+  /// 只有对外接口开着、用户点了允许才给;同时只问一个,别的直接不给。
+  Future<String?> _pair(String origin, String name) async {
+    final ask = askPair;
+    if (!on || !_cfg.pluginApi || ask == null || _pairing) return null;
+    _pairing = true;
+    try {
+      if (!await ask(origin, name)) return null;
+    } finally {
+      _pairing = false;
+    }
+    final token = _cfg.secrets[pluginApiTokenKey] ?? '';
+    return token.isEmpty ? null : token;
   }
 
   /// 插件装在这里(一个插件一个文件夹)。

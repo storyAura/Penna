@@ -16,12 +16,15 @@ const T = zh ? {
     noText: '这条消息没有文字',
     url: 'Penna 地址',
     token: '令牌',
-    hint: '在 Penna「设置 → 实验性功能 → 插件 → 对外接口」打开后复制。',
+    hint: '先在 Penna「设置 → 实验性功能 → 插件」打开「对外接口」,再点「连接 Penna」,到 Penna 窗口里点「允许」,令牌会自动填好并保存。',
+    connect: '连接 Penna',
+    waiting: '到 Penna 窗口里点「允许」…',
+    connected: '已连接,令牌已保存',
+    refused: 'Penna 没有允许:确认对外接口已打开,再连接一次',
+    saved: '已保存',
     working: 'Penna 正在写提示词并出图…',
     busy: 'Penna 还在出上一张',
     noReply: '没有可以画的回复',
-    noToken: '先在扩展设置的 Penna 一栏填上令牌',
-    badToken: 'Penna 不认这个令牌,重新复制一次',
     offline: '连不上 Penna:确认 Penna 开着、对外接口已打开',
     moved: '聊天已经换了,这张图没有贴回去',
     help: '把最新那条回复(或写在命令后面的文字)交给 Penna 写提示词并出图,返回提示词。',
@@ -30,12 +33,15 @@ const T = zh ? {
     noText: 'This message has no text',
     url: 'Penna address',
     token: 'Token',
-    hint: 'Copy from Penna: Settings → Experimental → Plugins → External API.',
+    hint: 'In Penna, turn on External API (Settings → Experimental → Plugins), click Connect to Penna, then Allow in the Penna window. The token is filled in and saved for you.',
+    connect: 'Connect to Penna',
+    waiting: 'Click Allow in the Penna window…',
+    connected: 'Connected; token saved',
+    refused: 'Penna did not allow it: make sure External API is on, then connect again',
+    saved: 'Saved',
     working: 'Penna is writing the prompt and generating…',
     busy: 'Penna is still working on the last one',
     noReply: 'No reply to illustrate',
-    noToken: 'Enter the Penna token in the extension settings first',
-    badToken: 'Penna rejected the token; copy it again',
     offline: 'Cannot reach Penna: make sure it is running with the External API on',
     moved: 'The chat changed; the image was not posted',
     help: 'Send the latest reply (or the given text) to Penna for a prompt and an image. Returns the prompt.',
@@ -51,10 +57,41 @@ function settings() {
     return all[KEY];
 }
 
-/** 调 Penna 接口的一个工具,返回 structuredContent;做不成时抛出给人看的错误。 */
-async function penna(tool, args) {
-    const { url, token } = settings();
-    if (!token) throw new Error(T.noToken);
+function status(text) {
+    $('#penna_status').text(text);
+}
+
+/** 找 Penna 要令牌:Penna 弹框问用户,点了允许就拿到,填进设置并保存。 */
+async function pair() {
+    status(T.waiting);
+    let res;
+    try {
+        res = await fetch(new URL('/pair', settings().url || DEFAULT_URL), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: 'SillyTavern' }),
+        });
+    } catch {
+        status(T.offline);
+        throw new Error(T.offline);
+    }
+    if (!res.ok) {
+        status(T.refused);
+        throw new Error(T.refused);
+    }
+    const { token } = await res.json();
+    settings().token = token;
+    $('#penna_token').val(token);
+    ctx().saveSettingsDebounced();
+    status(T.connected);
+    return token;
+}
+
+/** 调 Penna 接口的一个工具,返回 structuredContent;做不成时抛出给人看的错误。
+ *  没有令牌、或令牌失效了(Penna 里重新生成过)就先配对一次。 */
+async function penna(tool, args, retried = false) {
+    const { url } = settings();
+    const token = settings().token || await pair();
     let res;
     try {
         res = await fetch(url || DEFAULT_URL, {
@@ -65,7 +102,10 @@ async function penna(tool, args) {
     } catch {
         throw new Error(T.offline);
     }
-    if (res.status === 401) throw new Error(T.badToken);
+    if (res.status === 401 && !retried) {
+        settings().token = '';
+        return penna(tool, args, true);
+    }
     if (!res.ok) throw new Error(`Penna HTTP ${res.status}`);
     const body = await res.json();
     if (body.error) throw new Error(body.error.message);
@@ -144,6 +184,10 @@ function addSettings() {
         <input id="penna_url" class="text_pole" type="text">
         <label for="penna_token">${T.token}</label>
         <input id="penna_token" class="text_pole" type="password" autocomplete="off">
+        <div class="flex-container alignItemsCenter">
+            <div id="penna_connect" class="menu_button" style="width: auto; white-space: nowrap;">${T.connect}</div>
+            <small id="penna_status"></small>
+        </div>
         <small>${T.hint}</small>
     </div>
 </div>`;
@@ -151,11 +195,14 @@ function addSettings() {
     $('#penna_url').val(s.url).on('input', function () {
         settings().url = String($(this).val()).trim();
         ctx().saveSettingsDebounced();
+        status(T.saved);
     });
     $('#penna_token').val(s.token).on('input', function () {
         settings().token = String($(this).val()).trim();
         ctx().saveSettingsDebounced();
+        status(T.saved);
     });
+    $('#penna_connect').on('click', () => pair().catch(() => {}));
 }
 
 function addMenuButton() {

@@ -6,9 +6,9 @@ SillyTavern 扩展:把最新一条角色回复交给 Penna。Penna 把它发进�
 
 ## 安装
 
-1. Penna:「设置 → 实验性功能」打开「插件」,再打开「对外接口」,复制地址和令牌。
+1. Penna:「设置 → 实验性功能」打开「插件」,再打开「对外接口」。
 2. SillyTavern:把整个 `penna` 文件夹复制到 SillyTavern 的 `data/default-user/extensions/` 里(或 `public/scripts/extensions/third-party/`),刷新页面。
-3. SillyTavern「扩展」面板的 Penna 一栏填上地址和令牌。
+3. SillyTavern「扩展」面板的 Penna 一栏点「连接 Penna」,到 Penna 窗口里点「允许」,令牌自动填好并保存。
 
 在 SillyTavern 1.18.0 上测试通过。SillyTavern 和 Penna 要在同一台电脑上,用 `http://127.0.0.1` 或 `http://localhost` 打开。
 
@@ -30,9 +30,9 @@ A SillyTavern extension: the latest character reply goes to Penna, which sends i
 
 ### Setup
 
-1. Penna: in **Settings → Experimental**, switch on **Plugins**, then **External API**, and copy the address and token.
+1. Penna: in **Settings → Experimental**, switch on **Plugins**, then **External API**.
 2. SillyTavern: copy the whole `penna` folder into SillyTavern's `data/default-user/extensions/` (or `public/scripts/extensions/third-party/`) and reload the page.
-3. In SillyTavern's **Extensions** panel, enter the address and token in the Penna section.
+3. In the Penna section of SillyTavern's **Extensions** panel, click **Connect to Penna**, then **Allow** in the Penna window. The token is filled in and saved.
 
 Tested with SillyTavern 1.18.0. SillyTavern must run on the same PC as Penna and be opened at `http://127.0.0.1` or `http://localhost`.
 
