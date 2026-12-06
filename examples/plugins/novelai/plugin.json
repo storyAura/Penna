@@ -2,7 +2,7 @@
   "apiVersion": 1,
   "id": "novelai",
   "name": "NovelAI 出图",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "storyAura",
   "description": "用 NovelAI 替 Penna 出图:在右侧栏的 NovelAI 面板里打开「用 NovelAI 出图」",
   "homepage": "https://github.com/storyAura/Penna/tree/dev/examples/plugins/novelai",
@@ -23,25 +23,50 @@
       "default": "nai-diffusion-4-5-full" },
     { "key": "size", "label": { "zh": "尺寸", "en": "Size" }, "type": "choice",
       "options": ["832x1216", "1216x832", "1024x1024"], "default": "832x1216" },
+    { "key": "quality", "label": { "zh": "加质量词", "en": "Add quality tags" }, "type": "bool", "default": true },
+
+    { "key": "characters", "label": { "zh": "角色", "en": "Character" }, "type": "list",
+      "fields": [
+        { "key": "prompt", "label": { "zh": "提示词", "en": "Prompt" }, "type": "string", "multiline": true },
+        { "key": "negative", "label": { "zh": "负面", "en": "Negative" }, "type": "string" },
+        { "key": "position", "label": { "zh": "位置", "en": "Position" }, "type": "position" }
+      ] },
+    { "key": "auto_characters", "label": { "zh": "按成稿和区域控制自动拆角色", "en": "Split characters from drafts and layouts" },
+      "type": "bool", "default": true },
+
+    { "key": "ref_image", "label": { "zh": "参考图", "en": "Reference image" }, "type": "image" },
+    { "key": "ref_type", "label": { "zh": "参考内容", "en": "Reference" }, "type": "choice",
+      "options": ["character", "character&style"], "default": "character" },
+    { "key": "ref_strength", "label": { "zh": "强度", "en": "Strength" }, "type": "number", "min": 0, "max": 1, "default": 1 },
+    { "key": "ref_fidelity", "label": { "zh": "贴合度", "en": "Fidelity" }, "type": "number", "min": 0, "max": 1, "default": 1 },
+
+    { "key": "uc_preset", "label": { "zh": "负面预设", "en": "Negative preset" }, "type": "choice",
+      "options": ["light", "strong", "human_focus", "furry_focus", "none"], "default": "light" },
+    { "key": "uc", "label": { "zh": "负面提示词", "en": "Negative prompt" }, "type": "string",
+      "multiline": true, "default": "" },
+
     { "key": "steps", "label": { "zh": "步数", "en": "Steps" }, "type": "number", "min": 1, "max": 50, "default": 23 },
-    { "key": "scale", "label": { "zh": "提示词相关度(CFG)", "en": "Prompt guidance (CFG)" }, "type": "number",
+    { "key": "scale", "label": { "zh": "提示词相关度", "en": "Prompt guidance" }, "type": "number",
       "min": 0, "max": 10, "default": 5 },
     { "key": "sampler", "label": { "zh": "采样器", "en": "Sampler" }, "type": "choice",
       "options": ["k_euler_ancestral", "k_euler", "k_dpmpp_2m", "k_dpmpp_2s_ancestral", "k_dpmpp_sde"],
       "default": "k_euler_ancestral" },
-    { "key": "uc_preset", "label": { "zh": "不想要的内容预设", "en": "Undesired content preset" }, "type": "choice",
-      "options": ["light", "strong", "human_focus", "furry_focus", "none"], "default": "light" },
-    { "key": "quality", "label": { "zh": "加质量词", "en": "Add quality tags" }, "type": "bool", "default": true },
     { "key": "seed", "label": { "zh": "种子(0 为随机)", "en": "Seed (0 = random)" }, "type": "number",
       "min": 0, "max": 4294967295, "default": 0 },
-    { "key": "uc", "label": { "zh": "另外不想要的内容", "en": "Extra undesired content" }, "type": "string",
-      "multiline": true, "default": "" },
     { "key": "cfg_rescale", "label": { "zh": "CFG 回调", "en": "CFG rescale" }, "type": "number",
       "min": 0, "max": 1, "default": 0 }
   ],
 
   "backend": {
     "name": "NovelAI",
-    "settings": ["token", "model", "size", "steps", "scale", "sampler", "uc_preset", "quality", "seed"]
+    "settings": ["token", "model", "size", "quality"],
+    "folds": [
+      { "label": { "zh": "角色提示词", "en": "Character prompts" }, "settings": ["characters", "auto_characters"] },
+      { "label": { "zh": "精准参考", "en": "Precise reference" },
+        "settings": ["ref_image", "ref_type", "ref_strength", "ref_fidelity"] },
+      { "label": { "zh": "负面提示词", "en": "Negative prompt" }, "settings": ["uc_preset", "uc"] },
+      { "label": { "zh": "采样", "en": "Sampling" }, "settings": ["steps", "scale", "sampler", "seed", "cfg_rescale"] }
+    ],
+    "prompt": "出图用的是 NovelAI,它能给每个人物单独一段提示词。画面里有人物时,每个人物单独一段,段首标注写成【角色·人物名】,这段只写这个人物自己的外貌、服装、动作、表情;画面、场景、互动、光影、镜头写在别的段里。"
   }
 }

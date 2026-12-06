@@ -252,6 +252,37 @@ void main() {
         pennaVersion: '1.0.5',
       );
       expect(ok.backend!.nameIn('en'), 'NovelAI');
+      // list 要写子字段、不能再套 list;position 的值是 auto 或 A1–E5。
+      bad({
+        'settings': [
+          {'key': 'chars', 'label': '角色', 'type': 'list'},
+        ],
+      });
+      final listed = parseManifest(
+        _manifest({
+          'settings': [
+            {
+              'key': 'chars',
+              'label': '角色',
+              'type': 'list',
+              'fields': [
+                {'key': 'at', 'label': '位置', 'type': 'position'},
+              ],
+            },
+          ],
+        }),
+        pennaVersion: '1.0.5',
+      );
+      expect(listed.settings.single.fields.single.empty, 'auto');
+      expect(listed.settings.single.empty, isEmpty);
+      expect(
+        PluginField.asText([
+          {'at': 'C3'},
+        ]),
+        '[{"at":"C3"}]',
+      );
+      expect(pluginPositionPattern.hasMatch('E5'), isTrue);
+      expect(pluginPositionPattern.hasMatch('F1'), isFalse);
       expect(ok.settings.single.type, 'secret');
       bad({
         'permissions': ['root'],
@@ -554,7 +585,14 @@ void main() {
         ],
         'backend': {
           'name': '假出图',
-          'settings': ['who', 'token'],
+          'settings': ['who'],
+          'folds': [
+            {
+              'label': '机密',
+              'settings': ['token'],
+            },
+          ],
+          'prompt': '人物各写一段',
         },
         'ui': [
           {
@@ -623,9 +661,16 @@ void main() {
       isNot(contains('pst-secret')),
     );
     host.config.update(host.config.config.copyWith(imageBackend: p.id));
-    final made = await host.generateVia('a cat', width: 832, height: 1216)!;
+    expect(host.backendNote, '人物各写一段');
+    final made = await host.generateVia(
+      'a cat',
+      width: 832,
+      height: 1216,
+      draft: '【角色·A】a cat',
+    )!;
     final sent = jsonDecode(utf8.decode(made.single.bytes)) as Map;
     expect(sent['prompt'], 'a cat');
+    expect(sent['draft'], '【角色·A】a cat');
     expect(sent['width'], 832);
     expect(sent['settings'], {'who': 'cat', 'token': 'pst-secret-xyz'});
     expect(p.run, PluginRun.running, reason: '面板里改设置不重启插件');

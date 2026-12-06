@@ -44,7 +44,26 @@ extension StudioDraft on StudioViewModel {
   /// 第 [page] 页的待确认改动都采纳之后交付的提示词(没有待确认改动就是它的最终提示词)。
   /// Agent 出图用它:只改了几段的成稿还在等确认时,出的也是并进去之后的整条
   /// (2026-11-24 用户反馈:提小修改时自动出图有时只出了改的那几段)。
-  String proposedPromptOf(int page) {
+  String proposedPromptOf(int page) => _proposed(page, labels: false);
+
+  /// [proposedPromptOf] 带分段标注的样子(〔译〕行去掉),出图插件按标注拆(NovelAI 拆角色提示词)。
+  String proposedDraftOf(int page) => _proposed(
+    page,
+    labels: true,
+  ).split('\n').where((l) => !l.startsWith(zhMark)).join('\n');
+
+  /// 和 [prompt] 一字不差的那一页带标注的样子;找不到(区域控制的 JSON、对话里写的)是 null。
+  // ponytail: 按全文在各页里找,同一条提示词在好几页时取第一页;要精确时让出图单子带上页。
+  String? labeledDraftFor(String prompt) {
+    final want = prompt.trim();
+    if (want.isEmpty) return null;
+    for (var i = 0; i < _pages.length; i++) {
+      if (proposedPromptOf(i).trim() == want) return proposedDraftOf(i);
+    }
+    return null;
+  }
+
+  String _proposed(int page, {required bool labels}) {
     final here = page == _page;
     final blocks = here ? _blocks : _pages[page].blocks;
     final added = {
@@ -55,7 +74,7 @@ extension StudioDraft on StudioViewModel {
         d.segmentIndex: d.added,
     };
     return _joined(
-      labels: false,
+      labels: labels,
       blocks: [
         for (final (i, b) in blocks.indexed)
           if (added[i] case final text?) (text: text, pinned: false) else b,

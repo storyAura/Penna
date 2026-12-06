@@ -691,6 +691,32 @@ void main() {
       expect(vm.comfy.latestFor('a cat'), reply.images.single);
     });
 
+    test('出图插件:带标注的成稿去掉〔译〕行、按提示词找回那一页;插件的写法进系统提示', () async {
+      final service = tempConfig();
+      service.update(
+        service.config.putLlm(
+          const LlmProfile(id: 'a', name: 'A', baseUrl: 'http://a', model: 'm'),
+        ),
+      );
+      final seen = <LlmRequest>[];
+      final vm = StudioViewModel(
+        config: service,
+        streamChat: (r) {
+          seen.add(r);
+          return Stream.value('好');
+        },
+      )..setText(0, '【画面】a park\n〔译〕公园\n【角色·A】1girl');
+      expect(vm.finalPrompt, isNot(contains('【')));
+      expect(vm.labeledDraftFor(vm.finalPrompt), '【画面】a park\n【角色·A】1girl');
+      expect(vm.labeledDraftFor('别的提示词'), isNull);
+
+      vm.comfy.backendNote = () => '人物各写一段';
+      vm.send('画');
+      await pumpEventQueue();
+      expect(seen.last.messages.first['content'], contains('【出图插件】'));
+      expect(seen.last.messages.first['content'], contains('人物各写一段'));
+    });
+
     test('给 SillyTavern 的故事配图:走主聊天、写进 SillyTavern 系列的新一页、出图交回', () async {
       final service = tempConfig();
       service.update(

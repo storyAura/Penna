@@ -165,11 +165,16 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 "permissions": ["image.backend"],
 "backend": {
   "name": { "zh": "NovelAI", "en": "NovelAI" },
-  "settings": ["token", "model", "size", "steps"]
+  "settings": ["token", "model", "size"],
+  "folds": [
+    { "label": { "zh": "采样", "en": "Sampling" }, "settings": ["steps", "sampler"] }
+  ],
+  "prompt": "每个人物单独一段,段首标注写成【角色·人物名】。"
 }
 ```
 
-- 程序在跑时,右侧栏 ComfyUI 图标下面多一个这个插件的图标,点开是它的面板:最上面是开关「用 NovelAI 出图」,下面是 `backend.settings` 点名的设置项(要是 `settings` 里有的)。
+- 程序在跑时,右侧栏 ComfyUI 图标下面多一个这个插件的图标,点开是它的面板:最上面是开关「用 NovelAI 出图」,下面是 `backend.settings` 点名的设置项(要是 `settings` 里有的),再下面是 `folds` 的每一块,默认收起。面板里选项画成一行带下拉,数字一行带小框。
+- `prompt`(可选):选用这个插件出图时,接在 Agent 系统提示里的话,告诉 Agent 这个后端要怎么写成稿。
 - 开关打开后,Penna 的出图(工作台、区域控制、漫画分镜的出图按钮,Agent 出图,对外接口的 `comfy_generate` 和 `story_illustrate`)都改调这个钩子,一单一张,排队、进度条外的部分(存图、「出图」页签、档案库配图、`hook_comfy_after_image`)照常。选了它而程序没在跑时,那一单报错,不换回 ComfyUI。
 - 在面板里改设置不重启程序:每次调钩子时把全部设置的眼前值放在参数 `settings` 里。
 
@@ -180,11 +185,14 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
   "prompt": "1girl, solo, ...",
   "width": 832,
   "height": 1216,
+  "draft": "【画面】...\n【角色·Alice】1girl, ...",
   "settings": { "token": "…", "model": "nai-diffusion-4-5-full", "steps": 23 }
 }
 ```
 
-`width` / `height` 只在 Penna 定了尺寸时有(区域控制、漫画分镜按画板),没有就用插件自己的设置。
+- `width` / `height` 只在 Penna 定了尺寸时有(区域控制、漫画分镜按画板),没有就用插件自己的设置。
+- `draft`:这条提示词是工作台某一页的成稿时,带分段标注的样子(〔译〕行去掉);插件可以按标注拆(NovelAI 拆角色提示词)。找不到对应的页时没有。
+- 区域控制交来的 `prompt` 是布局 JSON(`summary.caption` 和 `items`,每块有 `label`(`object` / `character` / `text`)、`caption`、`bbox`,坐标以画布中心为原点、`[y_min, x_min, y_max, x_max]`)。
 
 返回:`{ "images": ["出好的图的路径", ...] }`。做不成就让工具报错(`isError`),错误文字显示在那一单出图上。
 
@@ -255,8 +263,11 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 | `bool` | 开关 | |
 | `choice` | 下拉 | `options`(必填) |
 | `secret` | 打码的输入框 | 令牌、Key 这类;存进 Penna 加密的 `keys.dat`,不写进 `config.json` |
+| `image` | 选一张本机的图 | 值是文件路径 |
+| `position` | 「AI 决定」或 5×5 格子 | 值是 `auto` 或 `A1`–`E5`(列 A–E 从左到右,行 1–5 从上到下) |
+| `list` | 可增删的一组小卡片 | `fields`(必填,每一项里的字段,不能再套 `list`);值是数组,每一项是对象,带一个 `_id` 供 Penna 认它,插件不用管 |
 
-`label` 照 Penna 界面文案的要求写短。值存在 Penna 的设置里,通过环境变量 `PENNA_SETTING_<KEY>` 交给插件程序:`bool` 是 `true` / `false`,`number` 是数字的文字,`choice` 是选中的那一项。
+`label` 照 Penna 界面文案的要求写短。值存在 Penna 的设置里,通过环境变量 `PENNA_SETTING_<KEY>` 交给插件程序:`bool` 是 `true` / `false`,`number` 是数字的文字,`choice` 是选中的那一项,`list` 是 JSON。
 
 ## 8. 界面上的按钮
 

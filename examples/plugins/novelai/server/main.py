@@ -1,6 +1,7 @@
 # Penna 插件:NovelAI 出图(规范见 Penna 的 docs/plugin-spec.md「出图后端」)。
 # 在右侧栏的 NovelAI 面板里打开「用 NovelAI 出图」后,Penna 出图时调这里的 hook_generate。
 # 只用 Python 标准库,不用另装包。请求的写法参考了 DesmondFox/novelai-mcp(MIT)。
+import base64
 import io
 import json
 import os
@@ -13,6 +14,13 @@ import traceback
 import urllib.error
 import urllib.request
 import zipfile
+
+# Pillow 只有精准参考要用(把参考图补边成 NovelAI 认的画布);没装也能出图。
+# 要在主线程里先读进来:在工具的子线程里第一次 import,而主线程正等着读 stdin 时,Windows 上会卡死。
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
 
 # stdout 只给 MCP 用,别的输出都进插件日志。
 _mcp_out, sys.stdout = sys.stdout, sys.stderr
@@ -70,26 +78,156 @@ def size_of(width, height, s):
     return (int(m[1]), int(m[2])) if m else (832, 1216)
 
 
+GRID = 'ABCDE'
+# 成稿里人物段的标注:【角色·名字】(Agent 照清单 backend.prompt 这样写),也认【人物·…】。
+CHAR_LABEL = re.compile(r'^(角色|人物|character)\s*[·・:：\-]?', re.I)
+SECTION = re.compile(r'^【([^】]*)】(.*)$')
+
+
+def clean(text):
+    """Penna 的提示词里可能带着 ComfyUI 的 LoRA 写法,NovelAI 不认。"""
+    return re.sub(r'<lora:[^>]*>', '', str(text or '')).strip().strip(',').strip()
+
+
+def on(s, key, default=True):
+    return str(setting(s, key, default)).lower() != 'false'
+
+
+def cell(pos):
+    """位置格子(A1–E5)换成画面上的点;「AI 决定」是 None。"""
+    m = re.fullmatch(r'([A-E])([1-5])', str(pos or ''))
+    if not m:
+        return None
+    return {'x': round(GRID.index(m[1]) * 0.2 + 0.1, 1), 'y': round((int(m[2]) - 1) * 0.2 + 0.1, 1)}
+
+
+def split_draft(draft):
+    """带标注的成稿:【角色·…】的段是角色提示词,其余的段拼成整体。没有角色段返回 None。"""
+    parts, cur = [], None
+    for line in str(draft or '').splitlines():
+        if line.strip().startswith('〔译〕'):
+            continue                                # Penna 的中文对照行,不是提示词
+        m = SECTION.match(line.strip())
+        if m:
+            cur = {'char': bool(CHAR_LABEL.match(m[1].strip())), 'lines': [m[2]]}
+            parts.append(cur)
+        elif cur is not None:
+            cur['lines'].append(line)
+        elif line.strip():
+            parts.append({'char': False, 'lines': [line]})
+    text = lambda p: ' '.join(x.strip() for x in p['lines'] if x.strip())  # noqa: E731
+    chars = [{'prompt': text(p)} for p in parts if p['char'] and text(p)]
+    if not chars:
+        return None
+    return join(*[text(p) for p in parts if not p['char']]), chars
+
+
+def split_layout(prompt, width, height):
+    """区域控制交来的布局 JSON:人物框是角色提示词(框的中心是位置),别的块拼进整体。不是布局返回 None。"""
+    try:
+        j = json.loads(prompt)
+    except ValueError:
+        return None
+    if not isinstance(j, dict) or not isinstance(j.get('items'), list):
+        return None
+    base, chars = [str((j.get('summary') or {}).get('caption') or '')], []
+    for it in j['items']:
+        if not isinstance(it, dict):
+            continue
+        cap = str(it.get('caption') or '').strip()
+        if it.get('label') == 'text' and it.get('text'):
+            cap = join(cap, f'text: "{it["text"]}"')
+        if it.get('label') != 'character':
+            base.append(cap)
+            continue
+        c = {'prompt': cap}
+        bb = it.get('bbox')
+        # 官方格式:[y_min, x_min, y_max, x_max],以画布中心为原点。
+        if width and height and isinstance(bb, list) and len(bb) == 4:
+            top, left, bottom, right = (float(v) for v in bb)
+            c['center'] = {'x': round(min(max(((left + right) / 2 + width / 2) / width, 0), 1), 3),
+                           'y': round(min(max(((top + bottom) / 2 + height / 2) / height, 0), 1), 3)}
+        chars.append(c)
+    return join(*base), chars
+
+
+def reference(s):
+    """精准参考:参考图按比例缩放、补边成 NovelAI 认的几种画布,再写成请求里的字段。"""
+    path = str(setting(s, 'ref_image', '')).strip()
+    if not path:
+        return {}
+    if not os.path.isfile(path):
+        raise RuntimeError(say('参考图找不到:', 'Reference image not found: ') + path)
+    if Image is None:
+        raise RuntimeError(say('精准参考要先装 Pillow:pip install pillow',
+                               'Precise reference needs Pillow: pip install pillow'))
+    img = Image.open(path).convert('RGB')
+    w, h = img.size
+    canvas = (1024, 1536) if h > w else (1536, 1024) if w > h else (1472, 1472)
+    k = min(canvas[0] / w, canvas[1] / h)
+    img = img.resize((max(1, round(w * k)), max(1, round(h * k))), Image.LANCZOS)
+    board = Image.new('RGB', canvas, (0, 0, 0))
+    board.paste(img, ((canvas[0] - img.width) // 2, (canvas[1] - img.height) // 2))
+    buf = io.BytesIO()
+    board.save(buf, 'PNG')
+    kind = 'character&style' if setting(s, 'ref_type', 'character') == 'character&style' else 'character'
+    return {
+        'director_reference_images': [base64.b64encode(buf.getvalue()).decode()],
+        'director_reference_descriptions': [{'caption': {'base_caption': kind, 'char_captions': []},
+                                             'use_coords': False, 'use_order': False, 'legacy_uc': False}],
+        'director_reference_information_extracted': [1],
+        'director_reference_strength_values': [number(setting(s, 'ref_strength', 1), 1, 0, 1)],
+        'director_reference_secondary_strength_values': [round(1 - number(setting(s, 'ref_fidelity', 1), 1, 0, 1), 3)],
+    }
+
+
+def characters(prompt, width, height, s, draft, limit):
+    """整体提示词和角色提示词:侧栏里手动加的在前,再是从布局或成稿里拆出来的。"""
+    base, auto = clean(prompt), []
+    layout = split_layout(prompt, width, height)
+    if layout:
+        base, auto = layout
+    elif draft and on(s, 'auto_characters'):
+        split = split_draft(draft)
+        if split:
+            base, auto = split
+    if layout and not on(s, 'auto_characters'):
+        base, auto = join(base, *[c['prompt'] for c in auto]), []
+    manual = []
+    for c in s.get('characters') or []:
+        if isinstance(c, dict) and clean(c.get('prompt')):
+            manual.append({'prompt': c.get('prompt'), 'negative': c.get('negative') or '',
+                           'center': cell(c.get('position'))})
+    chars = [{**c, 'prompt': clean(c['prompt'])} for c in manual + auto]
+    if len(chars) > limit:
+        print(f'角色超过 {limit} 个,只用前 {limit} 个', file=sys.stderr)
+    return clean(base), chars[:limit]
+
+
 def setting(s, key, default=''):
     v = s.get(key)
     return default if v is None or v == '' else v
 
 
-def payload(prompt, width, height, s):
+def payload(prompt, width, height, s, draft=None):
     model = str(setting(s, 'model', 'nai-diffusion-4-5-full'))
     v5 = 'diffusion-5' in model
     w, h = size_of(width, height, s)
     seed = int(number(setting(s, 'seed', 0), 0, 0, 4294967295))
     preset = str(setting(s, 'uc_preset', 'light'))
     preset = preset if preset in UC_INDEX else 'light'
-    quality = str(setting(s, 'quality', True)).lower() != 'false'
-    # Penna 的提示词里可能带着 ComfyUI 的 LoRA 写法,NovelAI 不认。
-    text = re.sub(r'<lora:[^>]*>', '', prompt).strip().strip(',')
+    quality = on(s, 'quality')
+    text, chars = characters(prompt, width, height, s, draft, 22 if v5 else 6)
     if quality:
         text = join(text, QUALITY)
     negative = join(str(setting(s, 'uc', '')), UC_TAGS[preset])
-    caption = lambda t: {'caption': {'base_caption': t, 'char_captions': []},  # noqa: E731
-                         'use_coords': False, 'use_order': True}
+    coords = any(c.get('center') for c in chars)
+
+    def caption(t, key):
+        return {'caption': {'base_caption': t, 'char_captions': [
+            {'char_caption': c.get(key) or '', 'centers': [c['center']] if c.get('center') else []}
+            for c in chars]}, 'use_coords': coords, 'use_order': True}
+
     params = {
         'params_version': 4 if v5 else 3,
         'width': w,
@@ -101,8 +239,8 @@ def payload(prompt, width, height, s):
         'n_samples': 1,
         'ucPreset': UC_INDEX[preset],
         'qualityToggle': quality,
-        'v4_prompt': caption(text),
-        'v4_negative_prompt': caption(negative),
+        'v4_prompt': caption(text, 'prompt'),
+        'v4_negative_prompt': caption(negative, 'negative'),
         'cfg_rescale': number(setting(s, 'cfg_rescale', 0), 0, 0, 1),
         'dynamic_thresholding': False,
         'deliberate_euler_ancestral_bug': True,
@@ -110,6 +248,7 @@ def payload(prompt, width, height, s):
     }
     if v5:
         params['noise_schedule'] = 'karras'
+    params.update(reference(s))
     return {'input': text, 'model': model, 'action': 'generate', 'parameters': params}
 
 
@@ -128,13 +267,13 @@ def why(code, body):
     }.get(code, f'NovelAI {code}: {message}')
 
 
-def hook_generate(prompt='', width=None, height=None, settings=None, **_):
+def hook_generate(prompt='', width=None, height=None, settings=None, draft=None, **_):
     s = settings or {}
     token = str(setting(s, 'token', os.environ.get('PENNA_SETTING_TOKEN', ''))).strip()
     if not token:
         raise RuntimeError(say('在右侧栏的 NovelAI 面板里填 Persistent API Token',
                                'Enter the Persistent API Token in the NovelAI panel of the right sidebar'))
-    body = json.dumps(payload(prompt, width, height, s)).encode()
+    body = json.dumps(payload(prompt, width, height, s, draft)).encode()
     req = urllib.request.Request(BASE + '/ai/generate-image', data=body, method='POST', headers={
         'Authorization': 'Bearer ' + token,
         'Content-Type': 'application/json',
@@ -168,7 +307,7 @@ def hook_generate(prompt='', width=None, height=None, settings=None, **_):
 TOOLS = {
     'hook_generate': (hook_generate, '替 Penna 出图(Penna 调用,Agent 看不到)。', {
         'prompt': {'type': 'string'}, 'width': {'type': 'integer'}, 'height': {'type': 'integer'},
-        'settings': {'type': 'object'},
+        'settings': {'type': 'object'}, 'draft': {'type': 'string'},
     }),
 }
 

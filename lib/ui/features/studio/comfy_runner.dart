@@ -110,6 +110,9 @@ class ComfyRunner extends ChangeNotifier {
   /// 用 ComfyUI 时返回 null。没装插件时是 null。
   Future<List<ComfyImage>>? Function(String prompt, ComfySize? size)? viaPlugin;
 
+  /// 选用中的出图插件要 Agent 怎么写(清单 backend.prompt),接进系统提示;没有是 null 或空。
+  String Function()? backendNote;
+
   /// 每次开始、停止加一,作废之前那次的结果。
   int _run = 0;
 

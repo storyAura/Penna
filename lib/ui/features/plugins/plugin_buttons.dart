@@ -15,6 +15,7 @@ import '../../core/widgets.dart';
 import '../settings/settings_agent_sections.dart' show hintStyle;
 import '../studio/image_viewer.dart';
 import 'plugin_api.dart';
+import 'plugin_fields.dart';
 
 typedef PluginSpot = ({InstalledPlugin plugin, PluginButton button});
 
@@ -47,6 +48,13 @@ class PluginFieldInput extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = field.labelIn(language);
     switch (field.type) {
+      case 'image' || 'position' || 'list':
+        return PluginCompactField(
+          field: field,
+          value: value,
+          onChanged: onChanged,
+          language: language,
+        );
       case 'bool':
         return Row(
           children: [

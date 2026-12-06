@@ -22,7 +22,16 @@ const pluginPermissions = {
 const pluginPlaces = {'image.menu', 'comfy.panel', 'prompt.card'};
 
 /// 设置项、表单字段的类型(规范第 7 节)。
-const _fieldTypes = {'string', 'number', 'bool', 'choice', 'secret'};
+const _fieldTypes = {
+  'string',
+  'number',
+  'bool',
+  'choice',
+  'secret',
+  'image',
+  'position',
+  'list',
+};
 
 /// 插件包或清单有问题;[message] 给用户看。
 class PluginException implements Exception {
@@ -48,6 +57,7 @@ class PluginField {
     this.min,
     this.max,
     this.multiline = false,
+    this.fields = const [],
   });
 
   final String key;
@@ -61,12 +71,25 @@ class PluginField {
   final num? max;
   final bool multiline;
 
+  /// `list` 类型每一项里的字段(不能再套 list)。
+  final List<PluginField> fields;
+
   String labelIn(String language) => _pick(label, language);
 
-  /// 交给插件程序的文字形式:bool 是 true / false,数字是数字的文字。
+  /// 没存过值、清单里也没写默认值时用的。
+  Object? get empty => switch (type) {
+    'bool' => false,
+    'choice' => options.first,
+    'list' => const <Object?>[],
+    'position' => 'auto',
+    _ => '',
+  };
+
+  /// 交给插件程序的文字形式:bool 是 true / false,数字是数字的文字,list 是 JSON。
   static String asText(Object? value) => switch (value) {
     null => '',
     final num n when n == n.roundToDouble() => '${n.toInt()}',
+    List() || Map() => jsonEncode(value),
     _ => '$value',
   };
 }
@@ -90,14 +113,33 @@ class PluginButton {
   String labelIn(String language) => _pick(label, language);
 }
 
-/// 插件当出图后端(规范「出图后端」一节):右侧栏多一个它的面板,[settings] 是面板里放的设置项。
+/// 面板里一个默认收起的折叠块:标题和里面的设置项。
+typedef PluginFold = ({Map<String, String> label, List<String> settings});
+
+/// `position` 类型的值:`auto`(让模型决定)或 5×5 格子里的一格,列 A–E、行 1–5,如 `C3`。
+final pluginPositionPattern = RegExp(r'^(auto|[A-E][1-5])$');
+
+/// 插件当出图后端(规范「出图后端」一节):右侧栏多一个它的面板,[settings] 是面板里
+/// 直接显示的设置项,[folds] 是收在折叠块里的。
 class PluginBackend {
-  const PluginBackend({required this.name, required this.settings});
+  const PluginBackend({
+    required this.name,
+    required this.settings,
+    this.folds = const [],
+    this.prompt = '',
+  });
 
   final Map<String, String> name;
   final List<String> settings;
+  final List<PluginFold> folds;
+
+  /// 选用它出图时接在 Agent 系统提示里的话(告诉 Agent 这个后端要怎么写)。发给模型的,不翻译。
+  final String prompt;
 
   String nameIn(String language) => _pick(name, language);
+
+  static String foldLabel(PluginFold f, String language) =>
+      _pick(f.label, language);
 }
 
 /// 读好的 plugin.json。
@@ -220,18 +262,27 @@ PluginManifest parseManifest(String text, {required String pennaVersion}) {
   ];
   PluginBackend? backend;
   if (m['backend'] case final Object b) {
-    final keys = b is Map ? b['settings'] ?? const [] : null;
-    final known = {for (final f in settings) f.key};
-    if (b is! Map ||
-        keys is! List ||
-        keys.any((k) => !known.contains(k)) ||
-        command == null ||
-        !perms.contains('image.backend')) {
+    if (b is! Map || command == null || !perms.contains('image.backend')) {
       bad('backend');
     }
+    final known = {for (final f in settings) f.key};
+    List<String> keysOf(Object? v, String field) {
+      final keys = v ?? const [];
+      if (keys is! List || keys.any((k) => !known.contains(k))) bad(field);
+      return List.unmodifiable(keys.cast<String>());
+    }
+
     backend = PluginBackend(
       name: _label(b['name'], 'backend.name', bad),
-      settings: List.unmodifiable(keys.cast<String>()),
+      settings: keysOf(b['settings'], 'backend.settings'),
+      prompt: b['prompt'] is String ? (b['prompt'] as String).trim() : '',
+      folds: List.unmodifiable([
+        for (final f in _list(b['folds'], 'backend.folds', bad))
+          (
+            label: _label(f['label'], 'backend.folds.label', bad),
+            settings: keysOf(f['settings'], 'backend.folds.settings'),
+          ),
+      ]),
     );
   }
   if (buttons.isNotEmpty && command == null) bad('ui');
@@ -299,6 +350,16 @@ PluginField _field(
     bad('$where.options');
   }
   if (type == 'choice' && options.isEmpty) bad('$where.options');
+  final fields = type == 'list'
+      ? [
+          for (final x in _list(f['fields'], '$where.fields', bad))
+            _field(x, '$where.fields', bad),
+        ]
+      : const <PluginField>[];
+  if (type == 'list' &&
+      (fields.isEmpty || fields.any((x) => x.type == 'list'))) {
+    bad('$where.fields');
+  }
   return PluginField(
     key: key,
     label: _label(f['label'], '$where.label', bad),
@@ -308,6 +369,7 @@ PluginField _field(
     min: f['min'] is num ? f['min'] as num : null,
     max: f['max'] is num ? f['max'] as num : null,
     multiline: f['multiline'] == true,
+    fields: List.unmodifiable(fields),
   );
 }
 

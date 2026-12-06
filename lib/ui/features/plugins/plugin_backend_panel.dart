@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/harness/plugins/plugin_host.dart';
+import '../../../core/harness/plugins/plugin_manifest.dart';
 import '../../../data/services/config_service.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/theme.dart';
 import 'plugin_api.dart';
-import 'plugin_buttons.dart';
+import 'plugin_fields.dart';
 
 /// 能当出图后端的插件(NovelAI 这类),右侧栏里每个一个图标;没装插件时是空的。
 List<InstalledPlugin> pluginBackends() => activePlugins?.backends ?? const [];
@@ -45,6 +46,21 @@ class PluginBackendPanel extends StatelessWidget {
         final cfg = config.config;
         final language = cfg.language;
         final fields = {for (final f in p.manifest.settings) f.key: f};
+        final backend = p.manifest.backend!;
+        List<Widget> rows(List<String> keys) => [
+          for (final key in keys)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: PluginCompactField(
+                key: ValueKey('$pluginId.$key'),
+                field: fields[key]!,
+                value: host.valueOf(p, fields[key]!),
+                language: language,
+                onChanged: (v) =>
+                    host.setValue(p, fields[key]!, v, restart: false),
+              ),
+            ),
+        ];
         return ListView(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 40),
           children: [
@@ -70,18 +86,13 @@ class PluginBackendPanel extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            for (final key in p.manifest.backend!.settings)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: PluginFieldInput(
-                  key: ValueKey('$pluginId.$key'),
-                  field: fields[key]!,
-                  value: host.valueOf(p, fields[key]!),
-                  language: language,
-                  onChanged: (v) =>
-                      host.setValue(p, fields[key]!, v, restart: false),
-                ),
+            const SizedBox(height: 4),
+            ...rows(backend.settings),
+            for (final fold in backend.folds)
+              PluginFoldBox(
+                key: ValueKey('$pluginId.fold.${fold.settings.join(',')}'),
+                title: PluginBackend.foldLabel(fold, language),
+                children: rows(fold.settings),
               ),
           ],
         );

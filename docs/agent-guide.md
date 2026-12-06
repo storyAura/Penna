@@ -251,7 +251,7 @@ Agent 记下一条时,回复下方出现「已加入 PennaSoul 记录」,点「�
 
 每个插件一张卡片:名字、版本、作者、状态(运行中、已关闭、出错的原因),右边依次是重启、打开文件夹(日志 plugin.log 在里面)、导出、卸载和开关,下面是它自己的设置项,改了设置插件会自动重启。插件的程序要用到 Python 这类运行环境时,要先装好它和插件要的包;缺了的话状态里会写出原因。插件加的按钮在:看大图时的右键菜单最后几项、ComfyUI 侧栏最下面的「插件」一栏、「最终提示词」卡片上的「插件」菜单。插件提交的成稿修改和 Agent 改稿一样,要点采纳才生效。
 
-能出图的插件(示例插件「NovelAI 出图」)在运行时,右侧栏 ComfyUI 图标下面多一个它的图标,点开的面板最上面是「用 NovelAI 出图」开关,下面是模型、尺寸、步数这类设置(令牌这类机密打码显示,存进加密的 keys.dat)。开关打开后各处出图都交给它,图标右下角亮绿点;关掉回到 ComfyUI。区域控制、漫画分镜交来的画板尺寸优先。NovelAI 插件要电脑上装有 Python 3,令牌在 novelai.net 的 User Settings → Account → Get Persistent API Token。
+能出图的插件(示例插件「NovelAI 出图」)在运行时,右侧栏 ComfyUI 图标下面多一个它的图标,点开的面板最上面是「用 NovelAI 出图」开关,下面是令牌、模型、尺寸、质量词,再下面是默认收起的「角色提示词」「精准参考」「负面提示词」「采样」(令牌打码显示,存进加密的 keys.dat)。角色提示词点「+」加,位置选「AI 决定」或在 5×5 格子里点;打开自动拆时,成稿里【角色·名字】的段和区域控制的人物框也变成角色提示词,选用 NovelAI 时 Agent 写成稿会照这个分段。精准参考要另装 Pillow。开关打开后各处出图都交给它,图标右下角亮绿点;关掉回到 ComfyUI。区域控制、漫画分镜交来的画板尺寸优先。NovelAI 插件要电脑上装有 Python 3,令牌在 novelai.net 的 User Settings → Account → Get Persistent API Token。
 
 顶上的「对外接口」默认关。打开后显示地址(http://127.0.0.1:端口/mcp)和令牌,本机的其他 Agent 在它的 MCP 设置里加一个 HTTP 服务、请求头写 `Authorization: Bearer 令牌`,就能用 Penna 出图、读写成稿、让 Agent 给一段故事配图。SillyTavern 的扩展是 https://github.com/storyAura/SillyTavern-Penna(在 SillyTavern「扩展 → 安装扩展」里填这个地址):装好后在扩展设置的 Penna 一栏点「连接 Penna」,Penna 弹框时点「允许」,令牌自动填好;魔杖菜单「Penna 出图」、消息「…」里的羽毛笔或 `/penna` 把最新一条(或点的那条)角色回复交给 Penna:剧情作为一条消息出现在工作台的对话里,Agent 在「SillyTavern」系列里新开一页写成稿,用当前的工作流出图,图回到 SillyTavern 的聊天里。令牌可以重新生成,旧的立即失效;端口默认 47860,被占用时改一个。插件的写法见 `docs/plugin-spec.md`。
 

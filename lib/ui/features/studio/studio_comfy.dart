@@ -59,6 +59,8 @@ extension StudioComfy on StudioViewModel {
         '一条回复最多写一个。'
         '不要说你不能出图,也不要描述画出来的样子:你看不到图。',
     _comfyFlowNote,
+    if (comfy.backendNote?.call() case final note? when note.isNotEmpty)
+      '【出图插件】现在用插件出图,不经过 ComfyUI,写成稿时照下面的要求:\n$note',
   ].where((s) => s.isNotEmpty).join('\n');
 
   /// 出图用的提示词:区域控制那边是画板交出去的 MOSS JSON,工作台是眼前这页

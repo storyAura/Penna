@@ -349,11 +349,7 @@ class PluginHost extends ChangeNotifier {
                 ? f.key
                 : '@$button.${f.key}'] ??
             f.fallback ??
-            (f.type == 'bool'
-                ? false
-                : f.type == 'choice'
-                ? f.options.first
-                : '');
+            f.empty;
 
   Timer? _settingsRestart;
 
@@ -519,12 +515,22 @@ class PluginHost extends ChangeNotifier {
       if (p.manifest.backend != null) p,
   ];
 
+  /// 选用中的出图插件的说明(清单 backend.prompt),接进 Agent 的系统提示;用 ComfyUI 时是空的。
+  String get backendNote {
+    final id = _cfg.imageBackend;
+    if (id.isEmpty || !on) return '';
+    final p = backends.where((p) => p.id == id).firstOrNull;
+    return p?.manifest.backend?.prompt ?? '';
+  }
+
+  /// [draft] 是这条提示词带分段标注的样子(找得到时),插件可以按标注拆(NovelAI 拆角色提示词)。
   /// 设置里选了插件出图时,交给它出;选的是 ComfyUI(或那个插件已经卸了)返回 null。
   /// 选的插件没在跑时报错,不悄悄换回 ComfyUI。
   Future<List<ComfyImage>>? generateVia(
     String prompt, {
     int? width,
     int? height,
+    String? draft,
   }) {
     final id = _cfg.imageBackend;
     if (id.isEmpty || !on) return null;
@@ -533,7 +539,7 @@ class PluginHost extends ChangeNotifier {
     if (!backends.contains(p)) {
       return Future.error(ComfyException(tr('「{0}」没有在运行', [p.name])));
     }
-    return _generate(p, prompt, width, height);
+    return _generate(p, prompt, width, height, draft);
   }
 
   Future<List<ComfyImage>> _generate(
@@ -541,6 +547,7 @@ class PluginHost extends ChangeNotifier {
     String prompt,
     int? width,
     int? height,
+    String? draft,
   ) async {
     final Map<String, Object?> out;
     try {
@@ -549,6 +556,7 @@ class PluginHost extends ChangeNotifier {
           'prompt': prompt,
           'width': ?width,
           'height': ?height,
+          'draft': ?draft,
           // 面板里改设置不重启插件,所以每次把眼前的设置一起交过去。
           'settings': {
             for (final f in p.manifest.settings) f.key: valueOf(p, f),

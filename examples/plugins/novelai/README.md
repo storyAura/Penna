@@ -6,8 +6,8 @@ Penna 插件:用 NovelAI 替 Penna 出图。装好后右侧栏 ComfyUI 下面多
 
 ## 要求
 
-- Penna 1.0.5-261206-8-dev 或更新版本
-- 电脑上装有 Python 3(命令行里能运行 `python`),只用标准库
+- Penna 1.0.5-261206-9-dev 或更新版本
+- 电脑上装有 Python 3(命令行里能运行 `python`);用精准参考时另装 Pillow
 - NovelAI 的 Persistent API Token:登录 novelai.net → User Settings → Account → Get Persistent API Token
 
 ## 安装
@@ -17,10 +17,14 @@ Penna 插件:用 NovelAI 替 Penna 出图。装好后右侧栏 ComfyUI 下面多
 
 ## 设置
 
-右侧栏面板:令牌、模型(V4 / V4.5 / V5)、尺寸、步数、提示词相关度(CFG)、采样器、不想要的内容预设、质量词、种子。插件设置里另有「另外不想要的内容」和「CFG 回调」。
+右侧栏面板最上面是令牌、模型(V4 / V4.5 / V5)、尺寸、质量词,下面四个折叠块:
 
-- 区域控制、漫画分镜交来的画板尺寸优先于面板里的尺寸(取 64 的倍数)。
-- 提示词里的 `<lora:…>` 写法会去掉。
+- **角色提示词**:点「+」加角色,每个角色写提示词、负面,位置选「AI 决定」或在 5×5 格子里点一格。打开「按成稿和区域控制自动拆角色」时,Agent 成稿里【角色·名字】的段、区域控制里的人物框也变成角色提示词(人物框的中心是位置)。手动加的排在前面,V4 / V4.5 最多 6 个,V5 最多 22 个。
+- **精准参考**:选一张参考图,参考内容选 character(角色)或 character&style(角色和画风),再调强度和贴合度。要装 Pillow(`pip install pillow`)。
+- **负面提示词**:负面预设和自己写的负面提示词。
+- **采样**:步数、提示词相关度、采样器、种子(0 为随机)、CFG 回调。
+
+区域控制、漫画分镜交来的画板尺寸优先于面板里的尺寸(取 64 的倍数);提示词里的 `<lora:…>` 写法会去掉。
 
 ## 自检
 
@@ -32,7 +36,7 @@ python server/check.py
 
 ## 许可
 
-MIT。请求写法参考了 [DesmondFox/novelai-mcp](https://github.com/DesmondFox/novelai-mcp)(MIT)。
+MIT。请求写法参考了 [DesmondFox/novelai-mcp](https://github.com/DesmondFox/novelai-mcp)(MIT);精准参考的字段对照了 NovelAI 接口的公开资料。
 
 ---
 
@@ -42,8 +46,8 @@ A Penna plugin that generates images with NovelAI. Once installed, a NovelAI ico
 
 ### Requirements
 
-- Penna 1.0.5-261206-8-dev or later
-- Python 3 on this PC (`python` runs from the command line); standard library only
+- Penna 1.0.5-261206-9-dev or later
+- Python 3 on this PC (`python` runs from the command line); Pillow as well for precise reference
 - A NovelAI Persistent API Token: novelai.net → User Settings → Account → Get Persistent API Token
 
 ### Setup
@@ -53,10 +57,14 @@ A Penna plugin that generates images with NovelAI. Once installed, a NovelAI ico
 
 ### Settings
 
-The sidebar panel holds the token, model (V4 / V4.5 / V5), size, steps, prompt guidance (CFG), sampler, undesired content preset, quality tags and seed. The plugin settings also hold extra undesired content and CFG rescale.
+The top of the sidebar panel holds the token, model (V4 / V4.5 / V5), size and quality tags, followed by four collapsible sections:
 
-- Canvas sizes from Regional Control and Comic Storyboard take priority over the panel size (rounded to multiples of 64).
-- `<lora:…>` syntax is removed from prompts.
+- **Character prompts**: click **+** to add a character with its prompt, negative prompt and position (**AI's choice** or a cell in the 5×5 grid). With **Split characters from drafts and layouts** on, 【角色·Name】 sections in Agent drafts and character boxes in Regional Control also become character prompts (a box's center is its position). Manual characters come first; up to 6 on V4 / V4.5 and 22 on V5.
+- **Precise reference**: choose a reference image, pick character or character&style, then set strength and fidelity. Requires Pillow (`pip install pillow`).
+- **Negative prompt**: the negative preset and your own negative prompt.
+- **Sampling**: steps, prompt guidance, sampler, seed (0 = random) and CFG rescale.
+
+Canvas sizes from Regional Control and Comic Storyboard take priority over the panel size (rounded to multiples of 64); `<lora:…>` syntax is removed from prompts.
 
 ### Self-check
 

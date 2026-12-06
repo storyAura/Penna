@@ -83,6 +83,45 @@ try:
     assert params['v4_prompt']['caption']['base_caption'] == 'a cat'
     assert params['params_version'] == 4 and params['noise_schedule'] == 'karras'
 
+    # 侧栏手动加的角色:位置格子换成点;成稿里【角色·…】的段拆成角色提示词,手动的排在前面。
+    generate(7, prompt='ignored', draft='【画面】classroom, sunset\n【角色·Alice】1girl, blonde\n〔译〕x\n【角色·Bob】1boy',
+             settings={'token': 'pst-good', 'quality': False,
+                       'characters': [{'_id': '1', 'prompt': 'cat girl', 'negative': 'tail', 'position': 'A5'}]})
+    v4 = seen[-1]['parameters']['v4_prompt']
+    assert v4['caption']['base_caption'] == 'classroom, sunset', v4
+    assert [c['char_caption'] for c in v4['caption']['char_captions']] == ['cat girl', '1girl, blonde', '1boy']
+    assert v4['caption']['char_captions'][0]['centers'] == [{'x': 0.1, 'y': 0.9}] and v4['use_coords']
+    neg = seen[-1]['parameters']['v4_negative_prompt']['caption']['char_captions']
+    assert [c['char_caption'] for c in neg] == ['tail', '', '']
+
+    # 区域控制的布局 JSON:人物框是角色、框中心是位置;关掉自动拆时人物描述并进整体,不发 JSON。
+    layout = json.dumps({'summary': {'caption': 'a park'}, 'items': [
+        {'label': 'character', 'caption': 'girl on the left', 'bbox': [-300, -400, 300, -200]},
+        {'label': 'object', 'caption': 'a bench', 'bbox': [0, 0, 10, 10]}]})
+    generate(8, prompt=layout, width=1024, height=1024, settings={'token': 'pst-good', 'quality': False})
+    v4 = seen[-1]['parameters']['v4_prompt']
+    assert v4['caption']['base_caption'] == 'a park, a bench'
+    assert v4['caption']['char_captions'] == [{'char_caption': 'girl on the left', 'centers': [{'x': 0.207, 'y': 0.5}]}]
+    generate(9, prompt=layout, width=1024, height=1024,
+             settings={'token': 'pst-good', 'quality': False, 'auto_characters': False})
+    v4 = seen[-1]['parameters']['v4_prompt']
+    assert v4['caption']['base_caption'] == 'a park, a bench, girl on the left' and not v4['caption']['char_captions']
+
+    # 精准参考:竖图补边成 1024×1536;贴合度 0.8 → 次强度 0.2。
+    try:
+        from PIL import Image
+        ref = os.path.join(data, 'ref.png')
+        Image.new('RGB', (300, 600), (255, 0, 0)).save(ref)
+        generate(10, prompt='x', settings={'token': 'pst-good', 'ref_image': ref, 'ref_type': 'character&style',
+                                           'ref_fidelity': 0.8})
+        params = seen[-1]['parameters']
+        board = Image.open(io.BytesIO(base64.b64decode(params['director_reference_images'][0])))
+        assert board.size == (1024, 1536)
+        assert params['director_reference_descriptions'][0]['caption']['base_caption'] == 'character&style'
+        assert params['director_reference_secondary_strength_values'] == [0.2]
+    except ImportError:
+        print('没装 Pillow,跳过精准参考', file=sys.stderr)
+
     failed, text = generate(5, prompt='x', settings={'token': 'pst-bad'})
     assert failed and '令牌' in text, text
     failed, text = generate(6, prompt='x', settings={})
