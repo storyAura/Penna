@@ -63,6 +63,19 @@ extension StudioDraft on StudioViewModel {
     return null;
   }
 
+  /// 一条要出图的提示词是哪一页的,那一页在哪个系列(系列的名字);对不上哪一页时是 null。
+  /// 出图插件按它把同一套图存进一个文件夹。
+  String? seriesNameFor(String prompt) {
+    final want = prompt.trim();
+    if (want.isEmpty) return null;
+    for (var i = 0; i < _pages.length; i++) {
+      if (proposedPromptOf(i).trim() == want) {
+        return seriesName(i == _page ? series : _pages[i].series);
+      }
+    }
+    return null;
+  }
+
   String _proposed(int page, {required bool labels}) {
     final here = page == _page;
     final blocks = here ? _blocks : _pages[page].blocks;

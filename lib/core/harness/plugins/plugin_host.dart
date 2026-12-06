@@ -586,6 +586,8 @@ class PluginHost extends ChangeNotifier {
   }
 
   /// [draft] 是这条提示词带分段标注的样子(找得到时),插件可以按标注拆(NovelAI 拆角色提示词)。
+  /// [folder] 是这张图属于哪一套(工作台里那一页的系列名):原图存进 Penna_Image 下以它为名的
+  /// 文件夹;不知道是哪一套时不给,按天存。
   /// 设置里选了插件出图时,交给它出;选的是 ComfyUI(或那个插件已经卸了)返回 null。
   /// 选的插件没在跑时报错,不悄悄换回 ComfyUI。
   Future<List<ComfyImage>>? generateVia(
@@ -593,6 +595,7 @@ class PluginHost extends ChangeNotifier {
     int? width,
     int? height,
     String? draft,
+    String? folder,
   }) {
     final id = _cfg.imageBackend;
     if (id.isEmpty || !on) return null;
@@ -601,7 +604,7 @@ class PluginHost extends ChangeNotifier {
     if (!backends.contains(p)) {
       return Future.error(ComfyException(tr('「{0}」没有在运行', [p.name])));
     }
-    return _generate(p, prompt, width, height, draft);
+    return _generate(p, prompt, width, height, draft, folder);
   }
 
   Future<List<ComfyImage>> _generate(
@@ -610,6 +613,7 @@ class PluginHost extends ChangeNotifier {
     int? width,
     int? height,
     String? draft,
+    String? folder,
   ) async {
     final Map<String, Object?> out;
     try {
@@ -642,7 +646,7 @@ class PluginHost extends ChangeNotifier {
       final bytes = await file.readAsBytes();
       images.add((name: name, bytes: bytes));
       try {
-        saveCloudCopy(root, name, bytes, now);
+        saveCloudCopy(root, name, bytes, now, folder: folder);
         // 存好了,插件数据文件夹里那份就不留了(别处的文件不碰)。
         if (file.absolute.path.startsWith(own)) file.deleteSync();
       } on FileSystemException catch (e) {

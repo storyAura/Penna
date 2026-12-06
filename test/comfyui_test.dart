@@ -1086,6 +1086,24 @@ void main() {
       expect(identical(vm.comfy, main.comfy), isTrue);
     });
 
+    test('原图按系列存:同一套进一个文件夹,名字里不能用的字符换掉;没有系列时按天', () {
+      final root = Directory.systemTemp.createTempSync('penna_img').path;
+      final at = DateTime(2026, 12, 7);
+      final bytes = Uint8List.fromList([1, 2, 3]);
+      final sep = Platform.pathSeparator;
+      final a = saveCloudCopy(root, 'x.png', bytes, at, folder: '凜音: 夏/1 ');
+      final b = saveCloudCopy(root, 'x.png', bytes, at, folder: '凜音: 夏/1 ');
+      expect(a.path, '$root$sep凜音_ 夏_1${sep}x.png');
+      expect(b.path, '$root$sep凜音_ 夏_1${sep}x (1).png');
+      expect(
+        saveCloudCopy(root, 'x.png', bytes, at).path,
+        '$root${sep}26_12_07${sep}x.png',
+      );
+      expect(folderNameOf('CON'), '');
+      expect(folderNameOf(' a. '), 'a');
+      expect(folderNameOf(r'a\b|c'), 'a_b_c');
+    });
+
     test('出图插件带着图出时(参考图、底图),开始出的那一刻记在那一单上,存盘读回还在', () async {
       final service = tempConfig();
       service.update(service.config.copyWith(comfy: _at(server.port)));

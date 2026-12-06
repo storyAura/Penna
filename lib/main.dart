@@ -186,6 +186,7 @@ Future<void> main() async {
     width: size?.width,
     height: size?.height,
     draft: vm.labeledDraftFor(prompt),
+    folder: vm.seriesNameFor(prompt),
   );
   vm.comfy.backendNote = () => plugins.backendNote;
   vm.comfy.backendUsing = () => plugins.backendUsing;

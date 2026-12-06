@@ -42,13 +42,38 @@ Future<String> cloudImageDir(String picked) async =>
     '${picked.isEmpty ? (await downloadsDir()).path : picked}'
     '${Platform.pathSeparator}Penna_Image';
 
+/// 一个名字变成能当文件夹名的样子:Windows 不许的字符换成 `_`,去掉两头的空格和末尾的点;
+/// 剩下空的、或是 Windows 留着自己用的名字(CON、NUL…)就返回空串。
+String folderNameOf(String name) {
+  final clean = name
+      .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), '_')
+      .trim()
+      .replaceFirst(RegExp(r'[. ]+$'), '');
+  final reserved = RegExp(
+    r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$',
+    caseSensitive: false,
+  );
+  return reserved.hasMatch(clean) ? '' : clean;
+}
+
 /// 云端出的原图另存一份到 [root]\<yy_mm_dd>\,当天的图都在一个文件夹,
 /// 文件名照 ComfyUI 的(2026-11-28 用户要求);重名加 (1)、(2)…
-File saveCloudCopy(String root, String name, Uint8List bytes, DateTime time) {
+///
+/// [folder] 给了(出图插件按系列分:同一套图放一个文件夹,隔天接着出也在一起)就存进
+/// [root]\<folder>\,不按天分;名字里文件夹不能用的字符换成 `_`。
+File saveCloudCopy(
+  String root,
+  String name,
+  Uint8List bytes,
+  DateTime time, {
+  String? folder,
+}) {
   String two(int n) => n.toString().padLeft(2, '0');
   final sep = Platform.pathSeparator;
-  final dir =
-      '$root$sep${two(time.year % 100)}_${two(time.month)}_${two(time.day)}';
+  final sub = folderNameOf(folder ?? '');
+  final dir = sub.isNotEmpty
+      ? '$root$sep$sub'
+      : '$root$sep${two(time.year % 100)}_${two(time.month)}_${two(time.day)}';
   Directory(dir).createSync(recursive: true);
   name = name.split(RegExp(r'[\/]')).last;
   final dot = name.lastIndexOf('.');
