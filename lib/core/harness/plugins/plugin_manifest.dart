@@ -117,6 +117,44 @@ class PluginButton {
   String labelIn(String language) => _pick(label, language);
 }
 
+/// 出图插件面板顶上的状态(规范「hook_backend_status」):一句话 [text],
+/// 画成一颗颗小标签的 [items](插件没分就按「 · 」拆开)。
+class PluginStatus {
+  const PluginStatus({
+    required this.text,
+    required this.warn,
+    required this.items,
+  });
+
+  /// 插件交回的 JSON;`items` 里每项 `{ "text": "…", "tone": "good" | "warn" | "" }`。
+  factory PluginStatus.parse(Map<String, Object?> out) {
+    final text = '${out['text'] ?? ''}';
+    final warn = out['warn'] == true;
+    final items = <({String text, String tone})>[
+      for (final x in out['items'] is List ? out['items'] as List : const [])
+        if (x is Map && '${x['text'] ?? ''}'.trim().isNotEmpty)
+          (text: '${x['text']}'.trim(), tone: '${x['tone'] ?? ''}'),
+    ];
+    return PluginStatus(
+      text: text,
+      warn: warn,
+      items: items.isNotEmpty
+          ? items
+          : [
+              for (final part in text.split(' · '))
+                if (part.trim().isNotEmpty)
+                  (text: part.trim(), tone: warn ? 'warn' : ''),
+            ],
+    );
+  }
+
+  final String text;
+
+  /// 整行标红(余额不够这类)。
+  final bool warn;
+  final List<({String text, String tone})> items;
+}
+
 /// 面板里一个默认收起的折叠块:标题和里面的设置项。
 typedef PluginFold = ({Map<String, String> label, List<String> settings});
 

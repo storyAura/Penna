@@ -804,7 +804,9 @@ void main() {
     expect(host.hasStatus(p), isTrue);
     host.refreshStatus(p);
     await _until(() => host.statusOf(p) != null);
-    expect(host.statusOf(p), (text: 'Anlas cat', warn: true));
+    final status = host.statusOf(p)!;
+    expect((status.text, status.warn), ('Anlas cat', true));
+    expect(status.items, [(text: 'Anlas cat', tone: 'warn')]);
     final made = await host.generateVia(
       'a cat',
       width: 832,

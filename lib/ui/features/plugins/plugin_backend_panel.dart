@@ -4,6 +4,7 @@ import '../../../core/harness/plugins/plugin_host.dart';
 import '../../../core/harness/plugins/plugin_manifest.dart';
 import '../../../data/services/config_service.dart';
 import '../../../l10n/l10n.dart';
+import '../../core/motion.dart';
 import '../../core/theme.dart';
 import 'plugin_api.dart';
 import 'plugin_fields.dart';
@@ -52,7 +53,7 @@ class PluginBackendPanel extends StatelessWidget {
             // 令牌这类(secret)只在设置页的插件卡片里填,侧栏不放(2026-12-07 用户要求)。
             if (fields[key]!.type != 'secret')
               Padding(
-                padding: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.only(bottom: 8),
                 child: PluginCompactField(
                   key: ValueKey('$pluginId.$key'),
                   field: fields[key]!,
@@ -69,34 +70,70 @@ class PluginBackendPanel extends StatelessWidget {
                 ),
               ),
         ];
+        final active = cfg.imageBackend == p.id;
+        final main = rows(backend.settings);
         return ListView(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 40),
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 40),
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    tr('用 {0} 出图', [pluginBackendName(p, config)]),
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+            // 开关和状态是一张卡片;开着时卡片是亮的,一眼看得出现在用谁出图。
+            AnimatedContainer(
+              duration: Motion.of(context, Motion.base),
+              padding: const EdgeInsets.fromLTRB(12, 8, 6, 10),
+              decoration: BoxDecoration(
+                color: active ? PennaColors.primaryBg : PennaColors.card,
+                border: Border.all(
+                  color: active
+                      ? PennaColors.primaryBorder
+                      : PennaColors.border,
                 ),
-                Transform.scale(
-                  scale: 0.8,
-                  child: Switch(
-                    value: cfg.imageBackend == p.id,
-                    onChanged: (on) => config.update(
-                      cfg.copyWith(imageBackend: on ? p.id : ''),
-                    ),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          tr('用 {0} 出图', [pluginBackendName(p, config)]),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        height: 30,
+                        child: FittedBox(
+                          child: Switch(
+                            value: active,
+                            onChanged: (on) => config.update(
+                              cfg.copyWith(imageBackend: on ? p.id : ''),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
                   ),
-                ),
-              ],
+                  if (host.hasStatus(p)) _StatusLine(host: host, plugin: p),
+                ],
+              ),
             ),
-            if (host.hasStatus(p)) _StatusLine(host: host, plugin: p),
-            const SizedBox(height: 4),
-            ...rows(backend.settings),
+            if (main.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                decoration: BoxDecoration(
+                  color: PennaColors.card,
+                  border: Border.all(color: PennaColors.border),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: main,
+                ),
+              ),
             for (final fold in backend.folds)
               PluginFoldBox(
                 key: ValueKey('$pluginId.fold.${fold.settings.join(',')}'),
@@ -137,38 +174,63 @@ class _StatusLineState extends State<_StatusLine> {
   @override
   Widget build(BuildContext context) {
     final status = widget.host.statusOf(widget.plugin);
-    final style = TextStyle(
-      fontSize: 12,
-      color: status?.warn == true
-          ? PennaColors.diffDelText
-          : PennaColors.slate500,
-    );
-    // 插件用「 · 」隔开的几项各是一段:换行只在两项之间,不把「V5 用量 97%」拆成两行。
-    final parts = (status?.text ?? tr('查询中…')).split(' · ');
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.only(top: 6),
+    final items = status?.items ?? [(text: tr('查询中…'), tone: '')];
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 一项一颗小标签,换行只在两颗之间;刷新按钮一直在右上角。
+          Expanded(
             child: Wrap(
-              runSpacing: 2,
+              spacing: 5,
+              runSpacing: 5,
               children: [
-                for (final (i, part) in parts.indexed)
-                  Text(i < parts.length - 1 ? '$part · ' : part, style: style),
+                for (final item in items)
+                  _StatusChip(text: item.text, tone: item.tone),
               ],
             ),
           ),
-        ),
-        IconButton(
-          tooltip: tr('刷新'),
-          iconSize: 14,
-          visualDensity: VisualDensity.compact,
-          color: PennaColors.slate400,
-          icon: const Icon(Icons.refresh),
-          onPressed: () => widget.host.refreshStatus(widget.plugin),
-        ),
-      ],
+          SizedBox.square(
+            dimension: 24,
+            child: IconButton(
+              tooltip: tr('刷新'),
+              iconSize: 14,
+              padding: EdgeInsets.zero,
+              color: PennaColors.slate500,
+              icon: const Icon(Icons.refresh),
+              onPressed: () => widget.host.refreshStatus(widget.plugin),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 状态里的一项。[tone] 是 good(这张免费这类,绿的)、warn(不够、不支持,红的),其余是平常的。
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({required this.text, required this.tone});
+
+  final String text, tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final (fg, bg) = switch (tone) {
+      'good' => (PennaColors.diffAddText, PennaColors.diffAdd),
+      'warn' => (PennaColors.diffDelText, PennaColors.diffDel),
+      _ => (PennaColors.slate700, PennaColors.slate100),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Text(
+        text,
+        style: monoStyle.copyWith(fontSize: 11.5, color: fg, height: 1.3),
+      ),
     );
   }
 }

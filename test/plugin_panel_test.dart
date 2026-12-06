@@ -77,6 +77,29 @@ void main() {
     });
   });
 
+  test('状态:插件分好了几项就照它,没分的按「 · 」拆开', () {
+    final plain = PluginStatus.parse({'text': 'Anlas 10,500 · Opus · 这张免费'});
+    expect(
+      [for (final i in plain.items) i.text],
+      ['Anlas 10,500', 'Opus', '这张免费'],
+    );
+    expect(plain.items.every((i) => i.tone.isEmpty), isTrue);
+    final red = PluginStatus.parse({'text': '先填令牌', 'warn': true});
+    expect(red.items.single, (text: '先填令牌', tone: 'warn'));
+    final toned = PluginStatus.parse({
+      'text': 'Anlas 3 · 这张约 20 Anlas',
+      'items': [
+        {'text': 'Anlas 3'},
+        {'text': '这张约 20 Anlas', 'tone': 'warn'},
+        {'text': '  '},
+      ],
+    });
+    expect(toned.items, [
+      (text: 'Anlas 3', tone: ''),
+      (text: '这张约 20 Anlas', tone: 'warn'),
+    ]);
+  });
+
   testWidgets('那一小行再长,折叠箭头也贴着右边不动', (tester) async {
     Future<double> arrowRight(String summary) async {
       await tester.pumpWidget(

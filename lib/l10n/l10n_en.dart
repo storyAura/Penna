@@ -1270,6 +1270,7 @@ const en = <String, String>{
   'GitHub 暂时不让查了,过一会儿再试': 'GitHub is rate limiting; try again later',
   'GitHub 返回 {0}': 'GitHub returned {0}',
   '选图': 'Choose image',
+  '换一张': 'Change',
   '清除': 'Clear',
   'AI 决定': "AI's choice",
   '用 {0} 出图': 'Generate with {0}',

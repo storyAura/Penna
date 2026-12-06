@@ -601,11 +601,11 @@ class PluginHost extends ChangeNotifier {
   };
 
   // 出图插件面板顶上的一行(规范「hook_backend_status」):余额、按眼前设置这张预计花多少。
-  final _status = <String, ({String text, bool warn})>{};
+  final _status = <String, PluginStatus>{};
   final _statusTimers = <String, Timer>{};
 
   /// 插件交回的那一行;还没问过、或插件不提供是 null。
-  ({String text, bool warn})? statusOf(InstalledPlugin p) => _status[p.id];
+  PluginStatus? statusOf(InstalledPlugin p) => _status[p.id];
 
   /// 插件提供 hook_backend_status(面板顶上才有那一行和刷新按钮)。
   bool hasStatus(InstalledPlugin p) =>
@@ -627,9 +627,9 @@ class PluginHost extends ChangeNotifier {
           'settings': _settingsOf(p),
         }, timeout: _statusWait).result,
       );
-      _status[p.id] = (text: '${out['text'] ?? ''}', warn: out['warn'] == true);
+      _status[p.id] = PluginStatus.parse(out);
     } on McpException catch (e) {
-      _status[p.id] = (text: e.message, warn: true);
+      _status[p.id] = PluginStatus.parse({'text': e.message, 'warn': true});
     }
     notifyListeners();
   }
