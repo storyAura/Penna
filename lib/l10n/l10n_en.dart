@@ -1272,6 +1272,8 @@ const en = <String, String>{
   '选图': 'Choose image',
   '换一张': 'Change',
   '清除': 'Clear',
+  '这张图拖不进来,请在浏览器里复制图片,再到这里按 Ctrl+V': 'This image cannot be dropped here. Copy it in the browser, then press Ctrl+V here',
+  '这里还没有图': 'No images here yet',
   '也可以把图拖到这里,或按 Ctrl+V 粘贴': 'You can also drop an image here or press Ctrl+V',
   '把图拖到这里,或按 Ctrl+V 粘贴': 'Drop images here or press Ctrl+V',
   '粘贴图片(Ctrl+V)': 'Paste image (Ctrl+V)',

@@ -17,6 +17,7 @@ import '../../core/smooth_scroll.dart';
 import '../../core/blur_veil.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../plugins/plugin_api.dart' show activePlugins;
 import '../settings/settings_sections.dart';
 import '../studio/image_viewer.dart';
 import '../studio/studio_view_model.dart';
@@ -35,6 +36,12 @@ const _page = 300;
 
 /// 文件夹下拉里「全部」的值(文件夹名不会是它)。
 const _allFolders = '\u0000';
+
+/// 来源下拉里「存在本机的图」的值(ComfyUI 那几台的 id 不会是它)。
+const _savedId = '\u0000saved';
+
+/// 那一项显示的名字:就是文件夹的名字,设置里、资源管理器里都叫这个。
+const _savedName = 'Penna_Image';
 
 /// 档案库的「图片」分区:读 ComfyUI 的输出文件夹,再用出图历史(`/history`)补上提示词和时刻,
 /// 在 ComfyUI 里跑的也算。本机的 ComfyUI 直接读硬盘(连子文件夹,照启动参数找文件夹,
@@ -108,6 +115,15 @@ class _ComfyGalleryState extends State<ComfyGallery> {
 
   ComfyClient get _client => runner.clientOf(_server);
 
+  /// 看的是不是存在本机的 Penna_Image(出图插件的原图、云端另存的原图),不是哪台 ComfyUI。
+  /// 没挑过时:正在用插件出图就看它。
+  bool get _saved =>
+      _serverId == _savedId ||
+      (_serverId == null && runner.config.config.imageBackend.isNotEmpty);
+
+  /// 眼前看的是哪儿:换了就重读。
+  String get _source => _saved ? _savedId : _server.url;
+
   /// 眼前列着的图是从哪个地址读的;换了一台(或改了地址)就重读。
   String? _loadedUrl;
 
@@ -128,7 +144,7 @@ class _ComfyGalleryState extends State<ComfyGallery> {
   }
 
   void _onRunner() {
-    if (_server.url != _loadedUrl) return _switched();
+    if (_source != _loadedUrl) return _switched();
     if (runner.images.length != _seen) unawaited(_load());
   }
 
@@ -168,7 +184,7 @@ class _ComfyGalleryState extends State<ComfyGallery> {
     position: PopupMenuPosition.under,
     enabled: _saving == null,
     onSelected: (id) {
-      if (id == _server.id) return;
+      if (id == (_saved ? _savedId : _server.id)) return;
       _serverId = id;
       _switched();
     },
@@ -176,13 +192,19 @@ class _ComfyGalleryState extends State<ComfyGallery> {
       for (final s in runner.config.config.comfy.servers)
         CheckedPopupMenuItem(
           value: s.id,
-          checked: s.id == _server.id,
+          checked: !_saved && s.id == _server.id,
           height: 34,
           child: Text(tr(s.name), style: const TextStyle(fontSize: 12.5)),
         ),
+      CheckedPopupMenuItem(
+        value: _savedId,
+        checked: _saved,
+        height: 34,
+        child: Text(_savedName, style: const TextStyle(fontSize: 12.5)),
+      ),
     ],
     child: PennaChip(
-      label: '${tr(_server.name)} ▾',
+      label: '${_saved ? _savedName : tr(_server.name)} ▾',
       selected: true,
       onTap: null,
     ),
@@ -191,9 +213,10 @@ class _ComfyGalleryState extends State<ComfyGallery> {
   Future<void> _load() async {
     if (_loading) return;
     final run = ++_run;
-    _loadedUrl = _server.url;
+    _loadedUrl = _source;
     setState(() => _loading = true);
     _seen = runner.images.length;
+    if (_saved) return _loadSaved(run);
     final client = _client;
     var history = const <ComfyShot>[];
     String? error;
@@ -230,6 +253,25 @@ class _ComfyGalleryState extends State<ComfyGallery> {
       _dir = dir;
       // ComfyUI 没开、硬盘上也没读到时才只报错。
       _shots = shots.isEmpty && error != null ? _shots : shots;
+      _error = error;
+    });
+  }
+
+  /// 读存在本机的 Penna_Image:只列硬盘上的,不问 ComfyUI(它没开也看得到)。
+  Future<void> _loadSaved(int run) async {
+    final dir = await cloudImageDir(runner.config.config.comfy.cloudDir);
+    var files = const <ComfyShot>[];
+    String? error;
+    try {
+      files = await listOutputFolder(dir);
+    } on FileSystemException catch (e) {
+      error = tr('输出文件夹读不了:{0}', [e.message]);
+    }
+    if (!mounted || run != _run) return;
+    setState(() {
+      _loading = false;
+      _dir = dir;
+      _shots = files;
       _error = error;
     });
   }
@@ -550,7 +592,9 @@ class _ComfyGalleryState extends State<ComfyGallery> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Row(
             children: [
-              if (runner.config.config.comfy.servers.length > 1) ...[
+              if (runner.config.config.comfy.servers.length > 1 ||
+                  _saved ||
+                  (activePlugins?.backends.isNotEmpty ?? false)) ...[
                 _servers(),
                 const SizedBox(width: 8),
               ],
@@ -567,7 +611,7 @@ class _ComfyGalleryState extends State<ComfyGallery> {
                             visible.length,
                             _dir ?? _server.url,
                           ]),
-                          if (_error != null && shots!.isNotEmpty)
+                          if (!_saved && _error != null && shots!.isNotEmpty)
                             tr('出图历史读不了,没有提示词'),
                         ].join(' · '),
                   overflow: TextOverflow.ellipsis,
@@ -577,8 +621,8 @@ class _ComfyGalleryState extends State<ComfyGallery> {
               if (_picked != null && visible != null)
                 ..._pickBar(visible)
               else ...[
-                _dirButton(),
-                const SizedBox(width: 4),
+                // Penna_Image 的位置在设置里换,这里不选。
+                if (!_saved) ...[_dirButton(), const SizedBox(width: 4)],
                 ViewSwitch(
                   grid: _grid,
                   onChanged: (g) => setState(() => _grid = g),
@@ -613,7 +657,10 @@ class _ComfyGalleryState extends State<ComfyGallery> {
             ),
             (null, final error?) => Center(child: Text(error, style: note)),
             (final list?, _) when list.isEmpty => Center(
-              child: Text(tr('ComfyUI 里还没有出过的图'), style: note),
+              child: Text(
+                _saved ? tr('这里还没有图') : tr('ComfyUI 里还没有出过的图'),
+                style: note,
+              ),
             ),
             (final list?, _) => _days(list),
           },

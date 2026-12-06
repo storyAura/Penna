@@ -6,6 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../data/models/app_config.dart';
+import '../../../data/services/comfy_images.dart';
 import '../../../data/services/config_service.dart';
 import '../../../data/services/skill_store.dart';
 import '../../../l10n/l10n.dart';
@@ -88,6 +89,9 @@ class PluginHost extends ChangeNotifier {
       return call(tool, args, source);
     })..onPair = _pair;
   }
+
+  /// 插件出的原图存进哪个大文件夹;不给就是和云端 ComfyUI 一样的 Penna_Image(测试里换成临时的)。
+  Future<String> Function()? originalsRoot;
 
   /// 有程序来配对时问用户给不给对外接口的令牌(界面在 AppShell 里接上);没接上就不给。
   Future<bool> Function(String origin, String name)? askPair;
@@ -624,14 +628,27 @@ class PluginHost extends ChangeNotifier {
       throw ComfyException(e.message);
     }
     final images = <ComfyImage>[];
+    // 插件出的原图本来只在它自己的数据文件夹里,用户找不到、档案库也看不到:
+    // 搬进「Penna_Image\<yy_mm_dd>」,和云端 ComfyUI 的原图放一处(档案库「图片」能看)。
+    final root =
+        await (originalsRoot?.call() ?? cloudImageDir(_cfg.comfy.cloudDir));
+    final own = '${dataDirOf(p).path}${Platform.pathSeparator}';
+    final now = DateTime.now();
     for (final path
         in out['images'] is List ? out['images'] as List : const []) {
       final file = File('$path');
       if (!file.existsSync()) continue;
-      images.add((
-        name: file.uri.pathSegments.last,
-        bytes: await file.readAsBytes(),
-      ));
+      final name = file.uri.pathSegments.last;
+      final bytes = await file.readAsBytes();
+      images.add((name: name, bytes: bytes));
+      try {
+        saveCloudCopy(root, name, bytes, now);
+        // 存好了,插件数据文件夹里那份就不留了(别处的文件不碰)。
+        if (file.absolute.path.startsWith(own)) file.deleteSync();
+      } on FileSystemException catch (e) {
+        // 没存上:插件那份还在,这张图照常显示。
+        _writeLog(p, 'Penna_Image: ${e.message}');
+      }
     }
     if (images.isEmpty) throw ComfyException(tr('「{0}」没有出图', [p.name]));
     // 出了一张,余额变了。

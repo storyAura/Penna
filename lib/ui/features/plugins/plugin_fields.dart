@@ -81,6 +81,45 @@ Future<List<String>> _pastedImages(String dir) async {
   return [file.path];
 }
 
+/// 拖进来的文件变成能长期用的图片路径。从浏览器拖来的图是临时文件夹里的一份(过后会被清掉),
+/// 后缀也可能不是常见的(.jfif、.bmp、.gif):临时的抄一份进 [dir] 下 pasted,
+/// 后缀不认识的按内容认,是图就转成 PNG 存进去。不是图的不要。
+Future<List<String>> _droppedImages(List<String> paths, String dir) async {
+  final sep = Platform.pathSeparator;
+  final folder = Directory('$dir${sep}pasted');
+  final temp = Directory.systemTemp.absolute.path.toLowerCase();
+  final out = <String>[];
+  var n = 0;
+  String fresh(String ext) =>
+      '${folder.path}$sep${DateTime.now().microsecondsSinceEpoch}-${n++}.$ext';
+  for (final path in paths) {
+    final file = File(path);
+    if (!file.existsSync()) continue;
+    if (_isImagePath(path)) {
+      if (!file.absolute.path.toLowerCase().startsWith(temp)) {
+        out.add(path);
+        continue;
+      }
+      await folder.create(recursive: true);
+      out.add(
+        (await file.copy(fresh(path.split('.').last.toLowerCase()))).path,
+      );
+      continue;
+    }
+    final raw = await file.readAsBytes();
+    final png = await Isolate.run(() {
+      final image = img.decodeImage(raw);
+      return image == null ? null : img.encodePng(image);
+    });
+    if (png == null) continue;
+    await folder.create(recursive: true);
+    final saved = File(fresh('png'));
+    await saved.writeAsBytes(png);
+    out.add(saved.path);
+  }
+  return out;
+}
+
 /// 粘贴,读不了、没有图时说一声。
 Future<List<String>> _pasteImages(BuildContext context) async {
   final dir = PluginFieldScope.pasteDirOf(context);
@@ -160,16 +199,26 @@ class _ImageTargetState extends State<_ImageTarget> {
         focusNode: _focus,
         child: PennaDropTarget(
           onHover: (over) => setState(() => _over = over),
-          onDrop: (d) {
-            final paths = [
-              for (final f in d.files)
-                if (_isImagePath(f.path)) f.path,
-            ];
-            if (paths.isEmpty) {
-              showToast(context, tr('这不是图片'), warn: true);
-            } else {
-              widget.onImages(paths);
+          onDrop: (d) async {
+            final dir = PluginFieldScope.pasteDirOf(context);
+            var paths = const <String>[];
+            try {
+              paths = await _droppedImages([
+                for (final f in d.files) f.path,
+              ], dir);
+            } on Object {
+              // 读不了的当作没拖进图,下面说一声。
             }
+            if (!context.mounted) return;
+            if (paths.isNotEmpty) return widget.onImages(paths);
+            showToast(
+              context,
+              // 有的浏览器拖出来的不是文件(只是一个网址),收不到。
+              d.files.isEmpty
+                  ? tr('这张图拖不进来,请在浏览器里复制图片,再到这里按 Ctrl+V')
+                  : tr('这不是图片'),
+              warn: true,
+            );
           },
           child: AnimatedContainer(
             duration: Motion.of(context, Motion.snap),

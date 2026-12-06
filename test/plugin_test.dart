@@ -41,11 +41,13 @@ PluginHost _host() {
   final config = tempConfig();
   config.update(config.config.copyWith(pluginsOn: true));
   return PluginHost(
-    root: Directory('${root.path}${Platform.pathSeparator}plugins'),
-    dataRoot: Directory('${root.path}${Platform.pathSeparator}data'),
-    config: config,
-    skills: tempSkills(),
-  );
+      root: Directory('${root.path}${Platform.pathSeparator}plugins'),
+      dataRoot: Directory('${root.path}${Platform.pathSeparator}data'),
+      config: config,
+      skills: tempSkills(),
+    )
+    ..originalsRoot = () async =>
+        '${root.path}${Platform.pathSeparator}Penna_Image';
 }
 
 /// 假插件程序:钩子、按钮、给 Agent 的工具,还有一个回头调 Penna 接口的工具。
@@ -818,6 +820,13 @@ void main() {
     expect(sent['draft'], '【角色·A】a cat');
     expect(sent['width'], 832);
     expect(sent['settings'], {'who': 'cat', 'token': 'pst-secret-xyz'});
+    // 原图另存进 Penna_Image 下当天的文件夹(档案库「图片」读这里)。
+    final kept = Directory(await host.originalsRoot!())
+        .listSync(recursive: true)
+        .whereType<File>()
+        .toList();
+    expect(kept, hasLength(1));
+    expect(kept.single.readAsBytesSync(), made.single.bytes);
     expect(p.run, PluginRun.running, reason: '面板里改设置不重启插件');
 
     await host.setEnabled(p, false);
