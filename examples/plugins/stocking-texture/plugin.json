@@ -1,0 +1,39 @@
+{
+  "apiVersion": 1,
+  "id": "stocking-texture",
+  "name": "丝袜纹理",
+  "version": "1.0.0",
+  "author": "storyAura",
+  "description": "出图后自动给丝袜加织物纹理(调用 silvermoong/stocking-texture-tool)",
+  "homepage": "https://github.com/storyAura/Penna/tree/dev/examples/plugins/stocking-texture",
+  "minPenna": "1.0.5",
+
+  "server": {
+    "command": "server/run.cmd",
+    "args": []
+  },
+
+  "permissions": ["hook.afterImage"],
+
+  "settings": [
+    { "key": "tool", "label": { "zh": "丝袜纹理工具文件夹", "en": "Tool folder" }, "type": "string", "default": "" },
+    { "key": "auto", "label": { "zh": "出图后自动加", "en": "Add after generation" }, "type": "bool", "default": true },
+    { "key": "style", "label": { "zh": "样式", "en": "Style" }, "type": "choice",
+      "options": ["细线", "针织", "线圈", "斜单线", "加濑风", "油光"], "default": "细线" },
+    { "key": "preset", "label": { "zh": "工具里的预设", "en": "Tool preset" }, "type": "string", "default": "" },
+    { "key": "sparkle", "label": { "zh": "亮点", "en": "Sparkles" }, "type": "bool", "default": false }
+  ],
+
+  "ui": [
+    { "id": "texture", "where": "image.menu",
+      "label": { "zh": "加丝袜纹理", "en": "Add stocking texture" },
+      "tool": "ui_texture",
+      "form": [
+        { "key": "style", "label": { "zh": "样式", "en": "Style" }, "type": "choice",
+          "options": ["细线", "针织", "线圈", "斜单线", "加濑风", "油光"], "default": "细线" }
+      ] },
+    { "id": "open", "where": "image.menu",
+      "label": { "zh": "在丝袜纹理工具中打开", "en": "Open in Stocking Texture" },
+      "tool": "ui_open_tool" }
+  ]
+}

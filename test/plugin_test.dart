@@ -178,6 +178,21 @@ void main() {
       expect(m.buttons.single.labelIn('zh-Hans'), '加水印');
     });
 
+    test('examples 里的示例插件清单都读得出', () {
+      for (final dir in Directory('examples/plugins').listSync()) {
+        final m = parseManifest(
+          File('${dir.path}/plugin.json').readAsStringSync(),
+          pennaVersion: '1.0.5',
+        );
+        expect(
+          File('${dir.path}/${m.command}').existsSync() ||
+              m.command == 'python',
+          isTrue,
+          reason: dir.path,
+        );
+      }
+    });
+
     test('要求 1.0.5 的插件在 1.0.5 的测试版上也能装', () {
       final m = parseManifest(
         _manifest({'minPenna': '1.0.5'}),
