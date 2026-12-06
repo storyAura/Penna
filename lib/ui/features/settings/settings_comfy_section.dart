@@ -265,7 +265,10 @@ class _ComfySectionState extends State<ComfySection> {
                   ),
                 ],
               ),
-              if (_comfy.cloudDownload && _cloudPath != null)
+              // 出图插件(NovelAI 这类)的原图也存在这里,用着它时不开上面的开关也能换位置。
+              if ((_comfy.cloudDownload ||
+                      _service.config.imageBackend.isNotEmpty) &&
+                  _cloudPath != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Row(

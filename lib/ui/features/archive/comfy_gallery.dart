@@ -276,6 +276,52 @@ class _ComfyGalleryState extends State<ComfyGallery> {
     });
   }
 
+  Widget _iconButton(IconData icon, String tip, VoidCallback? onTap) => Tooltip(
+    message: tip,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(4),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Icon(icon, size: 18, color: PennaColors.slate500),
+      ),
+    ),
+  );
+
+  void _openDir() {
+    final dir = _dir;
+    if (dir == null) return;
+    Directory(dir).createSync(recursive: true);
+    Process.run(Platform.isWindows ? 'explorer' : 'xdg-open', [dir]);
+  }
+
+  /// 正在把 Penna_Image 搬去新位置。
+  bool _moving = false;
+
+  /// 换 Penna_Image 的位置(和设置页里那个是同一项):选一个文件夹,已有的图一起搬过去。
+  Future<void> _moveSaved() async {
+    final picked = await getDirectoryPath(confirmButtonText: tr('选择'));
+    if (picked == null || !mounted) return;
+    final config = runner.config;
+    final comfy = config.config.comfy;
+    setState(() => _moving = true);
+    try {
+      final moved = await moveCloudImages(
+        await cloudImageDir(comfy.cloudDir),
+        await cloudImageDir(picked),
+      );
+      config.update(
+        config.config.copyWith(comfy: comfy.copyWith(cloudDir: picked)),
+      );
+      if (mounted) showToast(context, tr('已换位置,搬过去 {0} 张图', [moved]));
+    } on FileSystemException catch (e) {
+      if (mounted) showToast(context, tr('没搬完:{0}', [e.message]), warn: true);
+    } finally {
+      if (mounted) setState(() => _moving = false);
+    }
+    await _load();
+  }
+
   /// 选一个输出文件夹记进设置(按眼前这台);[reset] 时去掉,回到自动找。
   Future<void> _pickDir({bool reset = false}) async {
     final config = runner.config;
@@ -621,8 +667,22 @@ class _ComfyGalleryState extends State<ComfyGallery> {
               if (_picked != null && visible != null)
                 ..._pickBar(visible)
               else ...[
-                // Penna_Image 的位置在设置里换,这里不选。
-                if (!_saved) ...[_dirButton(), const SizedBox(width: 4)],
+                if (_dir != null)
+                  _iconButton(
+                    Icons.folder_open_outlined,
+                    tr('打开文件夹'),
+                    _openDir,
+                  ),
+                // Penna_Image 换位置是连图一起搬;ComfyUI 的是选它的输出文件夹。
+                if (_saved)
+                  _iconButton(
+                    Icons.drive_file_move_outlined,
+                    '${tr('更换位置')} · ${tr('已有的图一起搬过去')}',
+                    _moving ? null : _moveSaved,
+                  )
+                else
+                  _dirButton(),
+                const SizedBox(width: 4),
                 ViewSwitch(
                   grid: _grid,
                   onChanged: (g) => setState(() => _grid = g),
