@@ -1253,6 +1253,11 @@ const en = <String, String>{
   '出图': 'Generate',
   '用 ComfyUI 出图': 'Generate with ComfyUI',
   '让 Agent 给故事配图': 'Let the agent illustrate stories',
+  '用 {0} 出图': 'Generate with {0}',
+  '「{0}」没有在运行': '"{0}" is not running',
+  '「{0}」没有出图': '"{0}" returned no image',
+  '替 Penna 出图(在右侧栏选用)':
+      'Generate images for Penna (chosen in the right sidebar)',
   '用户的话': 'User message',
   '「{0}」想连接 Penna': '"{0}" wants to connect to Penna',
   '本机程序': 'A program on this PC',

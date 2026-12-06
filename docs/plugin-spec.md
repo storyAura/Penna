@@ -81,6 +81,7 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 | `permissions` | 有 `server` 时必填 | 插件要用的能力,见第 6 节 |
 | `settings` | 否 | 设置项,Penna 画在插件的设置页里,见第 7 节 |
 | `ui` | 否 | 放在 Penna 界面上的按钮,见第 8 节。要有 `server` |
+| `backend` | 否 | 能替 Penna 出图,见第 4 节「hook_generate」。要有 `server` 和权限 `image.backend` |
 
 ## 3. 插件程序
 
@@ -116,6 +117,7 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 |---|---|---|---|
 | `hook_comfy_before_queue` | `hook.beforeQueue` | 工作流交给 ComfyUI 之前 | 10 秒 |
 | `hook_comfy_after_image` | `hook.afterImage` | 每张图(或视频)传回来之后、Penna 存盘之前 | 60 秒 |
+| `hook_generate` | `image.backend` | 用户选了用这个插件出图时,代替 ComfyUI 出每一张 | 5 分钟 |
 
 超时、出错或者返回的东西读不了,就当这个插件没改,出图照常进行,原因记在插件日志和那一单出图上。
 
@@ -154,6 +156,37 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 返回:`{ "path": "新文件的路径" }`,或者 `{}`(没改,或已经在原文件上改好了)。
 
 > 钩子里别调 `comfy_generate`:出图队列正在等这个钩子,会互相等住。
+
+### hook_generate(出图后端)
+
+插件替 Penna 出图(NovelAI 这类在线服务)。清单里写 `backend`:
+
+```json
+"permissions": ["image.backend"],
+"backend": {
+  "name": { "zh": "NovelAI", "en": "NovelAI" },
+  "settings": ["token", "model", "size", "steps"]
+}
+```
+
+- 程序在跑时,右侧栏 ComfyUI 图标下面多一个这个插件的图标,点开是它的面板:最上面是开关「用 NovelAI 出图」,下面是 `backend.settings` 点名的设置项(要是 `settings` 里有的)。
+- 开关打开后,Penna 的出图(工作台、区域控制、漫画分镜的出图按钮,Agent 出图,对外接口的 `comfy_generate` 和 `story_illustrate`)都改调这个钩子,一单一张,排队、进度条外的部分(存图、「出图」页签、档案库配图、`hook_comfy_after_image`)照常。选了它而程序没在跑时,那一单报错,不换回 ComfyUI。
+- 在面板里改设置不重启程序:每次调钩子时把全部设置的眼前值放在参数 `settings` 里。
+
+参数:
+
+```json
+{
+  "prompt": "1girl, solo, ...",
+  "width": 832,
+  "height": 1216,
+  "settings": { "token": "…", "model": "nai-diffusion-4-5-full", "steps": 23 }
+}
+```
+
+`width` / `height` 只在 Penna 定了尺寸时有(区域控制、漫画分镜按画板),没有就用插件自己的设置。
+
+返回:`{ "images": ["出好的图的路径", ...] }`。做不成就让工具报错(`isError`),错误文字显示在那一单出图上。
 
 ## 5. Penna 接口
 
@@ -201,6 +234,7 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 | `hook.beforeQueue` | 出图前改工作流 |
 | `hook.afterImage` | 出图后改图 |
 | `comfy.generate` | 请 Penna 出图 |
+| `image.backend` | 替 Penna 出图(用户在右侧栏选用) |
 | `story.illustrate` | 请 Penna 的 Agent 给一段故事配图(对话、成稿留在 Penna 里) |
 | `draft.read` | 读工作台的成稿 |
 | `draft.write` | 提交待确认改动 |
@@ -220,6 +254,7 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 | `number` | 数字框 | `min` / `max`(可选) |
 | `bool` | 开关 | |
 | `choice` | 下拉 | `options`(必填) |
+| `secret` | 打码的输入框 | 令牌、Key 这类;存进 Penna 加密的 `keys.dat`,不写进 `config.json` |
 
 `label` 照 Penna 界面文案的要求写短。值存在 Penna 的设置里,通过环境变量 `PENNA_SETTING_<KEY>` 交给插件程序:`bool` 是 `true` / `false`,`number` 是数字的文字,`choice` 是选中的那一项。
 

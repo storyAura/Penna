@@ -182,6 +182,9 @@ AppConfig _configFromJson(Object? json) {
     },
     pluginApi: m['pluginApi'] == true,
     pluginApiPort: (m['pluginApiPort'] as num?)?.toInt() ?? 47860,
+    imageBackend: m['imageBackend'] is String
+        ? m['imageBackend'] as String
+        : '',
     comfy: ComfySettings.fromJson(m['comfy']),
   );
 }
@@ -268,6 +271,7 @@ extension on AppConfig {
     'pluginValues': pluginValues,
     'pluginApi': pluginApi,
     'pluginApiPort': pluginApiPort,
+    'imageBackend': imageBackend,
     'comfy': comfy.toJson(),
   };
 }

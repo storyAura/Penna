@@ -9,7 +9,7 @@ import '../../../data/models/app_config.dart';
 import '../../../data/services/config_service.dart';
 import '../../../data/services/skill_store.dart';
 import '../../../l10n/l10n.dart';
-import '../comfyui.dart' show ComfyImage;
+import '../comfyui.dart' show ComfyException, ComfyImage;
 import '../mcp/mcp_client.dart';
 import 'penna_api_server.dart';
 import 'plugin_manifest.dart';
@@ -25,11 +25,17 @@ const _afterImageWait = Duration(seconds: 60);
 const _buttonWait = Duration(minutes: 10);
 const _toolWait = Duration(seconds: 60);
 
+/// 插件替 Penna 出一张图最多等多久。
+const _generateWait = Duration(minutes: 5);
+
 /// 插件程序意外退出后连着重启几次。
 const _maxRestarts = 3;
 
 /// 对外接口的令牌存在 [AppConfig.secrets] 的这个键下。
 const pluginApiTokenKey = 'plugin.api.token';
+
+/// 插件 `secret` 类型的设置项存在 [AppConfig.secrets] 的这个键下(keys.dat 加密),不进 config.json。
+String pluginSecretKey(String plugin, String key) => 'plugin.$plugin.$key';
 
 /// 装好的一个插件:清单、文件夹,以及它的程序跑得怎么样。
 class InstalledPlugin {
@@ -337,30 +343,42 @@ class PluginHost extends ChangeNotifier {
 
   /// 一个设置项(或按钮 [button] 表单里的一项)现在的值:存过的,或清单里的默认值。
   Object? valueOf(InstalledPlugin p, PluginField f, {String? button}) =>
-      _cfg.pluginValues[p.id]?[button == null ? f.key : '@$button.${f.key}'] ??
-      f.fallback ??
-      (f.type == 'bool'
-          ? false
-          : f.type == 'choice'
-          ? f.options.first
-          : '');
+      f.type == 'secret'
+      ? _cfg.secrets[pluginSecretKey(p.id, f.key)] ?? ''
+      : _cfg.pluginValues[p.id]?[button == null
+                ? f.key
+                : '@$button.${f.key}'] ??
+            f.fallback ??
+            (f.type == 'bool'
+                ? false
+                : f.type == 'choice'
+                ? f.options.first
+                : '');
 
   Timer? _settingsRestart;
 
-  /// 存一个值。设置项改了,停手 1 秒后重启插件(值经环境变量交给它);表单的不重启。
+  /// 存一个值。设置项改了,停手 1 秒后重启插件(值经环境变量交给它);表单的不重启,
+  /// [restart] 为假的也不重启(出图后端面板里改的:出图时设置跟着参数交过去)。
   void setValue(
     InstalledPlugin p,
     PluginField f,
     Object? value, {
     String? button,
+    bool restart = true,
   }) {
-    final key = button == null ? f.key : '@$button.${f.key}';
-    final values = {..._cfg.pluginValues};
-    values[p.id] = Map.unmodifiable({...?values[p.id], key: value});
-    config.update(_cfg.copyWith(pluginValues: Map.unmodifiable(values)));
-    if (button != null) return;
+    if (f.type == 'secret') {
+      config.update(
+        _cfg.setSecret(pluginSecretKey(p.id, f.key), '${value ?? ''}'),
+      );
+    } else {
+      final key = button == null ? f.key : '@$button.${f.key}';
+      final values = {..._cfg.pluginValues};
+      values[p.id] = Map.unmodifiable({...?values[p.id], key: value});
+      config.update(_cfg.copyWith(pluginValues: Map.unmodifiable(values)));
+    }
+    if (button != null || !restart) return;
     _settingsRestart?.cancel();
-    _settingsRestart = Timer(const Duration(seconds: 1), () => restart(p));
+    _settingsRestart = Timer(const Duration(seconds: 1), () => this.restart(p));
   }
 
   /// 打开 / 关掉一个插件。
@@ -491,6 +509,68 @@ class PluginHost extends ChangeNotifier {
     } finally {
       unawaited(temp.delete(recursive: true).catchError((Object _) => temp));
     }
+  }
+
+  // ---- 出图后端(规范「出图后端」) ----
+
+  /// 能当出图后端的插件(清单里写了 backend、在跑、提供了 hook_generate)。
+  List<InstalledPlugin> get backends => [
+    for (final p in _hooked('image.backend', 'hook_generate'))
+      if (p.manifest.backend != null) p,
+  ];
+
+  /// 设置里选了插件出图时,交给它出;选的是 ComfyUI(或那个插件已经卸了)返回 null。
+  /// 选的插件没在跑时报错,不悄悄换回 ComfyUI。
+  Future<List<ComfyImage>>? generateVia(
+    String prompt, {
+    int? width,
+    int? height,
+  }) {
+    final id = _cfg.imageBackend;
+    if (id.isEmpty || !on) return null;
+    final p = _plugins.where((p) => p.id == id).firstOrNull;
+    if (p == null) return null;
+    if (!backends.contains(p)) {
+      return Future.error(ComfyException(tr('「{0}」没有在运行', [p.name])));
+    }
+    return _generate(p, prompt, width, height);
+  }
+
+  Future<List<ComfyImage>> _generate(
+    InstalledPlugin p,
+    String prompt,
+    int? width,
+    int? height,
+  ) async {
+    final Map<String, Object?> out;
+    try {
+      out = mcpResultJson(
+        await p._session!.call('hook_generate', {
+          'prompt': prompt,
+          'width': ?width,
+          'height': ?height,
+          // 面板里改设置不重启插件,所以每次把眼前的设置一起交过去。
+          'settings': {
+            for (final f in p.manifest.settings) f.key: valueOf(p, f),
+          },
+        }, timeout: _generateWait).result,
+      );
+    } on McpException catch (e) {
+      _writeLog(p, 'hook_generate: ${e.message}');
+      throw ComfyException(e.message);
+    }
+    final images = <ComfyImage>[];
+    for (final path
+        in out['images'] is List ? out['images'] as List : const []) {
+      final file = File('$path');
+      if (!file.existsSync()) continue;
+      images.add((
+        name: file.uri.pathSegments.last,
+        bytes: await file.readAsBytes(),
+      ));
+    }
+    if (images.isEmpty) throw ComfyException(tr('「{0}」没有出图', [p.name]));
+    return images;
   }
 
   static String _why(Object e) =>

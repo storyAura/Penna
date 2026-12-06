@@ -106,6 +106,10 @@ class ComfyRunner extends ChangeNotifier {
   Future<ComfyImage> Function(ComfyImage image, String prompt, {bool video})?
   afterImage;
 
+  /// 选了插件出图(规范「出图后端」,NovelAI 这类)时交给插件出,返回传回的图;
+  /// 用 ComfyUI 时返回 null。没装插件时是 null。
+  Future<List<ComfyImage>>? Function(String prompt, ComfySize? size)? viaPlugin;
+
   /// 每次开始、停止加一,作废之前那次的结果。
   int _run = 0;
 
@@ -257,30 +261,35 @@ class ComfyRunner extends ChangeNotifier {
     var saved = <GeneratedImage>[];
     String? error;
     try {
-      final out = await client.run(
-        // 空的是内置文生图。
-        comfy.flow?.text ?? '',
-        prompt,
-        size: size,
-        uploads: comfy.inputs[comfy.flow?.id ?? builtinWorkflowId] ?? const {},
-        info: _optionsOf == comfy.server.url ? _info : const {},
-        // 工作流里写着 {{lora}} 的框换成这里存的语法;没存过就是空串。
-        loraSyntax: config.config.comfy.loraTextOf(config.config.comfy.flowId),
-        beforeQueue: beforeQueue == null
-            ? null
-            : (w) => beforeQueue!(w, prompt),
-        canceled: () => run != _run,
-        onDownload: (t) {
-          if (run != _run) return;
-          _transfer = t;
-          notifyListeners();
-        },
-        onProgress: (p) {
-          if (run != _run) return;
-          _progress = p;
-          notifyListeners();
-        },
-      );
+      final out =
+          await viaPlugin?.call(prompt, size) ??
+          await client.run(
+            // 空的是内置文生图。
+            comfy.flow?.text ?? '',
+            prompt,
+            size: size,
+            uploads:
+                comfy.inputs[comfy.flow?.id ?? builtinWorkflowId] ?? const {},
+            info: _optionsOf == comfy.server.url ? _info : const {},
+            // 工作流里写着 {{lora}} 的框换成这里存的语法;没存过就是空串。
+            loraSyntax: config.config.comfy.loraTextOf(
+              config.config.comfy.flowId,
+            ),
+            beforeQueue: beforeQueue == null
+                ? null
+                : (w) => beforeQueue!(w, prompt),
+            canceled: () => run != _run,
+            onDownload: (t) {
+              if (run != _run) return;
+              _transfer = t;
+              notifyListeners();
+            },
+            onProgress: (p) {
+              if (run != _run) return;
+              _progress = p;
+              notifyListeners();
+            },
+          );
       if (run != _run) return (images: none, error: null);
       final now = DateTime.now();
       saved = [];

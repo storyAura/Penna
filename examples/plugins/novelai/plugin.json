@@ -1,0 +1,47 @@
+{
+  "apiVersion": 1,
+  "id": "novelai",
+  "name": "NovelAI 出图",
+  "version": "1.0.0",
+  "author": "storyAura",
+  "description": "用 NovelAI 替 Penna 出图:在右侧栏的 NovelAI 面板里打开「用 NovelAI 出图」",
+  "homepage": "https://github.com/storyAura/Penna/tree/dev/examples/plugins/novelai",
+  "minPenna": "1.0.5",
+
+  "server": {
+    "command": "python",
+    "args": ["server/main.py"]
+  },
+
+  "permissions": ["image.backend"],
+
+  "settings": [
+    { "key": "token", "label": { "zh": "Persistent API Token", "en": "Persistent API Token" }, "type": "secret" },
+    { "key": "model", "label": { "zh": "模型", "en": "Model" }, "type": "choice",
+      "options": ["nai-diffusion-4-5-full", "nai-diffusion-4-5-curated", "nai-diffusion-5-full", "nai-diffusion-5-curated",
+                  "nai-diffusion-4-full", "nai-diffusion-4-curated"],
+      "default": "nai-diffusion-4-5-full" },
+    { "key": "size", "label": { "zh": "尺寸", "en": "Size" }, "type": "choice",
+      "options": ["832x1216", "1216x832", "1024x1024"], "default": "832x1216" },
+    { "key": "steps", "label": { "zh": "步数", "en": "Steps" }, "type": "number", "min": 1, "max": 50, "default": 23 },
+    { "key": "scale", "label": { "zh": "提示词相关度(CFG)", "en": "Prompt guidance (CFG)" }, "type": "number",
+      "min": 0, "max": 10, "default": 5 },
+    { "key": "sampler", "label": { "zh": "采样器", "en": "Sampler" }, "type": "choice",
+      "options": ["k_euler_ancestral", "k_euler", "k_dpmpp_2m", "k_dpmpp_2s_ancestral", "k_dpmpp_sde"],
+      "default": "k_euler_ancestral" },
+    { "key": "uc_preset", "label": { "zh": "不想要的内容预设", "en": "Undesired content preset" }, "type": "choice",
+      "options": ["light", "strong", "human_focus", "furry_focus", "none"], "default": "light" },
+    { "key": "quality", "label": { "zh": "加质量词", "en": "Add quality tags" }, "type": "bool", "default": true },
+    { "key": "seed", "label": { "zh": "种子(0 为随机)", "en": "Seed (0 = random)" }, "type": "number",
+      "min": 0, "max": 4294967295, "default": 0 },
+    { "key": "uc", "label": { "zh": "另外不想要的内容", "en": "Extra undesired content" }, "type": "string",
+      "multiline": true, "default": "" },
+    { "key": "cfg_rescale", "label": { "zh": "CFG 回调", "en": "CFG rescale" }, "type": "number",
+      "min": 0, "max": 1, "default": 0 }
+  ],
+
+  "backend": {
+    "name": "NovelAI",
+    "settings": ["token", "model", "size", "steps", "scale", "sampler", "uc_preset", "quality", "seed"]
+  }
+}

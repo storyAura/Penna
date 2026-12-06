@@ -88,6 +88,7 @@ class AppConfig {
     this.pluginValues = const {},
     this.pluginApi = false,
     this.pluginApiPort = 47860,
+    this.imageBackend = '',
     this.comfy = const ComfySettings(),
     this.secrets = const {},
   });
@@ -402,6 +403,9 @@ class AppConfig {
   /// 「设置 → 实验性功能 → 插件 → 对外接口」开没开(默认关),听哪个端口。令牌在 [secrets] 的 `plugin.api.token`。
   final bool pluginApi;
   final int pluginApiPort;
+
+  /// 用哪个插件出图(插件 id,规范「出图后端」);空的是 ComfyUI。
+  final String imageBackend;
   final ComfySettings comfy;
   final Map<String, String> secrets;
 
@@ -522,6 +526,7 @@ class AppConfig {
     Map<String, Map<String, Object?>>? pluginValues,
     bool? pluginApi,
     int? pluginApiPort,
+    String? imageBackend,
     ComfySettings? comfy,
     Map<String, String>? secrets,
   }) => AppConfig(
@@ -609,6 +614,7 @@ class AppConfig {
     pluginValues: pluginValues ?? this.pluginValues,
     pluginApi: pluginApi ?? this.pluginApi,
     pluginApiPort: pluginApiPort ?? this.pluginApiPort,
+    imageBackend: imageBackend ?? this.imageBackend,
     comfy: comfy ?? this.comfy,
     secrets: secrets ?? this.secrets,
   );

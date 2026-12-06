@@ -181,6 +181,8 @@ Future<void> main() async {
   )..onApi = pennaApiFor(vm);
   vm.comfy.beforeQueue = plugins.beforeQueue;
   vm.comfy.afterImage = plugins.afterImage;
+  vm.comfy.viaPlugin = (prompt, size) =>
+      plugins.generateVia(prompt, width: size?.width, height: size?.height);
   mcp.plugins = plugins;
   activePlugins = plugins;
   unawaited(plugins.load());

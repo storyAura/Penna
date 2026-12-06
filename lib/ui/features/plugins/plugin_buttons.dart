@@ -95,11 +95,13 @@ class PluginFieldInput extends StatelessWidget {
           },
         );
       default:
+        // secret:令牌这类,打码显示,存进加密的 keys.dat。
         return PennaField(
           label: label,
           value: '${value ?? ''}',
-          maxLines: field.multiline ? 4 : 1,
-          onChanged: onChanged,
+          obscure: field.type == 'secret',
+          maxLines: field.multiline && field.type != 'secret' ? 4 : 1,
+          onChanged: (v) => onChanged(field.type == 'secret' ? v.trim() : v),
         );
     }
   }

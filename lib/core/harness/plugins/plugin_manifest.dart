@@ -12,6 +12,7 @@ const pluginPermissions = {
   'hook.beforeQueue',
   'hook.afterImage',
   'comfy.generate',
+  'image.backend',
   'story.illustrate',
   'draft.read',
   'draft.write',
@@ -21,7 +22,7 @@ const pluginPermissions = {
 const pluginPlaces = {'image.menu', 'comfy.panel', 'prompt.card'};
 
 /// 设置项、表单字段的类型(规范第 7 节)。
-const _fieldTypes = {'string', 'number', 'bool', 'choice'};
+const _fieldTypes = {'string', 'number', 'bool', 'choice', 'secret'};
 
 /// 插件包或清单有问题;[message] 给用户看。
 class PluginException implements Exception {
@@ -89,6 +90,16 @@ class PluginButton {
   String labelIn(String language) => _pick(label, language);
 }
 
+/// 插件当出图后端(规范「出图后端」一节):右侧栏多一个它的面板,[settings] 是面板里放的设置项。
+class PluginBackend {
+  const PluginBackend({required this.name, required this.settings});
+
+  final Map<String, String> name;
+  final List<String> settings;
+
+  String nameIn(String language) => _pick(name, language);
+}
+
 /// 读好的 plugin.json。
 class PluginManifest {
   const PluginManifest({
@@ -107,6 +118,7 @@ class PluginManifest {
     this.permissions = const {},
     this.settings = const [],
     this.buttons = const [],
+    this.backend,
   });
 
   final String id;
@@ -126,6 +138,9 @@ class PluginManifest {
   final Set<String> permissions;
   final List<PluginField> settings;
   final List<PluginButton> buttons;
+
+  /// 能当出图后端;不能是 null。
+  final PluginBackend? backend;
 
   /// 带程序:安装时要弹安全提醒。
   bool get hasServer => command != null;
@@ -199,6 +214,26 @@ PluginManifest parseManifest(String text, {required String pennaVersion}) {
   }
 
   final buttons = [for (final b in _list(m['ui'], 'ui', bad)) _button(b, bad)];
+  final settings = [
+    for (final f in _list(m['settings'], 'settings', bad))
+      _field(f, 'settings', bad),
+  ];
+  PluginBackend? backend;
+  if (m['backend'] case final Object b) {
+    final keys = b is Map ? b['settings'] ?? const [] : null;
+    final known = {for (final f in settings) f.key};
+    if (b is! Map ||
+        keys is! List ||
+        keys.any((k) => !known.contains(k)) ||
+        command == null ||
+        !perms.contains('image.backend')) {
+      bad('backend');
+    }
+    backend = PluginBackend(
+      name: _label(b['name'], 'backend.name', bad),
+      settings: List.unmodifiable(keys.cast<String>()),
+    );
+  }
   if (buttons.isNotEmpty && command == null) bad('ui');
   if ({for (final b in buttons) b.id}.length != buttons.length) bad('ui.id');
 
@@ -216,11 +251,9 @@ PluginManifest parseManifest(String text, {required String pennaVersion}) {
     command: command,
     args: args,
     permissions: Set.unmodifiable(perms.cast<String>()),
-    settings: List.unmodifiable([
-      for (final f in _list(m['settings'], 'settings', bad))
-        _field(f, 'settings', bad),
-    ]),
+    settings: List.unmodifiable(settings),
     buttons: List.unmodifiable(buttons),
+    backend: backend,
   );
 }
 

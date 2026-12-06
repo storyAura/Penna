@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:penna/core/harness/comfyui.dart' show ComfyException;
 import 'package:penna/core/harness/mcp/mcp_client.dart';
 import 'package:penna/core/harness/plugins/penna_api_server.dart';
 import 'package:penna/core/harness/plugins/plugin_host.dart';
@@ -83,6 +84,11 @@ Future<Map<String, Object?>> call(String name, Map args) async {
       return text(await penna('draft_get'));
     case 'ask_forbidden':
       return text(await penna('comfy_generate'));
+    case 'hook_generate':
+      // 收到的参数写成一张「图」交回去,测试拆开看。
+      final out = File('${Directory.systemTemp.createTempSync('penna-gen').path}/gen.png');
+      out.writeAsStringSync(jsonEncode(args));
+      return text({'images': [out.path]});
   }
   return {'content': [], 'isError': true};
 }
@@ -99,7 +105,7 @@ void main() {
       case 'tools/list':
         result = {'tools': [
           for (final n in ['hook_comfy_after_image', 'hook_comfy_before_queue',
-              'ui_echo', 'shout', 'ask_penna', 'ask_forbidden'])
+              'ui_echo', 'shout', 'ask_penna', 'ask_forbidden', 'hook_generate'])
             {'name': n, 'inputSchema': {'type': 'object'}},
         ]};
       case 'tools/call':
@@ -217,6 +223,36 @@ void main() {
       bad({'version': '1.0'});
       bad({'apiVersion': 2});
       bad({'minPenna': '9.0.0'});
+      // 出图后端:要声明 image.backend、要带程序,点名的设置项要有。
+      final server = {'command': 'python'};
+      bad({
+        'server': server,
+        'backend': {'name': 'NAI', 'settings': []},
+      });
+      bad({
+        'server': server,
+        'permissions': ['image.backend'],
+        'backend': {
+          'name': 'NAI',
+          'settings': ['nope'],
+        },
+      });
+      final ok = parseManifest(
+        _manifest({
+          'server': server,
+          'permissions': ['image.backend'],
+          'settings': [
+            {'key': 'token', 'label': '令牌', 'type': 'secret'},
+          ],
+          'backend': {
+            'name': {'zh': 'NAI', 'en': 'NovelAI'},
+            'settings': ['token'],
+          },
+        }),
+        pennaVersion: '1.0.5',
+      );
+      expect(ok.backend!.nameIn('en'), 'NovelAI');
+      expect(ok.settings.single.type, 'secret');
       bad({
         'permissions': ['root'],
       });
@@ -510,10 +546,16 @@ void main() {
           'hook.beforeQueue',
           'agent.tools',
           'draft.read',
+          'image.backend',
         ],
         'settings': [
           {'key': 'who', 'label': '名字', 'type': 'string', 'default': 'cat'},
+          {'key': 'token', 'label': '令牌', 'type': 'secret'},
         ],
+        'backend': {
+          'name': '假出图',
+          'settings': ['who', 'token'],
+        },
         'ui': [
           {
             'id': 'echo',
@@ -567,8 +609,31 @@ void main() {
     );
     expect(p.log.readAsStringSync(), contains('setting=cat'));
 
+    // 出图后端:没选它时走 ComfyUI;选了就交给它,眼前的设置(令牌也在)跟着参数过去。
+    expect(host.backends.single, p);
+    expect(host.generateVia('a cat'), isNull);
+    final token = p.manifest.settings.firstWhere((f) => f.key == 'token');
+    host.setValue(p, token, 'pst-secret-xyz', restart: false);
+    expect(
+      host.config.config.secrets[pluginSecretKey(p.id, 'token')],
+      'pst-secret-xyz',
+    );
+    expect(
+      jsonEncode(host.config.config.toJson()),
+      isNot(contains('pst-secret')),
+    );
+    host.config.update(host.config.config.copyWith(imageBackend: p.id));
+    final made = await host.generateVia('a cat', width: 832, height: 1216)!;
+    final sent = jsonDecode(utf8.decode(made.single.bytes)) as Map;
+    expect(sent['prompt'], 'a cat');
+    expect(sent['width'], 832);
+    expect(sent['settings'], {'who': 'cat', 'token': 'pst-secret-xyz'});
+    expect(p.run, PluginRun.running, reason: '面板里改设置不重启插件');
+
     await host.setEnabled(p, false);
     expect(p.run, PluginRun.off);
     expect(host.buttonsAt('image.menu'), isEmpty);
+    // 选了它却没在跑:报错,不悄悄换回 ComfyUI。
+    await expectLater(host.generateVia('x'), throwsA(isA<ComfyException>()));
   }, timeout: const Timeout(Duration(seconds: 120)));
 }

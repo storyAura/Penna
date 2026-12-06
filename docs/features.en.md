@@ -211,6 +211,8 @@ Add MCP servers over HTTP or stdio, test the connection and list their tools. To
 
 Plugins are an experimental feature: switch on **Plugins** in **Settings → Experimental** and install them as zip packages. A plugin can bring Skills, Presets and ComfyUI workflows, and can include a program written in any language that talks MCP. Plugins with a program can give the Agent new tools, modify the workflow before generation and the image after it, add buttons to the image context menu, the ComfyUI sidebar and the Final prompt card, and use the Penna API to generate images, read the draft and propose draft changes (shown as pending changes). Before a plugin with a program is installed, the permissions it requests are listed; each plugin can be switched on or off, configured, restarted, exported and uninstalled on its own.
 
+Plugins can also generate images for Penna: with the example **NovelAI** plugin (`examples/plugins/novelai/`) installed, a NovelAI panel appears under ComfyUI in the right sidebar. Switch on **Generate with NovelAI** and all generation goes through NovelAI, with model, size, steps, sampler and more adjustable in the panel.
+
 With **External API** on, other agents on this PC (such as DeepSeek Harness or Claude Code) can connect to Penna over MCP to generate images, read or write drafts, and have the Agent illustrate a piece of story. The API listens on the local address only and requires a token. See the [plugin spec](plugin-spec.md) (Chinese) for how to write plugins; an example plugin is in `examples/plugins/`.
 
 ### SillyTavern

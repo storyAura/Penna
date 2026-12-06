@@ -9,6 +9,8 @@ import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../plugins/plugin_api.dart' show activePlugins;
+import '../plugins/plugin_backend_panel.dart';
 import '../settings/settings_piercing.dart' show withPiercing;
 import 'comfy_panel.dart';
 import 'studio_view_model.dart';
@@ -22,10 +24,11 @@ const _pollEvery = Duration(seconds: 20);
 /// 面板底色的不透明度(后面的对话透出来一点,再模糊掉)。
 const _panelOpacity = 0.8;
 
+/// 侧栏的面板;出图后端插件的面板用插件 id(字符串)表示。
 enum _Panel { comfy, history }
 
 /// 窗口最右边的侧栏(工作台和区域控制都有):一列图标,点开的面板半透明地盖在对话栏上。
-/// ComfyUI(连接、工作流、LoRA)、历史对话、穿甲弹开关。
+/// ComfyUI(连接、工作流、LoRA)、出图后端插件(NovelAI 这类)、历史对话、穿甲弹开关。
 class RightBar extends StatefulWidget {
   const RightBar({
     super.key,
@@ -47,10 +50,10 @@ class RightBar extends StatefulWidget {
 }
 
 class _RightBarState extends State<RightBar> {
-  _Panel? _open;
+  Object? _open;
 
   /// 面板里画的是哪个:收起的动画播完才清掉,收的过程中内容还在。
-  _Panel? _shown;
+  Object? _shown;
   Timer? _poll;
 
   ComfyRunner get runner => widget.runner;
@@ -72,7 +75,7 @@ class _RightBarState extends State<RightBar> {
     super.dispose();
   }
 
-  void _toggle(_Panel panel) {
+  void _toggle(Object panel) {
     setState(() {
       _open = _open == panel ? null : panel;
       if (_open != null) _shown = _open;
@@ -87,7 +90,7 @@ class _RightBarState extends State<RightBar> {
     final shown = _shown;
     final width = _stripWidth + (open == null ? 0 : _panelWidth);
     return ListenableBuilder(
-      listenable: Listenable.merge([runner, widget.config, vm]),
+      listenable: Listenable.merge([runner, widget.config, vm, ?activePlugins]),
       builder: (context, _) => AnimatedContainer(
         duration: Motion.of(context, Motion.base),
         curve: Motion.swift,
@@ -135,7 +138,7 @@ class _RightBarState extends State<RightBar> {
     ),
   );
 
-  Widget _panel(_Panel panel) => Column(
+  Widget _panel(Object panel) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       SizedBox(
@@ -145,7 +148,16 @@ class _RightBarState extends State<RightBar> {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                panel == _Panel.comfy ? 'ComfyUI' : tr('历史对话'),
+                switch (panel) {
+                  _Panel.comfy => 'ComfyUI',
+                  _Panel.history => tr('历史对话'),
+                  _ =>
+                    pluginBackends()
+                            .where((p) => p.id == panel)
+                            .map((p) => pluginBackendName(p, widget.config))
+                            .firstOrNull ??
+                        '$panel',
+                },
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -176,14 +188,16 @@ class _RightBarState extends State<RightBar> {
       ),
       const Divider(height: 1),
       Expanded(
-        child: panel == _Panel.comfy
-            ? ComfyPanel(
-                runner: runner,
-                config: widget.config,
-                batch: vm.batch,
-                onBatch: vm.setBatch,
-              )
-            : _history(),
+        child: switch (panel) {
+          _Panel.comfy => ComfyPanel(
+            runner: runner,
+            config: widget.config,
+            batch: vm.batch,
+            onBatch: vm.setBatch,
+          ),
+          _Panel.history => _history(),
+          _ => PluginBackendPanel(pluginId: '$panel', config: widget.config),
+        },
       ),
     ],
   );
@@ -330,7 +344,7 @@ class _RightBarState extends State<RightBar> {
   }
 
   /// 一列图标,贴在最右边。
-  Widget _strip(_Panel? open) {
+  Widget _strip(Object? open) {
     final cfg = widget.config.config;
     final piercing = cfg.piercing;
     return Container(
@@ -365,6 +379,32 @@ class _RightBarState extends State<RightBar> {
               ],
             ),
           ),
+          // 出图后端插件(规范「出图后端」):正在用它出图时亮绿点。
+          for (final p in pluginBackends())
+            _StripButton(
+              tooltip: pluginBackendName(p, widget.config),
+              selected: open == p.id,
+              onTap: () => _toggle(p.id),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    Icons.auto_awesome_outlined,
+                    size: 16,
+                    color: PennaColors.slate500,
+                  ),
+                  if (cfg.imageBackend == p.id)
+                    Positioned(
+                      right: -3,
+                      bottom: -2,
+                      child: CircleAvatar(
+                        radius: 3.5,
+                        backgroundColor: PennaColors.accent,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           _StripButton(
             tooltip: tr('历史对话'),
             selected: open == _Panel.history,
