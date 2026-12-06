@@ -215,7 +215,7 @@ With **External API** on, other agents on this PC (such as DeepSeek Harness or C
 
 ### SillyTavern
 
-`examples/sillytavern/penna/` is a SillyTavern extension: click **Penna image** in the wand menu, click the feather on a message, or type `/penna`, and the latest character reply (or the clicked one), together with the character description, goes to Penna as a message in the workspace chat. The Agent writes a draft with the current Preset on a new page of the **SillyTavern** series, the current workflow generates the image, and the image comes back as a message in the SillyTavern chat. The conversation, the draft and the image all stay in Penna. See the extension's README for setup.
+[SillyTavern-Penna](https://github.com/storyAura/SillyTavern-Penna) is a SillyTavern extension: click **Penna image** in the wand menu, click the feather on a message, or type `/penna`, and the latest character reply (or the clicked one), together with the character description, goes to Penna as a message in the workspace chat. The Agent writes a draft with the current Preset on a new page of the **SillyTavern** series, the current workflow generates the image, and the image comes back as a message in the SillyTavern chat. The conversation, the draft and the image all stay in Penna. Install it from the repository URL in SillyTavern's **Install extension**, then pair with **Connect to Penna**.
 
 ## Data files
 

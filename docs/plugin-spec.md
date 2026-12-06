@@ -282,7 +282,7 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 - 对外的令牌能用第 5 节全部工具。
 - 有带程序的插件在跑时,这个地址也开着(插件要用),但只认插件自己的令牌;对外接口打开后才认对外的那把。
 - 只监听 `127.0.0.1`,同一网络里的别的电脑连不上。
-- 浏览器里的网页也能调,但只限开在本机的网页(`http://127.0.0.1`、`localhost`、`[::1]`,端口不限),比如 SillyTavern;Penna 回答跨域预检(`OPTIONS`)。别的网站发来的请求一律拒绝。SillyTavern 的扩展在 `examples/sillytavern/penna/`。
+- 浏览器里的网页也能调,但只限开在本机的网页(`http://127.0.0.1`、`localhost`、`[::1]`,端口不限),比如 SillyTavern;Penna 回答跨域预检(`OPTIONS`)。别的网站发来的请求一律拒绝。SillyTavern 的扩展在 [https://github.com/storyAura/SillyTavern-Penna](https://github.com/storyAura/SillyTavern-Penna)。
 - **配对**:不想让用户复制令牌时,`POST /pair`(和 `/mcp` 同一个端口,不带令牌),正文 `{"name": "SillyTavern"}`。Penna 把窗口提到最前、弹框问用户;对外接口开着且用户点了「允许」,回 `{"token": "..."}`,否则回 403。同时只问一个。
 - 在外部 Agent 的 MCP 设置里加一个 HTTP 服务:地址填上面的地址,请求头加 `Authorization: Bearer <令牌>`。具体写法看那个 Agent 的文档。
 

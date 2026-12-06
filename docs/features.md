@@ -216,7 +216,7 @@ Penna 以 ComfyUI 为出图后端,通过 ComfyUI 自带的接口通信,无需安
 
 ### SillyTavern 联动
 
-`examples/sillytavern/penna/` 是一个 SillyTavern 扩展:在魔杖菜单点「Penna 出图」、点消息上的羽毛笔或输入 `/penna`,最新一条(或点的那条)角色回复连同角色设定交给 Penna:剧情作为一条消息发进工作台的对话,Agent 照当前 Preset 在「SillyTavern」系列里新开一页写成稿,用当前的工作流出图,图片作为一条消息回到 SillyTavern 的聊天里。对话、成稿和图都留在 Penna 里。安装方法见扩展的 README。插件的编写方法见 [插件规范](plugin-spec.md),示例插件在 `examples/plugins/`。
+[SillyTavern-Penna](https://github.com/storyAura/SillyTavern-Penna) 是一个 SillyTavern 扩展:在魔杖菜单点「Penna 出图」、点消息上的羽毛笔或输入 `/penna`,最新一条(或点的那条)角色回复连同角色设定交给 Penna:剧情作为一条消息发进工作台的对话,Agent 照当前 Preset 在「SillyTavern」系列里新开一页写成稿,用当前的工作流出图,图片作为一条消息回到 SillyTavern 的聊天里。对话、成稿和图都留在 Penna 里。在 SillyTavern 的「安装扩展」里填入仓库地址即可安装,「连接 Penna」一键配对。插件的编写方法见 [插件规范](plugin-spec.md),示例插件在 `examples/plugins/`。
 
 ## 数据文件
 
