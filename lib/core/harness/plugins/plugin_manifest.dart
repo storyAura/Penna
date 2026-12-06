@@ -12,6 +12,7 @@ const pluginPermissions = {
   'hook.beforeQueue',
   'hook.afterImage',
   'comfy.generate',
+  'prompt.write',
   'draft.read',
   'draft.write',
 };

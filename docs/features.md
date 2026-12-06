@@ -212,7 +212,11 @@ Penna 以 ComfyUI 为出图后端,通过 ComfyUI 自带的接口通信,无需安
 
 插件是实验性功能,在「设置 → 实验性功能」打开「插件」后以 zip 包安装,可以附带 Skill、Preset 和 ComfyUI 工作流,也可以附带一个任意语言编写的程序(按 MCP 协议通信)。带程序的插件能为 Agent 提供工具,在出图前修改工作流、出图后修改图片,在图片右键菜单、ComfyUI 侧栏和「最终提示词」卡片上添加按钮,并通过 Penna 接口出图、读取成稿、提交成稿修改(以待确认改动呈现)。安装带程序的插件前显示它请求的权限;每个插件可单独开关、设置、重启、导出和卸载。
 
-「对外接口」打开后,本机的其他 Agent(如 DeepSeek Harness、Claude Code)可经 MCP 连接 Penna,使用出图和成稿读写。接口只监听本机地址,凭令牌访问。插件的编写方法见 [插件规范](plugin-spec.md),示例插件在 `examples/plugins/`。
+「对外接口」打开后,本机的其他 Agent(如 DeepSeek Harness、Claude Code)可经 MCP 连接 Penna,使用出图、成稿读写,以及让 Agent 读一段故事写提示词。接口只监听本机地址,凭令牌访问。
+
+### SillyTavern 联动
+
+`examples/sillytavern/penna/` 是一个 SillyTavern 扩展:在魔杖菜单点「Penna 出图」或输入 `/penna`,最新一条角色回复连同角色设定交给 Penna,Agent 照当前 Preset 写出提示词并用 ComfyUI 出图,图片作为一条消息回到 SillyTavern 的聊天里。安装方法见扩展的 README。插件的编写方法见 [插件规范](plugin-spec.md),示例插件在 `examples/plugins/`。
 
 ## 数据文件
 

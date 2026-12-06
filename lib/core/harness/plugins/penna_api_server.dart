@@ -34,10 +34,33 @@ final List<PennaApiTool> pennaApiTools = [
           'description': 'Workflow name; omit to use the current one',
         },
         'count': {'type': 'integer', 'minimum': 1, 'maximum': 8},
+        'inline': {
+          'type': 'boolean',
+          'description': 'Also return the files as base64 in "data"',
+        },
       },
       'required': ['prompt'],
     },
     permission: 'comfy.generate',
+  ),
+  (
+    name: 'prompt_write',
+    description:
+        "Let Penna's agent read a piece of story (e.g. a roleplay reply) and "
+        'write one positive prompt for its most visual moment, following the '
+        'current preset. Returns {"prompt": "..."}.',
+    schema: {
+      'type': 'object',
+      'properties': {
+        'text': {'type': 'string', 'description': 'The story text'},
+        'context': {
+          'type': 'string',
+          'description': 'Background such as the character description',
+        },
+      },
+      'required': ['text'],
+    },
+    permission: 'prompt.write',
   ),
   (
     name: 'draft_get',
@@ -98,7 +121,8 @@ Set<String> pennaToolsFor(Iterable<String> permissions) => {
 };
 
 /// Penna 在本机开的 MCP 接口(Streamable HTTP,无状态,只回普通 JSON;规范第 5、9 节)。
-/// 只听 127.0.0.1,每个请求要带一把认得的令牌,带 Origin 的(网页里发来的)一律拒绝。
+/// 只听 127.0.0.1,每个请求要带一把认得的令牌。网页里发来的(带 Origin)只收本机网页的
+/// (SillyTavern 这类开在 127.0.0.1 / localhost 上的),外面网站的一律拒绝。
 class PennaApiServer {
   PennaApiServer(this._call);
 
@@ -129,8 +153,22 @@ class PennaApiServer {
   Future<void> _handle(HttpRequest request) async {
     final res = request.response;
     try {
-      if (request.headers.value('origin') != null) {
-        return await _status(res, HttpStatus.forbidden);
+      final origin = request.headers.value('origin');
+      if (origin != null) {
+        if (!_localPage(origin)) {
+          return await _status(res, HttpStatus.forbidden);
+        }
+        res.headers
+          ..set('Access-Control-Allow-Origin', origin)
+          ..set(HttpHeaders.varyHeader, 'Origin');
+        // 浏览器带令牌发请求前先问一声(预检)。
+        if (request.method == 'OPTIONS') {
+          res.headers
+            ..set('Access-Control-Allow-Methods', 'POST')
+            ..set('Access-Control-Allow-Headers', 'authorization, content-type')
+            ..set('Access-Control-Max-Age', '600');
+          return await _status(res, HttpStatus.noContent);
+        }
       }
       if (request.uri.path != '/mcp') {
         return await _status(res, HttpStatus.notFound);
@@ -233,6 +271,12 @@ class PennaApiServer {
       default:
         return _error(id, -32601, 'Method not found');
     }
+  }
+
+  /// 本机开的网页:http(s)://127.0.0.1、localhost、[::1],端口不限。
+  static bool _localPage(String origin) {
+    final host = Uri.tryParse(origin)?.host;
+    return host == '127.0.0.1' || host == 'localhost' || host == '::1';
   }
 
   static Map<String, Object?> _toolError(String message) => {

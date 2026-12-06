@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
+
 import '../../../core/harness/plugins/penna_api_server.dart';
 import '../../../core/harness/plugins/plugin_host.dart';
+import '../../../core/harness/providers/llm_http.dart' show LlmException;
 import '../../../l10n/l10n.dart';
 import '../studio/studio_view_model.dart';
 
@@ -7,7 +11,7 @@ import '../studio/studio_view_model.dart';
 // ponytail: 全局变量,省得一路传进图片大图、侧栏、成稿卡片;要多开窗口时再挂到 AppShell 上传下去。
 PluginHost? activePlugins;
 
-/// Penna 接口的三件事(规范第 5 节)交给工作台去做。
+/// Penna 接口的几件事(规范第 5 节)交给工作台去做。
 PennaApiCall pennaApiFor(StudioViewModel vm) => (tool, args, source) async {
   switch (tool) {
     case 'comfy_generate':
@@ -29,7 +33,30 @@ PennaApiCall pennaApiFor(StudioViewModel vm) => (tool, args, source) async {
       ];
       final error = results.map((r) => r.error).nonNulls.firstOrNull;
       if (images.isEmpty) throw PennaApiError(error ?? tr('出图被取消了'));
-      return {'images': images};
+      if (args['inline'] != true) return {'images': images};
+      // 网页里(SillyTavern)读不了本机路径,把文件一起带回去。
+      return {
+        'images': images,
+        'data': [
+          for (final p in images) base64Encode(await File(p).readAsBytes()),
+        ],
+      };
+    case 'prompt_write':
+      final text = args['text'];
+      if (text is! String || text.trim().isEmpty) {
+        throw const PennaApiError('text is required');
+      }
+      final context = args['context'];
+      try {
+        return {
+          'prompt': await vm.promptForStory(
+            text,
+            context: context is String ? context : '',
+          ),
+        };
+      } on LlmException catch (e) {
+        throw PennaApiError(e.message);
+      }
     case 'draft_get':
       return {
         'series': vm.seriesName(vm.series),

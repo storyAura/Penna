@@ -1,0 +1,41 @@
+# Penna × SillyTavern
+
+[English](#english)
+
+SillyTavern 扩展:把最新一条角色回复交给 Penna,Penna 的 Agent 照当前 Preset 写出提示词,用 ComfyUI 出图,图片作为一条消息回到 SillyTavern 的聊天里。
+
+## 安装
+
+1. Penna:「设置 → 实验性功能」打开「插件」,再打开「对外接口」,复制地址和令牌。
+2. SillyTavern:把整个 `penna` 文件夹复制到 SillyTavern 的 `data/default-user/extensions/` 里(或 `public/scripts/extensions/third-party/`),刷新页面。
+3. SillyTavern「扩展」面板的 Penna 一栏填上地址和令牌。
+
+在 SillyTavern 1.18.0 上测试通过。SillyTavern 和 Penna 要在同一台电脑上,用 `http://127.0.0.1` 或 `http://localhost` 打开。
+
+## 使用
+
+- 魔杖菜单 →「Penna 出图」:画最新一条角色回复。
+- `/penna`:同上;`/penna 一段文字`:画这段文字。命令返回 Penna 写的提示词。
+
+图片消息不进发给模型的上下文。出图进度、出过的图也在 Penna 的「出图」页签里。
+
+---
+
+## English
+
+A SillyTavern extension: the latest character reply goes to Penna, Penna's Agent writes a prompt in the current Preset's style, ComfyUI generates the image, and the image comes back as a message in the SillyTavern chat.
+
+### Setup
+
+1. Penna: in **Settings → Experimental**, switch on **Plugins**, then **External API**, and copy the address and token.
+2. SillyTavern: copy the whole `penna` folder into SillyTavern's `data/default-user/extensions/` (or `public/scripts/extensions/third-party/`) and reload the page.
+3. In SillyTavern's **Extensions** panel, enter the address and token in the Penna section.
+
+Tested with SillyTavern 1.18.0. SillyTavern must run on the same PC as Penna and be opened at `http://127.0.0.1` or `http://localhost`.
+
+### Usage
+
+- Wand menu → **Penna image**: illustrate the latest character reply.
+- `/penna`: same; `/penna some text`: illustrate that text. The command returns the prompt Penna wrote.
+
+Image messages stay out of the context sent to the model. Progress and results also show in Penna's **Generate** tab.

@@ -280,6 +280,39 @@ void main() {
       expect(calls, isEmpty);
     });
 
+    test('本机网页(SillyTavern)带令牌能调,先回预检、回复带允许跨域的头', () async {
+      final client = HttpClient();
+      try {
+        final pre =
+            await (await client.openUrl(
+                    'OPTIONS',
+                    Uri.parse('http://127.0.0.1:$port/mcp'),
+                  )
+                  ..headers.set('Origin', 'http://127.0.0.1:8000'))
+                .close();
+        expect(pre.statusCode, 204);
+        expect(
+          pre.headers.value('access-control-allow-origin'),
+          'http://127.0.0.1:8000',
+        );
+        expect(
+          pre.headers.value('access-control-allow-headers'),
+          contains('authorization'),
+        );
+        await pre.drain<void>();
+      } finally {
+        client.close();
+      }
+      final body = await _post(
+        port,
+        _callTool('draft_get'),
+        token: 'read',
+        origin: 'http://localhost:8000',
+      );
+      expect((body['result'] as Map)['structuredContent'], {'draft': 'D'});
+      expect(calls.single.$1, 'draft_get');
+    });
+
     test('只列出、只让调令牌声明过的工具', () async {
       final list = await _post(port, {
         'jsonrpc': '2.0',

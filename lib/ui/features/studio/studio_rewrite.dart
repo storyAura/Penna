@@ -157,6 +157,44 @@ extension StudioRewrite on StudioViewModel {
   }
 }
 
+/// 读一段故事(SillyTavern 里角色的回复这类),照当前 Preset 写一条出图的正面提示词。
+/// 插件接口 `prompt_write` 用;[context] 是角色设定这类背景,可以空着。失败时抛 [LlmException]。
+extension StudioStoryPrompt on StudioViewModel {
+  Future<String> promptForStory(String story, {String context = ''}) async {
+    final cfg = config.config;
+    final chain = _usable(cfg.agentChain);
+    if (chain.isEmpty) throw LlmException(tr('请先在设置里添加模型并填写模型名称'));
+    final preset = cfg.activePreset;
+    final raw = await streamWithFailover(
+      sameVendor: cfg.failover == failoverProvider,
+      retries: cfg.llmRetries,
+      _requests(cfg, chain, preset, [
+        {
+          'role': 'system',
+          'content': '${preset.systemPrompt}\n\n$_storyPromptRule',
+        },
+        {
+          'role': 'user',
+          'content': [
+            if (context.trim().isNotEmpty) '【背景】\n${context.trim()}',
+            '【这段故事】\n${story.trim()}',
+          ].join('\n\n'),
+        },
+      ]),
+      this.streamChat,
+    ).join();
+    final out = stripHanNotes(splitThinking(raw).rest).trim();
+    if (out.isEmpty) throw LlmException(tr('模型没有返回内容'));
+    return out;
+  }
+}
+
+const _storyPromptRule =
+    '下面是角色扮演里的一段回复。读懂它,挑出最有画面感的那一刻,按上面的要求写一条'
+    '文生图的正面提示词把这一刻画出来:人物的外貌、衣着、动作、表情,场景、光线、镜头。'
+    '背景里写了角色的外貌就照着写。只输出提示词本身:不要解释,不要标题、引号或代码块,'
+    '不写负面词。';
+
 const _polishSystemPrompt =
     '你是文生图正面提示词的润色助手。只输出改写后的那部分文本本身:'
     '不要解释,不要加引号、标题或前后缀,不要输出全文。保持原文的语言。';

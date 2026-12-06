@@ -1252,6 +1252,7 @@ const en = <String, String>{
   '出图失败({0})': 'Generation failed ({0})',
   '出图': 'Generate',
   '用 ComfyUI 出图': 'Generate with ComfyUI',
+  '让 Agent 写提示词': 'Let the agent write prompts',
   '没有可出图的提示词': 'No prompt to generate from',
   '出图失败:{0}': 'Generation failed: {0}',
   '排队中': 'Queued',

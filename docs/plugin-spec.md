@@ -167,7 +167,8 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 
 | 工具 | 权限 | 参数 | 返回 |
 |---|---|---|---|
-| `comfy_generate` | `comfy.generate` | `prompt`(必填)、`workflow`(工作流名字,不写用当前的)、`count`(张数,默认 1,最多 8) | 出完才返回:`{ "images": ["路径", ...] }` |
+| `comfy_generate` | `comfy.generate` | `prompt`(必填)、`workflow`(工作流名字,不写用当前的)、`count`(张数,默认 1,最多 8)、`inline`(为真时连文件一起返回) | 出完才返回:`{ "images": ["路径", ...] }`,`inline` 时多一个 `"data": ["base64", ...]` |
+| `prompt_write` | `prompt.write` | `text`(必填,一段故事,比如角色扮演的回复)、`context`(角色设定这类背景) | Agent 照当前 Preset 挑出最有画面感的一刻写成正面提示词:`{ "prompt": "..." }` |
 | `draft_get` | `draft.read` | 无 | 工作台眼前这页:`{ "series": "夏天", "page": 1, "draft": "成稿原文", "prompt": "最终提示词" }` |
 | `draft_set` | `draft.write` | `draft`(整份成稿,分段格式同 Agent)、`note`(一句说明) | `{ "ok": true }` |
 
@@ -200,6 +201,7 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 | `hook.beforeQueue` | 出图前改工作流 |
 | `hook.afterImage` | 出图后改图 |
 | `comfy.generate` | 请 Penna 出图 |
+| `prompt.write` | 请 Penna 的 Agent 写提示词 |
 | `draft.read` | 读工作台的成稿 |
 | `draft.write` | 提交待确认改动 |
 
@@ -280,6 +282,7 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 - 对外的令牌能用第 5 节全部工具。
 - 有带程序的插件在跑时,这个地址也开着(插件要用),但只认插件自己的令牌;对外接口打开后才认对外的那把。
 - 只监听 `127.0.0.1`,同一网络里的别的电脑连不上。
+- 浏览器里的网页也能调,但只限开在本机的网页(`http://127.0.0.1`、`localhost`、`[::1]`,端口不限),比如 SillyTavern;Penna 回答跨域预检(`OPTIONS`)。别的网站发来的请求一律拒绝。SillyTavern 的扩展在 `examples/sillytavern/penna/`。
 - 在外部 Agent 的 MCP 设置里加一个 HTTP 服务:地址填上面的地址,请求头加 `Authorization: Bearer <令牌>`。具体写法看那个 Agent 的文档。
 
 ## 10. 安装、卸载、更新
