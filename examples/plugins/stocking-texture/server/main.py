@@ -9,6 +9,9 @@ import sys
 import threading
 import traceback
 
+# stdout 只给 MCP 用;丝袜纹理工具和 transformers 会往 stdout 打印状态,一律改到 stderr(进插件日志)。
+_mcp_out, sys.stdout = sys.stdout, sys.stderr
+
 TOOL = os.environ.get('PENNA_SETTING_TOOL', '').strip().strip('"')
 if TOOL:
     sys.path.insert(0, TOOL)
@@ -90,12 +93,13 @@ TOOLS = {
 # ---------------------------------------------------------------- MCP(stdio,一行一条 JSON-RPC)
 
 _out = threading.Lock()
+_jobs = []
 
 
 def send(msg):
     with _out:
-        sys.stdout.write(json.dumps(msg) + '\n')
-        sys.stdout.flush()
+        _mcp_out.write(json.dumps(msg) + '\n')
+        _mcp_out.flush()
 
 
 def call(mid, params):
@@ -115,7 +119,9 @@ def handle(msg):
         return                                      # 通知(initialized、cancelled)不用回
     if method == 'tools/call':
         # 一个工具跑着时也要能回 ping;真正的出图处理在 auto 里排队,一次一张。
-        threading.Thread(target=call, args=(mid, msg.get('params') or {})).start()
+        job = threading.Thread(target=call, args=(mid, msg.get('params') or {}))
+        job.start()
+        _jobs.append(job)
         return
     if method == 'initialize':
         result = {'protocolVersion': (msg.get('params') or {}).get('protocolVersion', '2025-06-18'),
@@ -132,11 +138,27 @@ def handle(msg):
     send({'jsonrpc': '2.0', 'id': mid, 'result': result})
 
 
+def warm_up():
+    """先把 torch、transformers 这些库读进来(要十来秒,不占显存),第一张图就不用等它们。"""
+    try:
+        import auto  # noqa: F401
+        import segment_anything  # noqa: F401
+        import torch  # noqa: F401
+        import transformers  # noqa: F401
+    except Exception:
+        traceback.print_exc()
+
+
 if __name__ == '__main__':
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    if problem() is None:
+        threading.Thread(target=warm_up, daemon=True).start()
     for line in sys.stdin:
         if line.strip():
             try:
                 handle(json.loads(line))
             except ValueError:
                 print('bad message: ' + line[:200], file=sys.stderr)
+    # 输入关了也先做完手上的:Python 开始退出后再 import torch 这类库会报错
+    for job in _jobs:
+        job.join()

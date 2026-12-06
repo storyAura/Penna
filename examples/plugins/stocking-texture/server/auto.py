@@ -12,7 +12,8 @@ import numpy as np
 TEXTS = ['stockings', 'pantyhose', 'thighhighs']
 CLIPSEG = 'CIDAS/clipseg-rd64-refined'
 # ponytail: 固定阈值和最小块,认不准的图用「在丝袜纹理工具中打开」手动涂;要更准再换专门的服装分割模型。
-THRESHOLD = 0.4
+THRESHOLD = 0.4             # 整张图最高分不到它就当没有丝袜
+RELATIVE = 0.65             # 高于最高分的这个比例才算丝袜
 MIN_PART = 0.004            # 占整张图的比例,更小的块不要
 FRACS = (0.2, 0.5, 0.8)     # 走向线放在腿长的哪几处
 STYLES = {'细线': 'knit', '针织': 'loops', '线圈': 'coil', '斜单线': 'lines', '加濑风': 'grain', '油光': 'oily'}
@@ -29,24 +30,63 @@ def _axis(P):
     return v[:, -1]
 
 
-def centres(mask, fracs=FRACS):
-    """沿腿长的几处:[(中心点 xy, 那一段腿的走向)],中心点取那一截里离边最远的像素,弯腿也落在腿里。"""
+def _frame(mask):
+    """(像素 xy, 主轴 e, 沿主轴的坐标 t, 横过主轴的坐标 s);像素太少是 None。"""
     ys, xs = np.nonzero(mask)
     if len(xs) < 50:
-        return []
+        return None
     P = np.stack([xs, ys], 1).astype(np.float64)
     e = _axis(P)
-    t = (P - P.mean(0)) @ e
+    d = P - P.mean(0)
+    return P, e, d @ e, d @ np.array([-e[1], e[0]])
+
+
+def is_pair(mask):
+    """像不像并在一起的两条腿:横切、竖切(沿主轴和垂直主轴)有一种三成以上的地方切到两段分开的。
+    两条大腿并排坐着时整块比腿长还宽,主轴是横的,要竖着切才看得出。弯折的一条腿也会算进来,
+    切开成大腿、小腿两块,正好各画各的走向。"""
+    f = _frame(mask)
+    if f is None:
+        return False
+    _, _, t, s = f
+    for a, b in ((t, s), (s, t)):
+        lo, span = a.min(), np.ptp(a)
+        gap = max(4.0, 0.01 * span)
+        cuts = two = 0
+        for k in np.linspace(0.1, 0.9, 17):
+            bb = np.sort(b[np.abs(a - (lo + k * span)) < 1.0])
+            if len(bb) >= 3:
+                cuts += 1
+                two += bool((np.diff(bb) > gap).any())
+        if cuts and two >= 0.3 * cuts:
+            return True
+    return False
+
+
+def centres(mask, fracs=FRACS):
+    """沿腿长的几处:[(中心点 xy, 那一段腿的走向)]。中心点取那一截里离边最远的像素(弯腿也落在腿里),
+    走向取前后两截中点的连线(腿的中线)。"""
+    f = _frame(mask)
+    if f is None:
+        return []
+    P, e, t, _ = f
     lo, span = t.min(), np.ptp(t)
-    dist = cv2.distanceTransform(mask.astype(np.uint8), cv2.DIST_L2, 5)[ys, xs]
+    band = max(2.0, 0.03 * span)
+    dist = cv2.distanceTransform(mask.astype(np.uint8), cv2.DIST_L2, 5)[P[:, 1].astype(int), P[:, 0].astype(int)]
+
+    def mid(t0):
+        sel = np.abs(t - t0) < band
+        return P[sel].mean(0) if sel.any() else None
+
     out = []
-    for f in fracs:
-        t0 = lo + f * span
-        near = np.abs(t - t0) < 0.12 * span
-        slab = np.abs(t - t0) < max(2.0, 0.02 * span)
-        if near.sum() < 20 or not slab.any():
+    for k in fracs:
+        t0 = lo + k * span
+        slab = np.abs(t - t0) < band
+        if not slab.any():
             continue
-        local = _axis(P[near])
+        a, b = mid(t0 - 0.1 * span), mid(t0 + 0.1 * span)
+        d = None if a is None or b is None else b - a
+        local = e if d is None or np.linalg.norm(d) < 1 else d / np.linalg.norm(d)
         i = np.flatnonzero(slab)[np.argmax(dist[slab])]
         out.append((P[i], local))
     return out
@@ -78,14 +118,27 @@ def strokes_for(mask):
 
 # ---------------------------------------------------------------- 找丝袜
 
+def _clipseg_dir():
+    """CLIPSeg 的本地文件夹:第一次从 Hugging Face 下载,连不上换国内镜像;下过的直接用缓存。"""
+    from huggingface_hub import snapshot_download
+    err = None
+    for kw in ({'local_files_only': True}, {}, {'endpoint': 'https://hf-mirror.com'}):
+        try:
+            return snapshot_download(CLIPSEG, allow_patterns=['*.json', '*.txt', '*.safetensors'], **kw)
+        except Exception as e:
+            err = e
+    raise RuntimeError(f'CLIPSeg 模型下载不了({type(err).__name__})')
+
+
 def _clipseg():
     if 'clipseg' not in _models:
         import torch
         from stocking.sam import pick_device
         from transformers import CLIPSegForImageSegmentation, CLIPSegProcessor
         dev, _ = pick_device(torch)
-        _models['clipseg'] = (CLIPSegProcessor.from_pretrained(CLIPSEG),
-                              CLIPSegForImageSegmentation.from_pretrained(CLIPSEG).to(dev).eval(), dev, torch)
+        src = _clipseg_dir()
+        _models['clipseg'] = (CLIPSegProcessor.from_pretrained(src),
+                              CLIPSegForImageSegmentation.from_pretrained(src).to(dev).eval(), dev, torch)
     return _models['clipseg']
 
 
@@ -113,14 +166,20 @@ def heat(rgb):
 
 
 def find_parts(rgb):
-    """丝袜一块一块的蒙版(互不重叠),没找到是 []。"""
-    rough = (heat(rgb) > THRESHOLD).astype(np.uint8)
+    """丝袜一块一块的蒙版(互不重叠,并在一起的两条腿分开),没找到是 []。"""
+    from stocking import split
+    h = heat(rgb)
+    if h.max() < THRESHOLD:
+        return []
+    # 相对这张图最像丝袜的地方取:裙子、靴子常有一半的分数,腿有八九成
+    rough = (h > max(THRESHOLD, RELATIVE * h.max())).astype(np.uint8)
     n, lab, stats, _ = cv2.connectedComponentsWithStats(rough, connectivity=8)
     keep = [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] >= MIN_PART * rough.size]
     if not keep:
         return []
     pred, torch = _sam()
-    parts, taken = [], np.zeros(rough.shape, bool)
+    grow = np.ones((2 * int(0.02 * max(rgb.shape[:2])) + 1,) * 2, np.uint8)
+    pieces, taken = [], np.zeros(rough.shape, bool)
     with torch.inference_mode():
         pred.set_image(rgb)
         for i in keep:
@@ -132,12 +191,12 @@ def find_parts(rgb):
                 iou = [(c & comp).sum() / max((c | comp).sum(), 1) for c in masks]
                 k = int(np.argmax(iou))
                 if iou[k] > 0.3:            # SAM 修的边和大致位置对不上时,还用大致位置(工具会按颜色再修)
-                    m = masks[k]
+                    m = masks[k] & (cv2.dilate(comp.astype(np.uint8), grow) > 0)   # 只修边,不往外扩到裙子上
             m = m & ~taken
-            if m.sum() >= MIN_PART * rough.size:
-                parts.append(m)
-                taken |= m
-    return parts
+            taken |= m
+            cut = split.split_mask(m, rgb) if is_pair(m) else None
+            pieces += [cut[0], cut[1]] if cut else [m]
+    return [m for m in pieces if m.sum() >= MIN_PART * rough.size]
 
 
 # ---------------------------------------------------------------- 渲染
@@ -201,6 +260,10 @@ if __name__ == '__main__':
     leg &= (yy > 50) & (yy < 560)
     rgb = np.full((h, w, 3), 235, np.uint8)
     rgb[leg] = (40, 40, 48)                                     # 黑丝
+    pair = (np.abs(xx - 150) < 40) | (np.abs(xx - 250) < 40)            # 两条腿,上面并在一起
+    pair &= (yy > 50) & (yy < 560)
+    pair |= (np.abs(xx - 200) < 90) & (yy > 50) & (yy < 150)
+    assert not is_pair(leg) and is_pair(pair)
     lines = strokes_for(leg)
     assert len(lines) == 3, len(lines)
     for L in lines:
