@@ -20,6 +20,7 @@ class ComfyJob {
     this.images = const [],
     this.error,
     this.note = '',
+    this.settings,
     this.state = ComfyJobState.waiting,
   });
 
@@ -39,7 +40,10 @@ class ComfyJob {
   final List<String> images;
   final String? error;
 
-  /// 开始出这一张时,出图插件带着哪些图(「参考图 2 · 底图」);没带是空的。
+  /// 排队那一刻出图插件的设置(见 [ComfyRunner.backendSnapshot]);不存盘。
+  final Object? settings;
+
+  /// 排队那一刻,出图插件带着哪些图(「参考图 2 · 底图」);没带是空的。
   /// 这些图在侧栏里设一次就一直用,记在这里,图不对劲时看得出是带着它们出的。
   final String note;
   final ComfyJobState state;
@@ -67,6 +71,7 @@ class ComfyJob {
     images: images == null ? this.images : List.unmodifiable(images),
     error: error ?? this.error,
     note: note ?? this.note,
+    settings: settings,
     state: state ?? this.state,
   );
 
@@ -132,6 +137,8 @@ extension ComfyQueue on ComfyRunner {
       size: size,
       owner: owner,
       queued: DateTime.now(),
+      note: backendUsing?.call() ?? '',
+      settings: backendSnapshot?.call(),
     );
     final done = Completer<ComfyResult>();
     _waiters[job.id] = done;
@@ -210,16 +217,13 @@ extension ComfyQueue on ComfyRunner {
     if (next == null) return;
     _setJob(
       next.id,
-      (j) => j.copyWith(
-        state: ComfyJobState.running,
-        started: DateTime.now(),
-        note: backendUsing?.call() ?? '',
-      ),
+      (j) => j.copyWith(state: ComfyJobState.running, started: DateTime.now()),
     );
     final result = await _execute(
       next.prompt,
       owner: next.owner,
       size: next.size,
+      settings: next.settings,
     );
     _setJob(
       next.id,

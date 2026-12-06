@@ -16,6 +16,13 @@ List<InstalledPlugin> pluginBackends() => activePlugins?.backends ?? const [];
 String pluginBackendName(InstalledPlugin p, ConfigService config) =>
     p.manifest.backend!.nameIn(config.config.language);
 
+/// 眼前用谁出图:选了出图插件是它的名字,不然是 ComfyUI。
+String imageBackendName(ConfigService config) {
+  final id = config.config.imageBackend;
+  final p = pluginBackends().where((p) => p.id == id).firstOrNull;
+  return p == null ? 'ComfyUI' : pluginBackendName(p, config);
+}
+
 /// 右侧栏里出图后端插件的面板(规范「出图后端」):开关「用它出图」,
 /// 下面是清单 backend.settings 点名的设置项。这里改的不重启插件,出图时跟着参数交过去。
 class PluginBackendPanel extends StatelessWidget {
@@ -23,7 +30,11 @@ class PluginBackendPanel extends StatelessWidget {
     super.key,
     required this.pluginId,
     required this.config,
+    this.footer,
   });
+
+  /// 用它出图时固定在面板最下面的一条(出图按钮):改完参数不用离开面板就能出一张看。
+  final Widget? footer;
 
   final String pluginId;
   final ConfigService config;
@@ -160,7 +171,14 @@ class PluginBackendPanel extends StatelessWidget {
         return PluginFieldScope(
           valueOf: valueOfKey,
           pasteDir: host.dataDirOf(p).path,
-          child: list,
+          child: footer == null || !active
+              ? list
+              : Column(
+                  children: [
+                    Expanded(child: list),
+                    footer!,
+                  ],
+                ),
         );
       },
     );

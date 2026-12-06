@@ -17,7 +17,7 @@ class _GenerateButton extends StatelessWidget {
   Widget build(BuildContext context) => PennaButton(
     label: tr('出图'),
     icon: Icons.brush_outlined,
-    tooltip: tr('用 ComfyUI 出图'),
+    tooltip: tr('用 {0} 出图', [imageBackendName(vm.comfy.config)]),
     // 和旁边的「一键复制」分开:实心主题色,深色模式下也看得清。
     background: PennaColors.primary,
     foreground: Colors.white,

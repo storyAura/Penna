@@ -108,7 +108,17 @@ class ComfyRunner extends ChangeNotifier {
 
   /// 选了插件出图(规范「出图后端」,NovelAI 这类)时交给插件出,返回传回的图;
   /// 用 ComfyUI 时返回 null。没装插件时是 null。
-  Future<List<ComfyImage>>? Function(String prompt, ComfySize? size)? viaPlugin;
+  /// [settings] 是排队那一刻记下的插件设置([backendSnapshot]);null 就用眼前的。
+  Future<List<ComfyImage>>? Function(
+    String prompt,
+    ComfySize? size,
+    Object? settings,
+  )?
+  viaPlugin;
+
+  /// 选用中的出图插件眼前的设置,排队那一刻记在那一单上:连点几次、中间改了参数做比较时,
+  /// 每一张用的是点下去那一刻的参数,不是轮到它时的。用 ComfyUI 时是 null。
+  Object? Function()? backendSnapshot;
 
   /// 选用中的出图插件要 Agent 怎么写(清单 backend.prompt),接进系统提示;没有是 null 或空。
   String Function()? backendNote;
@@ -253,6 +263,7 @@ class ComfyRunner extends ChangeNotifier {
     String prompt, {
     Object? owner,
     ComfySize? size,
+    Object? settings,
   }) async {
     const none = <GeneratedImage>[];
     final run = ++_run;
@@ -268,7 +279,7 @@ class ComfyRunner extends ChangeNotifier {
     String? error;
     try {
       final out =
-          await viaPlugin?.call(prompt, size) ??
+          await viaPlugin?.call(prompt, size, settings) ??
           await client.run(
             // 空的是内置文生图。
             comfy.flow?.text ?? '',

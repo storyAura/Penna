@@ -12,6 +12,7 @@ import '../../core/widgets.dart';
 import '../plugins/plugin_api.dart' show activePlugins;
 import '../plugins/plugin_backend_panel.dart';
 import '../settings/settings_piercing.dart' show withPiercing;
+import 'backend_generate_bar.dart';
 import 'comfy_panel.dart';
 import 'studio_view_model.dart';
 
@@ -196,7 +197,11 @@ class _RightBarState extends State<RightBar> {
             onBatch: vm.setBatch,
           ),
           _Panel.history => _history(),
-          _ => PluginBackendPanel(pluginId: '$panel', config: widget.config),
+          _ => PluginBackendPanel(
+            pluginId: '$panel',
+            config: widget.config,
+            footer: BackendGenerateBar(vm: vm),
+          ),
         },
       ),
     ],

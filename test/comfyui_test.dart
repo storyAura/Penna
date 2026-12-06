@@ -1104,21 +1104,31 @@ void main() {
       expect(folderNameOf(r'a\b|c'), 'a_b_c');
     });
 
-    test('出图插件带着图出时(参考图、底图),开始出的那一刻记在那一单上,存盘读回还在', () async {
+    test('出图插件:带着哪些图、用什么设置,都按排队那一刻的记(之后改了不影响排着的)', () async {
       final service = tempConfig();
       service.update(service.config.copyWith(comfy: _at(server.port)));
       final runner = ComfyRunner(service);
       var using = '参考图 2 · 底图';
+      Object? now = 'strength 0.4';
+      final used = <Object?>[];
       runner.backendUsing = () => using;
+      runner.backendSnapshot = () => now;
+      runner.viaPlugin = (prompt, size, settings) {
+        used.add(settings);
+        return null;
+      };
       final first = runner.generate('a cat');
       final second = runner.generate('a dog');
-      // 第一张已经开始出了;这时把图拿掉,排着的那一张轮到时就不带了。
+      // 两张都排上了才改:排着的那张还是点下去那一刻的。
       using = '';
+      now = 'strength 0.9';
+      final third = runner.generate('a fox');
       await first;
       await second;
-      final [dog, cat] = runner.jobs;
-      expect(cat.note, '参考图 2 · 底图');
-      expect(dog.note, '');
+      await third;
+      final [fox, dog, cat] = runner.jobs;
+      expect([cat.note, dog.note, fox.note], ['参考图 2 · 底图', '参考图 2 · 底图', '']);
+      expect(used, ['strength 0.4', 'strength 0.4', 'strength 0.9']);
       expect(ComfyJob.fromJson(cat.toJson()).note, '参考图 2 · 底图');
       expect(ComfyJob.fromJson({...cat.toJson()}..remove('note')).note, '');
     });

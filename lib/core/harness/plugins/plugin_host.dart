@@ -576,6 +576,15 @@ class PluginHost extends ChangeNotifier {
     return out;
   }
 
+  /// 选用中的出图插件眼前的设置,出图队列排队那一刻记下(交回 [generateVia] 的 settings);
+  /// 用 ComfyUI 时是 null。
+  Object? get backendSnapshot {
+    final id = _cfg.imageBackend;
+    if (id.isEmpty || !on) return null;
+    final p = backends.where((p) => p.id == id).firstOrNull;
+    return p == null ? null : (id: id, settings: _settingsOf(p));
+  }
+
   /// 选用中的出图插件这一张带着哪些图(见 [imagesInUse]),连成一句记在那一单出图上;
   /// 用 ComfyUI、或没带图时是空的。
   String get backendUsing {
@@ -596,15 +605,23 @@ class PluginHost extends ChangeNotifier {
     int? height,
     String? draft,
     String? folder,
+    Object? settings,
   }) {
     final id = _cfg.imageBackend;
     if (id.isEmpty || !on) return null;
     final p = _plugins.where((p) => p.id == id).firstOrNull;
     if (p == null) return null;
+    // 排队之后换了别的插件出图的,那份设置不是它的,不用。
+    final kept = switch (settings) {
+      (id: final String at, settings: final Map<String, Object?> s)
+          when at == id =>
+        s,
+      _ => null,
+    };
     if (!backends.contains(p)) {
       return Future.error(ComfyException(tr('「{0}」没有在运行', [p.name])));
     }
-    return _generate(p, prompt, width, height, draft, folder);
+    return _generate(p, prompt, width, height, draft, folder, kept);
   }
 
   Future<List<ComfyImage>> _generate(
@@ -614,6 +631,7 @@ class PluginHost extends ChangeNotifier {
     int? height,
     String? draft,
     String? folder,
+    Map<String, Object?>? settings,
   ) async {
     final Map<String, Object?> out;
     try {
@@ -624,7 +642,7 @@ class PluginHost extends ChangeNotifier {
           'height': ?height,
           'draft': ?draft,
           // 面板里改设置不重启插件,所以每次把眼前的设置一起交过去。
-          'settings': _settingsOf(p),
+          'settings': settings ?? _settingsOf(p),
         }, timeout: _generateWait).result,
       );
     } on McpException catch (e) {

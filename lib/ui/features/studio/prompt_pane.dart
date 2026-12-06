@@ -12,6 +12,7 @@ import '../../core/smooth_scroll.dart';
 import '../../core/tour_spot.dart';
 import '../../core/widgets.dart';
 import '../archive/archive_page.dart';
+import '../plugins/plugin_backend_panel.dart' show imageBackendName;
 import '../plugins/plugin_buttons.dart';
 import '../settings/settings_sections.dart';
 import 'body_card.dart';
