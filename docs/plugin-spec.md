@@ -269,7 +269,7 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 | `string` | 输入框 | `multiline`(可选) |
 | `number` | 数字框 | `min` / `max`(可选) |
 | `bool` | 开关 | |
-| `choice` | 下拉 | `options`(必填) |
+| `choice` | 下拉 | `options`(必填);`optionLabels`(可选):选项显示出来的名字,按语言各写一组、和 `options` 一一对应,如 `{ "zh": ["角色", "风格"], "en": ["Character", "Style"] }`,没写的语言用 `zh` 那组。存的值、交给插件的仍是 `options` 里的那一项 |
 | `secret` | 打码的输入框 | 令牌、Key 这类;存进 Penna 加密的 `keys.dat`,不写进 `config.json`;只显示在插件卡片里 |
 | `image` | 选一张本机的图 | 值是文件路径 |
 | `position` | 「AI 决定」或 5×5 格子 | 值是 `auto` 或 `A1`–`E5`(列 A–E 从左到右,行 1–5 从上到下) |

@@ -54,6 +54,7 @@ class PluginField {
     required this.type,
     this.fallback,
     this.options = const [],
+    this.optionLabels = const {},
     this.min,
     this.max,
     this.multiline = false,
@@ -68,6 +69,10 @@ class PluginField {
   /// 清单里写的默认值(`default`)。
   final Object? fallback;
   final List<String> options;
+
+  /// `choice` 的选项在界面上显示的名字,按语言一组,和 [options] 一一对应(清单的
+  /// `optionLabels`);没写的语言用 zh 那组,都没写就显示选项本身。存的、交给插件的仍是选项本身。
+  final Map<String, List<String>> optionLabels;
   final num? min;
   final num? max;
   final bool multiline;
@@ -79,6 +84,13 @@ class PluginField {
   final bool toggle;
 
   String labelIn(String language) => _pick(label, language);
+
+  /// 选项 [option] 在界面上显示的名字。
+  String optionLabelIn(String option, String language) {
+    final names = optionLabels[pluginLang(language)] ?? optionLabels['zh'];
+    final i = options.indexOf(option);
+    return names == null || i < 0 ? option : names[i];
+  }
 
   /// 没存过值、清单里也没写默认值时用的。
   Object? get empty => switch (type) {
@@ -392,6 +404,20 @@ PluginField _field(
     bad('$where.options');
   }
   if (type == 'choice' && options.isEmpty) bad('$where.options');
+  final optionLabels = <String, List<String>>{};
+  final rawLabels = f['optionLabels'];
+  if (rawLabels != null) {
+    if (rawLabels is! Map) bad('$where.optionLabels');
+    for (final e in rawLabels.entries) {
+      final names = e.value;
+      if (names is! List ||
+          names.length != options.length ||
+          names.any((n) => n is! String || n.trim().isEmpty)) {
+        bad('$where.optionLabels');
+      }
+      optionLabels['${e.key}'] = List.unmodifiable(names.cast<String>());
+    }
+  }
   final fields = type == 'list'
       ? [
           for (final x in _list(f['fields'], '$where.fields', bad))
@@ -408,6 +434,7 @@ PluginField _field(
     type: type,
     fallback: f['default'],
     options: List.unmodifiable(options.cast<String>()),
+    optionLabels: Map.unmodifiable(optionLabels),
     min: f['min'] is num ? f['min'] as num : null,
     max: f['max'] is num ? f['max'] as num : null,
     multiline: f['multiline'] == true,

@@ -77,7 +77,7 @@ class PluginFieldInput extends StatelessWidget {
               children: [
                 for (final o in field.options)
                   PennaChip(
-                    label: o,
+                    label: field.optionLabelIn(o, language),
                     selected: '$value' == o,
                     onTap: () => onChanged(o),
                   ),

@@ -45,6 +45,7 @@ String pluginFoldSummary(
       'bool' => '$label ${v == true ? tr('开') : tr('关')}',
       'number' => '$label ${PluginField.asText(v)}',
       'image' => label,
+      'choice' => f.optionLabelIn('$v', language),
       // 多行的只看头一行有字的。
       _ => '$v'.trim().split('\n').first.trim(),
     });
@@ -75,6 +76,7 @@ class PluginCompactField extends StatelessWidget {
         label: label,
         value: '$value',
         options: field.options,
+        nameOf: (o) => field.optionLabelIn(o, language),
         onChanged: onChanged,
       ),
       'number' => _NumberRow(
@@ -133,11 +135,15 @@ class _ChoiceRow extends StatelessWidget {
     required this.label,
     required this.value,
     required this.options,
+    required this.nameOf,
     required this.onChanged,
   });
 
   final String label, value;
   final List<String> options;
+
+  /// 选项显示出来的名字(清单的 optionLabels);存的还是选项本身。
+  final String Function(String option) nameOf;
   final ValueChanged<Object?> onChanged;
 
   @override
@@ -163,8 +169,10 @@ class _ChoiceRow extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTapUp: (d) async {
-              final picked = await popMenu(context, d.globalPosition, options);
-              if (picked != null) onChanged(picked);
+              final names = [for (final o in options) nameOf(o)];
+              final picked = await popMenu(context, d.globalPosition, names);
+              final i = picked == null ? -1 : names.indexOf(picked);
+              if (i >= 0) onChanged(options[i]);
             },
             onTap: () {},
             child: Padding(
@@ -173,7 +181,7 @@ class _ChoiceRow extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      value,
+                      nameOf(value),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: monoStyle.copyWith(fontSize: 12),
@@ -341,7 +349,7 @@ class _NumberRowState extends State<_NumberRow> {
     );
     final label = Text(
       widget.label,
-      maxLines: 1,
+      maxLines: 2,
       overflow: TextOverflow.ellipsis,
       style: _labelStyle,
     );

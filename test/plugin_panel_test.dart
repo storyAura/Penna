@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:penna/core/harness/plugins/plugin_manifest.dart';
@@ -74,6 +76,52 @@ void main() {
         'characters 2',
       );
       expect(summary(fields, {'characters': const []}), '');
+    });
+  });
+
+  group('选项显示出来的名字(optionLabels)', () {
+    PluginManifest manifest(Object? labels) => parseManifest(
+      jsonEncode({
+        'apiVersion': 1,
+        'id': 'demo',
+        'name': 'Demo',
+        'version': '1.0.0',
+        'description': 'd',
+        'settings': [
+          {
+            'key': 'ref_type',
+            'label': '参考内容',
+            'type': 'choice',
+            'options': ['character', 'costume'],
+            'optionLabels': ?labels,
+          },
+        ],
+      }),
+      pennaVersion: '9.9.9',
+    );
+
+    test('按语言显示,没写的语言用 zh,存的还是选项本身', () {
+      final f = manifest({
+        'zh': ['角色', '服装'],
+        'en': ['Character', 'Outfit'],
+      }).settings.single;
+      expect(f.optionLabelIn('costume', 'en'), 'Outfit');
+      expect(f.optionLabelIn('costume', 'zh-Hant'), '服装');
+      expect(f.optionLabelIn('旧的值', 'en'), '旧的值');
+      expect(pluginFoldSummary([f], (_) => 'costume', 'zh-Hans'), '服装');
+    });
+
+    test('没写就显示选项本身;个数对不上的清单不收', () {
+      expect(
+        manifest(null).settings.single.optionLabelIn('costume', 'en'),
+        'costume',
+      );
+      expect(
+        () => manifest({
+          'zh': ['角色'],
+        }),
+        throwsA(anything),
+      );
     });
   });
 
