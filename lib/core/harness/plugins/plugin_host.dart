@@ -538,6 +538,49 @@ class PluginHost extends ChangeNotifier {
     return p?.manifest.backend?.prompt ?? '';
   }
 
+  /// 这个出图插件眼前带着哪些图在出(参考图、底图这类):面板里设了图的 `image` 项写它的名字,
+  /// 带图片的 `list` 写名字和开着的张数(「参考图 2」)。写了 `when`、眼前不显示的不算。
+  /// 这些图设一次就一直用到用户拿掉,所以面板收起来时也要看得到(侧栏图标、出图队列)。
+  List<String> imagesInUse(InstalledPlugin p, String language) {
+    final backend = p.manifest.backend;
+    if (backend == null) return const [];
+    final fields = {for (final f in p.manifest.settings) f.key: f};
+    Object? valueOfKey(String key) =>
+        fields[key] == null ? null : valueOf(p, fields[key]!);
+    final out = <String>[];
+    for (final key in [
+      ...backend.settings,
+      for (final fold in backend.folds) ...fold.settings,
+    ]) {
+      final f = fields[key]!;
+      if (!f.shownFor(valueOfKey)) continue;
+      final v = valueOf(p, f);
+      if (f.type == 'image' && '${v ?? ''}'.trim().isNotEmpty) {
+        out.add(f.labelIn(language));
+      }
+      final image = f.fields.where((x) => x.type == 'image').firstOrNull;
+      if (f.type != 'list' || image == null) continue;
+      final n = [
+        for (final x in v is List ? v : const [])
+          if (x is Map &&
+              x['_on'] != false &&
+              '${x[image.key] ?? ''}'.trim().isNotEmpty)
+            x,
+      ].length;
+      if (n > 0) out.add('${f.labelIn(language)} $n');
+    }
+    return out;
+  }
+
+  /// 选用中的出图插件这一张带着哪些图(见 [imagesInUse]),连成一句记在那一单出图上;
+  /// 用 ComfyUI、或没带图时是空的。
+  String get backendUsing {
+    final id = _cfg.imageBackend;
+    if (id.isEmpty || !on) return '';
+    final p = backends.where((p) => p.id == id).firstOrNull;
+    return p == null ? '' : imagesInUse(p, _cfg.language).join(' · ');
+  }
+
   /// [draft] 是这条提示词带分段标注的样子(找得到时),插件可以按标注拆(NovelAI 拆角色提示词)。
   /// 设置里选了插件出图时,交给它出;选的是 ComfyUI(或那个插件已经卸了)返回 null。
   /// 选的插件没在跑时报错,不悄悄换回 ComfyUI。

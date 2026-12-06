@@ -1086,6 +1086,25 @@ void main() {
       expect(identical(vm.comfy, main.comfy), isTrue);
     });
 
+    test('出图插件带着图出时(参考图、底图),开始出的那一刻记在那一单上,存盘读回还在', () async {
+      final service = tempConfig();
+      service.update(service.config.copyWith(comfy: _at(server.port)));
+      final runner = ComfyRunner(service);
+      var using = '参考图 2 · 底图';
+      runner.backendUsing = () => using;
+      final first = runner.generate('a cat');
+      final second = runner.generate('a dog');
+      // 第一张已经开始出了;这时把图拿掉,排着的那一张轮到时就不带了。
+      using = '';
+      await first;
+      await second;
+      final [dog, cat] = runner.jobs;
+      expect(cat.note, '参考图 2 · 底图');
+      expect(dog.note, '');
+      expect(ComfyJob.fromJson(cat.toJson()).note, '参考图 2 · 底图');
+      expect(ComfyJob.fromJson({...cat.toJson()}..remove('note')).note, '');
+    });
+
     test('正在出图时再要一张:排进队列,前一张出完接着出;撤掉排着的;记录存盘读回', () async {
       final service = tempConfig();
       service.update(service.config.copyWith(comfy: _at(server.port)));

@@ -19,6 +19,7 @@ class ComfyJob {
     this.finished,
     this.images = const [],
     this.error,
+    this.note = '',
     this.state = ComfyJobState.waiting,
   });
 
@@ -37,6 +38,10 @@ class ComfyJob {
   /// 出的图的路径。
   final List<String> images;
   final String? error;
+
+  /// 开始出这一张时,出图插件带着哪些图(「参考图 2 · 底图」);没带是空的。
+  /// 这些图在侧栏里设一次就一直用,记在这里,图不对劲时看得出是带着它们出的。
+  final String note;
   final ComfyJobState state;
 
   /// 出这一张用了多久(从开始出到出完,不算排队);没出完是 null。
@@ -49,6 +54,7 @@ class ComfyJob {
     DateTime? finished,
     List<String>? images,
     String? error,
+    String? note,
     ComfyJobState? state,
   }) => ComfyJob(
     id: id,
@@ -60,6 +66,7 @@ class ComfyJob {
     finished: finished ?? this.finished,
     images: images == null ? this.images : List.unmodifiable(images),
     error: error ?? this.error,
+    note: note ?? this.note,
     state: state ?? this.state,
   );
 
@@ -72,6 +79,7 @@ class ComfyJob {
     if (finished != null) 'finished': finished!.toIso8601String(),
     if (images.isNotEmpty) 'images': images,
     if (error != null) 'error': error,
+    if (note.isNotEmpty) 'note': note,
     'state': state.name,
   };
 
@@ -92,6 +100,7 @@ class ComfyJob {
         for (final p in j['images'] as List? ?? const []) '$p',
       ]),
       error: j['error'] as String?,
+      note: j['note'] is String ? j['note'] as String : '',
       state: ComfyJobState.values.firstWhere(
         (s) => s.name == j['state'],
         orElse: () => ComfyJobState.done,
@@ -201,7 +210,11 @@ extension ComfyQueue on ComfyRunner {
     if (next == null) return;
     _setJob(
       next.id,
-      (j) => j.copyWith(state: ComfyJobState.running, started: DateTime.now()),
+      (j) => j.copyWith(
+        state: ComfyJobState.running,
+        started: DateTime.now(),
+        note: backendUsing?.call() ?? '',
+      ),
     );
     final result = await _execute(
       next.prompt,

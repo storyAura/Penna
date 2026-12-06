@@ -188,6 +188,7 @@ Future<void> main() async {
     draft: vm.labeledDraftFor(prompt),
   );
   vm.comfy.backendNote = () => plugins.backendNote;
+  vm.comfy.backendUsing = () => plugins.backendUsing;
   mcp.plugins = plugins;
   activePlugins = plugins;
   unawaited(plugins.load());

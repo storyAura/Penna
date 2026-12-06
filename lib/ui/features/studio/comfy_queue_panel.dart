@@ -166,6 +166,13 @@ class _JobTile extends StatelessWidget {
                   ),
                 ),
                 if (took != null) Text(_took(took), style: small),
+                if (job.note.isNotEmpty)
+                  Text(
+                    job.note,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: small.copyWith(color: PennaColors.primary),
+                  ),
                 Tooltip(
                   message: job.error ?? _promptText(job.prompt),
                   waitDuration: const Duration(milliseconds: 500),

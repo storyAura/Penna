@@ -380,9 +380,13 @@ class _RightBarState extends State<RightBar> {
             ),
           ),
           // 出图后端插件(规范「出图后端」):正在用它出图时亮绿点。
+          // 面板收起来时也看得到它带着图在出(参考图、底图):右上角一个蓝点,悬停写出是哪些。
           for (final p in pluginBackends())
             _StripButton(
-              tooltip: pluginBackendName(p, widget.config),
+              tooltip: [
+                pluginBackendName(p, widget.config),
+                ...?activePlugins?.imagesInUse(p, cfg.language),
+              ].join(' · '),
               selected: open == p.id,
               onTap: () => _toggle(p.id),
               child: Stack(
@@ -400,6 +404,18 @@ class _RightBarState extends State<RightBar> {
                       child: CircleAvatar(
                         radius: 3.5,
                         backgroundColor: PennaColors.accent,
+                      ),
+                    ),
+                  if (cfg.imageBackend == p.id &&
+                      (activePlugins?.imagesInUse(p, cfg.language) ?? const [])
+                          .isNotEmpty)
+                    Positioned(
+                      right: -4,
+                      top: -3,
+                      child: Icon(
+                        Icons.image,
+                        size: 9,
+                        color: PennaColors.primary,
                       ),
                     ),
                 ],

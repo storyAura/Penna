@@ -113,6 +113,9 @@ class ComfyRunner extends ChangeNotifier {
   /// 选用中的出图插件要 Agent 怎么写(清单 backend.prompt),接进系统提示;没有是 null 或空。
   String Function()? backendNote;
 
+  /// 选用中的出图插件这一张带着哪些图(「参考图 2 · 底图」),记在那一单上;没有是 null 或空。
+  String Function()? backendUsing;
+
   /// 每次开始、停止加一,作废之前那次的结果。
   int _run = 0;
 
