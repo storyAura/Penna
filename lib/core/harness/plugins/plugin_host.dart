@@ -30,6 +30,9 @@ const _toolWait = Duration(seconds: 60);
 /// 插件替 Penna 出一张图最多等多久。
 const _generateWait = Duration(minutes: 5);
 
+/// 出图插件面板顶上那一行(余额、预计花费)最多等多久。
+const _statusWait = Duration(seconds: 20);
+
 /// 插件程序意外退出后连着重启几次。
 const _maxRestarts = 3;
 
@@ -570,9 +573,7 @@ class PluginHost extends ChangeNotifier {
           'height': ?height,
           'draft': ?draft,
           // 面板里改设置不重启插件,所以每次把眼前的设置一起交过去。
-          'settings': {
-            for (final f in p.manifest.settings) f.key: valueOf(p, f),
-          },
+          'settings': _settingsOf(p),
         }, timeout: _generateWait).result,
       );
     } on McpException catch (e) {
@@ -590,7 +591,47 @@ class PluginHost extends ChangeNotifier {
       ));
     }
     if (images.isEmpty) throw ComfyException(tr('「{0}」没有出图', [p.name]));
+    // 出了一张,余额变了。
+    refreshStatus(p);
     return images;
+  }
+
+  Map<String, Object?> _settingsOf(InstalledPlugin p) => {
+    for (final f in p.manifest.settings) f.key: valueOf(p, f),
+  };
+
+  // 出图插件面板顶上的一行(规范「hook_backend_status」):余额、按眼前设置这张预计花多少。
+  final _status = <String, ({String text, bool warn})>{};
+  final _statusTimers = <String, Timer>{};
+
+  /// 插件交回的那一行;还没问过、或插件不提供是 null。
+  ({String text, bool warn})? statusOf(InstalledPlugin p) => _status[p.id];
+
+  /// 插件提供 hook_backend_status(面板顶上才有那一行和刷新按钮)。
+  bool hasStatus(InstalledPlugin p) =>
+      p.run == PluginRun.running && p._has('hook_backend_status');
+
+  /// 过 [delay] 再问一次插件(面板里连着改设置时只问最后一次)。
+  void refreshStatus(InstalledPlugin p, {Duration delay = Duration.zero}) {
+    if (!hasStatus(p)) return;
+    _statusTimers[p.id]?.cancel();
+    _statusTimers[p.id] = Timer(delay, () => unawaited(_askStatus(p)));
+  }
+
+  Future<void> _askStatus(InstalledPlugin p) async {
+    final session = p._session;
+    if (session == null) return;
+    try {
+      final out = mcpResultJson(
+        await session.call('hook_backend_status', {
+          'settings': _settingsOf(p),
+        }, timeout: _statusWait).result,
+      );
+      _status[p.id] = (text: '${out['text'] ?? ''}', warn: out['warn'] == true);
+    } on McpException catch (e) {
+      _status[p.id] = (text: e.message, warn: true);
+    }
+    notifyListeners();
   }
 
   static String _why(Object e) =>

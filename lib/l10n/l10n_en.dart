@@ -1253,6 +1253,7 @@ const en = <String, String>{
   '出图': 'Generate',
   '用 ComfyUI 出图': 'Generate with ComfyUI',
   '让 Agent 给故事配图': 'Let the agent illustrate stories',
+  '查询中…': 'Checking…',
   '从 GitHub 安装': 'Install from GitHub',
   'GitHub 地址': 'GitHub URL',
   'https://github.com/作者/仓库': 'https://github.com/owner/repo',

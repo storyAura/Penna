@@ -58,8 +58,14 @@ class PluginBackendPanel extends StatelessWidget {
                   field: fields[key]!,
                   value: host.valueOf(p, fields[key]!),
                   language: language,
-                  onChanged: (v) =>
-                      host.setValue(p, fields[key]!, v, restart: false),
+                  onChanged: (v) {
+                    host.setValue(p, fields[key]!, v, restart: false);
+                    // 改了尺寸、步数这类,预计花费跟着变。
+                    host.refreshStatus(
+                      p,
+                      delay: const Duration(milliseconds: 800),
+                    );
+                  },
                 ),
               ),
         ];
@@ -88,6 +94,7 @@ class PluginBackendPanel extends StatelessWidget {
                 ),
               ],
             ),
+            if (host.hasStatus(p)) _StatusLine(host: host, plugin: p),
             const SizedBox(height: 4),
             ...rows(backend.settings),
             for (final fold in backend.folds)
@@ -99,6 +106,54 @@ class PluginBackendPanel extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// 面板顶上那一行(插件的 hook_backend_status:余额、这张预计花多少)和刷新按钮。
+/// 第一次画出来时去问一次。
+class _StatusLine extends StatefulWidget {
+  const _StatusLine({required this.host, required this.plugin});
+
+  final PluginHost host;
+  final InstalledPlugin plugin;
+
+  @override
+  State<_StatusLine> createState() => _StatusLineState();
+}
+
+class _StatusLineState extends State<_StatusLine> {
+  @override
+  void initState() {
+    super.initState();
+    widget.host.refreshStatus(widget.plugin);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = widget.host.statusOf(widget.plugin);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            status?.text ?? tr('查询中…'),
+            style: TextStyle(
+              fontSize: 12,
+              color: status?.warn == true
+                  ? PennaColors.diffDelText
+                  : PennaColors.slate500,
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: tr('刷新'),
+          iconSize: 14,
+          visualDensity: VisualDensity.compact,
+          color: PennaColors.slate400,
+          icon: const Icon(Icons.refresh),
+          onPressed: () => widget.host.refreshStatus(widget.plugin),
+        ),
+      ],
     );
   }
 }

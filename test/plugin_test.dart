@@ -85,6 +85,8 @@ Future<Map<String, Object?>> call(String name, Map args) async {
       return text(await penna('draft_get'));
     case 'ask_forbidden':
       return text(await penna('comfy_generate'));
+    case 'hook_backend_status':
+      return text({'text': 'Anlas ${(args['settings'] as Map)['who']}', 'warn': true});
     case 'hook_generate':
       // 收到的参数写成一张「图」交回去,测试拆开看。
       final out = File('${Directory.systemTemp.createTempSync('penna-gen').path}/gen.png');
@@ -106,7 +108,8 @@ void main() {
       case 'tools/list':
         result = {'tools': [
           for (final n in ['hook_comfy_after_image', 'hook_comfy_before_queue',
-              'ui_echo', 'shout', 'ask_penna', 'ask_forbidden', 'hook_generate'])
+              'ui_echo', 'shout', 'ask_penna', 'ask_forbidden', 'hook_generate',
+              'hook_backend_status'])
             {'name': n, 'inputSchema': {'type': 'object'}},
         ]};
       case 'tools/call':
@@ -797,6 +800,11 @@ void main() {
     );
     host.config.update(host.config.config.copyWith(imageBackend: p.id));
     expect(host.backendNote, '人物各写一段');
+    // 面板顶上那一行:插件按眼前的设置给。
+    expect(host.hasStatus(p), isTrue);
+    host.refreshStatus(p);
+    await _until(() => host.statusOf(p) != null);
+    expect(host.statusOf(p), (text: 'Anlas cat', warn: true));
     final made = await host.generateVia(
       'a cat',
       width: 832,

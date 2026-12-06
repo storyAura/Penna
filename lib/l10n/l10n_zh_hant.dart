@@ -1231,6 +1231,7 @@ const zhHant = <String, String>{
   '出图': '出圖',
   '用 ComfyUI 出图': '用 ComfyUI 出圖',
   '让 Agent 给故事配图': '讓 Agent 給故事配圖',
+  '查询中…': '查詢中…',
   '从 GitHub 安装': '從 GitHub 安裝',
   'GitHub 地址': 'GitHub 網址',
   'https://github.com/作者/仓库': 'https://github.com/作者/倉庫',

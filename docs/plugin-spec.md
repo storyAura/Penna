@@ -118,6 +118,7 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 | `hook_comfy_before_queue` | `hook.beforeQueue` | 工作流交给 ComfyUI 之前 | 10 秒 |
 | `hook_comfy_after_image` | `hook.afterImage` | 每张图(或视频)传回来之后、Penna 存盘之前 | 60 秒 |
 | `hook_generate` | `image.backend` | 用户选了用这个插件出图时,代替 ComfyUI 出每一张 | 5 分钟 |
+| `hook_backend_status` | `image.backend` | 右侧栏面板打开时、面板里改了设置(停手 0.8 秒)、用它出完一张、点刷新时 | 20 秒 |
 
 超时、出错或者返回的东西读不了,就当这个插件没改,出图照常进行,原因记在插件日志和那一单出图上。
 
@@ -196,6 +197,10 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 - 区域控制交来的 `prompt` 是布局 JSON(`summary.caption` 和 `items`,每块有 `label`(`object` / `character` / `text`)、`caption`、`bbox`,坐标以画布中心为原点、`[y_min, x_min, y_max, x_max]`)。
 
 返回:`{ "images": ["出好的图的路径", ...] }`。做不成就让工具报错(`isError`),错误文字显示在那一单出图上。
+
+### hook_backend_status(面板顶上的一行,可选)
+
+出图插件提供这个工具时,右侧栏面板的开关下面多一行文字和一个刷新按钮,用来显示余额、按眼前的设置出一张大概花多少这类信息。参数是 `{ "settings": { ... } }`(全部设置的眼前值),返回 `{ "text": "Anlas 10,500 · Opus · 这张免费", "warn": false }`;`warn` 为真时这一行标红(余额不够这类)。工具报错时显示错误文字。
 
 ## 5. Penna 接口
 
