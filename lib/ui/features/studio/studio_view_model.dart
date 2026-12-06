@@ -25,6 +25,7 @@ import '../../../core/harness/llm_log.dart';
 import '../../../core/harness/piercing_document.dart';
 import '../../../core/harness/preset_dialogue.dart';
 import '../../../core/harness/soul_tags.dart';
+import '../../../core/harness/story_ask.dart';
 import '../../../core/harness/providers/grok_auth.dart';
 import '../../../core/harness/providers/llm_router.dart';
 import '../../../core/harness/providers/openai_provider.dart';

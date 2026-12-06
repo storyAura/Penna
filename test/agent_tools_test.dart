@@ -17,6 +17,7 @@ import 'package:penna/core/harness/providers/gemini_provider.dart';
 import 'package:penna/core/harness/providers/grok_auth.dart';
 import 'package:penna/core/harness/providers/openai_provider.dart';
 import 'package:penna/core/harness/providers/responses_provider.dart';
+import 'package:penna/core/harness/story_ask.dart';
 import 'package:penna/core/harness/web_search.dart';
 import 'package:penna/data/models/app_config.dart';
 import 'package:penna/data/services/character_store.dart';
@@ -796,6 +797,41 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('没写完:到了输出上限'), findsOneWidget);
+    });
+  });
+
+  group('SillyTavern 发来的剧情', () {
+    test('写成一条消息再拆回背景和剧情,HTML 标签去掉;别的消息不认', () {
+      final text = storyAsk('她伏在桌上。<details>服装: 长靴</details>', '维尔汀\n银发');
+      expect(text, startsWith(storyAskMark));
+      expect(parseStoryAsk(text), (context: '维尔汀\n银发', story: '她伏在桌上。服装: 长靴'));
+      expect(parseStoryAsk(storyAsk('猫', '')), (context: '', story: '猫'));
+      expect(parseStoryAsk('画一只猫'), isNull);
+    });
+
+    testWidgets('对话里画成来源卡片:写给模型的要求不显示,剧情能展开', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ChatMessageView(
+              message: ChatMessage(
+                fromUser: true,
+                text: storyAsk('第一行\n第二行\n第三行\n第四行\n第五行', '《重返未来·1999》'),
+                time: DateTime(2026, 12, 6),
+              ),
+              onAdoptDraft: (_) {},
+              draftStatus: (_) => DraftStatus.ready,
+            ),
+          ),
+        ),
+      );
+      expect(find.text('SillyTavern · 给这段剧情配图'), findsOneWidget);
+      expect(find.text('《重返未来·1999》'), findsOneWidget);
+      expect(find.textContaining('给它配一张插画'), findsNothing);
+      expect(find.text('15 字'), findsOneWidget);
+      await tester.tap(find.text('展开全文'));
+      await tester.pump();
+      expect(find.text('收起'), findsOneWidget);
     });
   });
 

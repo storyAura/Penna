@@ -14,6 +14,7 @@ import '../../../core/harness/manga/manga_script.dart' show storyboardTag;
 import '../../../core/harness/mcp/mcp_tools.dart';
 import '../../../core/harness/notebook_tags.dart';
 import '../../../core/harness/soul_tags.dart';
+import '../../../core/harness/story_ask.dart';
 import '../../../core/harness/llm_log.dart';
 import '../../../core/harness/piercing_document.dart';
 import '../../../core/harness/providers/llm_http.dart' show LlmCut;
@@ -41,6 +42,7 @@ import '../../core/motion.dart';
 part 'chat_message_bits.dart';
 part 'chat_message_timing.dart';
 part 'chat_review.dart';
+part 'chat_story_card.dart';
 
 /// ComfyUI 出的图在回复下面显示多高。
 const _generatedHeight = 280.0;
@@ -668,7 +670,10 @@ class ChatMessageView extends StatelessWidget {
                 if (m.text.isNotEmpty) const SizedBox(height: 6),
               ],
               if (m.fromUser)
-                _UserBubble(text: m.text, isLast: isLast, onEdit: onEdit)
+                if (parseStoryAsk(m.text) case final s?)
+                  _StoryCard(context: s.context, story: s.story)
+                else
+                  _UserBubble(text: m.text, isLast: isLast, onEdit: onEdit)
               else
                 ..._reply(context),
               if (skillNames.isNotEmpty || m.quote != null) ...[

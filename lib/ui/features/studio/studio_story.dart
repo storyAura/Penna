@@ -23,7 +23,7 @@ extension StudioStory on StudioViewModel {
     if (s == null) renameSeries(series, storySeries);
     final page = _page;
     final at = DateTime.now();
-    final sent = send(_storyAsk(story, context), now: at);
+    final sent = send(storyAsk(story, context), now: at);
     if (sent != null) return fail(sent);
 
     // ponytail: 轮询等回复和出图做完(查资料那几轮、触发器叫醒的也算在 isStreaming 里);
@@ -102,17 +102,3 @@ extension StudioStory on StudioViewModel {
     return null;
   }
 }
-
-/// 发进主聊天的那条消息(发给模型的话,不翻译)。故事里的 HTML 标签(状态栏、折叠块)去掉,留文字。
-String _storyAsk(String story, String context) => [
-  '【SillyTavern 发来的一段剧情】给它配一张插画:读懂剧情,挑最有画面感的那一刻,'
-      '直接写成稿放进眼前这一页并出图。不用问我,不接着写剧情,不另起系列。'
-      '背景和剧情里写了角色的外貌、服装就照着写。',
-  if (context.trim().isNotEmpty) '【背景】\n${_plain(context)}',
-  '【剧情】\n${_plain(story)}',
-].join('\n\n');
-
-String _plain(String text) => text
-    .replaceAll(RegExp(r'<[^>]+>'), '')
-    .replaceAll(RegExp(r'\n\s*\n\s*\n+'), '\n\n')
-    .trim();

@@ -266,7 +266,9 @@ class ComfyRunner extends ChangeNotifier {
         info: _optionsOf == comfy.server.url ? _info : const {},
         // 工作流里写着 {{lora}} 的框换成这里存的语法;没存过就是空串。
         loraSyntax: config.config.comfy.loraTextOf(config.config.comfy.flowId),
-        beforeQueue: beforeQueue == null ? null : (w) => beforeQueue!(w, prompt),
+        beforeQueue: beforeQueue == null
+            ? null
+            : (w) => beforeQueue!(w, prompt),
         canceled: () => run != _run,
         onDownload: (t) {
           if (run != _run) return;

@@ -26,6 +26,9 @@ class _Palette {
     required this.diffAddText,
     required this.diffDel,
     required this.diffDelText,
+    required this.story,
+    required this.storyBg,
+    required this.storyBorder,
   });
 
   final Color bg;
@@ -51,6 +54,11 @@ class _Palette {
   final Color diffAddText;
   final Color diffDel;
   final Color diffDelText;
+
+  /// SillyTavern 发来的剧情卡片(紫色:字、标题条底色、描边)。
+  final Color story;
+  final Color storyBg;
+  final Color storyBorder;
 }
 
 const _light = _Palette(
@@ -77,6 +85,9 @@ const _light = _Palette(
   diffAddText: Color(0xFF065F46),
   diffDel: Color(0xFFFEF2F2),
   diffDelText: Color(0xFFBE123C),
+  story: Color(0xFF6D28D9),
+  storyBg: Color(0xFFF5F3FF),
+  storyBorder: Color(0xFFDDD6FE),
 );
 
 const _dark = _Palette(
@@ -103,6 +114,9 @@ const _dark = _Palette(
   diffAddText: Color(0xFF6EE7B7),
   diffDel: Color(0xFF2F161B),
   diffDelText: Color(0xFFFDA4AF),
+  story: Color(0xFFB79CFF),
+  storyBg: Color(0xFF221B36),
+  storyBorder: Color(0xFF3F3266),
 );
 
 /// 界面用的颜色。都是取值时才读当前配色,所以不能放进 const 里;
@@ -139,6 +153,9 @@ abstract final class PennaColors {
   static Color get diffAddText => _p.diffAddText;
   static Color get diffDel => _p.diffDel;
   static Color get diffDelText => _p.diffDelText;
+  static Color get story => _p.story;
+  static Color get storyBg => _p.storyBg;
+  static Color get storyBorder => _p.storyBorder;
 }
 
 /// 随软件打包的默认字体(见 pubspec.yaml 的 fonts 与 font/ 目录)。
