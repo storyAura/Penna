@@ -13,7 +13,44 @@ import '../../core/widgets.dart';
 // 插件设置项里占地方的几种(规范第 7 节):侧栏面板和设置页共用。
 // 选项一行带下拉、数字一行带小框、图片、位置格子、可增删的列表、折叠块。
 
-const _labelStyle = TextStyle(fontSize: 12);
+// 每一项的名字都是同一个颜色:开关、图片、列表的名字不比旁边的下拉、数字更重。
+TextStyle get _labelStyle =>
+    TextStyle(fontSize: 12, color: PennaColors.slate500);
+
+/// 折叠块收起时标题右边的那一小行:里面改过(和默认值不一样)的几项,
+/// 没改过是空的。文字写内容开头,选项写选中的那一项,数字、开关带上名字,
+/// 列表写开着的有几个。令牌这类(secret)不写。
+String pluginFoldSummary(
+  Iterable<PluginField> fields,
+  Object? Function(PluginField) valueOf,
+  String language,
+) {
+  final parts = <String>[];
+  for (final f in fields) {
+    if (f.type == 'secret') continue;
+    final v = valueOf(f);
+    final label = f.labelIn(language);
+    if (f.type == 'list') {
+      final on = [
+        for (final x in v is List ? v : const [])
+          if (x is Map && x['_on'] != false) x,
+      ].length;
+      if (on > 0) parts.add('$label $on');
+      continue;
+    }
+    if (PluginField.asText(v) == PluginField.asText(f.fallback ?? f.empty)) {
+      continue;
+    }
+    parts.add(switch (f.type) {
+      'bool' => '$label ${v == true ? tr('开') : tr('关')}',
+      'number' => '$label ${PluginField.asText(v)}',
+      'image' => label,
+      // 多行的只看头一行有字的。
+      _ => '$v'.trim().split('\n').first.trim(),
+    });
+  }
+  return parts.where((p) => p.isNotEmpty).join(' · ');
+}
 
 /// 侧栏里一项设置的紧凑画法;[field] 是 string / secret 时退回带标题的输入框。
 class PluginCompactField extends StatelessWidget {
@@ -292,12 +329,7 @@ class PluginPositionField extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(fontSize: 12, color: PennaColors.slate500),
-              ),
-            ),
+            Expanded(child: Text(label, style: _labelStyle)),
             PennaChip(
               label: tr('AI 决定'),
               selected: !custom,
@@ -484,10 +516,18 @@ class PluginListField extends StatelessWidget {
 
 /// 默认收起的一块(样子同 ComfyUI 侧栏的折叠块);滚出去再回来不会被重置。
 class PluginFoldBox extends StatefulWidget {
-  const PluginFoldBox({super.key, required this.title, required this.children});
+  const PluginFoldBox({
+    super.key,
+    required this.title,
+    required this.children,
+    this.summary = '',
+  });
 
   final String title;
   final List<Widget> children;
+
+  /// 收起时显示在标题右边的一小行(里面改过的几项,见 [pluginFoldSummary]);展开了不显示。
+  final String summary;
 
   @override
   State<PluginFoldBox> createState() => _PluginFoldState();
@@ -513,16 +553,33 @@ class _PluginFoldState extends State<PluginFoldBox>
             padding: const EdgeInsets.only(top: 14, bottom: 6),
             child: Row(
               children: [
+                Text(
+                  widget.title,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: PennaColors.slate500,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                // 箭头一直贴着右边;这一行长了自己省略,不把箭头挤走。
                 Expanded(
-                  child: Text(
-                    widget.title,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: PennaColors.slate500,
+                  child: AnimatedOpacity(
+                    opacity: _open ? 0 : 1,
+                    duration: Motion.of(context, Motion.fast),
+                    child: Text(
+                      widget.summary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: PennaColors.slate400,
+                      ),
                     ),
                   ),
                 ),
+                const SizedBox(width: 4),
                 AnimatedRotation(
                   turns: _open ? 0.5 : 0,
                   duration: Motion.of(context, Motion.base),

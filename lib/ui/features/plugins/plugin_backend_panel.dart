@@ -101,6 +101,11 @@ class PluginBackendPanel extends StatelessWidget {
               PluginFoldBox(
                 key: ValueKey('$pluginId.fold.${fold.settings.join(',')}'),
                 title: PluginBackend.foldLabel(fold, language),
+                summary: pluginFoldSummary(
+                  [for (final key in fold.settings) fields[key]!],
+                  (f) => host.valueOf(p, f),
+                  language,
+                ),
                 children: rows(fold.settings),
               ),
           ],
@@ -132,16 +137,26 @@ class _StatusLineState extends State<_StatusLine> {
   @override
   Widget build(BuildContext context) {
     final status = widget.host.statusOf(widget.plugin);
+    final style = TextStyle(
+      fontSize: 12,
+      color: status?.warn == true
+          ? PennaColors.diffDelText
+          : PennaColors.slate500,
+    );
+    // 插件用「 · 」隔开的几项各是一段:换行只在两项之间,不把「V5 用量 97%」拆成两行。
+    final parts = (status?.text ?? tr('查询中…')).split(' · ');
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: Text(
-            status?.text ?? tr('查询中…'),
-            style: TextStyle(
-              fontSize: 12,
-              color: status?.warn == true
-                  ? PennaColors.diffDelText
-                  : PennaColors.slate500,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Wrap(
+              runSpacing: 2,
+              children: [
+                for (final (i, part) in parts.indexed)
+                  Text(i < parts.length - 1 ? '$part · ' : part, style: style),
+              ],
             ),
           ),
         ),

@@ -1868,6 +1868,7 @@ const en = <String, String>{
   '关闭穿甲弹': 'Turn off Armor-Piercing',
   '穿甲弹:{0}': 'Armor-Piercing: {0}',
   '开': 'On',
+  '关': 'Off',
   '合并成一个系列…': 'Merge into one series…',
   '批量改名…': 'Rename in bulk…',
   '改名…': 'Rename…',
