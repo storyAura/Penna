@@ -176,24 +176,40 @@ extension StudioStoryPrompt on StudioViewModel {
         {
           'role': 'user',
           'content': [
-            if (context.trim().isNotEmpty) '【背景】\n${context.trim()}',
-            '【这段故事】\n${story.trim()}',
+            if (context.trim().isNotEmpty) '【背景】\n${_plain(context)}',
+            '【这段故事】\n${_plain(story)}',
+            // 穿甲弹接在系统提示最前面,里面可能是整套角色扮演预设(2026-12-06 用户反馈:
+            // 它要模型写 HTML 界面,模型就交了一整页网页)。所以要求在最后再钉一次。
+            '【要做的事】\n$_storyPromptRule',
           ].join('\n\n'),
         },
       ]),
       this.streamChat,
     ).join();
-    final out = stripHanNotes(splitThinking(raw).rest).trim();
+    var out = stripHanNotes(splitThinking(raw).rest).trim();
+    // 包在代码块里的只取里面那段。
+    final fenced = RegExp(r'^```[^\n]*\n([\s\S]*?)\n?```$').firstMatch(out);
+    if (fenced != null) out = fenced[1]!.trim();
     if (out.isEmpty) throw LlmException(tr('模型没有返回内容'));
+    if (_markup.hasMatch(out)) throw LlmException(tr('模型没有写成提示词,回的是网页或代码'));
     return out;
   }
 }
 
+/// 网页、代码这类标签(LoRA 的 `<lora:名字:权重>` 不算)。
+final _markup = RegExp(r'<(?!lora:)[a-zA-Z!/][^>]*>');
+
+/// 去掉 HTML 标签(角色扮演回复里的状态栏、折叠块),留下文字。
+String _plain(String text) => text
+    .replaceAll(RegExp(r'<[^>]+>'), '')
+    .replaceAll(RegExp(r'\n\s*\n\s*\n+'), '\n\n')
+    .trim();
+
 const _storyPromptRule =
-    '下面是角色扮演里的一段回复。读懂它,挑出最有画面感的那一刻,按上面的要求写一条'
-    '文生图的正面提示词把这一刻画出来:人物的外貌、衣着、动作、表情,场景、光线、镜头。'
-    '背景里写了角色的外貌就照着写。只输出提示词本身:不要解释,不要标题、引号或代码块,'
-    '不写负面词。';
+    '这是角色扮演里的一段回复,你只负责给它配一张插画,不接着写剧情。读懂它,挑出最有画面感的'
+    '那一刻,按 Preset 的要求写一条文生图的正面提示词把这一刻画出来:人物的外貌、衣着、动作、'
+    '表情,场景、光线、镜头。背景和故事里写了角色的外貌、服装就照着写。只输出提示词本身:'
+    '不要解释,不要标题、引号或代码块,不写 HTML,不写负面词。';
 
 const _polishSystemPrompt =
     '你是文生图正面提示词的润色助手。只输出改写后的那部分文本本身:'

@@ -73,6 +73,7 @@ const en = <String, String>{
   'Vertex AI 不能拉取模型,请手动填模型名':
       'Vertex AI can\'t list models. Please enter the model name manually',
   '模型没有返回内容': 'The model returned nothing',
+  '模型没有写成提示词,回的是网页或代码': 'The model returned a web page or code instead of a prompt',
   '连不上模型接口:{0}': 'Can\'t reach the model API: {0}',
   'HTTPS 握手失败:{0}': 'HTTPS handshake failed: {0}',
   '网络请求中断:{0}': 'Network request interrupted: {0}',
