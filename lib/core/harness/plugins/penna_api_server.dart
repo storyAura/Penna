@@ -44,11 +44,13 @@ final List<PennaApiTool> pennaApiTools = [
     permission: 'comfy.generate',
   ),
   (
-    name: 'prompt_write',
+    name: 'story_illustrate',
     description:
-        "Let Penna's agent read a piece of story (e.g. a roleplay reply) and "
-        'write one positive prompt for its most visual moment, following the '
-        'current preset. Returns {"prompt": "..."}.',
+        "Illustrate a piece of story (e.g. a roleplay reply) through Penna's "
+        'workspace chat: the agent writes the prompt into a new page of the '
+        '"SillyTavern" series with the current preset, then the current '
+        'workflow generates. Waits until done and returns '
+        '{"prompt": "...", "images": [file paths]}.',
     schema: {
       'type': 'object',
       'properties': {
@@ -57,10 +59,14 @@ final List<PennaApiTool> pennaApiTools = [
           'type': 'string',
           'description': 'Background such as the character description',
         },
+        'inline': {
+          'type': 'boolean',
+          'description': 'Also return the files as base64 in "data"',
+        },
       },
       'required': ['text'],
     },
-    permission: 'prompt.write',
+    permission: 'story.illustrate',
   ),
   (
     name: 'draft_get',

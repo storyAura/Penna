@@ -1,5 +1,6 @@
 // Penna × SillyTavern:把最新那条回复交给 Penna 写提示词、出图,图片作为一条消息贴回聊天。
-// 走的是 Penna 的对外接口(docs/plugin-spec.md 第 5、9 节):先 prompt_write,再 comfy_generate。
+// 走的是 Penna 的对外接口(docs/plugin-spec.md 第 5、9 节)的 story_illustrate:Penna 把剧情发进工作台的对话,
+// Agent 在「SillyTavern」系列里新开一页写成稿,再用眼前的工作流出图。
 import { saveBase64AsFile } from '../../../utils.js';
 import { getMessageTimeStamp, humanizedDateTime } from '../../../RossAscends-mods.js';
 import { MEDIA_DISPLAY, MEDIA_SOURCE, MEDIA_TYPE, VIDEO_EXTENSIONS } from '../../../constants.js';
@@ -16,8 +17,7 @@ const T = zh ? {
     url: 'Penna 地址',
     token: '令牌',
     hint: '在 Penna「设置 → 实验性功能 → 插件 → 对外接口」打开后复制。',
-    writing: 'Penna 正在写提示词…',
-    drawing: 'Penna 正在出图…',
+    working: 'Penna 正在写提示词并出图…',
     busy: 'Penna 还在出上一张',
     noReply: '没有可以画的回复',
     noToken: '先在扩展设置的 Penna 一栏填上令牌',
@@ -31,8 +31,7 @@ const T = zh ? {
     url: 'Penna address',
     token: 'Token',
     hint: 'Copy from Penna: Settings → Experimental → Plugins → External API.',
-    writing: 'Penna is writing the prompt…',
-    drawing: 'Penna is generating…',
+    working: 'Penna is writing the prompt and generating…',
     busy: 'Penna is still working on the last one',
     noReply: 'No reply to illustrate',
     noToken: 'Enter the Penna token in the extension settings first',
@@ -92,11 +91,9 @@ async function illustrate(text) {
     const background = card ? c.substituteParams(`${card.name}\n${card.description ?? ''}`).slice(0, 4000) : '';
     const chatId = c.getCurrentChatId();
     busy = true;
-    const toast = toastr.info(T.writing, 'Penna', { timeOut: 0, extendedTimeOut: 0, tapToDismiss: false });
+    const toast = toastr.info(T.working, 'Penna', { timeOut: 0, extendedTimeOut: 0, tapToDismiss: false });
     try {
-        const { prompt } = await penna('prompt_write', { text: story, context: background });
-        $(toast).find('.toast-message').text(T.drawing);
-        const { images, data } = await penna('comfy_generate', { prompt, inline: true });
+        const { prompt, images, data } = await penna('story_illustrate', { text: story, context: background, inline: true });
         if (ctx().getCurrentChatId() !== chatId) {
             toastr.warning(T.moved, 'Penna');
             return prompt;

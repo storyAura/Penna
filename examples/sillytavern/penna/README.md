@@ -2,7 +2,7 @@
 
 [English](#english)
 
-SillyTavern 扩展:把最新一条角色回复交给 Penna,Penna 的 Agent 照当前 Preset 写出提示词,用 ComfyUI 出图,图片作为一条消息回到 SillyTavern 的聊天里。
+SillyTavern 扩展:把最新一条角色回复交给 Penna。Penna 把它发进工作台的对话,Agent 照当前的 Preset 在「SillyTavern」系列里新开一页写成稿,再用当前的工作流出图;图片作为一条消息回到 SillyTavern 的聊天里。对话、成稿和图都留在 Penna 里。
 
 ## 安装
 
@@ -26,7 +26,7 @@ SillyTavern 扩展:把最新一条角色回复交给 Penna,Penna 的 Agent 照�
 
 ## English
 
-A SillyTavern extension: the latest character reply goes to Penna, Penna's Agent writes a prompt in the current Preset's style, ComfyUI generates the image, and the image comes back as a message in the SillyTavern chat.
+A SillyTavern extension: the latest character reply goes to Penna, which sends it into the workspace chat. The Agent writes a draft with the current Preset on a new page of the **SillyTavern** series, the current workflow generates the image, and the image comes back as a message in the SillyTavern chat. The conversation, the draft and the image all stay in Penna.
 
 ### Setup
 

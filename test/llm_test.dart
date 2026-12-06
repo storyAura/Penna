@@ -475,47 +475,6 @@ void main() {
         ..setText(0, 'a red fox, in the rain, 35mm');
     }
 
-    test('读故事写提示词:带上背景和 Preset,去掉思考和中文名注释', () async {
-      late LlmRequest seen;
-      final vm = studio((r) {
-        seen = r;
-        return Stream.value('<think>先挑一刻</think>Alice (爱丽丝), smiling');
-      });
-      final prompt = await vm.promptForStory(
-        'Alice laughs under the cherry tree.',
-        context: '角色:Alice,金发',
-      );
-      expect(prompt, 'Alice, smiling');
-      expect(seen.model, 'agent');
-      expect(seen.messages.first['content'], contains('最有画面感的那一刻'));
-      expect(seen.messages.last['content'], contains('金发'));
-      expect(seen.messages.last['content'], contains('cherry tree'));
-      expect(
-        () => studio((_) => Stream.value('  ')).promptForStory('x'),
-        throwsA(isA<LlmException>()),
-      );
-    });
-
-    test('读故事写提示词:故事去掉 HTML、要求钉在最后;代码块取里面,回网页就报错', () async {
-      late LlmRequest seen;
-      var reply = '```\nsilver hair, <lora:style:0.8>\n```';
-      final vm = studio((r) {
-        seen = r;
-        return Stream.value(reply);
-      });
-      final prompt = await vm.promptForStory(
-        '她伏在桌上。<details><summary>状态栏</summary>👚 服装: 深蓝长靴</details>',
-      );
-      expect(prompt, 'silver hair, <lora:style:0.8>');
-      final ask = seen.messages.last['content']!;
-      expect(ask, isNot(contains('<details>')));
-      expect(ask, contains('深蓝长靴'));
-      expect(ask.trimRight(), endsWith('不写负面词。'));
-      // 2026-12-06 用户遇到的:穿甲弹里的角色扮演预设让模型交了一整页网页。
-      reply = '```html\n<!DOCTYPE html>\n<html><body>暴雨间隙</body></html>\n```';
-      expect(() => vm.promptForStory('x'), throwsA(isA<LlmException>()));
-    });
-
     test('只改选中的一段,结果是待确认的改动;采纳后拼回全文', () async {
       late LlmRequest seen;
       final vm = studio((r) {

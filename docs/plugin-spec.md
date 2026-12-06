@@ -168,7 +168,7 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 | 工具 | 权限 | 参数 | 返回 |
 |---|---|---|---|
 | `comfy_generate` | `comfy.generate` | `prompt`(必填)、`workflow`(工作流名字,不写用当前的)、`count`(张数,默认 1,最多 8)、`inline`(为真时连文件一起返回) | 出完才返回:`{ "images": ["路径", ...] }`,`inline` 时多一个 `"data": ["base64", ...]` |
-| `prompt_write` | `prompt.write` | `text`(必填,一段故事,比如角色扮演的回复)、`context`(角色设定这类背景) | Agent 照当前 Preset 挑出最有画面感的一刻写成正面提示词:`{ "prompt": "..." }` |
+| `story_illustrate` | `story.illustrate` | `text`(必填,一段故事,比如角色扮演的回复)、`context`(角色设定这类背景)、`inline`(同上) | 把故事发进工作台的对话,Agent 照当前 Preset 在「SillyTavern」系列里新开一页写成稿,再用当前工作流出图;出完才返回:`{ "prompt": "...", "images": ["路径", ...] }` |
 | `draft_get` | `draft.read` | 无 | 工作台眼前这页:`{ "series": "夏天", "page": 1, "draft": "成稿原文", "prompt": "最终提示词" }` |
 | `draft_set` | `draft.write` | `draft`(整份成稿,分段格式同 Agent)、`note`(一句说明) | `{ "ok": true }` |
 
@@ -201,7 +201,7 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 | `hook.beforeQueue` | 出图前改工作流 |
 | `hook.afterImage` | 出图后改图 |
 | `comfy.generate` | 请 Penna 出图 |
-| `prompt.write` | 请 Penna 的 Agent 写提示词 |
+| `story.illustrate` | 请 Penna 的 Agent 给一段故事配图(对话、成稿留在 Penna 里) |
 | `draft.read` | 读工作台的成稿 |
 | `draft.write` | 提交待确认改动 |
 

@@ -3,7 +3,6 @@ import 'dart:io';
 
 import '../../../core/harness/plugins/penna_api_server.dart';
 import '../../../core/harness/plugins/plugin_host.dart';
-import '../../../core/harness/providers/llm_http.dart' show LlmException;
 import '../../../l10n/l10n.dart';
 import '../studio/studio_view_model.dart';
 
@@ -33,30 +32,26 @@ PennaApiCall pennaApiFor(StudioViewModel vm) => (tool, args, source) async {
       ];
       final error = results.map((r) => r.error).nonNulls.firstOrNull;
       if (images.isEmpty) throw PennaApiError(error ?? tr('出图被取消了'));
-      if (args['inline'] != true) return {'images': images};
-      // 网页里(SillyTavern)读不了本机路径,把文件一起带回去。
       return {
         'images': images,
-        'data': [
-          for (final p in images) base64Encode(await File(p).readAsBytes()),
-        ],
+        if (args['inline'] == true) ...await _inline(images),
       };
-    case 'prompt_write':
+    case 'story_illustrate':
       final text = args['text'];
       if (text is! String || text.trim().isEmpty) {
         throw const PennaApiError('text is required');
       }
       final context = args['context'];
-      try {
-        return {
-          'prompt': await vm.promptForStory(
-            text,
-            context: context is String ? context : '',
-          ),
-        };
-      } on LlmException catch (e) {
-        throw PennaApiError(e.message);
-      }
+      final done = await vm.illustrateStory(
+        text,
+        context: context is String ? context : '',
+      );
+      if (done.problem != null) throw PennaApiError(done.problem!);
+      return {
+        'prompt': done.prompt,
+        'images': done.images,
+        if (args['inline'] == true) ...await _inline(done.images),
+      };
     case 'draft_get':
       return {
         'series': vm.seriesName(vm.series),
@@ -78,4 +73,9 @@ PennaApiCall pennaApiFor(StudioViewModel vm) => (tool, args, source) async {
       return {'ok': true};
   }
   throw PennaApiError('Unknown tool: $tool');
+};
+
+/// 网页里(SillyTavern)读不了本机路径,把文件一起带回去。
+Future<Map<String, Object?>> _inline(List<String> images) async => {
+  'data': [for (final p in images) base64Encode(await File(p).readAsBytes())],
 };

@@ -76,6 +76,7 @@ part 'studio_series_refs.dart';
 part 'studio_soul.dart';
 part 'studio_skills.dart';
 part 'studio_storage.dart';
+part 'studio_story.dart';
 part 'studio_triggers.dart';
 
 /// 成稿的一块文字。[pinned] 为真时是固定区:润色和 Agent 都改不到它。

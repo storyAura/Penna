@@ -691,6 +691,56 @@ void main() {
       expect(vm.comfy.latestFor('a cat'), reply.images.single);
     });
 
+    test('给 SillyTavern 的故事配图:走主聊天、写进 SillyTavern 系列的新一页、出图交回', () async {
+      final service = tempConfig();
+      service.update(
+        service.config
+            .putLlm(
+              const LlmProfile(
+                id: 'a',
+                name: 'A',
+                baseUrl: 'http://a',
+                model: 'm',
+              ),
+            )
+            .copyWith(comfy: _at(server.port)),
+      );
+      var reply = '<draft>【画面】a fox on a desk</draft>';
+      final vm = StudioViewModel(
+        config: service,
+        streamChat: (_) => Stream.value(reply),
+      )..setText(0, 'old page');
+      // 没写出图标签:程序照这页的提示词出,图贴在那条回复下面。
+      final done = await vm.illustrateStory(
+        '她伏在桌上。<details><summary>状态栏</summary>服装: 长靴</details>',
+        context: '维尔汀',
+      );
+      expect(done.problem, isNull);
+      expect(done.prompt, 'a fox on a desk');
+      expect(done.images, hasLength(1));
+      expect(vm.seriesName(vm.series), 'SillyTavern');
+      expect(vm.pages, hasLength(2));
+      final ask = vm.messages.firstWhere((m) => m.fromUser).text;
+      expect(ask, contains('服装: 长靴'));
+      expect(ask, isNot(contains('<details>')));
+      expect(vm.messages.last.images, done.images);
+
+      // 写了出图标签:等它出的那张,不再多出一张;第二次放进同一个系列的下一页。
+      reply = '<draft>【画面】a cat</draft><generate-image></generate-image>';
+      final before = vm.comfy.jobs.length;
+      final again = await vm.illustrateStory('猫');
+      expect(again.problem, isNull);
+      expect(again.images, hasLength(1));
+      expect(vm.comfy.jobs.length, before + 1);
+      expect(vm.pages, hasLength(3));
+      expect(vm.pageNumber(vm.pageIndex), 2);
+
+      // 只说话、没写成稿:把它的话交回去。
+      reply = '这段剧情我不太明白。';
+      final none = await vm.illustrateStory('x');
+      expect(none.problem, contains('这段剧情我不太明白'));
+    });
+
     test('每次出几张:Agent 说了就照办,只管这个系列的不影响别的;开新对话调回 1', () async {
       final service = tempConfig();
       service.update(

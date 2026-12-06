@@ -24,7 +24,7 @@ Map<String, String> get _permissionText => {
   'hook.beforeQueue': tr('出图前修改工作流'),
   'hook.afterImage': tr('出图后修改图片'),
   'comfy.generate': tr('用 ComfyUI 出图'),
-  'prompt.write': tr('让 Agent 写提示词'),
+  'story.illustrate': tr('让 Agent 给故事配图'),
   'draft.read': tr('读取成稿'),
   'draft.write': tr('提交成稿修改(要你采纳)'),
 };
