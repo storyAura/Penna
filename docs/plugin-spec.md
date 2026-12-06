@@ -271,9 +271,11 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 | `bool` | 开关 | |
 | `choice` | 下拉 | `options`(必填);`optionLabels`(可选):选项显示出来的名字,按语言各写一组、和 `options` 一一对应,如 `{ "zh": ["角色", "风格"], "en": ["Character", "Style"] }`,没写的语言用 `zh` 那组。存的值、交给插件的仍是 `options` 里的那一项 |
 | `secret` | 打码的输入框 | 令牌、Key 这类;存进 Penna 加密的 `keys.dat`,不写进 `config.json`;只显示在插件卡片里 |
-| `image` | 选一张本机的图 | 值是文件路径 |
+| `image` | 选一张本机的图 | 值是文件路径。点按钮选,也可以把图拖到这一行上、或鼠标在这一行上时按 Ctrl+V 粘贴;粘贴进来的图(截图这类)存成插件数据文件夹 `pasted/` 下的 PNG |
 | `position` | 「AI 决定」或 5×5 格子 | 值是 `auto` 或 `A1`–`E5`(列 A–E 从左到右,行 1–5 从上到下) |
-| `list` | 可增删的一组小卡片 | `fields`(必填,每一项里的字段,不能再套 `list`)、`toggle`(可选,每张卡片标题行带一个启用开关,关掉的项写着 `"_on": false`,插件跳过它);值是数组,每一项是对象,带一个 `_id` 供 Penna 认它,插件不用管 |
+| `list` | 可增删的一组小卡片 | `fields`(必填,每一项里的字段,不能再套 `list`)、`toggle`(可选,每张卡片标题行带一个启用开关,关掉的项写着 `"_on": false`,插件跳过它);值是数组,每一项是对象,带一个 `_id` 供 Penna 认它,插件不用管。`fields` 里有 `image` 时,把几张图拖到这个列表上、或按 Ctrl+V 粘贴,每张图各加一项 |
+
+每一项(包括 `list` 的 `fields` 里的)可以写 `when`,只在别的设置项取某些值时才显示,用来把只有某个模型才有的参数收起来:`"when": { "model": ["V5 Full", "V5 Curated"] }`。键是 `settings` 里另一项的 `key`,值是一个值或一组值(照交给插件的文字形式比:`bool` 是 `true` / `false`);写了几个键要都符合。藏起来的项值照旧存着、照旧交给插件,插件自己按模型决定用不用。面板里一个折叠块的项眼前都不显示时,整块不画。
 
 `label` 照 Penna 界面文案的要求写短。值存在 Penna 的设置里,通过环境变量 `PENNA_SETTING_<KEY>` 交给插件程序:`bool` 是 `true` / `false`,`number` 是数字的文字,`choice` 是选中的那一项,`list` 是 JSON。
 

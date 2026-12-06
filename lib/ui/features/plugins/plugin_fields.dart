@@ -1,12 +1,17 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image/image.dart' as img;
+import 'package:pasteboard/pasteboard.dart';
 
 import '../../../core/harness/plugins/plugin_manifest.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/blur_veil.dart';
 import '../../core/motion.dart';
+import '../../core/native_drop.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 
@@ -16,6 +21,175 @@ import '../../core/widgets.dart';
 // 每一项的名字都是同一个颜色:开关、图片、列表的名字不比旁边的下拉、数字更重。
 TextStyle get _labelStyle =>
     TextStyle(fontSize: 12, color: PennaColors.slate500);
+
+/// 一个插件的设置项画在它下面:[valueOf] 给出别的设置项眼前的值(`when` 靠它决定
+/// 显不显示),[pasteDir] 是粘贴进来的图存的地方(插件自己的数据文件夹)。
+class PluginFieldScope extends InheritedWidget {
+  const PluginFieldScope({
+    super.key,
+    required this.valueOf,
+    required this.pasteDir,
+    required super.child,
+  });
+
+  final Object? Function(String key) valueOf;
+  final String pasteDir;
+
+  /// [field] 眼前要不要显示;外面没套这一层时都显示。
+  static bool shows(BuildContext context, PluginField field) {
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<PluginFieldScope>();
+    return scope == null || field.shownFor(scope.valueOf);
+  }
+
+  static String pasteDirOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<PluginFieldScope>()?.pasteDir ??
+      Directory.systemTemp.path;
+
+  @override
+  bool updateShouldNotify(PluginFieldScope old) => true;
+}
+
+const _imageExtensions = ['png', 'jpg', 'jpeg', 'webp'];
+
+bool _isImagePath(String path) =>
+    _imageExtensions.contains(path.split('.').last.toLowerCase());
+
+/// 剪贴板里的图变成文件路径:复制的是文件就是它们自己(只要图片),是图(截图、网页上
+/// 复制的)就存成 [dir] 下 pasted 里的 PNG。没有图返回空的。
+Future<List<String>> _pastedImages(String dir) async {
+  final files = [
+    for (final f in await Pasteboard.files())
+      if (_isImagePath(f)) f,
+  ];
+  if (files.isNotEmpty) return files;
+  final raw = await Pasteboard.image;
+  if (raw == null) return const [];
+  // Windows 上是不压缩的 BMP,转成 PNG;在另一个线程里做。
+  final png = await Isolate.run(() {
+    final image = img.decodeImage(raw);
+    return image == null ? null : img.encodePng(image);
+  });
+  if (png == null) return const [];
+  final sep = Platform.pathSeparator;
+  final folder = Directory('$dir${sep}pasted');
+  await folder.create(recursive: true);
+  final file = File(
+    '${folder.path}$sep${DateTime.now().microsecondsSinceEpoch}.png',
+  );
+  await file.writeAsBytes(png);
+  return [file.path];
+}
+
+/// 粘贴,读不了、没有图时说一声。
+Future<List<String>> _pasteImages(BuildContext context) async {
+  final dir = PluginFieldScope.pasteDirOf(context);
+  try {
+    final paths = await _pastedImages(dir);
+    if (paths.isEmpty && context.mounted) {
+      showToast(context, tr('剪贴板里没有图片'), warn: true);
+    }
+    return paths;
+  } on Object {
+    if (context.mounted) showToast(context, tr('读不了这张图'), warn: true);
+    return const [];
+  }
+}
+
+/// 鼠标在一块能收图的地方上、又没有输入框在打字时,这一块拿到焦点,Ctrl+V 才归它。
+void _focusForPaste(FocusNode node) {
+  final typing = FocusManager.instance.primaryFocus?.context
+      ?.findAncestorStateOfType<EditableTextState>();
+  if (typing == null) node.requestFocus();
+}
+
+/// 能收图的一块:文件拖在上面时亮起蓝框,松手交给 [onImages](只要图片);
+/// 鼠标在上面时 Ctrl+V 调 [onPaste]。
+class _ImageTarget extends StatefulWidget {
+  const _ImageTarget({
+    required this.onImages,
+    required this.onPaste,
+    required this.child,
+    this.inner = false,
+  });
+
+  final ValueChanged<List<String>> onImages;
+  final VoidCallback onPaste;
+  final Widget child;
+
+  /// 套在另一块里面的(列表卡片里的图):鼠标移开就把焦点让回去。
+  final bool inner;
+
+  @override
+  State<_ImageTarget> createState() => _ImageTargetState();
+}
+
+class _ImageTargetState extends State<_ImageTarget> {
+  static const _innerLabel = 'PluginImageTarget.inner';
+  bool _over = false;
+  late final _focus = FocusNode(
+    debugLabel: widget.inner ? _innerLabel : 'PluginImageTarget',
+  );
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _hover() {
+    // 里面那一块正拿着焦点(鼠标在卡片的图上)时不抢。
+    final now = FocusManager.instance.primaryFocus;
+    if (!widget.inner && now?.debugLabel == _innerLabel) return;
+    if (now != _focus) _focusForPaste(_focus);
+  }
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (_) => _hover(),
+    onHover: (_) => _hover(),
+    onExit: (_) {
+      if (widget.inner) _focus.unfocus();
+    },
+    child: CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyV, control: true):
+            widget.onPaste,
+      },
+      child: Focus(
+        focusNode: _focus,
+        child: PennaDropTarget(
+          onHover: (over) => setState(() => _over = over),
+          onDrop: (d) {
+            final paths = [
+              for (final f in d.files)
+                if (_isImagePath(f.path)) f.path,
+            ];
+            if (paths.isEmpty) {
+              showToast(context, tr('这不是图片'), warn: true);
+            } else {
+              widget.onImages(paths);
+            }
+          },
+          child: AnimatedContainer(
+            duration: Motion.of(context, Motion.snap),
+            foregroundDecoration: BoxDecoration(
+              color: _over
+                  ? PennaColors.primaryBg.withValues(alpha: 0.5)
+                  : null,
+              border: Border.all(
+                color: _over ? PennaColors.primary : Colors.transparent,
+                width: 1.5,
+              ),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: widget.child,
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
 /// 折叠块收起时标题右边的那一小行:里面改过(和默认值不一样)的几项,
 /// 没改过是空的。文字写内容开头,选项写选中的那一项,数字、开关带上名字,
@@ -61,12 +235,16 @@ class PluginCompactField extends StatelessWidget {
     required this.value,
     required this.onChanged,
     required this.language,
+    this.inner = false,
   });
 
   final PluginField field;
   final Object? value;
   final ValueChanged<Object?> onChanged;
   final String language;
+
+  /// 画在列表的卡片里。
+  final bool inner;
 
   @override
   Widget build(BuildContext context) {
@@ -105,6 +283,7 @@ class PluginCompactField extends StatelessWidget {
         label: label,
         path: '${value ?? ''}',
         onChanged: onChanged,
+        inner: inner,
       ),
       'position' => PluginPositionField(
         label: label,
@@ -410,66 +589,81 @@ class _NumberRowState extends State<_NumberRow> {
 }
 
 /// 选一张本机的图(精准参考这类),值是文件路径;缩略图照「图片模糊」糊住。
+/// 点按钮选、把图拖到这一行上、或鼠标在这一行上时 Ctrl+V 粘贴。
 class PluginImageField extends StatelessWidget {
   const PluginImageField({
     super.key,
     required this.label,
     required this.path,
     required this.onChanged,
+    this.inner = false,
   });
 
   final String label, path;
   final ValueChanged<Object?> onChanged;
 
+  /// 在列表的卡片里(见 [_ImageTarget.inner])。
+  final bool inner;
+
   Future<void> _pick() async {
     final file = await openFile(
       acceptedTypeGroups: [
-        XTypeGroup(
-          label: tr('图片'),
-          extensions: const ['png', 'jpg', 'jpeg', 'webp'],
-        ),
+        XTypeGroup(label: tr('图片'), extensions: _imageExtensions),
       ],
     );
     if (file != null) onChanged(file.path);
   }
 
+  Future<void> _paste(BuildContext context) async {
+    final paths = await _pasteImages(context);
+    if (paths.isNotEmpty) onChanged(paths.first);
+  }
+
   @override
   Widget build(BuildContext context) {
     final has = path.isNotEmpty && File(path).existsSync();
-    return Row(
-      children: [
-        Expanded(child: Text(label, style: _labelStyle)),
-        if (has)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: SizedBox.square(
-              dimension: 44,
-              child: BlurVeil(
-                sigma: 8,
-                child: Image.file(
-                  File(path),
-                  fit: BoxFit.cover,
-                  cacheWidth: 88,
+    return _ImageTarget(
+      inner: inner,
+      onImages: (paths) => onChanged(paths.first),
+      onPaste: () => _paste(context),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: _labelStyle)),
+          if (has)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: SizedBox.square(
+                dimension: 44,
+                child: BlurVeil(
+                  sigma: 8,
+                  child: Image.file(
+                    File(path),
+                    fit: BoxFit.cover,
+                    cacheWidth: 88,
+                  ),
                 ),
               ),
             ),
+          if (has) const SizedBox(width: 6),
+          Tooltip(
+            message: tr('也可以把图拖到这里,或按 Ctrl+V 粘贴'),
+            child: _SmallButton(
+              icon: Icons.image_outlined,
+              label: has ? tr('换一张') : tr('选图'),
+              onTap: _pick,
+            ),
           ),
-        if (has) const SizedBox(width: 6),
-        _SmallButton(
-          icon: Icons.image_outlined,
-          label: has ? tr('换一张') : tr('选图'),
-          onTap: _pick,
-        ),
-        if (path.isNotEmpty)
-          IconButton(
-            tooltip: tr('清除'),
-            iconSize: 16,
-            visualDensity: VisualDensity.compact,
-            color: PennaColors.slate400,
-            icon: const Icon(Icons.close),
-            onPressed: () => onChanged(''),
-          ),
-      ],
+          if (path.isNotEmpty)
+            IconButton(
+              tooltip: tr('清除'),
+              iconSize: 16,
+              visualDensity: VisualDensity.compact,
+              color: PennaColors.slate400,
+              icon: const Icon(Icons.close),
+              onPressed: () => onChanged(''),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -623,13 +817,27 @@ class PluginListField extends StatelessWidget {
       if (x is Map) x.cast<String, Object?>(),
   ];
 
-  void _add() => onChanged([
+  void _add() => onChanged([..._items, _blank(0)]);
+
+  Map<String, Object?> _blank(int n) => {
+    '_id': '${DateTime.now().microsecondsSinceEpoch + n}',
+    for (final f in field.fields) f.key: f.fallback ?? f.empty,
+  };
+
+  /// 每一项里的头一个图片字段;有它的列表能直接收图:拖进来、粘贴进来的每张图各加一项。
+  PluginField? get _imageField =>
+      field.fields.where((f) => f.type == 'image').firstOrNull;
+
+  void _addImages(List<String> paths) => onChanged([
     ..._items,
-    {
-      '_id': '${DateTime.now().microsecondsSinceEpoch}',
-      for (final f in field.fields) f.key: f.fallback ?? f.empty,
-    },
+    for (final (n, path) in paths.indexed)
+      {..._blank(n), _imageField!.key: path},
   ]);
+
+  Future<void> _paste(BuildContext context) async {
+    final paths = await _pasteImages(context);
+    if (paths.isNotEmpty) _addImages(paths);
+  }
 
   void _set(int i, String key, Object? v) => onChanged([
     for (final (k, item) in _items.indexed) k == i ? {...item, key: v} : item,
@@ -638,15 +846,33 @@ class PluginListField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = _items;
-    return Column(
+    final takesImages = _imageField != null;
+    final list = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
             Expanded(child: Text(field.labelIn(language), style: _labelStyle)),
+            if (takesImages)
+              IconButton(
+                tooltip: tr('粘贴图片(Ctrl+V)'),
+                iconSize: 15,
+                visualDensity: VisualDensity.compact,
+                color: PennaColors.slate500,
+                icon: const Icon(Icons.content_paste),
+                onPressed: () => _paste(context),
+              ),
             _SmallButton(icon: Icons.add, label: tr('添加'), onTap: _add),
           ],
         ),
+        if (takesImages && items.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 4),
+            child: Text(
+              tr('把图拖到这里,或按 Ctrl+V 粘贴'),
+              style: TextStyle(fontSize: 11.5, color: PennaColors.slate400),
+            ),
+          ),
         for (final (i, item) in items.indexed)
           Container(
             key: ValueKey(item['_id'] ?? i),
@@ -694,20 +920,28 @@ class PluginListField extends StatelessWidget {
                   ],
                 ),
                 for (final f in field.fields)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6, bottom: 6),
-                    child: PluginCompactField(
-                      key: ValueKey('${item['_id'] ?? i}.${f.key}'),
-                      field: f,
-                      value: item[f.key] ?? f.fallback ?? f.empty,
-                      language: language,
-                      onChanged: (v) => _set(i, f.key, v),
+                  if (PluginFieldScope.shows(context, f))
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6, bottom: 6),
+                      child: PluginCompactField(
+                        key: ValueKey('${item['_id'] ?? i}.${f.key}'),
+                        field: f,
+                        value: item[f.key] ?? f.fallback ?? f.empty,
+                        language: language,
+                        inner: true,
+                        onChanged: (v) => _set(i, f.key, v),
+                      ),
                     ),
-                  ),
               ],
             ),
           ),
       ],
+    );
+    if (!takesImages) return list;
+    return _ImageTarget(
+      onImages: _addImages,
+      onPaste: () => _paste(context),
+      child: list,
     );
   }
 }

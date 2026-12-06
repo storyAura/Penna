@@ -48,10 +48,15 @@ class PluginBackendPanel extends StatelessWidget {
         final language = cfg.language;
         final fields = {for (final f in p.manifest.settings) f.key: f};
         final backend = p.manifest.backend!;
+        // 清单里写了 when 的项:它点名的那个设置项眼前是那几个值时才显示(换了模型,
+        // 只有别的模型才有的参数就收起来)。
+        Object? valueOfKey(String key) =>
+            fields[key] == null ? null : host.valueOf(p, fields[key]!);
+        bool shown(PluginField f) => f.shownFor(valueOfKey);
         List<Widget> rows(List<String> keys) => [
           for (final key in keys)
             // 令牌这类(secret)只在设置页的插件卡片里填,侧栏不放(2026-12-07 用户要求)。
-            if (fields[key]!.type != 'secret')
+            if (fields[key]!.type != 'secret' && shown(fields[key]!))
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: PluginCompactField(
@@ -72,7 +77,7 @@ class PluginBackendPanel extends StatelessWidget {
         ];
         final active = cfg.imageBackend == p.id;
         final main = rows(backend.settings);
-        return ListView(
+        final list = ListView(
           padding: const EdgeInsets.fromLTRB(10, 10, 10, 40),
           children: [
             // 开关和状态是一张卡片;开着时卡片是亮的,一眼看得出现在用谁出图。
@@ -135,17 +140,27 @@ class PluginBackendPanel extends StatelessWidget {
                 ),
               ),
             for (final fold in backend.folds)
-              PluginFoldBox(
-                key: ValueKey('$pluginId.fold.${fold.settings.join(',')}'),
-                title: PluginBackend.foldLabel(fold, language),
-                summary: pluginFoldSummary(
-                  [for (final key in fold.settings) fields[key]!],
-                  (f) => host.valueOf(p, f),
-                  language,
+              // 里面的项眼前都不显示的折叠块整块不画。
+              if (fold.settings.any((key) => shown(fields[key]!)))
+                PluginFoldBox(
+                  key: ValueKey('$pluginId.fold.${fold.settings.join(',')}'),
+                  title: PluginBackend.foldLabel(fold, language),
+                  summary: pluginFoldSummary(
+                    [
+                      for (final key in fold.settings)
+                        if (shown(fields[key]!)) fields[key]!,
+                    ],
+                    (f) => host.valueOf(p, f),
+                    language,
+                  ),
+                  children: rows(fold.settings),
                 ),
-                children: rows(fold.settings),
-              ),
           ],
+        );
+        return PluginFieldScope(
+          valueOf: valueOfKey,
+          pasteDir: host.dataDirOf(p).path,
+          child: list,
         );
       },
     );

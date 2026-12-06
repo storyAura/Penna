@@ -79,6 +79,63 @@ void main() {
     });
   });
 
+  group('按别的设置项的值显示(when)', () {
+    PluginManifest manifest(Object? when, {Object? inList}) => parseManifest(
+      jsonEncode({
+        'apiVersion': 1,
+        'id': 'demo',
+        'name': 'Demo',
+        'version': '1.0.0',
+        'description': 'd',
+        'settings': [
+          {
+            'key': 'model',
+            'label': '模型',
+            'type': 'choice',
+            'options': ['V5', 'V4.5'],
+          },
+          {'key': 'on', 'label': '开', 'type': 'bool'},
+          {'key': 'fidelity', 'label': '贴合度', 'type': 'number', 'when': ?when},
+          {
+            'key': 'refs',
+            'label': '参考图',
+            'type': 'list',
+            'fields': [
+              {'key': 'image', 'label': '图', 'type': 'image'},
+              {'key': 'same', 'label': '服装', 'type': 'bool', 'when': ?inList},
+            ],
+          },
+        ],
+      }),
+      pennaVersion: '9.9.9',
+    );
+
+    test('点名的设置项是那几个值时才显示;几个键要都符合;没写一直显示', () {
+      final f = manifest({'model': 'V4.5', 'on': true}).settings[2];
+      expect(f.shownFor((k) => {'model': 'V4.5', 'on': true}[k]), isTrue);
+      expect(f.shownFor((k) => {'model': 'V5', 'on': true}[k]), isFalse);
+      expect(f.shownFor((k) => {'model': 'V4.5', 'on': false}[k]), isFalse);
+      expect(manifest(null).settings[2].shownFor((_) => null), isTrue);
+    });
+
+    test('列表里的字段也能写,看的是外面的设置项', () {
+      final same = manifest(
+        null,
+        inList: {
+          'model': ['V5'],
+        },
+      ).settings[3].fields[1];
+      expect(same.shownFor((k) => k == 'model' ? 'V5' : null), isTrue);
+      expect(same.shownFor((k) => k == 'model' ? 'V4.5' : null), isFalse);
+    });
+
+    test('点名了没有的设置项、或自己,清单不收', () {
+      expect(() => manifest({'nope': 'x'}), throwsA(anything));
+      expect(() => manifest({'fidelity': '1'}), throwsA(anything));
+      expect(() => manifest(null, inList: {'same': 'true'}), throwsA(anything));
+    });
+  });
+
   group('选项显示出来的名字(optionLabels)', () {
     PluginManifest manifest(Object? labels) => parseManifest(
       jsonEncode({

@@ -596,6 +596,10 @@ class PluginHost extends ChangeNotifier {
     return images;
   }
 
+  /// 这个插件自己的数据文件夹(`PENNA_DATA_DIR`)。
+  Directory dataDirOf(InstalledPlugin p) =>
+      Directory('${dataRoot.path}${Platform.pathSeparator}${p.id}');
+
   Map<String, Object?> _settingsOf(InstalledPlugin p) => {
     for (final f in p.manifest.settings) f.key: valueOf(p, f),
   };

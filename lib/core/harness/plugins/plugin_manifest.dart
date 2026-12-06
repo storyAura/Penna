@@ -60,6 +60,7 @@ class PluginField {
     this.multiline = false,
     this.fields = const [],
     this.toggle = false,
+    this.when = const {},
   });
 
   final String key;
@@ -82,6 +83,14 @@ class PluginField {
 
   /// `list` 类型:每张卡片标题行带一个开关,关掉的项值里写 `"_on": false`。
   final bool toggle;
+
+  /// 什么时候显示(清单的 `when`):键是另一个设置项,值是它取哪几个值时才显示这一项;
+  /// 写了几个键就要都符合。空的是一直显示。藏起来的项值照旧存着、照旧交给插件。
+  final Map<String, List<String>> when;
+
+  /// 眼前要不要显示;[valueOf] 给出别的设置项眼前的值。
+  bool shownFor(Object? Function(String key) valueOf) =>
+      when.entries.every((e) => e.value.contains(asText(valueOf(e.key))));
 
   String labelIn(String language) => _pick(label, language);
 
@@ -315,6 +324,12 @@ PluginManifest parseManifest(String text, {required String pennaVersion}) {
       _field(f, 'settings', bad),
   ];
   PluginBackend? backend;
+  final settingKeys = {for (final f in settings) f.key};
+  for (final f in [...settings, for (final s in settings) ...s.fields]) {
+    if (f.when.keys.any((k) => !settingKeys.contains(k) || k == f.key)) {
+      bad('settings.when');
+    }
+  }
   if (m['backend'] case final Object b) {
     if (b is! Map || command == null || !perms.contains('image.backend')) {
       bad('backend');
@@ -440,7 +455,30 @@ PluginField _field(
     multiline: f['multiline'] == true,
     fields: List.unmodifiable(fields),
     toggle: type == 'list' && f['toggle'] == true,
+    when: _when(f['when'], '$where.when', bad),
   );
+}
+
+/// `when`:`{ "别的设置项": "值" 或 ["值", …] }`。
+Map<String, List<String>> _when(
+  Object? v,
+  String field,
+  Never Function(String) bad,
+) {
+  if (v == null) return const {};
+  if (v is! Map) bad(field);
+  final out = <String, List<String>>{};
+  for (final e in v.entries) {
+    final values = e.value is List ? e.value as List : [e.value];
+    if (values.isEmpty ||
+        values.any((x) => x is! String && x is! num && x is! bool)) {
+      bad(field);
+    }
+    out['${e.key}'] = List.unmodifiable([
+      for (final x in values) PluginField.asText(x),
+    ]);
+  }
+  return Map.unmodifiable(out);
 }
 
 PluginButton _button(Map<String, Object?> b, Never Function(String) bad) {

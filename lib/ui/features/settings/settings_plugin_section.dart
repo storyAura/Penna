@@ -389,6 +389,12 @@ class _PluginCardState extends State<_PluginCard> {
       for (final f in m.settings)
         if (!inPanel.contains(f.key) || f.type == 'secret') f,
     ];
+    // 写了 when 的项只在它点名的设置项取那几个值时显示。
+    Object? valueOfKey(String key) {
+      final f = m.settings.where((f) => f.key == key).firstOrNull;
+      return f == null ? null : host.valueOf(plugin, f);
+    }
+
     return PennaCard(
       borderColor: on ? PennaColors.primaryBorder : PennaColors.border,
       padding: const EdgeInsets.all(14),
@@ -498,16 +504,17 @@ class _PluginCardState extends State<_PluginCard> {
               color: failed ? PennaColors.diffDelText : PennaColors.accent,
             ),
           ),
-          for (final f in _open ? settings : const <PluginField>[]) ...[
-            gap,
-            PluginFieldInput(
-              key: ValueKey(f.key),
-              field: f,
-              value: host.valueOf(plugin, f),
-              language: language,
-              onChanged: (v) => host.setValue(plugin, f, v),
-            ),
-          ],
+          for (final f in _open ? settings : const <PluginField>[])
+            if (f.shownFor(valueOfKey)) ...[
+              gap,
+              PluginFieldInput(
+                key: ValueKey(f.key),
+                field: f,
+                value: host.valueOf(plugin, f),
+                language: language,
+                onChanged: (v) => host.setValue(plugin, f, v),
+              ),
+            ],
         ],
       ),
     );
