@@ -767,6 +767,56 @@ void main() {
       expect(none.problem, contains('这段剧情我不太明白'));
     });
 
+    test('选了插件出图时,Agent 出图和 SillyTavern 配图不把 ComfyUI 工作流的尺寸交给插件', () async {
+      final service = tempConfig();
+      service.update(
+        service.config
+            .putLlm(
+              const LlmProfile(
+                id: 'a',
+                name: 'A',
+                baseUrl: 'http://a',
+                model: 'm',
+              ),
+            )
+            .copyWith(
+              comfy: _at(server.port)
+                  .putFlow((
+                    id: 'f',
+                    name: 'F',
+                    text: jsonEncode(
+                      setLatentSize(defaultWorkflow('a.safetensors'), (
+                        width: 832,
+                        height: 1216,
+                      )),
+                    ),
+                  ))
+                  // 定了只出横图,工作流是竖的:Penna 把它转成横的交出去。
+                  .copyWith(flowId: 'f', orientation: orientationLandscape),
+            ),
+      );
+      final vm = StudioViewModel(
+        config: service,
+        streamChat: (_) => Stream.value('<draft>【画面】a fox</draft>'),
+      );
+      expect(vm.comfySize, (
+        width: 1216,
+        height: 832,
+      ), reason: '用 ComfyUI 时把工作流转成横的');
+      final sizes = <Object?>[];
+      vm.comfy.backendSnapshot = () => 'settings';
+      vm.comfy.viaPlugin = (prompt, size, settings) {
+        sizes.add(size);
+        return Future.value([
+          (name: 'a.png', bytes: Uint8List.fromList([1, 2, 3])),
+        ]);
+      };
+      expect(vm.comfySize, isNull, reason: '插件的尺寸在它自己的面板里定');
+      final done = await vm.illustrateStory('她伏在桌上。');
+      expect(done.problem, isNull);
+      expect(sizes, [null]);
+    });
+
     test('每次出几张:Agent 说了就照办,只管这个系列的不影响别的;开新对话调回 1', () async {
       final service = tempConfig();
       service.update(

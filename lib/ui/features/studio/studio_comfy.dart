@@ -72,6 +72,8 @@ extension StudioComfy on StudioViewModel {
   /// 设置里定了只出横图或只出竖图时,工作流里的大小方向不对就对调宽高。
   ComfySize? get comfySize => switch (layoutOnly ? layout?.layout : null) {
     final l? => (width: l.width, height: l.height),
+    // 选了插件出图(NovelAI 这类):尺寸在它自己的面板里定,不拿 ComfyUI 工作流的去盖。
+    null when comfy.backendSnapshot?.call() != null => null,
     null => switch (comfy.workflow) {
       final wf? => switch (latentSize(wf)) {
         final size? => orientedSize(
