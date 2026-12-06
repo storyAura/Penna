@@ -205,7 +205,8 @@ def characters(prompt, width, height, s, draft, limit):
         base, auto = join(base, *[c['prompt'] for c in auto]), []
     manual = []
     for c in s.get('characters') or []:
-        if isinstance(c, dict) and clean(c.get('prompt')):
+        # 卡片标题行的开关关掉的不用(值里写着 "_on": false)。
+        if isinstance(c, dict) and c.get('_on') is not False and clean(c.get('prompt')):
             manual.append({'prompt': c.get('prompt'), 'negative': c.get('negative') or '',
                            'center': cell(c.get('position'))})
     chars = [{**c, 'prompt': clean(c['prompt'])} for c in manual + auto]

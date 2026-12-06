@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:penna/core/harness/comfyui.dart' show ComfyException;
 import 'package:penna/core/harness/mcp/mcp_client.dart';
 import 'package:penna/core/harness/plugins/penna_api_server.dart';
+import 'package:penna/core/harness/plugins/plugin_github.dart';
 import 'package:penna/core/harness/plugins/plugin_host.dart';
 import 'package:penna/core/harness/plugins/plugin_manifest.dart';
 
@@ -304,6 +305,140 @@ void main() {
           {'key': 'k', 'label': 'x', 'type': 'choice'},
         ],
       });
+    });
+  });
+
+  group('从 GitHub 装插件', () {
+    test('认几种地址', () {
+      expect(parseGithubSource('https://github.com/a/b'), (
+        owner: 'a',
+        repo: 'b',
+        ref: null,
+        path: '',
+      ));
+      expect(parseGithubSource('a/b.git'), (
+        owner: 'a',
+        repo: 'b',
+        ref: null,
+        path: '',
+      ));
+      final tree = parseGithubSource(
+        'https://github.com/storyAura/Penna/tree/dev/examples/plugins/novelai',
+      )!;
+      expect(tree.ref, 'dev');
+      expect(tree.path, 'examples/plugins/novelai');
+      expect(
+        githubSourceText(tree),
+        'https://github.com/storyAura/Penna/tree/dev/examples/plugins/novelai',
+      );
+      expect(parseGithubSource('https://example.com/x'), isNull);
+      expect(parseGithubSource('https://github.com/a/b/issues/1'), isNull);
+    });
+
+    test('从 Release、默认分支、子文件夹装;记住来源,检查更新查得到新版', () async {
+      List<int> zipOf(Map<String, String> files) =>
+          _zip(files).readAsBytesSync();
+      String manifest(String id, String version) =>
+          _manifest({'id': id, 'version': version});
+      var release = '1.1.0';
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final base = 'http://127.0.0.1:${server.port}';
+      server.listen((r) async {
+        final res = r.response;
+        final path = r.uri.path;
+        Future<void> send(Object body) async {
+          body is List<int> ? res.add(body) : res.write(body);
+          await res.close();
+        }
+
+        switch (path) {
+          case '/api/repos/o/rel/releases/latest':
+            return send(
+              jsonEncode({
+                'tag_name': 'v$release',
+                'assets': [
+                  {'name': 'p.zip', 'browser_download_url': '$base/dl/p.zip'},
+                ],
+              }),
+            );
+          case '/dl/p.zip':
+            return send(
+              zipOf({
+                'rel-plugin/plugin.json': manifest('rel-plugin', release),
+              }),
+            );
+          case '/api/repos/o/norel':
+            return send(jsonEncode({'default_branch': 'main'}));
+          case '/raw/o/norel/main/plugin.json':
+            return send(manifest('no-release', '0.1.0'));
+          case '/cl/o/norel/zip/main':
+            return send(
+              zipOf({
+                'norel-main/plugin.json': manifest('no-release', '0.1.0'),
+              }),
+            );
+          case '/raw/o/mono/dev/plugins/x/plugin.json':
+            return send(manifest('sub-plugin', '2.0.0'));
+          case '/cl/o/mono/zip/dev':
+            return send(
+              zipOf({
+                'mono-dev/README.md': 'x',
+                'mono-dev/plugins/x/plugin.json': manifest(
+                  'sub-plugin',
+                  '2.0.0',
+                ),
+              }),
+            );
+        }
+        res.statusCode = 404;
+        await res.close();
+      });
+      final host = _host()
+        ..github = GithubPlugins(
+          api: '$base/api',
+          raw: '$base/raw',
+          codeload: '$base/cl',
+        );
+      await host.load();
+
+      final rel = await host.fetchGithub('https://github.com/o/rel');
+      expect(rel.manifest.id, 'rel-plugin');
+      await host.install(rel);
+      final norel = await host.fetchGithub('o/norel');
+      expect(norel.manifest.id, 'no-release');
+      await host.install(norel);
+      final sub = await host.fetchGithub(
+        'https://github.com/o/mono/tree/dev/plugins/x',
+      );
+      expect(sub.manifest.id, 'sub-plugin');
+      await host.install(sub);
+
+      final installed = {for (final p in host.plugins) p.id: p};
+      expect(
+        host.sourceOf(installed['rel-plugin']!),
+        'https://github.com/o/rel',
+      );
+      expect(
+        host.sourceOf(installed['sub-plugin']!),
+        'https://github.com/o/mono/tree/dev/plugins/x',
+      );
+      expect(await host.checkUpdate(installed['rel-plugin']!), isNull);
+
+      release = '1.2.0';
+      expect(await host.checkAllUpdates(), (updates: 1, failed: 0));
+      expect(host.updateOf(installed['rel-plugin']!), '1.2.0');
+      await host.install(
+        await host.fetchGithub(host.sourceOf(installed['rel-plugin']!)!),
+      );
+      final updated = host.plugins.firstWhere((p) => p.id == 'rel-plugin');
+      expect(updated.manifest.version, '1.2.0');
+      expect(host.updateOf(updated), isNull);
+
+      await expectLater(
+        host.fetchGithub('https://github.com/o/missing'),
+        throwsA(isA<PluginException>()),
+      );
     });
   });
 

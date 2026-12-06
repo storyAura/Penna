@@ -58,6 +58,7 @@ class PluginField {
     this.max,
     this.multiline = false,
     this.fields = const [],
+    this.toggle = false,
   });
 
   final String key;
@@ -73,6 +74,9 @@ class PluginField {
 
   /// `list` 类型每一项里的字段(不能再套 list)。
   final List<PluginField> fields;
+
+  /// `list` 类型:每张卡片标题行带一个开关,关掉的项值里写 `"_on": false`。
+  final bool toggle;
 
   String labelIn(String language) => _pick(label, language);
 
@@ -370,6 +374,7 @@ PluginField _field(
     max: f['max'] is num ? f['max'] as num : null,
     multiline: f['multiline'] == true,
     fields: List.unmodifiable(fields),
+    toggle: type == 'list' && f['toggle'] == true,
   );
 }
 

@@ -52,12 +52,53 @@ class _PluginSectionState extends State<PluginSection> {
     if (file != null) await _install(File(file.path));
   }
 
-  Future<void> _install(File zip) async {
+  Future<void> _install(File zip) => _run((host) => host.inspect(zip));
+
+  /// 填 GitHub 地址,装最新版(2026-12-07 用户要求)。
+  Future<void> _fromGithub() async {
+    final url = await askName(
+      context,
+      tr('从 GitHub 安装'),
+      '',
+      label: tr('GitHub 地址'),
+      hint: tr('https://github.com/作者/仓库'),
+    );
+    if (url == null || url.trim().isEmpty) return;
+    await _run((host) => host.fetchGithub(url));
+  }
+
+  /// 更新一个从 GitHub 装的插件:取最新版,照样核对、权限变多时提醒。
+  Future<void> _update(InstalledPlugin p) async {
+    final source = activePlugins?.sourceOf(p);
+    if (source != null) await _run((host) => host.fetchGithub(source));
+  }
+
+  var _checking = false;
+
+  Future<void> _checkAll() async {
+    final host = activePlugins;
+    if (host == null || _checking) return;
+    setState(() => _checking = true);
+    final (:updates, :failed) = await host.checkAllUpdates();
+    if (!mounted) return;
+    setState(() => _checking = false);
+    showToast(
+      context,
+      [
+        updates > 0 ? tr('{0} 个插件有新版本', [updates]) : tr('都是最新的'),
+        if (failed > 0) tr('{0} 个没查成', [failed]),
+      ].join(' · '),
+      warn: failed > 0,
+    );
+  }
+
+  /// 取一个插件包([get]:本地 zip 或 GitHub),核对、提醒,再装上。
+  Future<void> _run(Future<PluginPackage> Function(PluginHost) get) async {
     final host = activePlugins;
     if (host == null || _busy) return;
     setState(() => _busy = true);
     try {
-      final pkg = await host.inspect(zip);
+      final pkg = await get(host);
       final m = pkg.manifest;
       // 带程序的:新装、或更新后要的权限变多了,先提醒(规范第 6 节)。
       if (m.hasServer &&
@@ -79,6 +120,8 @@ class _PluginSectionState extends State<PluginSection> {
       if (mounted) showToast(context, e.message, warn: true);
     } on FileSystemException {
       if (mounted) showToast(context, tr('读写文件失败'), warn: true);
+    } on FormatException {
+      if (mounted) showToast(context, tr('GitHub 返回的内容读不出来'), warn: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -157,7 +200,12 @@ class _PluginSectionState extends State<PluginSection> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final p in host.plugins) ...[
-              _PluginCard(key: ValueKey(p.id), host: host, plugin: p),
+              _PluginCard(
+                key: ValueKey(p.id),
+                host: host,
+                plugin: p,
+                onUpdate: _busy ? null : () => _update(p),
+              ),
               gap,
             ],
             for (final MapEntry(:key, :value) in host.broken.entries) ...[
@@ -212,6 +260,20 @@ class _PluginSectionState extends State<PluginSection> {
                     foreground: Colors.white,
                     onPressed: _busy ? null : _pick,
                   ),
+                  const SizedBox(width: 8),
+                  PennaButton(
+                    label: tr('从 GitHub 安装'),
+                    icon: Icons.cloud_download_outlined,
+                    background: PennaColors.slate100,
+                    onPressed: _busy ? null : _fromGithub,
+                  ),
+                  const SizedBox(width: 8),
+                  PennaButton(
+                    label: _checking ? tr('检查中…') : tr('检查全部更新'),
+                    icon: Icons.update,
+                    background: PennaColors.slate100,
+                    onPressed: _busy || _checking ? null : _checkAll,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(tr('或把插件的 .zip 拖到这里'), style: hintStyle),
@@ -230,10 +292,18 @@ class _PluginSectionState extends State<PluginSection> {
 /// 一个插件的卡片:名字、状态、几个按钮,下面是它的设置项(默认收起;
 /// 出图后端放在右侧栏面板里的那些不在这里重复,2026-12-07 用户要求)。
 class _PluginCard extends StatefulWidget {
-  const _PluginCard({super.key, required this.host, required this.plugin});
+  const _PluginCard({
+    super.key,
+    required this.host,
+    required this.plugin,
+    required this.onUpdate,
+  });
 
   final PluginHost host;
   final InstalledPlugin plugin;
+
+  /// 装最新版(从 GitHub 装的才有用);正在安装别的时是 null。
+  final VoidCallback? onUpdate;
 
   @override
   State<_PluginCard> createState() => _PluginCardState();
@@ -241,8 +311,24 @@ class _PluginCard extends StatefulWidget {
 
 class _PluginCardState extends State<_PluginCard> {
   bool _open = false;
+  bool _checking = false;
 
   PluginHost get host => widget.host;
+
+  Future<void> _check() async {
+    setState(() => _checking = true);
+    try {
+      final v = await host.checkUpdate(plugin);
+      if (mounted && v == null) showToast(context, tr('已经是最新版'));
+    } on PluginException catch (e) {
+      if (mounted) showToast(context, e.message, warn: true);
+    } on FormatException {
+      if (mounted) showToast(context, tr('GitHub 返回的内容读不出来'), warn: true);
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
+
   InstalledPlugin get plugin => widget.plugin;
 
   String get _status => switch (plugin.run) {
@@ -335,6 +421,14 @@ class _PluginCardState extends State<_PluginCard> {
                   color: PennaColors.slate500,
                   onPressed: on ? () => host.restart(plugin) : null,
                 ),
+              if (host.sourceOf(plugin) != null)
+                IconButton(
+                  tooltip: tr('检查更新'),
+                  iconSize: 18,
+                  icon: const Icon(Icons.update),
+                  color: PennaColors.slate500,
+                  onPressed: _checking ? null : _check,
+                ),
               IconButton(
                 tooltip: tr('打开文件夹'),
                 iconSize: 18,
@@ -378,6 +472,22 @@ class _PluginCardState extends State<_PluginCard> {
                 ),
             ],
           ),
+          if (host.sourceOf(plugin) case final source?)
+            Text(source, style: hintStyle, overflow: TextOverflow.ellipsis),
+          if (host.updateOf(plugin) case final version?)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: PennaButton(
+                  label: tr('更新到 {0}', [version]),
+                  icon: Icons.system_update_alt,
+                  background: PennaColors.primary,
+                  foreground: Colors.white,
+                  onPressed: widget.onUpdate,
+                ),
+              ),
+            ),
           const SizedBox(height: 4),
           Text(
             _status,

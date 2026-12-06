@@ -185,6 +185,11 @@ AppConfig _configFromJson(Object? json) {
     imageBackend: m['imageBackend'] is String
         ? m['imageBackend'] as String
         : '',
+    pluginSources: {
+      if (m['pluginSources'] case final Map sources)
+        for (final MapEntry(:key, :value) in sources.entries)
+          if (value is String) '$key': value,
+    },
     comfy: ComfySettings.fromJson(m['comfy']),
   );
 }
@@ -272,6 +277,7 @@ extension on AppConfig {
     'pluginApi': pluginApi,
     'pluginApiPort': pluginApiPort,
     'imageBackend': imageBackend,
+    'pluginSources': pluginSources,
     'comfy': comfy.toJson(),
   };
 }

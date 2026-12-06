@@ -266,7 +266,7 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 | `secret` | 打码的输入框 | 令牌、Key 这类;存进 Penna 加密的 `keys.dat`,不写进 `config.json`;只显示在插件卡片里 |
 | `image` | 选一张本机的图 | 值是文件路径 |
 | `position` | 「AI 决定」或 5×5 格子 | 值是 `auto` 或 `A1`–`E5`(列 A–E 从左到右,行 1–5 从上到下) |
-| `list` | 可增删的一组小卡片 | `fields`(必填,每一项里的字段,不能再套 `list`);值是数组,每一项是对象,带一个 `_id` 供 Penna 认它,插件不用管 |
+| `list` | 可增删的一组小卡片 | `fields`(必填,每一项里的字段,不能再套 `list`)、`toggle`(可选,每张卡片标题行带一个启用开关,关掉的项写着 `"_on": false`,插件跳过它);值是数组,每一项是对象,带一个 `_id` 供 Penna 认它,插件不用管 |
 
 `label` 照 Penna 界面文案的要求写短。值存在 Penna 的设置里,通过环境变量 `PENNA_SETTING_<KEY>` 交给插件程序:`bool` 是 `true` / `false`,`number` 是数字的文字,`choice` 是选中的那一项,`list` 是 JSON。
 
@@ -336,6 +336,11 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 ## 10. 安装、卸载、更新
 
 - **安装**:插件是实验性功能,先在「设置 → 实验性功能」打开「插件」。把 zip 拖进插件那一块,或点「安装插件」选文件。先校验清单和路径,再弹安全提醒(带程序时),确认后解到「文档\Penna\plugins\<id>\」,附带的 Skill、Preset、工作流加进各自的列表。
+- **从 GitHub 安装**:点「从 GitHub 安装」填地址。认两种:
+  - 仓库 `https://github.com/作者/仓库`:装最新 Release 里的第一个 `.zip`,版本按 Release 的标签(`v1.2.0` 算 `1.2.0`);仓库没有 Release 时,用默认分支的代码。
+  - 仓库里的一个文件夹 `https://github.com/作者/仓库/tree/分支/路径`:版本按那个文件夹里 `plugin.json` 的 `version`,装那个分支的代码里的这个文件夹。
+  装前同样核对、同样弹安全提醒。装好后记着这个地址。
+- **检查更新**:从 GitHub 装的插件,卡片上有「检查更新」,顶上有「检查全部更新」;查到更新的版本时卡片上出现「更新到 x.y.z」,点了照上面的方式重新装(权限变多时再弹提醒)。换成用本地 zip 装就不再检查。
 - **关掉**:插件程序停掉,钩子和工具不再生效,附带的内容留着。
 - **卸载**:删掉插件文件夹和它带进来的内容,`plugins-data` 里插件自己的数据一并删除(确认框里写明)。
 - **更新**:装同一个 `id` 的 zip(`version` 写新的),覆盖程序和内容,保留设置和 `plugins-data`。

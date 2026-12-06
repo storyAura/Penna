@@ -2,7 +2,7 @@
   "apiVersion": 1,
   "id": "novelai",
   "name": "NovelAI 出图",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "author": "storyAura",
   "description": "用 NovelAI 替 Penna 出图:在右侧栏的 NovelAI 面板里打开「用 NovelAI 出图」",
   "homepage": "https://github.com/storyAura/Penna/tree/dev/examples/plugins/novelai",
@@ -24,7 +24,7 @@
       "options": ["832x1216", "1216x832", "1024x1024"], "default": "832x1216" },
     { "key": "quality", "label": { "zh": "加质量词", "en": "Add quality tags" }, "type": "bool", "default": true },
 
-    { "key": "characters", "label": { "zh": "角色", "en": "Character" }, "type": "list",
+    { "key": "characters", "label": { "zh": "角色", "en": "Character" }, "type": "list", "toggle": true,
       "fields": [
         { "key": "prompt", "label": { "zh": "提示词", "en": "Prompt" }, "type": "string", "multiline": true },
         { "key": "negative", "label": { "zh": "负面", "en": "Negative" }, "type": "string" },

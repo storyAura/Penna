@@ -92,7 +92,8 @@ try:
     # 侧栏手动加的角色:位置格子换成点;成稿里【角色·…】的段拆成角色提示词,手动的排在前面。
     generate(7, prompt='ignored', draft='【画面】classroom, sunset\n【角色·Alice】1girl, blonde\n〔译〕x\n【角色·Bob】1boy',
              settings={'token': 'pst-good', 'quality': False,
-                       'characters': [{'_id': '1', 'prompt': 'cat girl', 'negative': 'tail', 'position': 'A5'}]})
+                       'characters': [{'_id': '1', 'prompt': 'cat girl', 'negative': 'tail', 'position': 'A5'},
+                                      {'_id': '2', '_on': False, 'prompt': 'switched off'}]})
     v4 = seen[-1]['parameters']['v4_prompt']
     assert v4['caption']['base_caption'] == 'classroom, sunset', v4
     assert [c['char_caption'] for c in v4['caption']['char_captions']] == ['cat girl', '1girl, blonde', '1boy']

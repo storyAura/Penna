@@ -89,6 +89,7 @@ class AppConfig {
     this.pluginApi = false,
     this.pluginApiPort = 47860,
     this.imageBackend = '',
+    this.pluginSources = const {},
     this.comfy = const ComfySettings(),
     this.secrets = const {},
   });
@@ -406,6 +407,9 @@ class AppConfig {
 
   /// 用哪个插件出图(插件 id,规范「出图后端」);空的是 ComfyUI。
   final String imageBackend;
+
+  /// 从 GitHub 装的插件记着地址(插件 id → 地址),检查更新用。
+  final Map<String, String> pluginSources;
   final ComfySettings comfy;
   final Map<String, String> secrets;
 
@@ -527,6 +531,7 @@ class AppConfig {
     bool? pluginApi,
     int? pluginApiPort,
     String? imageBackend,
+    Map<String, String>? pluginSources,
     ComfySettings? comfy,
     Map<String, String>? secrets,
   }) => AppConfig(
@@ -615,6 +620,7 @@ class AppConfig {
     pluginApi: pluginApi ?? this.pluginApi,
     pluginApiPort: pluginApiPort ?? this.pluginApiPort,
     imageBackend: imageBackend ?? this.imageBackend,
+    pluginSources: pluginSources ?? this.pluginSources,
     comfy: comfy ?? this.comfy,
     secrets: secrets ?? this.secrets,
   );

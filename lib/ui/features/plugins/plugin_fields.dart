@@ -442,6 +442,14 @@ class PluginListField extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (field.toggle)
+                      Transform.scale(
+                        scale: 0.7,
+                        child: Switch(
+                          value: item['_on'] != false,
+                          onChanged: (on) => _set(i, '_on', on),
+                        ),
+                      ),
                     IconButton(
                       tooltip: tr('删除'),
                       iconSize: 14,

@@ -11,7 +11,9 @@ import '../../../data/services/skill_store.dart';
 import '../../../l10n/l10n.dart';
 import '../comfyui.dart' show ComfyException, ComfyImage;
 import '../mcp/mcp_client.dart';
+import '../update/updater.dart' show compareVersions;
 import 'penna_api_server.dart';
+import 'plugin_github.dart';
 import 'plugin_manifest.dart';
 
 part 'plugin_install.dart';
@@ -111,6 +113,15 @@ class PluginHost extends ChangeNotifier {
   final SkillStore skills;
 
   late final PennaApiServer _api;
+
+  /// 问 GitHub(从 GitHub 装、检查更新);测试里换成连假服务器的。
+  GithubPlugins github = GithubPlugins();
+
+  /// 查到有新版的插件:id → 新版本号。
+  final _updates = <String, String>{};
+
+  /// 给 part 里的扩展通知界面用(扩展里不能直接调 notifyListeners)。
+  void _changed() => notifyListeners();
 
   /// 替 Penna 接口做事(出图、读写成稿),由界面那层在 main() 里接上。
   PennaApiCall? onApi;

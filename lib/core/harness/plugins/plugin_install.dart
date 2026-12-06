@@ -11,7 +11,10 @@ bool _skipOnExport(String path) =>
 
 /// 读好、核对过的插件包,等用户确认后再装。
 class PluginPackage {
-  const PluginPackage(this.manifest, this.files, this.installed);
+  const PluginPackage(this.manifest, this.files, this.installed, {this.source});
+
+  /// 从 GitHub 取来的:来源地址,装好后记进设置,检查更新用;本地 zip 是 null。
+  final String? source;
 
   final PluginManifest manifest;
 
@@ -43,9 +46,22 @@ extension PluginInstall on PluginHost {
     if (await zip.length() > _maxZip) {
       throw PluginException(tr('插件包太大(上限 50 MB)'));
     }
+    return inspectBytes(await zip.readAsBytes());
+  }
+
+  /// 同 [inspect],读的是内存里的 zip。[folder] 是插件在 zip 里的哪个文件夹
+  /// (GitHub 下来的整个仓库里的一个文件夹);空的是最外层或唯一的那个文件夹。
+  Future<PluginPackage> inspectBytes(
+    List<int> bytes, {
+    String folder = '',
+    String? source,
+  }) async {
+    if (bytes.length > _maxZip) {
+      throw PluginException(tr('插件包太大(上限 50 MB)'));
+    }
     final Archive archive;
     try {
-      archive = ZipDecoder().decodeBytes(await zip.readAsBytes());
+      archive = ZipDecoder().decodeBytes(bytes);
     } on Object {
       throw PluginException(tr('不是有效的 ZIP 压缩包'));
     }
@@ -66,9 +82,17 @@ extension PluginInstall on PluginHost {
       }
       entries[path] = entry;
     }
-    // plugin.json 可以在最外层,也可以在唯一的一个文件夹里。
+    // plugin.json 可以在最外层,也可以在唯一的一个文件夹里;给了 [folder] 就在那个文件夹里
+    // (GitHub 的 zip 最外层还套着「仓库-分支」一层)。
     var prefix = '';
-    if (!entries.containsKey('plugin.json')) {
+    final sub = folder.isEmpty ? '' : '/$folder/plugin.json';
+    if (sub.isNotEmpty) {
+      final hit = entries.keys
+          .where((k) => k == sub.substring(1) || k.endsWith(sub))
+          .firstOrNull;
+      if (hit == null) throw PluginException(tr('压缩包里没有 plugin.json'));
+      prefix = hit.substring(0, hit.length - 'plugin.json'.length);
+    } else if (!entries.containsKey('plugin.json')) {
       final tops = {for (final p in entries.keys) p.split('/').first};
       if (tops.length == 1 &&
           entries.containsKey('${tops.first}/plugin.json')) {
@@ -108,6 +132,7 @@ extension PluginInstall on PluginHost {
       manifest,
       Map.unmodifiable(files),
       plugins.where((p) => p.id == manifest.id).firstOrNull,
+      source: source,
     );
   }
 
@@ -159,10 +184,15 @@ extension PluginInstall on PluginHost {
       ));
       flowIds.add(id);
     }
+    // 从 GitHub 装的记着地址;换成本地 zip 装就不再检查更新。
+    final sources = {...next.pluginSources}..remove(m.id);
+    if (pkg.source case final s?) sources[m.id] = s;
+    _updates.remove(m.id);
     config.update(
       next.copyWith(
         comfy: comfy,
         disabledPlugins: {...next.disabledPlugins}..remove(m.id),
+        pluginSources: sources,
       ),
     );
     await _contentsFile(m.id).writeAsString(
@@ -181,9 +211,57 @@ extension PluginInstall on PluginHost {
       config.config.copyWith(
         pluginValues: values,
         disabledPlugins: {...config.config.disabledPlugins}..remove(p.id),
+        pluginSources: {...config.config.pluginSources}..remove(p.id),
       ),
     );
     await load();
+  }
+
+  // ---- 从 GitHub 装、检查更新 ----
+
+  /// 从 GitHub 地址取最新版的包并核对(还没装,装前照样弹安全提醒)。
+  Future<PluginPackage> fetchGithub(String url) async {
+    final source = parseGithubSource(url);
+    if (source == null) throw PluginException(tr('认不出这个 GitHub 地址'));
+    final latest = await github.latest(source);
+    return inspectBytes(
+      await github.download(latest.zip),
+      folder: latest.folder,
+      source: githubSourceText(source),
+    );
+  }
+
+  /// 这个插件是从哪个 GitHub 地址装的;本地 zip 装的是 null。
+  String? sourceOf(InstalledPlugin p) => config.config.pluginSources[p.id];
+
+  /// 查到的新版本号(还没检查、或已经是最新是 null)。
+  String? updateOf(InstalledPlugin p) => _updates[p.id];
+
+  /// 查一个插件有没有新版:有就记下并返回新版本号。不是从 GitHub 装的返回 null。
+  Future<String?> checkUpdate(InstalledPlugin p) async {
+    final source = parseGithubSource(sourceOf(p) ?? '');
+    if (source == null) return null;
+    final latest = await github.latest(source);
+    final newer =
+        latest.version.isNotEmpty &&
+        compareVersions(latest.version, p.manifest.version) > 0;
+    newer ? _updates[p.id] = latest.version : _updates.remove(p.id);
+    _changed();
+    return newer ? latest.version : null;
+  }
+
+  /// 查全部从 GitHub 装的插件:有新版的几个、没查成的几个。
+  Future<({int updates, int failed})> checkAllUpdates() async {
+    var updates = 0, failed = 0;
+    for (final p in plugins) {
+      if (sourceOf(p) == null) continue;
+      try {
+        if (await checkUpdate(p) != null) updates++;
+      } on PluginException {
+        failed++;
+      }
+    }
+    return (updates: updates, failed: failed);
   }
 
   /// 删掉一个清单读不了的插件文件夹([broken] 里的)。
