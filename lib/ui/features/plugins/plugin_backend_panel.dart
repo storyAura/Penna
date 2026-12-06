@@ -49,17 +49,19 @@ class PluginBackendPanel extends StatelessWidget {
         final backend = p.manifest.backend!;
         List<Widget> rows(List<String> keys) => [
           for (final key in keys)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: PluginCompactField(
-                key: ValueKey('$pluginId.$key'),
-                field: fields[key]!,
-                value: host.valueOf(p, fields[key]!),
-                language: language,
-                onChanged: (v) =>
-                    host.setValue(p, fields[key]!, v, restart: false),
+            // 令牌这类(secret)只在设置页的插件卡片里填,侧栏不放(2026-12-07 用户要求)。
+            if (fields[key]!.type != 'secret')
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: PluginCompactField(
+                  key: ValueKey('$pluginId.$key'),
+                  field: fields[key]!,
+                  value: host.valueOf(p, fields[key]!),
+                  language: language,
+                  onChanged: (v) =>
+                      host.setValue(p, fields[key]!, v, restart: false),
+                ),
               ),
-            ),
         ];
         return ListView(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 40),

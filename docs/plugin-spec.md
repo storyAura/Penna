@@ -173,6 +173,7 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 }
 ```
 
+- **令牌、账号、本机路径这类重要设置放在插件卡片里**(「设置 → 实验性功能 → 插件」里这个插件的卡片,点标题行的箭头展开),右侧栏面板只放出图时常调的参数。`secret` 类型的设置项一律不出现在面板里,写进 `backend` 也一样;面板里点名了的其余设置项不在卡片里重复。
 - 程序在跑时,右侧栏 ComfyUI 图标下面多一个这个插件的图标,点开是它的面板:最上面是开关「用 NovelAI 出图」,下面是 `backend.settings` 点名的设置项(要是 `settings` 里有的),再下面是 `folds` 的每一块,默认收起。面板里选项画成一行带下拉,数字一行带小框。
 - `prompt`(可选):选用这个插件出图时,接在 Agent 系统提示里的话,告诉 Agent 这个后端要怎么写成稿。
 - 开关打开后,Penna 的出图(工作台、区域控制、漫画分镜的出图按钮,Agent 出图,对外接口的 `comfy_generate` 和 `story_illustrate`)都改调这个钩子,一单一张,排队、进度条外的部分(存图、「出图」页签、档案库配图、`hook_comfy_after_image`)照常。选了它而程序没在跑时,那一单报错,不换回 ComfyUI。
@@ -262,7 +263,7 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 | `number` | 数字框 | `min` / `max`(可选) |
 | `bool` | 开关 | |
 | `choice` | 下拉 | `options`(必填) |
-| `secret` | 打码的输入框 | 令牌、Key 这类;存进 Penna 加密的 `keys.dat`,不写进 `config.json` |
+| `secret` | 打码的输入框 | 令牌、Key 这类;存进 Penna 加密的 `keys.dat`,不写进 `config.json`;只显示在插件卡片里 |
 | `image` | 选一张本机的图 | 值是文件路径 |
 | `position` | 「AI 决定」或 5×5 格子 | 值是 `auto` 或 `A1`–`E5`(列 A–E 从左到右,行 1–5 从上到下) |
 | `list` | 可增删的一组小卡片 | `fields`(必填,每一项里的字段,不能再套 `list`);值是数组,每一项是对象,带一个 `_id` 供 Penna 认它,插件不用管 |

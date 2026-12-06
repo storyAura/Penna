@@ -298,9 +298,10 @@ class _PluginCardState extends State<_PluginCard> {
       ...?m.backend?.settings,
       for (final f in m.backend?.folds ?? const <PluginFold>[]) ...f.settings,
     };
+    // secret 不进侧栏面板,所以清单里点名了也留在卡片里。
     final settings = [
       for (final f in m.settings)
-        if (!inPanel.contains(f.key)) f,
+        if (!inPanel.contains(f.key) || f.type == 'secret') f,
     ];
     return PennaCard(
       borderColor: on ? PennaColors.primaryBorder : PennaColors.border,
