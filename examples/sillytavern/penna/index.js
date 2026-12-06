@@ -12,6 +12,7 @@ const DEFAULT_URL = 'http://127.0.0.1:47860/mcp';
 const zh = (localStorage.getItem('language') || navigator.language || '').startsWith('zh');
 const T = zh ? {
     menu: 'Penna 出图',
+    noText: '这条消息没有文字',
     url: 'Penna 地址',
     token: '令牌',
     hint: '在 Penna「设置 → 实验性功能 → 插件 → 对外接口」打开后复制。',
@@ -26,6 +27,7 @@ const T = zh ? {
     help: '把最新那条回复(或写在命令后面的文字)交给 Penna 写提示词并出图,返回提示词。',
 } : {
     menu: 'Penna image',
+    noText: 'This message has no text',
     url: 'Penna address',
     token: 'Token',
     hint: 'Copy from Penna: Settings → Experimental → Plugins → External API.',
@@ -169,9 +171,23 @@ function addMenuButton() {
     $('#extensionsMenu').append(button);
 }
 
+/** 每条消息「…」里的羽毛笔:画这一条。加进消息模板,已经画出来的消息也补上。 */
+function addMessageButton() {
+    const button = `<div title="${T.menu}" class="mes_button penna_message_gen fa-solid fa-feather-pointed"></div>`;
+    $('#message_template .extraMesButtons').prepend(button);
+    $('#chat .mes .extraMesButtons').not(':has(.penna_message_gen)').prepend(button);
+    $(document).on('click', '.penna_message_gen', function () {
+        const id = Number($(this).closest('.mes').attr('mesid'));
+        const text = String(ctx().chat[id]?.mes ?? '').trim();
+        if (text) illustrate(text);
+        else toastr.warning(T.noText, 'Penna');
+    });
+}
+
 jQuery(() => {
     addSettings();
     addMenuButton();
+    addMessageButton();
     SlashCommandParser.addCommandObject(SlashCommand.fromProps({
         name: 'penna',
         returns: 'the prompt Penna wrote',

@@ -215,7 +215,7 @@ With **External API** on, other agents on this PC (such as DeepSeek Harness or C
 
 ### SillyTavern
 
-`examples/sillytavern/penna/` is a SillyTavern extension: click **Penna image** in the wand menu or type `/penna`, and the latest character reply, together with the character description, goes to Penna. The Agent writes a prompt in the current Preset's style, ComfyUI generates the image, and the image comes back as a message in the SillyTavern chat. See the extension's README for setup.
+`examples/sillytavern/penna/` is a SillyTavern extension: click **Penna image** in the wand menu, click the feather on a message, or type `/penna`, and the latest character reply (or the clicked one), together with the character description, goes to Penna. The Agent writes a prompt in the current Preset's style, ComfyUI generates the image, and the image comes back as a message in the SillyTavern chat. See the extension's README for setup.
 
 ## Data files
 

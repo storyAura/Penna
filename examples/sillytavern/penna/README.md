@@ -14,7 +14,10 @@ SillyTavern 扩展:把最新一条角色回复交给 Penna,Penna 的 Agent 照�
 
 ## 使用
 
+魔杖菜单里的「生成图片」(画笔)是 SillyTavern 自带的生图扩展,和 Penna 无关。
+
 - 魔杖菜单 →「Penna 出图」:画最新一条角色回复。
+- 消息右上角「…」里的羽毛笔:画这一条。
 - `/penna`:同上;`/penna 一段文字`:画这段文字。命令返回 Penna 写的提示词。
 
 图片消息不进发给模型的上下文。出图进度、出过的图也在 Penna 的「出图」页签里。
@@ -35,7 +38,10 @@ Tested with SillyTavern 1.18.0. SillyTavern must run on the same PC as Penna and
 
 ### Usage
 
+**Generate Image** (the paintbrush) belongs to SillyTavern's built-in image generation extension, not Penna.
+
 - Wand menu → **Penna image**: illustrate the latest character reply.
+- The feather in a message's **…** menu: illustrate that message.
 - `/penna`: same; `/penna some text`: illustrate that text. The command returns the prompt Penna wrote.
 
 Image messages stay out of the context sent to the model. Progress and results also show in Penna's **Generate** tab.
