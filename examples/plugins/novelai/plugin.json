@@ -2,7 +2,7 @@
   "apiVersion": 1,
   "id": "novelai",
   "name": "NovelAI 出图",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "storyAura",
   "description": "用 NovelAI 替 Penna 出图:在右侧栏的 NovelAI 面板里打开「用 NovelAI 出图」",
   "homepage": "https://github.com/storyAura/Penna/tree/dev/examples/plugins/novelai",
@@ -18,9 +18,8 @@
   "settings": [
     { "key": "token", "label": { "zh": "Persistent API Token", "en": "Persistent API Token" }, "type": "secret" },
     { "key": "model", "label": { "zh": "模型", "en": "Model" }, "type": "choice",
-      "options": ["nai-diffusion-4-5-full", "nai-diffusion-4-5-curated", "nai-diffusion-5-full", "nai-diffusion-5-curated",
-                  "nai-diffusion-4-full", "nai-diffusion-4-curated"],
-      "default": "nai-diffusion-4-5-full" },
+      "options": ["V5 Full", "V5 Curated", "V4.5 Full", "V4.5 Curated", "V4 Full", "V4 Curated"],
+      "default": "V4.5 Full" },
     { "key": "size", "label": { "zh": "尺寸", "en": "Size" }, "type": "choice",
       "options": ["832x1216", "1216x832", "1024x1024"], "default": "832x1216" },
     { "key": "quality", "label": { "zh": "加质量词", "en": "Add quality tags" }, "type": "bool", "default": true },
@@ -39,6 +38,9 @@
       "options": ["character", "character&style"], "default": "character" },
     { "key": "ref_strength", "label": { "zh": "强度", "en": "Strength" }, "type": "number", "min": 0, "max": 1, "default": 1 },
     { "key": "ref_fidelity", "label": { "zh": "贴合度", "en": "Fidelity" }, "type": "number", "min": 0, "max": 1, "default": 1 },
+
+    { "key": "prefix", "label": { "zh": "前缀", "en": "Prefix" }, "type": "string", "multiline": true, "default": "" },
+    { "key": "suffix", "label": { "zh": "后缀", "en": "Suffix" }, "type": "string", "multiline": true, "default": "" },
 
     { "key": "uc_preset", "label": { "zh": "负面预设", "en": "Negative preset" }, "type": "choice",
       "options": ["light", "strong", "human_focus", "furry_focus", "none"], "default": "light" },
@@ -59,12 +61,13 @@
 
   "backend": {
     "name": "NovelAI",
-    "settings": ["token", "model", "size", "quality"],
+    "settings": ["model", "size", "quality"],
     "folds": [
+      { "label": { "zh": "负面提示词", "en": "Negative prompt" }, "settings": ["uc_preset", "uc"] },
+      { "label": { "zh": "固定前后缀", "en": "Fixed prefix & suffix" }, "settings": ["prefix", "suffix"] },
       { "label": { "zh": "角色提示词", "en": "Character prompts" }, "settings": ["characters", "auto_characters"] },
       { "label": { "zh": "精准参考", "en": "Precise reference" },
         "settings": ["ref_image", "ref_type", "ref_strength", "ref_fidelity"] },
-      { "label": { "zh": "负面提示词", "en": "Negative prompt" }, "settings": ["uc_preset", "uc"] },
       { "label": { "zh": "采样", "en": "Sampling" }, "settings": ["steps", "scale", "sampler", "seed", "cfg_rescale"] }
     ],
     "prompt": "出图用的是 NovelAI,它能给每个人物单独一段提示词。画面里有人物时,每个人物单独一段,段首标注写成【角色·人物名】,这段只写这个人物自己的外貌、服装、动作、表情;画面、场景、互动、光影、镜头写在别的段里。"

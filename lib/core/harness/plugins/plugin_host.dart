@@ -91,7 +91,7 @@ class PluginHost extends ChangeNotifier {
   /// 只有对外接口开着、用户点了允许才给;同时只问一个,别的直接不给。
   Future<String?> _pair(String origin, String name) async {
     final ask = askPair;
-    if (!on || !_cfg.pluginApi || ask == null || _pairing) return null;
+    if (!_cfg.pluginApi || ask == null || _pairing) return null;
     _pairing = true;
     try {
       if (!await ask(origin, name)) return null;
@@ -395,7 +395,8 @@ class PluginHost extends ChangeNotifier {
   /// 按设置开关接口:对外的开着,或有插件程序在跑,就开在设置的端口上。
   Future<void> refreshApi() async {
     _api.grants.removeWhere((_, g) => g.source == null);
-    final external = on && _cfg.pluginApi;
+    // 对外接口在「设置 → MCP」里开关,不跟着「插件」总开关走。
+    final external = _cfg.pluginApi;
     if (external) {
       var token = _cfg.secrets[pluginApiTokenKey] ?? '';
       if (token.isEmpty) {

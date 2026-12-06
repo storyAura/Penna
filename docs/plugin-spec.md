@@ -322,7 +322,7 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 
 ## 9. 对外接口(给外部 Agent 用)
 
-「设置 → 实验性功能 → 插件 → 对外接口」默认关。打开后,本机别的程序(DeepSeek Harness、Claude Code 这类 Agent)可以连第 5 节那个地址,用 Penna 出图、读写成稿。
+「设置 → MCP」里的「对外接口」默认关,和「插件」开不开无关。打开后,本机别的程序(DeepSeek Harness、Claude Code 这类 Agent)可以连第 5 节那个地址,用 Penna 出图、读写成稿。
 
 - 页面上显示地址和令牌,能一键复制,能重新生成令牌(旧的立即失效)。端口默认 47860,可以改。
 - 对外的令牌能用第 5 节全部工具。

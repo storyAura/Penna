@@ -9,7 +9,9 @@ import '../../../data/services/config_service.dart';
 import '../../../data/services/skill_store.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../plugins/plugin_api.dart' show activePlugins;
 import 'settings_agent_sections.dart';
+import 'settings_api_card.dart';
 import 'settings_sections.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';
@@ -429,6 +431,14 @@ class McpSection extends StatelessWidget {
           ),
         ),
         gap,
+        // 对外接口:本机别的程序(SillyTavern 扩展、外部 Agent)连 Penna。
+        if (activePlugins case final host?) ...[
+          ListenableBuilder(
+            listenable: host,
+            builder: (context, _) => PennaApiCard(service: service, host: host),
+          ),
+          gap,
+        ],
         for (final server in service.config.mcpServers) ...[
           _McpCard(key: ValueKey(server.id), service: service, server: server),
           gap,

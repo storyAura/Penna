@@ -75,6 +75,12 @@ try:
     assert 'worst quality' in params['v4_negative_prompt']['caption']['base_caption']
     assert params['params_version'] == 3 and 'noise_schedule' not in params
 
+    # 面板上的模型名换成接口名;固定前后缀接在两头、质量词之前。
+    generate(11, prompt='1girl', settings={'token': 'pst-good', 'model': 'V5 Curated', 'prefix': 'artist:abc',
+                                           'suffix': 'flat color'})
+    assert seen[-1]['model'] == 'nai-diffusion-5-curated'
+    assert seen[-1]['parameters']['v4_prompt']['caption']['base_caption'] ==         'artist:abc, 1girl, flat color, very aesthetic, masterpiece, no text'
+
     # Penna 给的尺寸(区域控制按画板)取 64 的倍数;LoRA 写法去掉;V5 带 karras。
     generate(4, prompt='a cat <lora:x:0.8>', width=900, height=1300,
              settings={'token': 'pst-good', 'model': 'nai-diffusion-5-full', 'quality': False})

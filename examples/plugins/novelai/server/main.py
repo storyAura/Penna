@@ -50,6 +50,16 @@ UC_TAGS = {
 }
 QUALITY = 'very aesthetic, masterpiece, no text'
 
+# 面板上的模型名 → 接口的模型名;旧设置里存的接口名照样认。
+MODELS = {
+    'V5 Full': 'nai-diffusion-5-full',
+    'V5 Curated': 'nai-diffusion-5-curated',
+    'V4.5 Full': 'nai-diffusion-4-5-full',
+    'V4.5 Curated': 'nai-diffusion-4-5-curated',
+    'V4 Full': 'nai-diffusion-4-full',
+    'V4 Curated': 'nai-diffusion-4-curated',
+}
+
 # 同一个账号同时只能出一张(多了回 429),一张一张来。
 _one = threading.Lock()
 
@@ -210,7 +220,8 @@ def setting(s, key, default=''):
 
 
 def payload(prompt, width, height, s, draft=None):
-    model = str(setting(s, 'model', 'nai-diffusion-4-5-full'))
+    model = str(setting(s, 'model', 'V4.5 Full'))
+    model = MODELS.get(model, model)
     v5 = 'diffusion-5' in model
     w, h = size_of(width, height, s)
     seed = int(number(setting(s, 'seed', 0), 0, 0, 4294967295))
@@ -218,6 +229,8 @@ def payload(prompt, width, height, s, draft=None):
     preset = preset if preset in UC_INDEX else 'light'
     quality = on(s, 'quality')
     text, chars = characters(prompt, width, height, s, draft, 22 if v5 else 6)
+    # 固定前后缀:每次出图都接上(画风、画师串这类)。
+    text = join(clean(setting(s, 'prefix', '')), text, clean(setting(s, 'suffix', '')))
     if quality:
         text = join(text, QUALITY)
     negative = join(str(setting(s, 'uc', '')), UC_TAGS[preset])
@@ -260,7 +273,7 @@ def why(code, body):
         message = body
     message = str(message)[:200]
     return {
-        401: say('NovelAI 不认这个令牌:在右侧栏重新填 Persistent API Token',
+        401: say('NovelAI 不认这个令牌:在「设置 → 实验性功能 → 插件」重新填 Persistent API Token',
                  'NovelAI rejected the token: enter the Persistent API Token again'),
         402: say('NovelAI 要订阅或 Anlas 不够:' + message, 'NovelAI needs a subscription or more Anlas: ' + message),
         429: say('NovelAI 同时只能出一张,稍后再试', 'NovelAI allows one image at a time; try again shortly'),
@@ -271,8 +284,8 @@ def hook_generate(prompt='', width=None, height=None, settings=None, draft=None,
     s = settings or {}
     token = str(setting(s, 'token', os.environ.get('PENNA_SETTING_TOKEN', ''))).strip()
     if not token:
-        raise RuntimeError(say('在右侧栏的 NovelAI 面板里填 Persistent API Token',
-                               'Enter the Persistent API Token in the NovelAI panel of the right sidebar'))
+        raise RuntimeError(say('在「设置 → 实验性功能 → 插件」的 NovelAI 卡片里填 Persistent API Token',
+                               'Enter the Persistent API Token in the NovelAI card under Settings → Experimental → Plugins'))
     body = json.dumps(payload(prompt, width, height, s, draft)).encode()
     req = urllib.request.Request(BASE + '/ai/generate-image', data=body, method='POST', headers={
         'Authorization': 'Bearer ' + token,

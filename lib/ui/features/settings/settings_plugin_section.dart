@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/harness/plugins/plugin_host.dart';
 import '../../../core/harness/plugins/plugin_manifest.dart';
@@ -34,7 +33,7 @@ const _zipTypes = [
   XTypeGroup(label: 'ZIP', extensions: ['zip']),
 ];
 
-/// 「设置 → 实验性功能」里插件开着时显示的一块:装好的插件、安装、对外接口(docs/plugin-spec.md)。
+/// 「设置 → 实验性功能」里插件开着时显示的一块:装好的插件、安装(docs/plugin-spec.md)。
 class PluginSection extends StatefulWidget {
   const PluginSection({super.key, required this.service});
 
@@ -157,8 +156,6 @@ class _PluginSectionState extends State<PluginSection> {
         builder: (context, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _ApiCard(service: widget.service, host: host),
-            gap,
             for (final p in host.plugins) ...[
               _PluginCard(key: ValueKey(p.id), host: host, plugin: p),
               gap,
@@ -230,11 +227,23 @@ class _PluginSectionState extends State<PluginSection> {
 }
 
 /// 一个装好的插件:状态、开关、重启、导出、日志、卸载,下面是它的设置项。
-class _PluginCard extends StatelessWidget {
+/// 一个插件的卡片:名字、状态、几个按钮,下面是它的设置项(默认收起;
+/// 出图后端放在右侧栏面板里的那些不在这里重复,2026-12-07 用户要求)。
+class _PluginCard extends StatefulWidget {
   const _PluginCard({super.key, required this.host, required this.plugin});
 
   final PluginHost host;
   final InstalledPlugin plugin;
+
+  @override
+  State<_PluginCard> createState() => _PluginCardState();
+}
+
+class _PluginCardState extends State<_PluginCard> {
+  bool _open = false;
+
+  PluginHost get host => widget.host;
+  InstalledPlugin get plugin => widget.plugin;
 
   String get _status => switch (plugin.run) {
     _ when plugin.manifest.command == null => tr('只带内容'),
@@ -285,6 +294,14 @@ class _PluginCard extends StatelessWidget {
     final on = host.enabled(plugin);
     final failed = on && plugin.run == PluginRun.failed;
     final language = host.config.config.language;
+    final inPanel = {
+      ...?m.backend?.settings,
+      for (final f in m.backend?.folds ?? const <PluginFold>[]) ...f.settings,
+    };
+    final settings = [
+      for (final f in m.settings)
+        if (!inPanel.contains(f.key)) f,
+    ];
     return PennaCard(
       borderColor: on ? PennaColors.primaryBorder : PennaColors.border,
       padding: const EdgeInsets.all(14),
@@ -338,6 +355,18 @@ class _PluginCard extends StatelessWidget {
                 color: PennaColors.slate500,
                 onPressed: () => _uninstall(context),
               ),
+              if (settings.isNotEmpty)
+                IconButton(
+                  tooltip: _open ? tr('收起') : tr('设置'),
+                  iconSize: 18,
+                  icon: AnimatedRotation(
+                    turns: _open ? 0.5 : 0,
+                    duration: Motion.of(context, Motion.base),
+                    child: const Icon(Icons.expand_more),
+                  ),
+                  color: PennaColors.slate500,
+                  onPressed: () => setState(() => _open = !_open),
+                ),
               if (m.hasServer)
                 Transform.scale(
                   scale: 0.8,
@@ -358,7 +387,7 @@ class _PluginCard extends StatelessWidget {
               color: failed ? PennaColors.diffDelText : PennaColors.accent,
             ),
           ),
-          for (final f in m.settings) ...[
+          for (final f in _open ? settings : const <PluginField>[]) ...[
             gap,
             PluginFieldInput(
               key: ValueKey(f.key),
@@ -372,141 +401,4 @@ class _PluginCard extends StatelessWidget {
       ),
     );
   }
-}
-
-/// 对外接口(规范第 9 节):默认关;开着时显示地址和令牌。
-class _ApiCard extends StatefulWidget {
-  const _ApiCard({required this.service, required this.host});
-
-  final ConfigService service;
-  final PluginHost host;
-
-  @override
-  State<_ApiCard> createState() => _ApiCardState();
-}
-
-class _ApiCardState extends State<_ApiCard> {
-  Timer? _portTimer;
-
-  @override
-  void dispose() {
-    _portTimer?.cancel();
-    super.dispose();
-  }
-
-  ConfigService get _service => widget.service;
-
-  void _set({bool? on, int? port}) {
-    _service.update(
-      _service.config.copyWith(pluginApi: on, pluginApiPort: port),
-    );
-    unawaited(widget.host.refreshApi());
-  }
-
-  void _copy(String text) {
-    unawaited(Clipboard.setData(ClipboardData(text: text)));
-    showToast(context, tr('已复制'));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cfg = _service.config;
-    final url = 'http://127.0.0.1:${cfg.pluginApiPort}/mcp';
-    final token = cfg.secrets[pluginApiTokenKey] ?? '';
-    final problem = widget.host.apiProblem;
-    return PennaCard(
-      borderColor: cfg.pluginApi
-          ? PennaColors.primaryBorder
-          : PennaColors.border,
-      padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(tr('对外接口'), style: titleStyle),
-                    Text(tr('本机的其他 Agent 可用 Penna 出图、读写成稿'), style: hintStyle),
-                  ],
-                ),
-              ),
-              Transform.scale(
-                scale: 0.8,
-                child: Switch(
-                  value: cfg.pluginApi,
-                  onChanged: (on) => _set(on: on),
-                ),
-              ),
-            ],
-          ),
-          if (cfg.pluginApi) ...[
-            const SizedBox(height: 8),
-            _line(tr('地址'), url, () => _copy(url)),
-            _line(
-              tr('令牌'),
-              token.isEmpty ? '' : '${token.substring(0, 6)}••••••',
-              token.isEmpty ? null : () => _copy(token),
-              extra: IconButton(
-                tooltip: tr('重新生成'),
-                iconSize: 16,
-                icon: const Icon(Icons.autorenew),
-                color: PennaColors.slate500,
-                onPressed: widget.host.newApiToken,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(right: 8, top: 6, bottom: 6),
-              child: SizedBox(
-                width: 160,
-                child: PennaField(
-                  label: tr('端口'),
-                  value: '${cfg.pluginApiPort}',
-                  onChanged: (v) {
-                    final port = int.tryParse(v.trim());
-                    if (port == null || port < 1024 || port > 65535) return;
-                    _portTimer?.cancel();
-                    _portTimer = Timer(
-                      const Duration(milliseconds: 800),
-                      () => _set(port: port),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ],
-          if (problem != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(
-                problem,
-                style: TextStyle(fontSize: 12, color: PennaColors.diffDelText),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _line(
-    String label,
-    String value,
-    VoidCallback? copy, {
-    Widget? extra,
-  }) => Row(
-    children: [
-      SizedBox(width: 44, child: Text(label, style: hintStyle)),
-      Expanded(child: SelectableText(value, style: monoStyle)),
-      ?extra,
-      IconButton(
-        tooltip: tr('复制'),
-        iconSize: 16,
-        icon: const Icon(Icons.copy_outlined),
-        color: PennaColors.slate500,
-        onPressed: copy,
-      ),
-    ],
-  );
 }
