@@ -14,6 +14,7 @@ extension StudioStory on StudioViewModel {
   Future<StoryImage> illustrateStory(
     String story, {
     String context = '',
+    String ask = '',
   }) async {
     StoryImage fail(String why) => (problem: why, prompt: '', images: const []);
     if (isStreaming) return fail(tr('Penna 的对话正在回复,稍后再试'));
@@ -23,7 +24,7 @@ extension StudioStory on StudioViewModel {
     if (s == null) renameSeries(series, storySeries);
     final page = _page;
     final at = DateTime.now();
-    final sent = send(storyAsk(story, context), now: at);
+    final sent = send(storyAsk(story, context, ask: ask), now: at);
     if (sent != null) return fail(sent);
 
     // ponytail: 轮询等回复和出图做完(查资料那几轮、触发器叫醒的也算在 isStreaming 里);

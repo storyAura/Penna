@@ -1253,6 +1253,7 @@ const en = <String, String>{
   '出图': 'Generate',
   '用 ComfyUI 出图': 'Generate with ComfyUI',
   '让 Agent 给故事配图': 'Let the agent illustrate stories',
+  '用户的话': 'User message',
   '「{0}」想连接 Penna': '"{0}" wants to connect to Penna',
   '本机程序': 'A program on this PC',
   '允许后它拿到对外接口的令牌,能用 Penna 出图、读写成稿、在对话里发消息。': 'Once allowed, it gets the External API token and can generate images, read and write drafts, and send messages in the chat.',

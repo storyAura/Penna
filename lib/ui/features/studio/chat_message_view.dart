@@ -671,7 +671,7 @@ class ChatMessageView extends StatelessWidget {
               ],
               if (m.fromUser)
                 if (parseStoryAsk(m.text) case final s?)
-                  _StoryCard(context: s.context, story: s.story)
+                  _StoryCard(context: s.context, ask: s.ask, story: s.story)
                 else
                   _UserBubble(text: m.text, isLast: isLast, onEdit: onEdit)
               else

@@ -168,7 +168,7 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 | 工具 | 权限 | 参数 | 返回 |
 |---|---|---|---|
 | `comfy_generate` | `comfy.generate` | `prompt`(必填)、`workflow`(工作流名字,不写用当前的)、`count`(张数,默认 1,最多 8)、`inline`(为真时连文件一起返回) | 出完才返回:`{ "images": ["路径", ...] }`,`inline` 时多一个 `"data": ["base64", ...]` |
-| `story_illustrate` | `story.illustrate` | `text`(必填,一段故事,比如角色扮演的回复)、`context`(角色设定这类背景)、`inline`(同上) | 把故事发进工作台的对话,Agent 照当前 Preset 在「SillyTavern」系列里新开一页写成稿,再用当前工作流出图;出完才返回:`{ "prompt": "...", "images": ["路径", ...] }` |
+| `story_illustrate` | `story.illustrate` | `text`(必填,一段故事,比如角色扮演的回复)、`context`(角色设定这类背景)、`ask`(剧情前用户自己发的话,Agent 先看它弄清用户想看什么)、`inline`(同上) | 把故事发进工作台的对话,Agent 照当前 Preset 在「SillyTavern」系列里新开一页写成稿,再用当前工作流出图;出完才返回:`{ "prompt": "...", "images": ["路径", ...] }` |
 | `draft_get` | `draft.read` | 无 | 工作台眼前这页:`{ "series": "夏天", "page": 1, "draft": "成稿原文", "prompt": "最终提示词" }` |
 | `draft_set` | `draft.write` | `draft`(整份成稿,分段格式同 Agent)、`note`(一句说明) | `{ "ok": true }` |
 

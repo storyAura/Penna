@@ -804,9 +804,29 @@ void main() {
     test('写成一条消息再拆回背景和剧情,HTML 标签去掉;别的消息不认', () {
       final text = storyAsk('她伏在桌上。<details>服装: 长靴</details>', '维尔汀\n银发');
       expect(text, startsWith(storyAskMark));
-      expect(parseStoryAsk(text), (context: '维尔汀\n银发', story: '她伏在桌上。服装: 长靴'));
-      expect(parseStoryAsk(storyAsk('猫', '')), (context: '', story: '猫'));
+      expect(parseStoryAsk(text), (
+        context: '维尔汀\n银发',
+        ask: '',
+        story: '她伏在桌上。服装: 长靴',
+      ));
+      expect(parseStoryAsk(storyAsk('猫', '')), (
+        context: '',
+        ask: '',
+        story: '猫',
+      ));
       expect(parseStoryAsk('画一只猫'), isNull);
+    });
+
+    test('带上用户的话:放在剧情前面,要求先看它;拆得回三段', () {
+      final text = storyAsk('她回头笑了。', '维尔汀', ask: '想看她<b>回头</b>的样子');
+      expect(text, contains('先看【用户的话】'));
+      expect(text.indexOf('【用户的话】\n'), lessThan(text.indexOf('【剧情】\n')));
+      expect(parseStoryAsk(text), (
+        context: '维尔汀',
+        ask: '想看她回头的样子',
+        story: '她回头笑了。',
+      ));
+      expect(storyAsk('猫', ''), isNot(contains('用户的话')));
     });
 
     testWidgets('对话里画成来源卡片:写给模型的要求不显示,剧情能展开', (tester) async {
@@ -816,7 +836,11 @@ void main() {
             body: ChatMessageView(
               message: ChatMessage(
                 fromUser: true,
-                text: storyAsk('第一行\n第二行\n第三行\n第四行\n第五行', '《重返未来·1999》'),
+                text: storyAsk(
+                  '第一行\n第二行\n第三行\n第四行\n第五行',
+                  '《重返未来·1999》',
+                  ask: '画她站在雨里',
+                ),
                 time: DateTime(2026, 12, 6),
               ),
               onAdoptDraft: (_) {},
@@ -829,6 +853,8 @@ void main() {
       expect(find.text('《重返未来·1999》'), findsOneWidget);
       expect(find.textContaining('给它配一张插画'), findsNothing);
       expect(find.text('15 字'), findsOneWidget);
+      expect(find.text('用户的话'), findsOneWidget);
+      expect(find.text('画她站在雨里'), findsOneWidget);
       await tester.tap(find.text('展开全文'));
       await tester.pump();
       expect(find.text('收起'), findsOneWidget);

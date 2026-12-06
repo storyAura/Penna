@@ -3,9 +3,16 @@ part of 'chat_message_view.dart';
 /// SillyTavern 发来的剧情(`story_ask.dart`):紫色标题条写来源,右边是角色,
 /// 剧情默认收起几行、能展开。写给模型的要求不显示(2026-12-06 用户从三张样稿里挑的 A)。
 class _StoryCard extends StatefulWidget {
-  const _StoryCard({required this.context, required this.story});
+  const _StoryCard({
+    required this.context,
+    required this.ask,
+    required this.story,
+  });
 
   final String context;
+
+  /// 剧情前用户自己发的那句话;空的不显示。
+  final String ask;
   final String story;
 
   @override
@@ -83,6 +90,38 @@ class _StoryCardState extends State<_StoryCard> {
               ],
             ),
           ),
+          if (widget.ask.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+              padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: PennaColors.story, width: 3),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('用户的话'),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: PennaColors.story,
+                    ),
+                  ),
+                  SelectableText(
+                    widget.ask,
+                    contextMenuBuilder: pennaTextMenu,
+                    maxLines: _open ? null : 2,
+                    style: _bodyStyle.copyWith(
+                      fontSize: 13,
+                      color: PennaColors.text,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
             child: SelectableText(

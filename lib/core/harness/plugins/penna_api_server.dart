@@ -59,6 +59,12 @@ final List<PennaApiTool> pennaApiTools = [
           'type': 'string',
           'description': 'Background such as the character description',
         },
+        'ask': {
+          'type': 'string',
+          'description':
+              "The user's own message before the story; the agent reads it "
+              'first to know what the user wants to see',
+        },
         'inline': {
           'type': 'boolean',
           'description': 'Also return the files as base64 in "data"',

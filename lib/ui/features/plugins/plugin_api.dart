@@ -42,9 +42,11 @@ PennaApiCall pennaApiFor(StudioViewModel vm) => (tool, args, source) async {
         throw const PennaApiError('text is required');
       }
       final context = args['context'];
+      final ask = args['ask'];
       final done = await vm.illustrateStory(
         text,
         context: context is String ? context : '',
+        ask: ask is String ? ask : '',
       );
       if (done.problem != null) throw PennaApiError(done.problem!);
       return {
