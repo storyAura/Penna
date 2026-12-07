@@ -235,4 +235,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('里面'), findsOneWidget);
   });
+
+  testWidgets('数字从外面改了(Agent 改参数),框里跟着换', (tester) async {
+    Widget at(Object value) => MaterialApp(
+      home: Scaffold(
+        body: PluginCompactField(
+          key: const ValueKey('steps'),
+          field: _f('steps', 'number', fallback: 23),
+          value: value,
+          language: 'zh-Hans',
+          onChanged: (_) {},
+        ),
+      ),
+    );
+    await tester.pumpWidget(at(28));
+    expect(find.text('28'), findsOneWidget);
+    await tester.pumpWidget(at(40));
+    expect(find.text('40'), findsOneWidget);
+  });
 }
