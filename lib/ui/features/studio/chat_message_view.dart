@@ -41,6 +41,7 @@ import '../../core/motion.dart';
 
 part 'chat_message_bits.dart';
 part 'chat_message_timing.dart';
+part 'chat_prompt_card.dart';
 part 'chat_review.dart';
 part 'chat_story_card.dart';
 
@@ -344,7 +345,10 @@ class ChatMessageView extends StatelessWidget {
     final picks = bySection
         ? draftSections
         : [for (final option in asked.options) (label: option, detail: '')];
-    final split = splitDrafts(asked.prose);
+    // 只给用户看的提示词先拆:它和成稿写法一样,各画一张提示词卡片,不自动放进成稿。
+    final shown = splitDrafts(asked.prose, tag: showPromptTag);
+    final views = shown.drafts;
+    final split = splitDrafts(shown.prose);
     // 删页的不画卡片:删了哪几页记在回复的工具记录上。
     final drafts = [
       for (final d in split.drafts)
@@ -352,10 +356,13 @@ class ChatMessageView extends StatelessWidget {
     ];
     final deletes = split.drafts.length > drafts.length;
     // 有成稿卡片时,正文里照成稿格式抄的那几行是重复的,只在卡片里显示(用户反馈:没在部件里)。
-    final prose = drafts.isEmpty ? split.prose : dropDraftLines(split.prose);
+    final prose = drafts.isEmpty && views.isEmpty
+        ? split.prose
+        : dropDraftLines(split.prose);
     // 复制出去的是能直接用的:标注和中文对照不带。
     final copyable = [
       prose,
+      for (final view in views) stripSectionLabels(view.text),
       for (final draft in drafts) stripSectionLabels(draft.text),
     ].where((s) => s.isNotEmpty).join('\n\n');
     // 标签写完就在搜了,搜完这一条回复才收起来;没人替它搜时,回复一结束就不显示。
@@ -408,13 +415,15 @@ class ChatMessageView extends StatelessWidget {
         const SizedBox(height: 10),
       ],
       if (prose.isNotEmpty)
-        SelectableText.rich(markdownSpan(prose, _bodyStyle))
+        RichProse(prose, style: _bodyStyle)
       else if (streaming &&
           drafts.isEmpty &&
+          views.isEmpty &&
           newSkill == null &&
           laid.json == null)
         TypingDots(since: m.time)
       else if (drafts.isEmpty &&
+          views.isEmpty &&
           !deletes &&
           newSkill == null &&
           laid.json == null &&
@@ -424,9 +433,25 @@ class ChatMessageView extends StatelessWidget {
           !m.stopped)
         // 以前只画一个省略号:模型写了程序没接住的标签时,用户看不出发生了什么。
         _RawReply(m.text),
+      // 只给看的提示词一份一张卡片。
+      for (final (i, view) in views.indexed) ...[
+        if (prose.isNotEmpty || i > 0) const SizedBox(height: 10),
+        PopIn(
+          child: _PromptCard(
+            draft: view,
+            writing: streaming && i == views.length - 1,
+            status: draftStatus(view.text),
+            onAdopt: () => onAdoptDraft(view),
+            onGenerate: onGenerate == null
+                ? null
+                : () => onGenerate!(stripSectionLabels(view.text)),
+          ),
+        ),
+      ],
       // 一份成稿一张卡片;分了页的各去各的页。
       for (final (i, draft) in drafts.indexed) ...[
-        if (prose.isNotEmpty || i > 0) const SizedBox(height: 10),
+        if (prose.isNotEmpty || views.isNotEmpty || i > 0)
+          const SizedBox(height: 10),
         PopIn(
           child: _DraftCard(
             draft: draft,

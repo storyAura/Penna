@@ -1995,4 +1995,8 @@ const en = <String, String>{
   '对外接口': 'External API',
   '本机的其他 Agent 可用 Penna 出图、读写成稿': 'Other agents on this computer can generate images and read or write drafts through Penna',
   '载入插件,扩展 Penna 的功能': 'Load plugins to extend Penna',
+  '只给你看,没有写进成稿': 'Shown only, not written into the draft',
+  '代码': 'Code',
+  '复制这一段': 'Copy this section',
+  '正在写提示词': 'Writing prompt',
 };

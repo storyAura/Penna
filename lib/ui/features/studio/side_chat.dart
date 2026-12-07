@@ -288,7 +288,14 @@ class SideChat extends ChangeNotifier {
   void _deliver() {
     if (main.mangaOnly) return _deliverManga();
     if (main.layoutOnly) return _deliverLayout();
-    final all = splitDrafts(_messages.last.text).drafts;
+    final ask = _messages.where((m) => m.fromUser && !m.tool).lastOrNull;
+    // 用户说了只要看、别写进成稿(同主聊天 _deliverDraft):卡片留着,出图照常。
+    final showOnly =
+        ask != null &&
+        wantsShowOnly(ask.text) &&
+        !StudioImageCheck.answersReview(_messages);
+    final parsed = splitDrafts(_messages.last.text).drafts;
+    final all = showOnly ? const <AgentDraft>[] : parsed;
     final drafts = [
       for (final d in all)
         if (!d.delete) d,
@@ -297,7 +304,6 @@ class SideChat extends ChangeNotifier {
       for (final d in all)
         if (d.delete && d.complete) d.page,
     ];
-    final ask = _messages.where((m) => m.fromUser && !m.tool).lastOrNull;
     // 照自检的意见改的:还是那张画,直接写进成稿。
     final fixing = StudioImageCheck.answersReview(_messages);
     final page = ask == null || fixing ? null : main.draftPageFor(drafts, ask);
@@ -310,7 +316,9 @@ class SideChat extends ChangeNotifier {
     }
     final written = <int>{};
     // 新开页、起名、采纳在操作记录里合成一笔,和主聊天一样。
-    final notes = <String>[];
+    final notes = <String>[
+      if (showOnly && parsed.isNotEmpty) tr('只给你看,没有写进成稿'),
+    ];
     final problems = main.asAgentStep(written, () {
       if (fixing) main.acceptForReview(drafts);
       // 删页和主聊天一样(见 deleteDraftPages)。

@@ -95,6 +95,11 @@ extension StudioChat on StudioViewModel {
     );
     final quote = ask.quote;
     final all = splitDrafts(splitNewSkill(_messages.last.text).prose).drafts;
+    // 用户说了只要看、别写进成稿:卡片留着,要时自己点「放到成稿」。
+    if (wantsShowOnly(ask.text) && !_answeringReview) {
+      if (all.isNotEmpty) _note(tr('只给你看,没有写进成稿'));
+      return const {};
+    }
     final drafts = [
       for (final d in all)
         if (!d.delete) d,

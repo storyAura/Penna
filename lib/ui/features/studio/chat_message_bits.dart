@@ -541,42 +541,7 @@ class _DraftCardState extends State<_DraftCard> {
                 for (final s
                     in open ? draft.sections : const <DraftSection>[]) ...[
                   const SizedBox(height: 8),
-                  PennaCard(
-                    color: PennaColors.slate50,
-                    borderColor: PennaColors.slate100,
-                    radius: 6,
-                    padding: const EdgeInsets.all(8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (s.label.isNotEmpty) ...[
-                          Text(
-                            s.label,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: PennaColors.primary,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                        ],
-                        SelectableText(
-                          contextMenuBuilder: pennaTextMenu,
-                          s.text,
-                          style: monoStyle.copyWith(fontSize: 12),
-                        ),
-                        if (s.zh.isNotEmpty)
-                          Text(
-                            s.zh,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              height: 1.5,
-                              color: PennaColors.slate400,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+                  _SectionBox(section: s),
                 ],
               ],
             ),

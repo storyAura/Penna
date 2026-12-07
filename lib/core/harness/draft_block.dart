@@ -59,14 +59,31 @@ final _zhInline = RegExp(r'[ \t]*(?=〔[译譯訳]〕)');
 
 /// 成稿的开始标签,可以带页码和名字:
 /// `<draft>`、`<draft page="3">`、`<draft page="新" name="远景" series="午后客厅">`。
-final _open = RegExp(
-  r'<draft((?:\s+(?:[a-z]+\s*=\s*"[^"\n]*"|replace|delete))*)\s*>',
-);
+RegExp _openOf(String tag) =>
+    RegExp('<$tag((?:\\s+(?:[a-z]+\\s*=\\s*"[^"\\n]*"|replace|delete))*)\\s*>');
 final _attr = RegExp(r'([a-z]+)\s*=\s*"([^"\n]*)"');
-const _close = '</draft>';
 
 /// 流式生成时开始标签可能只到了一半(`<dra`、`<draft page="`),先不显示出来。
-final _halfOpen = RegExp(r'<(?:d(?:r(?:a(?:f(?:t[^>\n]*)?)?)?)?)?$');
+RegExp _halfOf(String tag) {
+  var p = r'[^>\n]*';
+  for (final c in tag.split('').reversed) {
+    p = '(?:${RegExp.escape(c)}$p)?';
+  }
+  return RegExp('<$p\$');
+}
+
+/// 只给用户看、不进成稿的提示词(2026-12-07 用户反馈:说「发一份给我」「单独发给我」,
+/// Agent 只会一遍遍写进成稿,逼急了才把整段生文字贴在正文里)。里面的写法和 `<draft>` 一样,
+/// 界面画成能复制、能出图的提示词卡片,用户要时自己点「放到成稿」。
+const showPromptTag = 'show-prompt';
+
+/// 用户这句话明说了只要看、要单独发、别写进成稿。这时回复里的 `<draft>` 也不自动放进成稿,
+/// 卡片照样能手动放(模型没照【只给你看】写时的兜底)。
+// ponytail: 只认这几种说法,漏掉的还靠系统提示;误判的代价是多点一下「放到成稿」。
+bool wantsShowOnly(String ask) => RegExp(
+  r'单独发|发给我|发一份|发我|贴出来|贴给我|复制给我|给我看看|'
+  r'(?:不要|别|不用)再?(?:写进|放进|放到|写到|塞进)|(?:不要|别)动成稿',
+).hasMatch(ask);
 
 /// 行首的分段标注,例如「【主体】」。里面没有字的是 [freeMark]。
 final _label = RegExp(r'^【([^】\n]{0,12})】[ \t]*', multiLine: true);
@@ -459,25 +476,31 @@ const _skillClose = '</new-skill>';
 
 /// 把一条回复拆成给人看的话和其中的每一份新成稿(一份去一页)。
 /// 只有最后一份可能是不完整的(还在生成,或被停在半路)。
-({String prose, List<AgentDraft> drafts}) splitDrafts(String reply) {
+/// [tag] 换成 [showPromptTag] 时拆的是只给用户看的提示词,写法相同。
+({String prose, List<AgentDraft> drafts}) splitDrafts(
+  String reply, {
+  String tag = 'draft',
+}) {
+  final open0 = _openOf(tag);
+  final close = '</$tag>';
   final prose = <String>[];
   final drafts = <AgentDraft>[];
   var pos = 0;
   while (true) {
-    final end = reply.indexOf(_close, pos);
+    final end = reply.indexOf(close, pos);
     final rest = reply.substring(pos, end < 0 ? reply.length : end);
     // 取离结束标签最近的那个开头:模型在前面的话里提到这个标签时,不会被当成成稿的开头。
-    final open = _open.allMatches(rest).lastOrNull;
+    final open = open0.allMatches(rest).lastOrNull;
     if (open == null) {
-      prose.add(end < 0 ? rest.replaceFirst(_halfOpen, '') : rest);
+      prose.add(end < 0 ? rest.replaceFirst(_halfOf(tag), '') : rest);
       if (end < 0) break;
-      pos = end + _close.length;
+      pos = end + close.length;
       continue;
     }
     prose.add(rest.substring(0, open.start));
     final inner = rest.substring(open.end);
     final sections = _draftSections(
-      end < 0 ? _withoutPartial(inner, _close) : inner,
+      end < 0 ? _withoutPartial(inner, close) : inner,
     );
     final flags = (open[1] ?? '')
         .replaceAll(_attr, '')
@@ -502,7 +525,7 @@ const _skillClose = '</new-skill>';
       );
     }
     if (end < 0) break;
-    pos = end + _close.length;
+    pos = end + close.length;
   }
   return (
     prose: prose.map((s) => s.trim()).where((s) => s.isNotEmpty).join('\n\n'),
