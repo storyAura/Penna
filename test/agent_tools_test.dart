@@ -269,6 +269,46 @@ void main() {
       expect(usage, (input: 7, cached: 0, output: 1));
     });
 
+    test('OpenAI 接口:温度写死的模型报 400 时不带温度重发', () async {
+      HttpOverrides.global = null;
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final bodies = <Map<String, dynamic>>[];
+      server.listen((r) async {
+        final body =
+            jsonDecode(await utf8.decodeStream(r)) as Map<String, dynamic>;
+        bodies.add(body);
+        // 照 Kimi 编码接口的原话。
+        if (body.containsKey('temperature')) {
+          r.response.statusCode = 400;
+          r.response.write(
+            '{"error":{"message":"invalid temperature: only 1 is allowed for this model"}}',
+          );
+        } else {
+          r.response.write(
+            'data: {"choices":[{"delta":{"content":"好"}}]}\n\n'
+            'data: [DONE]\n\n',
+          );
+        }
+        await r.response.close();
+      });
+      final text = await streamOpenAiChat(
+        LlmRequest(
+          baseUrl: 'http://127.0.0.1:${server.port}/v1',
+          model: 'm',
+          apiKey: '',
+          temperature: 0.9,
+          topP: 0.8,
+          messages: const [
+            {'role': 'user', 'content': 'q'},
+          ],
+        ),
+      ).join();
+      expect(text, '好');
+      expect(bodies, hasLength(2));
+      expect(bodies.last.containsKey('top_p'), isFalse);
+    });
+
     testWidgets('记在回复上、存得回来;圆环悬停弹出明细面板', (tester) async {
       tester.view.physicalSize = const Size(1000, 900);
       tester.view.devicePixelRatio = 1;

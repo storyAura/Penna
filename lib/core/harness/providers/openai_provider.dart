@@ -128,9 +128,19 @@ String? openAiEffort(LlmRequest req) =>
       }
     : req.effort;
 
-Stream<String> _chat(HttpClient client, LlmRequest req) async* {
+Stream<String> _chat(
+  HttpClient client,
+  LlmRequest req, {
+  bool usage = true,
+  bool sampling = true,
+}) async* {
   try {
-    await for (final delta in _send(client, req, usage: true)) {
+    await for (final delta in _send(
+      client,
+      req,
+      usage: usage,
+      sampling: sampling,
+    )) {
       yield delta;
     }
   } on LlmException catch (e) {
@@ -138,14 +148,29 @@ Stream<String> _chat(HttpClient client, LlmRequest req) async* {
         e.status == HttpStatus.badRequest ||
         e.status == HttpStatus.unprocessableEntity;
     // 有的中转站不认这个字段、整条请求报错:不要用量也得能用。
-    if (rejected && e.message.contains('stream_options')) {
-      yield* _send(client, req, usage: false);
+    if (rejected && usage && e.message.contains('stream_options')) {
+      yield* _chat(client, req, usage: false, sampling: sampling);
+      return;
+    }
+    // 有的模型温度写死(Kimi 编码接口只收 1、思考模型只收 1、不思考只收 0.6):
+    // 不带温度和 Top P 重发,用接口自己的值。
+    // ponytail: 每条消息都先被拒一次;嫌慢就像 _textToolsOnly 那样按接口记住。
+    if (rejected &&
+        sampling &&
+        RegExp('temperature|top_p').hasMatch(e.message)) {
+      llmLog.add(LlmEventKind.retry, req.model, tr('接口不收这个温度,已改用接口自己的'));
+      yield* _chat(client, req, usage: usage, sampling: false);
       return;
     }
     // 接口不收 tool_choice 或工具表:退回普通请求,回复照旧能出来。
     if (rejected && req.replyTool) {
       llmLog.add(LlmEventKind.retry, req.model, tr('接口不支持工具调用,已改用普通回复'));
-      yield* _send(client, req.withReplyTool(false), usage: true);
+      yield* _chat(
+        client,
+        req.withReplyTool(false),
+        usage: usage,
+        sampling: sampling,
+      );
       return;
     }
     rethrow;
@@ -156,6 +181,7 @@ Stream<String> _send(
   HttpClient client,
   LlmRequest req, {
   required bool usage,
+  required bool sampling,
 }) async* {
   final apiKey = req.apiKey.trim();
   final lines = postForLines(
@@ -165,8 +191,8 @@ Stream<String> _send(
     {
       'model': req.webSearch ? searchModel(req.baseUrl, req.model) : req.model,
       'messages': openAiMessages(req),
-      'temperature': req.temperature,
-      if (req.topP < 1) 'top_p': req.topP,
+      if (sampling) 'temperature': req.temperature,
+      if (sampling && req.topP < 1) 'top_p': req.topP,
       'stream': true,
       if (usage) 'stream_options': {'include_usage': true},
       'reasoning_effort': ?openAiEffort(req),

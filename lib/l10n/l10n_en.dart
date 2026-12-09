@@ -372,6 +372,8 @@ const en = <String, String>{
   '把这一轮回复的全部内容写在 text 里,正文留空。': 'Write the whole reply for this turn in text and leave the message empty.',
   '接口不支持工具调用,已改用普通回复':
       'This endpoint does not support tool calls; using a normal reply',
+  '接口不收这个温度,已改用接口自己的':
+      'This endpoint rejected the temperature; using its own default',
   '工具回复': 'Tool reply',
   '回复来自工具调用': 'Reply came from the tool call',
   '模型没用工具,回复在正文': 'The model skipped the tool; reply is in the message',
