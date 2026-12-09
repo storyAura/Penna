@@ -313,6 +313,8 @@ class _AppShellState extends State<AppShell> {
                         child: CharactersPage(
                           store: _characters,
                           dict: widget.vm.characterDict,
+                          config: widget.vm.config,
+                          describe: widget.vm.describeCharacterArt,
                         ),
                       ),
                       _Page(

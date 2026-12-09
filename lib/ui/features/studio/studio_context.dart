@@ -240,6 +240,7 @@ extension StudioContext on StudioViewModel {
         intro: c.intro,
         outfits: c.outfits,
         alias: c.alias,
+        custom: c.custom,
       ),
     // 内置的带上同一个角色的其他形态(变身、换装后另起的角色标签)。
     ...?characterDict?.withForms(characterDict!.search(name), perHit: 6),

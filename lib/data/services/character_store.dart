@@ -21,6 +21,8 @@ typedef CharacterCard = ({
   String prompt,
   String clothing,
   List<CharacterOutfit> outfits,
+  String custom,
+  String tag,
   String image,
   DateTime time,
 });
@@ -34,6 +36,8 @@ CharacterEntry entryOf(CharacterCard c) => (
   prompt: c.prompt,
   clothing: c.clothing,
   outfits: c.outfits,
+  custom: c.custom,
+  tag: c.tag,
 );
 
 /// 出图用的整条:特征接上默认穿着。
@@ -125,7 +129,7 @@ class CharacterStore extends ChangeNotifier {
   ];
 
   /// 存一个角色。给了 [id] 就是改那一个;没给时同名的算同一个(换掉特征),否则新增。
-  /// [image]、[ip]、[alias]、[intro]、[clothing]、[outfits] 不给就留着原来的。
+  /// [image]、[ip]、[alias]、[intro]、[clothing]、[outfits]、[custom]、[tag] 不给就留着原来的。
   /// 名字或特征为空、或图片和索引无法存下时返回 null。
   CharacterCard? put({
     String? id,
@@ -136,6 +140,8 @@ class CharacterStore extends ChangeNotifier {
     String? intro,
     String? clothing,
     List<CharacterOutfit>? outfits,
+    String? custom,
+    String? tag,
     CharacterImage? image,
     DateTime? now,
   }) {
@@ -167,6 +173,8 @@ class CharacterStore extends ChangeNotifier {
       outfits: outfits == null
           ? old?.outfits ?? const <CharacterOutfit>[]
           : _cleanOutfits(outfits),
+      custom: (custom ?? old?.custom ?? '').trim(),
+      tag: (tag ?? old?.tag ?? '').trim(),
       image: nextImage,
       time: time,
     );
@@ -200,6 +208,8 @@ class CharacterStore extends ChangeNotifier {
               intro: given(e.intro),
               clothing: given(e.clothing),
               outfits: e.outfits.isEmpty ? null : e.outfits,
+              custom: given(e.custom),
+              tag: given(e.tag),
             )
             case final card?)
           card.name,
@@ -254,6 +264,8 @@ class CharacterStore extends ChangeNotifier {
       prompt: old.prompt,
       clothing: old.clothing,
       outfits: old.outfits,
+      custom: old.custom,
+      tag: old.tag,
       image: '',
       time: old.time,
     );
@@ -361,6 +373,8 @@ class CharacterStore extends ChangeNotifier {
                 prompt: e.prompt,
                 clothing: e.clothing,
                 outfits: e.outfits,
+                custom: e.custom,
+                tag: e.tag,
                 image: c['image'] as String? ?? '',
                 time: DateTime.parse(c['time'] as String),
               ),
@@ -394,6 +408,8 @@ class CharacterStore extends ChangeNotifier {
                   .cast<Map<String, dynamic>>())
             (name: o['name'] as String, prompt: o['prompt'] as String),
         ]),
+        custom: '',
+        tag: '',
         image: c['image'] as String? ?? '',
         time: DateTime.parse(c['time'] as String),
       ),

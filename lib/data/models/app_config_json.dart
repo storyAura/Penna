@@ -115,6 +115,10 @@ AppConfig _configFromJson(Object? json) {
     chatIdeas: m['chatIdeas'] as bool? ?? true,
     soulOn: m['soulOn'] as bool? ?? false,
     imageCheck: m['imageCheck'] as bool? ?? false,
+    officialArt: m['officialArt'] as bool? ?? false,
+    artSources: m['artSources'] is List
+        ? List.unmodifiable((m['artSources'] as List).whereType<String>())
+        : const ['moegirl', 'gelbooru', 'danbooru'],
     imageCheckLlmId: m['imageCheckLlmId'] as String?,
     imageCheckModel: m['imageCheckModel'] as String?,
     imageCheckTries: switch (m['imageCheckTries']) {
@@ -249,6 +253,8 @@ extension on AppConfig {
     'chatIdeas': chatIdeas,
     'soulOn': soulOn,
     'imageCheck': imageCheck,
+    'officialArt': officialArt,
+    'artSources': artSources,
     'imageCheckLlmId': ?imageCheckLlmId,
     'imageCheckModel': ?imageCheckModel,
     'imageCheckTries': imageCheckTries,

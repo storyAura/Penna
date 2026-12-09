@@ -145,7 +145,32 @@ typedef _MineActions = ({
   VoidCallback onDelete,
   VoidCallback onUpload,
   VoidCallback? onRemoveImage,
+
+  /// 找官方立绘(实验性功能开着才有)。
+  VoidCallback? onFindArt,
 });
+
+/// 「用户自定义」那几行:照立绘转的描述(2026-12-10 用户要求)。
+Widget _customLine(String text) => Padding(
+  padding: const EdgeInsets.only(top: 4),
+  child: Text.rich(
+    TextSpan(
+      children: [
+        TextSpan(
+          text: '${tr('用户自定义')} ',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: PennaColors.primary,
+          ),
+        ),
+        TextSpan(text: text, style: monoStyle.copyWith(fontSize: 11.5)),
+      ],
+    ),
+    maxLines: 4,
+    overflow: TextOverflow.ellipsis,
+  ),
+);
 
 /// 收藏的星标:收藏着是实心的。
 Widget _star(bool on, VoidCallback onPressed) => SizedBox.square(
@@ -215,6 +240,8 @@ class _MineTile extends StatelessWidget {
                 tr('上传图片'),
                 actions.onUpload,
               ),
+              if (actions.onFindArt case final find?)
+                _iconButton(Icons.image_search_outlined, tr('找官方立绘'), find),
               if (actions.onRemoveImage case final remove?)
                 _iconButton(Icons.hide_image_outlined, tr('删除图片'), remove),
               _iconButton(
@@ -291,6 +318,12 @@ class _MineCard extends StatelessWidget {
                       tr('上传图片'),
                       actions.onUpload,
                     ),
+                    if (actions.onFindArt case final find?)
+                      _iconButton(
+                        Icons.image_search_outlined,
+                        tr('找官方立绘'),
+                        find,
+                      ),
                     if (actions.onRemoveImage case final remove?)
                       _iconButton(
                         Icons.hide_image_outlined,
@@ -349,6 +382,7 @@ class _MineCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                if (card.custom.isNotEmpty) _customLine(card.custom),
               ],
             ),
           ),
@@ -365,9 +399,17 @@ class _BuiltinCard extends StatelessWidget {
     required this.favorite,
     required this.onFavorite,
     this.formOf,
+    this.custom = '',
+    this.onFindArt,
   });
 
   final CharacterHit hit;
+
+  /// 「我的」里挂着这个角色的那条的「用户自定义」;没有是空串。
+  final String custom;
+
+  /// 找官方立绘(实验性功能开着才有)。
+  final VoidCallback? onFindArt;
 
   /// 它是哪个角色变身、换装后的样子;不是形态时是 null。
   final String? formOf;
@@ -425,12 +467,16 @@ class _BuiltinCard extends StatelessWidget {
           toast: tr('已复制(只有服装)'),
         ),
     ];
-    final save = tr('存到我的');
+    final save = tr('存到我的'), find = tr('找立绘');
     // 名字至少留 120,星标 26。
     final compact =
         width <
         146 +
-            pennaButtonsWidth(context, [...buttons.map((b) => b.label), save]);
+            pennaButtonsWidth(context, [
+              ...buttons.map((b) => b.label),
+              if (onFindArt != null) find,
+              save,
+            ]);
     return Row(
       children: [
         Expanded(
@@ -449,6 +495,13 @@ class _BuiltinCard extends StatelessWidget {
             icon: b.icon,
             tooltip: compact ? '${b.label} · ${b.tip}' : b.tip,
             onPressed: () => copyWithToast(context, b.text, b.toast),
+          ),
+        if (onFindArt != null)
+          PennaButton(
+            label: compact ? '' : find,
+            icon: Icons.image_search_outlined,
+            tooltip: tr('找官方立绘'),
+            onPressed: onFindArt,
           ),
         PennaButton(
           label: compact ? '' : save,
@@ -486,6 +539,7 @@ class _BuiltinCard extends StatelessWidget {
             ),
           if (hit.looks.isNotEmpty) _line(tr('外貌'), hit.looks),
           if (hit.outfit.isNotEmpty) _line(tr('服装'), hit.outfit),
+          if (custom.isNotEmpty) _customLine(custom),
         ],
       ),
     );

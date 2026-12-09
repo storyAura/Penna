@@ -63,6 +63,8 @@ class AppConfig {
     this.chatIdeas = true,
     this.soulOn = false,
     this.imageCheck = false,
+    this.officialArt = false,
+    this.artSources = const ['moegirl', 'gelbooru', 'danbooru'],
     this.imageCheckLlmId,
     this.imageCheckModel,
     this.imageCheckTries = 1,
@@ -324,6 +326,11 @@ class AppConfig {
   /// 由模型看一遍符不符合需求和提示词,不符合就让 Agent 改好再出一张。
   final bool imageCheck;
 
+  /// 实验性功能「找官方立绘」(2026-12-10 用户要求,默认关):角色库的卡片上多一个按钮,
+  /// 从 [artSources] 里开着的来源(`official_art.dart` 的 id,按萌百 → Gelbooru → Danbooru 查)找图。
+  final bool officialArt;
+  final List<String> artSources;
+
   /// 看图用哪个接口的哪个模型;null 是和这场对话同一个模型。
   final String? imageCheckLlmId;
   final String? imageCheckModel;
@@ -505,6 +512,8 @@ class AppConfig {
     bool? chatIdeas,
     bool? soulOn,
     bool? imageCheck,
+    bool? officialArt,
+    List<String>? artSources,
     String? Function()? imageCheckLlmId,
     String? Function()? imageCheckModel,
     int? imageCheckTries,
@@ -590,6 +599,8 @@ class AppConfig {
     chatIdeas: chatIdeas ?? this.chatIdeas,
     soulOn: soulOn ?? this.soulOn,
     imageCheck: imageCheck ?? this.imageCheck,
+    officialArt: officialArt ?? this.officialArt,
+    artSources: artSources ?? this.artSources,
     imageCheckLlmId: imageCheckLlmId == null
         ? this.imageCheckLlmId
         : imageCheckLlmId(),

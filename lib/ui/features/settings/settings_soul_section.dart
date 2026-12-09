@@ -1,5 +1,6 @@
 import '../plugins/plugin_api.dart';
 import 'settings_plugin_section.dart';
+import 'settings_art_card.dart';
 
 import 'dart:math' show max;
 
@@ -57,6 +58,8 @@ class ExperimentalSection extends StatelessWidget {
       children: [
         SectionHeading(tr('实验性功能'), tr('尚在试验')),
         _ImageCheckCard(service: service),
+        gap,
+        OfficialArtCard(service: service),
         gap,
         PennaCard(
           padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),

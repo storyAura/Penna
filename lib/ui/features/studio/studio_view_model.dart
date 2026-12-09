@@ -10,6 +10,7 @@ import '../../../core/harness/chat_peek.dart';
 import '../../../core/harness/comfy_workflow.dart' show latentSize;
 import '../../../core/harness/comfyui.dart';
 import '../../../core/harness/context_meter.dart';
+import '../../../core/harness/characters/character_card_prompt.dart';
 import '../../../core/harness/characters/character_dict.dart';
 import '../../../core/harness/characters/character_mentions.dart';
 import '../../../core/harness/draft_block.dart';
@@ -55,6 +56,7 @@ export 'chat_message.dart';
 export 'comfy_runner.dart';
 
 part 'studio_auto_lookup.dart';
+part 'studio_character_art.dart';
 part 'studio_chat.dart';
 part 'studio_comfy.dart';
 part 'studio_context.dart';

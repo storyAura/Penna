@@ -7,12 +7,14 @@ import 'package:flutter/material.dart';
 import '../../../core/harness/attachment.dart';
 import '../../../core/harness/characters/character_dict.dart';
 import '../../../data/services/character_store.dart';
+import '../../../data/services/config_service.dart';
 import '../../core/gallery.dart';
 import '../../core/native_drop.dart';
 import '../../core/smooth_scroll.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../settings/settings_sections.dart';
+import 'official_art_dialog.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';
 
@@ -41,9 +43,21 @@ enum _Tab { all, mine, builtin, favorites }
 /// 角色库:用户自己存的角色(名字、图、提示词)、内置的 Danbooru 角色、收藏,各占一页;
 /// 「全部」把自己存的和内置的放在一起查。
 class CharactersPage extends StatefulWidget {
-  const CharactersPage({super.key, required this.store, required this.dict});
+  const CharactersPage({
+    super.key,
+    required this.store,
+    required this.dict,
+    this.config,
+    this.describe,
+  });
 
   final CharacterStore store;
+
+  /// 设置:「找官方立绘」开着时卡片上才有那个按钮;测试里不给。
+  final ConfigService? config;
+
+  /// 选好立绘后转成描述用的(眼前对话的模型);不给就不能转。
+  final DescribeArt? describe;
 
   /// 内置的角色;没有就只有用户自己的那部分(测试用)。
   final CharacterDict? dict;
@@ -86,6 +100,13 @@ class _CharactersPageState extends State<CharactersPage> {
     onSave: () => _edit(null, hit),
     favorite: widget.store.isFavoriteCharacter(hit.name),
     onFavorite: () => _reportSave(widget.store.toggleCharacter(hit.name)),
+    custom:
+        widget.store.cards
+            .where((c) => c.tag == hit.name)
+            .firstOrNull
+            ?.custom ??
+        '',
+    onFindArt: _artOn ? () => _findArt(hit: hit) : null,
   );
 
   /// 收藏页:收藏的系列在上,角色在下,新收藏的在前。
@@ -132,6 +153,75 @@ class _CharactersPageState extends State<CharactersPage> {
     }
   }
 
+  /// 实验性功能「找官方立绘」开着。
+  bool get _artOn => widget.config?.config.officialArt ?? false;
+
+  /// 找官方立绘(2026-12-10 用户要求):「我的」[card] 换上挑的图;内置的 [hit] 存进「我的」里
+  /// 挂着它的那一条(没有就新建一条,特征照内置的),转好的描述写进「用户自定义」。
+  Future<void> _findArt({CharacterCard? card, CharacterHit? hit}) async {
+    final store = widget.store, config = widget.config;
+    if (config == null || (card == null && hit == null)) return;
+    final name = card?.name ?? hit!.name;
+    final names = [
+      name,
+      for (final a in (card?.alias ?? hit!.alias).split(RegExp('[,，、]')))
+        if (a.trim().isNotEmpty) a.trim(),
+    ];
+    final tag = card == null
+        ? hit!.name
+        : card.tag.isNotEmpty
+        ? card.tag
+        : names.where(_latin.hasMatch).firstOrNull;
+    final picked = await showOfficialArt(
+      context,
+      name: name,
+      series: card?.ip ?? hit!.series,
+      config: config.config,
+      zhName: names
+          .where((n) => _han.hasMatch(n) && !_kana.hasMatch(n))
+          .firstOrNull,
+      tag: tag,
+      describe: widget.describe,
+    );
+    if (picked == null || !mounted) return;
+    final image = (bytes: picked.webp, ext: 'webp');
+    final key = name.trim().toLowerCase();
+    final mine =
+        card ??
+        store.cards.where((c) => c.tag == hit!.name).firstOrNull ??
+        store.cards
+            .where((c) => c.name.trim().toLowerCase() == key)
+            .firstOrNull;
+    final saved = mine != null
+        ? store.put(
+            id: mine.id,
+            name: mine.name,
+            prompt: mine.prompt,
+            tag: hit?.name,
+            custom: picked.custom,
+            image: image,
+          )
+        : store.put(
+            name: hit!.name,
+            prompt: _traits(hit),
+            ip: hit.series,
+            alias: hit.alias,
+            clothing: hit.outfit,
+            tag: hit.name,
+            custom: picked.custom,
+            image: image,
+          );
+    if (!mounted) return;
+    if (saved == null) return showToast(context, tr('保存失败'), warn: true);
+    if (picked.problem case final p?) {
+      return showToast(context, tr('图已存好,描述没转成:{0}', [p]), warn: true);
+    }
+    showToast(
+      context,
+      picked.custom == null ? tr('已存进角色库') : tr('已存进角色库,描述写进了用户自定义'),
+    );
+  }
+
   Widget _mine(CharacterCard card) {
     final actions = (
       onEdit: () => _edit(card),
@@ -144,6 +234,7 @@ class _CharactersPageState extends State<CharactersPage> {
                 showToast(context, tr('保存失败'), warn: true);
               }
             },
+      onFindArt: _artOn ? () => _findArt(card: card) : null,
     );
     return GalleryItem(
       key: ValueKey(card.id),
@@ -419,7 +510,7 @@ class _CharactersPageState extends State<CharactersPage> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.store,
+      listenable: Listenable.merge([widget.store, ?widget.config]),
       builder: (context, _) {
         final store = widget.store;
         final dict = widget.dict;
@@ -537,6 +628,12 @@ class _CharactersPageState extends State<CharactersPage> {
     );
   }
 }
+
+final _han = RegExp(r'[\u4e00-\u9fff]');
+final _kana = RegExp(r'[\u3040-\u30ff]');
+
+/// 能当 booru tag 的名字:只有英文字母、数字和几个符号。
+final _latin = RegExp(r"^[A-Za-z][A-Za-z0-9 _().'\-:]*$");
 
 /// 内置角色的整条提示词:触发词、外貌、服装。
 String _fullPrompt(CharacterHit c) =>

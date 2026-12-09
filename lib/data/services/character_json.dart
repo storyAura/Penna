@@ -5,6 +5,8 @@ typedef CharacterOutfit = ({String name, String prompt});
 
 /// 一个角色的内容(不含编号、图、时间)。[prompt] 是「特征」(长相),
 /// [clothing] 是默认的穿着,[outfits] 是另几套服装(JSON 里的 Clothing-2、Clothing-3…)。
+/// [custom] 是「用户自定义」:照官方立绘转成的英文描述(2026-12-10 用户要求),
+/// 写提示词时优先于特征和默认服装;[tag] 是它挂着的内置角色(Danbooru 名),没有是空串。
 typedef CharacterEntry = ({
   String name,
   String ip,
@@ -13,10 +15,12 @@ typedef CharacterEntry = ({
   String prompt,
   String clothing,
   List<CharacterOutfit> outfits,
+  String custom,
+  String tag,
 });
 
 /// 角色的标准 JSON 写法:导出、导入、Agent 存角色、存盘都用它。
-/// Name、ip、Traits、Clothing 总是写;Alias、Intro、Clothing-N、Clothing-N-name 有才写。
+/// Name、ip、Traits、Clothing 总是写;Alias、Intro、Clothing-N、Clothing-N-name、Custom、Tag 有才写。
 Map<String, Object> characterToJson(CharacterEntry c) => {
   'Name': c.name,
   'ip': c.ip,
@@ -28,6 +32,8 @@ Map<String, Object> characterToJson(CharacterEntry c) => {
     'Clothing-${i + 2}': o.prompt,
     if (o.name.isNotEmpty) 'Clothing-${i + 2}-name': o.name,
   },
+  if (c.custom.isNotEmpty) 'Custom': c.custom,
+  if (c.tag.isNotEmpty) 'Tag': c.tag,
 };
 
 final _outfitKey = RegExp(r'^clothing-(\d+)$');
@@ -63,6 +69,8 @@ CharacterEntry? characterFromJson(Object? json) {
             case final o when o.name.isNotEmpty || o.prompt.isNotEmpty)
           o,
     ]),
+    custom: text('custom'),
+    tag: text('tag'),
   );
   return entry.name.isEmpty || entry.prompt.isEmpty ? null : entry;
 }

@@ -141,6 +141,7 @@ void main() {
         intro: '',
         outfits: const <({String name, String prompt})>[],
         alias: '',
+        custom: '',
       );
       final hits = dict.withForms([
         mine,
