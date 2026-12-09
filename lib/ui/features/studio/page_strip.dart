@@ -356,24 +356,28 @@ class _PageStripState extends State<PageStrip> {
           onMenu: (at) => _seriesMenu(context, at, pages[group.first].series),
         ),
         for (final i in group)
-          _PageChip(
-            index: i,
-            number: vm.pageNumber(i),
-            name: pages[i].name,
-            tint: _tintOf(pages[group.first].series),
-            selected: i == vm.pageIndex,
-            picked: _picked.contains(i),
-            // 拖着的是选中的一页时,选中的几页一起走。
-            dragCount: _picked.contains(i) ? _picked.length : 1,
-            waiting: pages[i].pending != null,
-            accepts: (from) =>
-                from != i && !(_picked.contains(from) && _picked.contains(i)),
-            onTap: () => _tap(i),
-            onMenu: (at) => _pageMenu(context, at, i),
-            onRename: () => _renamePage(context, i),
-            onDrop: (from) => _do(
-              context,
-              vm.movePages(_picked.contains(from) ? _picked : [from], i),
+          // Agent 写着回复时新加的页浮上来(2026-12-10 用户要求:写完一页就出现一页)。
+          PopIn(
+            animate: vm.isStreaming,
+            child: _PageChip(
+              index: i,
+              number: vm.pageNumber(i),
+              name: pages[i].name,
+              tint: _tintOf(pages[group.first].series),
+              selected: i == vm.pageIndex,
+              picked: _picked.contains(i),
+              // 拖着的是选中的一页时,选中的几页一起走。
+              dragCount: _picked.contains(i) ? _picked.length : 1,
+              waiting: pages[i].pending != null,
+              accepts: (from) =>
+                  from != i && !(_picked.contains(from) && _picked.contains(i)),
+              onTap: () => _tap(i),
+              onMenu: (at) => _pageMenu(context, at, i),
+              onRename: () => _renamePage(context, i),
+              onDrop: (from) => _do(
+                context,
+                vm.movePages(_picked.contains(from) ? _picked : [from], i),
+              ),
             ),
           ),
         _IconChip(

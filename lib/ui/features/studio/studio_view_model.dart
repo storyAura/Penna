@@ -432,6 +432,11 @@ class StudioViewModel extends ChangeNotifier {
   List<ChatMessage> _messages;
   StreamSubscription<String>? _reply;
 
+  /// 写完一页就放一页(2026-12-10 用户要求:一次写很多页时等全部写完才出来):
+  /// 这条回复写着时已经放上的成稿份数、写到的页(`_pages` 下标)。新回复开始时清零。
+  var _earlyDrafts = 0;
+  var _earlyWritten = <int>{};
+
   List<Block> get blocks => _blocks;
   DiffProposal? get pending => _pending;
 

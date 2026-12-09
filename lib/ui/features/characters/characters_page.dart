@@ -14,6 +14,7 @@ import '../../core/smooth_scroll.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../settings/settings_sections.dart';
+import '../studio/image_viewer.dart';
 import 'official_art_dialog.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';

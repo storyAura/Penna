@@ -491,6 +491,81 @@ void main() {
     expect(scroll.position.extentAfter, lessThan(1));
   });
 
+  testWidgets('回复写着时滚轮往上一拨就停在那里,后面的字不把人拉回底部', (tester) async {
+    final config = tempConfig()
+      ..update(
+        const AppConfig(
+          llms: [
+            LlmProfile(
+              id: 'a',
+              name: 'A',
+              baseUrl: 'http://localhost/v1',
+              model: 'm',
+            ),
+          ],
+        ),
+      );
+    final reply = StreamController<String>();
+    final vm = StudioViewModel(
+      config: config,
+      streamChat: (_) => reply.stream,
+      messages: [
+        for (var i = 0; i < 15; i++)
+          ChatMessage(fromUser: true, text: '第 $i 条', time: DateTime(2026)),
+      ],
+    );
+    final input = TextEditingController();
+    final focus = FocusNode();
+    addTearDown(input.dispose);
+    addTearDown(focus.dispose);
+    addTearDown(() async {
+      vm.dispose();
+      await reply.close();
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: vm,
+            builder: (_, _) => ChatPane(
+              vm: vm,
+              config: config,
+              input: input,
+              inputFocus: focus,
+              onQuickAction: (_) {},
+              onOpenSettings: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final scroll = tester
+        .widget<ListView>(
+          find.byWidgetPredicate(
+            (w) => w is ListView && w.controller is SmoothScrollController,
+          ),
+        )
+        .controller!;
+    expect(vm.send('下一条'), isNull);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(scroll.position.extentAfter, lessThan(1));
+    reply.add('开始回复');
+    await tester.pump();
+    final at = tester.getCenter(find.byType(ListView));
+    await tester.sendEventToBinding(
+      PointerScrollEvent(position: at, scrollDelta: const Offset(0, -300)),
+    );
+    // 滚轮动画第一帧还没挪动时,又来了好几段字。
+    for (var n = 0; n < 6; n++) {
+      reply.add('\n又写了一行 $n');
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pumpAndSettle();
+    expect(scroll.position.extentAfter, greaterThan(200));
+  });
+
   testWidgets('减少动画时切换页面和导航选中态立即完成', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;

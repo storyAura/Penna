@@ -113,14 +113,16 @@ extension StudioChat on StudioViewModel {
     final page = fixing ? null : draftPageFor(drafts, ask);
     if (page != null) _note(tr('另一张画,放到了新的一页'));
     // 一条回复可以有好几份,各去各的页;删页、新开页、起名、采纳在操作记录里合成一笔。
-    final written = <int>{};
+    // 写着时已经放上的那几份不再放;它们写到的页算在这条回复里。
+    final early = _earlyDrafts;
+    final written = <int>{..._earlyWritten};
     final problems = asAgentStep(written, () {
       if (fixing) acceptForReview(drafts);
       final deleted = gone.isEmpty ? null : deleteDraftPages(gone);
       if (deleted?.note case final note?) _note(note);
       if (deleted?.problem case final why?) _note(tr('页没删掉:{0}', [why]));
       final problems = [
-        for (final draft in drafts)
+        for (final draft in drafts.skip(early))
           if (draft.complete)
             placeDraft(
               draft.text,
@@ -141,6 +143,51 @@ extension StudioChat on StudioViewModel {
     }
     showWritten(written);
     return written;
+  }
+
+  /// 回复还在写:前面已经写完、标了 `page` 的成稿先放到各自的页上(2026-12-10 用户要求)。
+  /// 没标 `page` 的(可能要按「另一张画」新开页)、选了段讨论的、只给看的、照自检改的、
+  /// 这条回复里有删页的,都等说完再由 [_deliverDraft] 一起放。
+  // ponytail: 写到一半才出现的删页标签,删页时按的页码已经算上了先放的页;遇到了改成删页先做。
+  void _deliverEarly() {
+    if (_messages.length < 2) return;
+    final ask = _messages.lastWhere(
+      (m) => m.fromUser && !m.tool,
+      orElse: () => _messages.first,
+    );
+    if (ask.quote != null || _answeringReview || wantsShowOnly(ask.text)) {
+      return;
+    }
+    final text = cleanReplyPrompts(splitThinking(_messages.last.text).rest);
+    final all = splitDrafts(splitNewSkill(text).prose).drafts;
+    if (all.any((d) => d.delete)) return;
+    final ready = [
+      for (final d
+          in all
+              .skip(_earlyDrafts)
+              .takeWhile((d) => d.complete && d.page != null))
+        d,
+    ];
+    if (ready.isEmpty) return;
+    _earlyDrafts += ready.length;
+    final written = _earlyWritten;
+    final problems = asAgentStep(
+      written,
+      () => [
+        for (final d in ready)
+          placeDraft(
+            d.text,
+            page: d.page,
+            written: written,
+            name: d.name,
+            seriesTitle: d.series,
+            replace: d.replace,
+          ),
+      ],
+    );
+    for (final problem in problems.nonNulls) {
+      _note(tr('成稿没放上:{0}', [problem]));
+    }
   }
 
   /// 成稿只写到了别的页(比如新开的一页):换过去,让用户看到刚写好的。
@@ -272,6 +319,10 @@ extension StudioChat on StudioViewModel {
       if (!resume)
         ChatMessage(fromUser: false, text: '', time: time, toolSummary: note),
     ]);
+    if (!resume) {
+      _earlyDrafts = 0;
+      _earlyWritten = {};
+    }
     final preset = cfg.activePreset;
     final enabled = _sentSkills(cfg);
     final requests = _requests(
@@ -335,7 +386,13 @@ extension StudioChat on StudioViewModel {
           // 还在等的时候也标上正在问哪个模型,轮换到哪一个看得见。
           onTrying: (name) => _updateReply((m) => m.copyWith(by: name)),
         ).listen(
-          (delta) => _updateReply((m) => m.copyWith(text: m.text + delta)),
+          (delta) {
+            _updateReply((m) => m.copyWith(text: m.text + delta));
+            // 一份成稿的结束标签到了:写完一页就放一页,不等整条回复说完。
+            if (delta.contains('>') && !layoutOnly && !mangaOnly) {
+              _deliverEarly();
+            }
+          },
           onError: (Object e) {
             _updateReply((m) {
               final t = settleThinking(m);

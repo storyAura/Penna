@@ -6,6 +6,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
@@ -168,6 +169,8 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _bottomQueued = false;
       if (!mounted || !_follow || !_scroll.hasClients) return;
+      // 用户正在滚(滚轮的平滑动画、拖动):不打断他,等他停下再说。
+      if (_scroll.position.isScrollingNotifier.value) return;
       final bottom = _scroll.position.maxScrollExtent;
       if (_scroll.offset >= bottom) return;
       _scroll.jumpTo(bottom);
@@ -264,8 +267,9 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
     if (n.depth != 0) return false;
     final away = n.metrics.extentAfter > 120;
     if (away != _away) setState(() => _away = away);
-    // 自动跟随只会往下跳,所以出现往上的位移一定是用户在翻。
-    if (n is ScrollUpdateNotification && (n.scrollDelta ?? 0) < 0) {
+    // 自动跟随只会往下跳,所以出现往上的位移一定是用户在翻;用手拖也算。
+    if (n is ScrollStartNotification && n.dragDetails != null ||
+        n is ScrollUpdateNotification && (n.scrollDelta ?? 0) < 0) {
       _follow = false;
     } else if (n is ScrollEndNotification && n.metrics.extentAfter <= 40) {
       // 停在离底 40 像素以内就算回到了最新,接着跟。
@@ -541,24 +545,34 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
         ? _ChatIdeas(vm: widget.vm, onPick: _useIdea)
         : Stack(
             children: [
-              NotificationListener<ScrollNotification>(
-                onNotification: _onScroll,
-                child: ListView.separated(
-                  controller: _scroll,
-                  // ponytail: 整场对话都排好版,总高度是量出来的而不是估的;
-                  // 只排看得见的那几条时,底下的成稿卡片很高,估出的总高度偏差大,
-                  // 拖滚动条会一下跳很远。上限是一场对话约 100 万像素高。
-                  scrollCacheExtent: const ScrollCacheExtent.pixels(1e6),
-                  // 召唤了吉祥物时底下多留出她探出来的那截,最后一条不被她挡住。
-                  padding: EdgeInsets.fromLTRB(
-                    24,
-                    24,
-                    24,
-                    24 + MascotRoom.overhangOf(context),
+              // 滚轮往上一拨就停止跟随(2026-12-10 用户反馈:一次写很多页时往上滑又被拉回底部):
+              // 平滑滚动的第一帧还没挪动,等位移出来再判断就晚了,跟随先一步把它拽回了底部。
+              Listener(
+                onPointerSignal: (e) {
+                  if (e is PointerScrollEvent && e.scrollDelta.dy < 0) {
+                    _follow = false;
+                  }
+                },
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: _onScroll,
+                  child: ListView.separated(
+                    controller: _scroll,
+                    // ponytail: 整场对话都排好版,总高度是量出来的而不是估的;
+                    // 只排看得见的那几条时,底下的成稿卡片很高,估出的总高度偏差大,
+                    // 拖滚动条会一下跳很远。上限是一场对话约 100 万像素高。
+                    scrollCacheExtent: const ScrollCacheExtent.pixels(1e6),
+                    // 召唤了吉祥物时底下多留出她探出来的那截,最后一条不被她挡住。
+                    padding: EdgeInsets.fromLTRB(
+                      24,
+                      24,
+                      24,
+                      24 + MascotRoom.overhangOf(context),
+                    ),
+                    itemCount: rows.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 24),
+                    itemBuilder: (_, row) =>
+                        _row(messages, rows[row], sections),
                   ),
-                  itemCount: rows.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 24),
-                  itemBuilder: (_, row) => _row(messages, rows[row], sections),
                 ),
               ),
               Positioned(

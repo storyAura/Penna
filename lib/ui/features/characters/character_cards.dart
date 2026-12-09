@@ -108,11 +108,36 @@ class _Empty extends StatelessWidget {
 }
 
 /// 角色的图;没有、或读不了时是一个占位的小人。
+/// 右键角色的图弹「查看大图」(2026-12-10 用户要求)。没有图时不管。
+Widget _viewable(BuildContext context, String path, Widget child) =>
+    GestureDetector(
+      onSecondaryTapUp: path.isEmpty
+          ? null
+          : (d) async {
+              final look = tr('查看大图');
+              final picked = await popMenu(context, d.globalPosition, [look]);
+              if (picked != look || !context.mounted) return;
+              await showImageViewer(
+                context,
+                Attachment.saved(
+                  name: File(path).uri.pathSegments.last,
+                  file: path,
+                  mime: 'image/webp',
+                ),
+                shown: true,
+              );
+            },
+      child: child,
+    );
+
 class _Portrait extends StatelessWidget {
-  const _Portrait({required this.path, this.size = 76});
+  const _Portrait({required this.path, this.size = 76, this.height});
 
   final String path;
   final double size;
+
+  /// 高;不给就是正方形。列表里给竖的(立绘是全身的,方形只剩上半截)。
+  final double? height;
 
   @override
   Widget build(BuildContext context) {
@@ -124,12 +149,13 @@ class _Portrait extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       child: SizedBox(
         width: size,
-        height: size,
+        height: height ?? size,
         child: path.isEmpty
             ? blank
             : Image.file(
                 File(path),
                 fit: BoxFit.cover,
+                alignment: Alignment.topCenter,
                 // 只按缩略图的大小解码,大图不占内存。
                 cacheWidth: (size * 2).round(),
                 errorBuilder: (_, _, _) => blank,
@@ -211,16 +237,20 @@ class _MineTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           LayoutBuilder(
-            builder: (context, box) => PreviewImage(
-              path: card.image,
-              width: box.maxWidth,
-              height: box.maxWidth * 4 / 3,
-              blank: ColoredBox(
-                color: PennaColors.slate100,
-                child: Icon(
-                  Icons.person_outline,
-                  size: 40,
-                  color: PennaColors.slate400,
+            builder: (context, box) => _viewable(
+              context,
+              card.image,
+              PreviewImage(
+                path: card.image,
+                width: box.maxWidth,
+                height: box.maxWidth * 4 / 3,
+                blank: ColoredBox(
+                  color: PennaColors.slate100,
+                  child: Icon(
+                    Icons.person_outline,
+                    size: 40,
+                    color: PennaColors.slate400,
+                  ),
                 ),
               ),
             ),
@@ -272,7 +302,11 @@ class _MineCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Portrait(path: card.image),
+          _viewable(
+            context,
+            card.image,
+            _Portrait(path: card.image, size: 84, height: 112),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

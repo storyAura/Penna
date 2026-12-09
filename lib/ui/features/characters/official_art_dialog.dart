@@ -144,6 +144,20 @@ class _ArtDialogState extends State<_ArtDialog> {
           break;
         }
       }
+    } // 没下成的过一会再要一次。
+    for (final s in shots.where((s) => _broken.contains(s.thumb)).toList()) {
+      await Future<void>.delayed(const Duration(seconds: 3));
+      if (!mounted) return;
+      try {
+        final bytes = await _art.download(s.thumb);
+        if (!mounted) return;
+        setState(() {
+          _broken.remove(s.thumb);
+          _thumbs[s.thumb] = bytes;
+        });
+      } on Object {
+        // 还是不行就留着坏图标;点「用这张」时还会再试原图。
+      }
     }
   }
 
@@ -188,33 +202,17 @@ class _ArtDialogState extends State<_ArtDialog> {
     final shot = _picked;
     if (shot == null) return;
     setState(() => _busy = tr('正在下载原图'));
-    Uint8List bytes;
-    Uint8List? webp;
-    try {
-      try {
-        bytes = await _art.download(shot.full);
-      } on HttpException catch (e) {
-        // 萌百刚下完缩略图时可能嫌太快:等一会再要一次。
-        if (e.message != 'HTTP 429') rethrow;
-        await Future<void>.delayed(const Duration(seconds: 3));
-        bytes = await _art.download(shot.full);
-      }
-      webp = await toPreviewWebP(bytes);
-    } on Object {
-      webp = null;
-      bytes = Uint8List(0);
-    }
+    final got = await _fetch(shot);
     if (!mounted) return;
-    if (webp == null) {
+    if (got == null) {
       setState(() => _busy = null);
       return showToast(context, tr('这张图下载不了,换一张试试'), warn: true);
     }
+    final (:bytes, :webp, :mime) = got;
     String? custom, problem;
     if (_toNl && widget.describe != null) {
       final n = widget.config.artVersions.clamp(1, characterCardVariants);
       setState(() => _busy = n == 1 ? tr('正在转成描述') : tr('正在写 {0} 版描述', [n]));
-      final dot = shot.full.split('?').first.split('.').last.toLowerCase();
-      final mime = imageMimes[dot] ?? 'image/png';
       // 几版同时写,每版换一个侧重;没写成的记下原因。
       final done = await Future.wait([
         for (var v = 0; v < n; v++)
@@ -244,6 +242,37 @@ class _ArtDialogState extends State<_ArtDialog> {
       if (custom == null) problem = done.first.why;
     }
     _done(webp, custom, problem);
+  }
+
+  /// 下这张图(2026-12-10 用户反馈:原图下载不了就整张作废,可缩略图明明已经下到了):
+  /// 原图不成就隔 2 秒、5 秒再试;还不成,萌百换服务器缩到 1200 宽的,最后用缩略图。
+  /// 反正最后存的是 768 边长的 WebP。返回原来的字节(转描述用)、WebP 和类型;都不成是 null。
+  Future<({Uint8List bytes, Uint8List webp, String mime})?> _fetch(
+    ArtShot s,
+  ) async {
+    final tries = [
+      (url: s.full, wait: 0),
+      (url: s.full, wait: 2),
+      (url: s.full, wait: 5),
+      if (s.source == artMoegirl) (url: '${s.full}?width=1200', wait: 2),
+      (url: s.thumb, wait: 1),
+    ];
+    for (final (:url, :wait) in tries) {
+      if (wait > 0) await Future<void>.delayed(Duration(seconds: wait));
+      if (!mounted) return null;
+      final bytes = url == s.thumb && _thumbs[url] != null
+          ? _thumbs[url]!
+          : await _art
+                .download(url)
+                .then<Uint8List?>((b) => b, onError: (Object _) => null);
+      if (bytes == null) continue;
+      final webp = await toPreviewWebP(bytes)
+          .then<Uint8List?>((w) => w, onError: (Object _) => null);
+      if (webp == null) continue;
+      final dot = url.split('?').first.split('.').last.toLowerCase();
+      return (bytes: bytes, webp: webp, mime: imageMimes[dot] ?? 'image/png');
+    }
+    return null;
   }
 
   void _done(Uint8List webp, String? custom, String? problem) =>
@@ -299,38 +328,82 @@ class _ArtDialogState extends State<_ArtDialog> {
       ),
   ];
 
-  Widget _source(ArtFound f) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text.rich(
-          TextSpan(
-            text: artSourceName(f.source),
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-            children: [
-              TextSpan(
-                text: '  ${f.note ?? tr('{0} 张', [f.shots.length])}',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w400,
-                  color: PennaColors.slate500,
-                ),
+  /// 开着的来源,按查的先后;一个来源一列,横着排(2026-12-10 用户要求)。
+  List<String> get _sources => [
+    for (final s in artSources)
+      if (widget.config.artSources.contains(s)) s,
+  ];
+
+  static const _tileW = 120.0, _tileH = 160.0, _gap = 8.0;
+
+  /// 一列几张:来源越多每列越窄,整个窗口差不多一样宽。
+  int get _perRow => switch (_sources.length) {
+    1 => 4,
+    2 => 3,
+    _ => 2,
+  };
+
+  double get _columnWidth => _perRow * _tileW + (_perRow - 1) * _gap;
+
+  /// 一个来源一列:标题一行(张数),下面是能上下滚的缩略图,查不到时写原因。
+  Widget _column(String source) {
+    final f = _found.where((f) => f.source == source).firstOrNull;
+    final muted = TextStyle(fontSize: 11.5, color: PennaColors.slate500);
+    final Widget body;
+    if (f == null) {
+      body = _looking == source
+          ? const Center(
+              child: SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
               ),
-            ],
-          ),
+            )
+          : const SizedBox.shrink();
+    } else if (f.shots.isEmpty) {
+      body = Padding(
+        padding: const EdgeInsets.only(top: 24),
+        child: Text(
+          f.note ?? tr('没有'),
+          textAlign: TextAlign.center,
+          style: muted,
         ),
-        if (f.shots.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [for (final s in f.shots) _tile(s)],
+      );
+    } else {
+      body = SingleChildScrollView(
+        child: Wrap(
+          spacing: _gap,
+          runSpacing: _gap,
+          children: [for (final s in f.shots) _tile(s)],
+        ),
+      );
+    }
+    return SizedBox(
+      width: _columnWidth,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text.rich(
+            TextSpan(
+              text: artSourceName(source),
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+              children: [
+                if (f != null && f.shots.isNotEmpty)
+                  TextSpan(
+                    text: '  ${tr('{0} 张', [f.shots.length])}',
+                    style: muted,
+                  ),
+              ],
+            ),
           ),
+          const SizedBox(height: 8),
+          Expanded(child: body),
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 
   Widget _tile(ArtShot s) {
     final on = identical(s, _picked);
@@ -340,8 +413,8 @@ class _ArtDialogState extends State<_ArtDialog> {
         cursor: SystemMouseCursors.click,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
-          width: 104,
-          height: 138,
+          width: _tileW,
+          height: _tileH,
           padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
@@ -383,9 +456,9 @@ class _ArtDialogState extends State<_ArtDialog> {
         child: Image.memory(
           bytes,
           fit: BoxFit.cover,
-          width: 100,
-          height: 134,
-          cacheWidth: 200,
+          width: _tileW - 4,
+          height: _tileH - 4,
+          cacheWidth: 240,
           errorBuilder: (_, _, _) => broken,
         ),
       );
@@ -394,9 +467,9 @@ class _ArtDialogState extends State<_ArtDialog> {
       child: Image.network(
         s.thumb,
         fit: BoxFit.cover,
-        width: 100,
-        height: 134,
-        cacheWidth: 200,
+        width: _tileW - 4,
+        height: _tileH - 4,
+        cacheWidth: 240,
         headers: const {'User-Agent': artUserAgent},
         errorBuilder: (_, _, _) => broken,
       ),
@@ -412,40 +485,38 @@ class _ArtDialogState extends State<_ArtDialog> {
         style: const TextStyle(fontSize: 16),
       ),
       content: SizedBox(
-        width: 600,
-        height: 460,
-        child: ListView(
-          children: [
-            if (_variants case final v?)
-              ..._pickVariant(v)
-            else
-              ..._found.map(_source),
-            if (_looking case final s? when _variants == null)
-              Row(
-                children: [
-                  const SizedBox.square(
-                    dimension: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    tr('正在查 {0}', [artSourceName(s)]),
-                    style: TextStyle(fontSize: 12, color: PennaColors.slate500),
-                  ),
-                ],
-              ),
-            if (nothing && _variants == null)
-              Padding(
-                padding: const EdgeInsets.only(top: 24),
-                child: Center(
+        width: _sources.length < 2
+            ? 4 * _tileW + 3 * _gap
+            : _sources.length * _columnWidth + (_sources.length - 1) * 33,
+        height: 480,
+        child: switch (_variants) {
+          final v? => ListView(children: _pickVariant(v)),
+          _ => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (nothing)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
                   child: Text(
                     tr('没有找到官方立绘'),
                     style: TextStyle(fontSize: 13, color: PennaColors.slate500),
                   ),
                 ),
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, s) in _sources.indexed) ...[
+                      if (i > 0)
+                        VerticalDivider(width: 33, color: PennaColors.border),
+                      _column(s),
+                    ],
+                  ],
+                ),
               ),
-          ],
-        ),
+            ],
+          ),
+        },
       ),
       actions: [
         if (widget.describe != null && _variants == null)
