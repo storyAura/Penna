@@ -131,6 +131,15 @@ void main() {
       mangaLayoutRequest(MangaProject(pages: [_slanted()]), 0, image: true),
       contains('人偶参考'),
     );
+    // 出图时一页一条:排好这一页就写出图标签。
+    final go = mangaLayoutRequest(
+      MangaProject(pages: [_slanted(), _slanted()]),
+      1,
+      generate: true,
+    );
+    expect(go, contains('<layout page="2">'));
+    expect(go, contains('<generate-image></generate-image>'));
+    expect(go, isNot(contains('等用户说了再排')));
   });
 
   test('人偶:认得几种姿势;各种景别、角度、人数都画得出来', () {

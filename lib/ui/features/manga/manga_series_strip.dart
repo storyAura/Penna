@@ -4,9 +4,12 @@ part of 'manga_page.dart';
 /// 后面「+」加一页、「新系列」另起一部。右键系列名改名、删除;右键页码删这一页。
 /// 一排放不下时左右滑。
 class _SeriesStrip extends StatelessWidget {
-  const _SeriesStrip({required this.board});
+  const _SeriesStrip({required this.board, required this.onGenerate});
 
   final MangaBoard board;
+
+  /// 这几页交给区域控制排好就出图(右键页码的「出图」)。
+  final void Function(List<int> pages) onGenerate;
 
   Future<void> _seriesMenu(BuildContext context, int i, Offset at) async {
     final picked = await popMenu(context, at, [tr('改名'), tr('删除整个系列')]);
@@ -26,8 +29,14 @@ class _SeriesStrip extends StatelessWidget {
     }
   }
 
-  Future<void> _pageMenu(BuildContext context, int i) async {
-    if (board.project.pages.length <= 1) return;
+  Future<void> _pageMenu(BuildContext context, int i, Offset at) async {
+    final canDelete = board.project.pages.length > 1;
+    final picked = await popMenu(context, at, [
+      tr('出图'),
+      if (canDelete) tr('删除这一页'),
+    ]);
+    if (!context.mounted || picked == null) return;
+    if (picked == tr('出图')) return onGenerate([i]);
     if (await confirmDelete(
       context,
       tr('删除第 {0} 页?', [i + 1]),
@@ -105,7 +114,7 @@ class _SeriesStrip extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: 3),
             child: GestureDetector(
-              onSecondaryTap: () => _pageMenu(context, i),
+              onSecondaryTapUp: (d) => _pageMenu(context, i, d.globalPosition),
               child: _PageNumber(
                 n: i + 1,
                 selected: i == board.pageIndex,

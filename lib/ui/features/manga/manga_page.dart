@@ -37,14 +37,16 @@ const _inspectorWidth = 320.0;
 /// 对话栏最窄多宽(拖分割线能拉宽)。
 const _minChatWidth = 420.0;
 
+/// 请区域控制的 Agent 排一页的话和那一页的人偶参考图。
+typedef MangaAsk = ({String request, Attachment? image});
+
 /// 交给区域控制:整个系列每页换成的布局、先看第几页、系列名、
-/// 请那边 Agent 润色那一页的话、那一页的人偶参考图。放不上或发不出返回原因。
+/// 请那边 Agent 排的几页(一页一条,按先后排进那边的对话)。放不上或发不出返回原因。
 typedef MangaToLayout = String? Function(
   List<Layout> pages,
   int open,
   String name,
-  String request,
-  Attachment? image,
+  List<MangaAsk> asks,
 );
 
 /// 交给工作台:请工作台 Agent 把整页写成一张多格漫画的话、人偶参考图。发不出返回原因。
@@ -109,17 +111,18 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
 
   String get _pageName => mangaPageName(board.project, board.pageIndex);
 
-  /// 这一页的人偶参考图(给 Agent 看站位和镜头);画不出来是 null。
-  Future<Attachment?> _reference() async {
+  /// 第 [at] 页(默认眼前这页)的人偶参考图(给 Agent 看站位和镜头);画不出来是 null。
+  Future<Attachment?> _reference([int? at]) async {
+    final p = board.project, i = at ?? board.pageIndex;
     final bytes = await mangaPng(
-      board.page,
-      characters: board.project.characters,
+      p.pages[i],
+      characters: p.characters,
       dpi: 150,
     );
     return bytes == null
         ? null
         : Attachment.image(
-            name: '$_pageName.png',
+            name: '${mangaPageName(p, i)}.png',
             mime: 'image/png',
             bytes: bytes,
           );
@@ -129,21 +132,35 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
     if (problem != null && mounted) showToast(context, problem, warn: true);
   }
 
-  Future<void> _toLayout() async {
+  /// 交给区域控制。[generate] 不为空时是出图(2026-12-09 用户要求,同区域控制的系列出图、
+  /// 右键出图):这几页一页一条请那边的 Agent 排好就出图;否则只请它排眼前这页。
+  Future<void> _toLayout({List<int>? generate}) async {
     final p = board.project, at = board.pageIndex;
     final step = widget.config.config.layoutSnap;
     final layouts = [
       for (var i = 0; i < p.pages.length; i++) mangaToLayout(p, i, step: step),
     ];
-    final image = await _reference();
+    final which = generate ?? [at];
+    final asks = <MangaAsk>[];
+    for (final i in which) {
+      final image = await _reference(i);
+      asks.add((
+        request: mangaLayoutRequest(
+          p,
+          i,
+          image: image != null,
+          generate: generate != null,
+        ),
+        image: image,
+      ));
+    }
     if (!mounted) return;
     _report(
       widget.onToLayout(
         layouts,
-        at,
+        which.first,
         p.title.isEmpty ? _pageName : p.title,
-        mangaLayoutRequest(p, at, image: image != null),
-        image,
+        asks,
       ),
     );
   }
@@ -228,6 +245,7 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
               onExport: _export,
               onToLayout: _toLayout,
               onToStudio: _toStudio,
+              onGenerate: (pages) => _toLayout(generate: pages),
             ),
           ),
           Expanded(
@@ -259,7 +277,11 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    _SeriesStrip(board: board),
+                                    _SeriesStrip(
+                                      board: board,
+                                      onGenerate: (pages) =>
+                                          _toLayout(generate: pages),
+                                    ),
                                     Expanded(child: MangaCanvas(board: board)),
                                   ],
                                 ),
@@ -336,10 +358,14 @@ class _TopBar extends StatelessWidget {
     required this.onExport,
     required this.onToLayout,
     required this.onToStudio,
+    required this.onGenerate,
   });
 
   final MangaBoard board;
   final VoidCallback onSave, onExport, onToLayout, onToStudio;
+
+  /// 这几页交给区域控制排好就出图。
+  final void Function(List<int> pages) onGenerate;
 
   @override
   Widget build(BuildContext context) {
@@ -467,9 +493,31 @@ class _TopBar extends StatelessWidget {
           label: tr('交给工作台'),
           icon: Icons.space_dashboard_outlined,
           tooltip: tr('整页一张多格漫画:让工作台的 Agent 写提示词'),
+          borderColor: PennaColors.border,
+          onPressed: onToStudio,
+        ),
+        // 同工作台、区域控制的那一排:每页先交给区域控制的 Agent 排成布局,排好就出图。
+        if (board.project.pages.length > 1) ...[
+          const SizedBox(width: 6),
+          PennaButton(
+            label: tr('系列出图'),
+            icon: Icons.burst_mode_outlined,
+            tooltip: tr('每页交给区域控制排好后出图'),
+            borderColor: PennaColors.primaryBorder,
+            foreground: PennaColors.primary,
+            onPressed: () => onGenerate([
+              for (var i = 0; i < board.project.pages.length; i++) i,
+            ]),
+          ),
+        ],
+        const SizedBox(width: 6),
+        PennaButton(
+          label: tr('出图'),
+          icon: Icons.brush_outlined,
+          tooltip: tr('交给区域控制排好后出图'),
           background: PennaColors.primary,
           foreground: Colors.white,
-          onPressed: onToStudio,
+          onPressed: () => onGenerate([board.pageIndex]),
         ),
       ],
     );

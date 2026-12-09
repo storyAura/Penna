@@ -213,13 +213,17 @@ class _AppShellState extends State<AppShell> {
     List<Layout> pages,
     int open,
     String name,
-    String request,
-    Attachment? image,
+    List<MangaAsk> asks,
   ) {
     final problem = _layoutChat.receiveLayouts(pages, name: name, open: open);
     if (problem != null) return problem;
     _go(_layoutPage);
-    return _layoutChat.send(request, attachments: [?image]);
+    // 几页时一页一条:第一条马上发,其余排在那边的对话里,一条说完接着发下一条。
+    for (final a in asks) {
+      final failed = _layoutChat.send(a.request, attachments: [?a.image]);
+      if (failed != null) return failed;
+    }
+    return null;
   }
 
   /// 漫画分镜交给工作台:请工作台的 Agent 逐格写提示词。发不出时把话和图

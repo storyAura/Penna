@@ -320,7 +320,14 @@ String mangaBrief(MangaProject p, int at, {bool image = false}) => [
 
 /// 交给区域控制之后请那边的 Agent 润色的话:格框照旧,人物和气泡摆合理,
 /// 描述写成英文,补角色卡和整体描述。[image] 时附了人偶参考图。
-String mangaLayoutRequest(MangaProject p, int at, {bool image = false}) => [
+/// [generate] 时是漫画分镜的出图(系列出图、右键出图,2026-12-09 用户要求):一页一条,
+/// 排好这一页就出图。
+String mangaLayoutRequest(
+  MangaProject p,
+  int at, {
+  bool image = false,
+  bool generate = false,
+}) => [
   tr(
     '这页漫画分镜从漫画分镜工作台交过来,画板上已经按分镜摆好:每格一个框(back,名字「第N格」),'
     '格里的人物(middle,「名字·格号」)和台词(text,front)各一块。照「漫画分格」技能把这页排好、写完整:'
@@ -331,7 +338,13 @@ String mangaLayoutRequest(MangaProject p, int at, {bool image = false}) => [
   if (image) tr('附图是这页的人偶参考:人物的站位、朝向、景别和气泡位置照它。'),
   // ponytail: 多页时这次只排眼前这页(一页的活已经很长),别的页等用户说了再排;
   // 区域控制一条回复能放好几张(`splitLayouts`),要一口气排完改这句就行。
-  if (p.pages.length > 1)
+  if (generate)
+    tr(
+      '这次只排第 {0} 页,写 <layout page="{0}">;排好后在回复最后写 '
+      '<generate-image></generate-image>,程序照这页的布局出图。',
+      [at + 1],
+    )
+  else if (p.pages.length > 1)
     tr(
       '这个系列共 {0} 页,已经一页一张放进区域控制的同一个系列里;这次只排第 {1} 页,'
       '其余几页等用户说了再排(写 <layout page="页码">)。',

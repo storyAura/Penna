@@ -10,6 +10,7 @@ import 'package:penna/data/models/app_config.dart';
 import 'package:penna/data/services/archive_store.dart';
 import 'package:penna/ui/features/layout/layout_board.dart';
 import 'package:penna/ui/features/manga/manga_board.dart';
+import 'package:penna/ui/core/widgets.dart';
 import 'package:penna/ui/features/manga/manga_page.dart';
 import 'package:penna/ui/features/studio/studio_view_model.dart';
 
@@ -182,6 +183,7 @@ void main() {
       streamChat: (_) => const Stream.empty(),
       manga: board,
     );
+    final handed = <List<MangaAsk>>[];
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -190,7 +192,10 @@ void main() {
             chat: chat,
             config: chat.config,
             archive: ArchiveStore(),
-            onToLayout: (_, _, _, _, _) => null,
+            onToLayout: (_, _, _, asks) {
+              handed.add(asks);
+              return null;
+            },
             onToStudio: (_, _) => null,
             onOpenSettings: () {},
           ),
@@ -198,6 +203,14 @@ void main() {
       ),
     );
     await tester.pump();
+    // 顶栏「出图」:交给区域控制,请那边排好就出图。
+    await tester.runAsync(() async {
+      await tester.tap(find.widgetWithText(PennaButton, '出图'));
+      for (var i = 0; i < 50 && handed.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    });
+    expect(handed.single.single.request, contains('<generate-image>'));
     await tester.tap(find.text('抽分格'));
     await tester.pump();
     expect(find.text('用这张'), findsOneWidget);
