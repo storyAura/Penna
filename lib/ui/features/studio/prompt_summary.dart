@@ -116,7 +116,7 @@ class _SummarySectionState extends State<_SummarySection> {
                                           padding: const EdgeInsets.only(
                                             right: 6,
                                           ),
-                                          child: _PickedGenerateButton(
+                                          child: PickedGenerateButton(
                                             vm: vm,
                                             pages: picked,
                                           ),
@@ -133,7 +133,7 @@ class _SummarySectionState extends State<_SummarySection> {
                                   },
                                 ),
                                 if (vm.seriesLength > 1) ...[
-                                  _SeriesGenerateButton(vm: vm),
+                                  SeriesGenerateButton(vm: vm),
                                   const SizedBox(width: 6),
                                 ],
                                 _GenerateButton(vm: vm),

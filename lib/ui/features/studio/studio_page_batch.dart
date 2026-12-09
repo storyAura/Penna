@@ -130,11 +130,39 @@ extension StudioPageBatch on StudioViewModel {
     var queued = 0;
     for (final i in which.toList()..sort()) {
       if (i >= _pages.length) continue;
-      final prompt = finalPromptOf(i);
-      if (prompt.trim().isEmpty) continue;
-      queued += queuePrompt(prompt, s: _pages[i].series);
+      final shot = shotOf(i);
+      if (shot == null) continue;
+      queued += queuePrompt(shot.prompt, size: shot.size, s: _pages[i].series);
     }
     return queued;
+  }
+
+  /// 第 [s] 个系列有内容、能出图的页(`pages` 的下标),按页的先后。
+  List<int> shotsInSeries(int s) => [
+    for (final (i, p) in _pages.indexed)
+      if (p.series == s && shotOf(i) != null) i,
+  ];
+
+  /// 第 [i] 页出图交出去的:工作台是整条提示词;区域控制是那页布局交出去的 JSON
+  /// 和画布尺寸(2026-12-09 用户要求区域控制也能右键出图、系列出图)。空白页是 null。
+  ({String prompt, ComfySize? size})? shotOf(int i) {
+    final board = layout;
+    if (layoutOnly && board != null) {
+      final d = board.defaultSize;
+      final l = i == _page
+          ? board.layout
+          : StudioLayoutPages._layoutOf(
+              _pages[i].blocks.map((b) => b.text).join(),
+              Layout(width: d.width, height: d.height),
+            );
+      if (l.isEmpty) return null;
+      return (
+        prompt: board.exportJson(l),
+        size: (width: l.width, height: l.height),
+      );
+    }
+    final prompt = finalPromptOf(i);
+    return prompt.trim().isEmpty ? null : (prompt: prompt, size: null);
   }
 
   /// 第 [i] 页交付出去的提示词(出图用)。

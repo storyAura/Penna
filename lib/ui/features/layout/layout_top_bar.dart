@@ -5,7 +5,7 @@ class _TopBar extends StatelessWidget {
     required this.board,
     required this.archive,
     required this.comfy,
-    required this.onGenerate,
+    required this.chat,
     required this.title,
     required this.snap,
     required this.onToggle3D,
@@ -17,9 +17,8 @@ class _TopBar extends StatelessWidget {
   /// 「出图」交给它(和工作台同一条出图队列),存档案库时配它出过的图。
   final ComfyRunner comfy;
 
-  /// 把提示词排进出图队列(照每次出几张)。
-  final void Function(String prompt, {({int width, int height})? size})
-  onGenerate;
+  /// 区域控制那场对话:分页、系列、每次出几张(侧栏改的就是它的)都在它上面。
+  final StudioViewModel chat;
 
   /// 眼前这页的名字,存档案库时先填进名称。
   final String Function() title;
@@ -119,6 +118,23 @@ class _TopBar extends StatelessWidget {
         ),
       ],
       children: [
+        // 同工作台「最终提示词」上的那一排(2026-12-09 用户要求):选了几页、系列不止一页时多出按钮。
+        ListenableBuilder(
+          listenable: Listenable.merge([chat, chat.pickedPages]),
+          builder: (context, _) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (chat.pickedPages.value.length >= 2) ...[
+                const SizedBox(width: 6),
+                PickedGenerateButton(vm: chat, pages: chat.pickedPages.value),
+              ],
+              if (chat.seriesLength > 1) ...[
+                const SizedBox(width: 6),
+                SeriesGenerateButton(vm: chat),
+              ],
+            ],
+          ),
+        ),
         const SizedBox(width: 6),
         // 同工作台「最终提示词」上的出图:交出去的布局 JSON 排进出图队列,进度在左边的队列里。
         PennaButton(
@@ -129,10 +145,21 @@ class _TopBar extends StatelessWidget {
           foreground: Colors.white,
           onPressed: l.isEmpty
               ? null
-              : () => onGenerate(
+              : () => chat.queuePrompt(
                   board.json,
                   size: (width: l.width, height: l.height),
                 ),
+        ),
+        const SizedBox(width: 6),
+        PennaButton(
+          label: tr('一键复制'),
+          icon: Icons.content_copy,
+          background: PennaColors.primaryBg,
+          foreground: PennaColors.primary,
+          borderColor: PennaColors.primaryBorder,
+          onPressed: l.isEmpty
+              ? null
+              : () => copyWithToast(context, board.json, tr('已复制')),
         ),
         const SizedBox(width: 6),
         PennaButton(

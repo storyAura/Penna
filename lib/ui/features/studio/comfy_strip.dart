@@ -4,9 +4,6 @@ part of 'prompt_pane.dart';
 
 const _thumbHeight = 220.0;
 
-/// 系列出图一次超过这么多张要先问一句。
-const _seriesConfirmAt = 60;
-
 /// 「出图」按钮:把最终提示词交给 ComfyUI。正在出图时也能点,排进队列。
 class _GenerateButton extends StatelessWidget {
   const _GenerateButton({required this.vm});
@@ -22,72 +19,6 @@ class _GenerateButton extends StatelessWidget {
     background: PennaColors.primary,
     foreground: Colors.white,
     onPressed: () => vm.queuePrompt(vm.finalPrompt),
-  );
-}
-
-/// 「系列出图」:眼前这个系列从第 1 页起一页一张排进队列;超过 [_seriesConfirmAt] 张先确认。
-class _SeriesGenerateButton extends StatelessWidget {
-  const _SeriesGenerateButton({required this.vm});
-
-  final StudioViewModel vm;
-
-  Future<void> _run(BuildContext context) async {
-    final prompts = vm.finalPromptsOf(vm.series);
-    if (prompts.isEmpty) {
-      return showToast(context, tr('这个系列还是空的'), warn: true);
-    }
-    final total = prompts.length * vm.batch;
-    if (total > _seriesConfirmAt &&
-        !await confirmDelete(
-          context,
-          tr('系列出图'),
-          tr('这个系列一共要出 {0} 张,全部排进出图队列吗?', [total]),
-          action: tr('全部出图'),
-        )) {
-      return;
-    }
-    // 按页的先后排:队列先进先出,第 1 页最先出。
-    for (final p in prompts) {
-      vm.queuePrompt(p);
-    }
-    if (context.mounted) {
-      showToast(context, tr('已排进出图队列 {0} 张', [total]));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => PennaButton(
-    label: tr('系列出图'),
-    icon: Icons.burst_mode_outlined,
-    tooltip: tr('这个系列从第 1 页起按顺序出图'),
-    borderColor: PennaColors.primaryBorder,
-    foreground: PennaColors.primary,
-    onPressed: () => _run(context),
-  );
-}
-
-/// 「出选中的图」:页签上多选的几页按页的先后排进队列,做完清掉选择。
-class _PickedGenerateButton extends StatelessWidget {
-  const _PickedGenerateButton({required this.vm, required this.pages});
-
-  final StudioViewModel vm;
-  final Set<int> pages;
-
-  @override
-  Widget build(BuildContext context) => PennaButton(
-    label: tr('出选中的图({0})', [pages.length]),
-    icon: Icons.checklist,
-    tooltip: tr('页签上选中的几页按顺序出图'),
-    borderColor: PennaColors.primaryBorder,
-    foreground: PennaColors.primary,
-    onPressed: () {
-      final count = vm.generatePages(pages);
-      vm.pickedPages.value = const {};
-      if (count == 0) {
-        return showToast(context, tr('这些页还是空的'), warn: true);
-      }
-      showToast(context, tr('已排进出图队列 {0} 张', [count]));
-    },
   );
 }
 

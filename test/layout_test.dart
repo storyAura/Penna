@@ -1097,4 +1097,37 @@ void _regionTests() {
     // 成稿还是那一整份 JSON,没被拆成分段。
     expect(vm.body, json);
   });
+
+  // 2026-12-09 用户要求:区域控制也有右键出图、系列出图。
+  test('区域控制按页出图:每页交出去的是那页自己的布局和尺寸,空白页不出', () {
+    final board = LayoutBoard();
+    final chat = StudioViewModel(
+      config: tempConfig(),
+      layout: board,
+      layoutOnly: true,
+      streamChat: (_) => const Stream.empty(),
+    );
+    String lay(String name, int w, int h, String page) =>
+        '<layout page="$page">{"width": $w, "height": $h, '
+        '"items": [{"name": "$name", "caption": "$name", "bbox": [0, 0, 100, 100]}], '
+        '"bbox_coord_space": "abs", "bbox_format": "xyxy"}</layout>';
+    chat.placeLayout(lay('猫', 832, 1216, '1'));
+    chat.placeLayout(lay('狗', 1216, 832, '2'));
+
+    final which = chat.shotsInSeries(chat.series);
+    expect(which, hasLength(2));
+    final shots = [for (final i in which) chat.shotOf(i)!];
+    expect(shots.map((s) => s.size), [
+      (width: 832, height: 1216),
+      (width: 1216, height: 832),
+    ]);
+    expect(shots[0].prompt, contains('猫'));
+    expect(shots[1].prompt, contains('狗'));
+    // 眼前这页取的就是画板交出去的那份。
+    expect(chat.shotOf(chat.pageIndex)!.prompt, board.json);
+
+    expect(chat.addPage(), isNull);
+    expect(chat.shotOf(chat.pageIndex), isNull);
+    expect(chat.shotsInSeries(chat.series), hasLength(2));
+  });
 }

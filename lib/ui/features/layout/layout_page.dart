@@ -18,6 +18,7 @@ import '../settings/settings_sections.dart';
 import '../studio/activity_bar.dart';
 import '../studio/right_bar.dart';
 import '../studio/chat_pane.dart';
+import '../studio/generate_buttons.dart';
 import '../studio/page_strip.dart';
 import '../studio/studio_view_model.dart';
 import 'layout_board.dart';
@@ -289,7 +290,7 @@ class _LayoutPageState extends State<LayoutPage> {
               board: board,
               archive: widget.archive,
               comfy: widget.vm.comfy,
-              onGenerate: widget.vm.queuePrompt,
+              chat: widget.chat,
               title: () => widget.chat.pageName,
               snap: () => widget.config.config.layoutSnap,
               onToggle3D: _toggle3D,
@@ -345,6 +346,7 @@ class _LayoutPageState extends State<LayoutPage> {
                                       vm: widget.chat,
                                       label: tr('布局'),
                                       tips: false,
+                                      generate: true,
                                     ),
                                   ),
                                 ),

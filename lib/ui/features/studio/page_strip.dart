@@ -35,7 +35,7 @@ class PageStrip extends StatefulWidget {
 
   final StudioViewModel vm;
 
-  /// 右键菜单里有没有「出图」(工作台有;区域控制的页是布局,不在这出)。
+  /// 右键菜单里有没有「出图」(每页交出去什么见 `shotOf`)。
   final bool generate;
 
   /// 归档几个系列(存进档案库再从工作区删掉);为 null 时菜单里没有「归档」(区域控制)。
