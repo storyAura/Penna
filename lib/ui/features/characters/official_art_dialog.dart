@@ -166,6 +166,8 @@ class _ArtDialogState extends State<_ArtDialog> {
     final tag = widget.tag, zh = widget.zhName;
     final key = widget.config.secrets[gelbooruKeyName] ?? '';
     final user = widget.config.secrets[gelbooruUserName] ?? '';
+    // Danbooru 账号没通过、按匿名搜的:列上写一句,结果照样给。
+    var danbooruAnon = false;
     try {
       final shots = switch (source) {
         artMoegirl when zh == null => null,
@@ -173,11 +175,17 @@ class _ArtDialogState extends State<_ArtDialog> {
         _ when tag == null => null,
         artGelbooru when key.isEmpty || user.isEmpty => const <ArtShot>[],
         artGelbooru => await _art.fromGelbooru(tag, key, user),
-        _ => await _art.fromDanbooru(
-          tag,
-          login: widget.config.secrets[danbooruUserName] ?? '',
-          key: widget.config.secrets[danbooruKeyName] ?? '',
-        ),
+        _ =>
+          await _art
+              .fromDanbooru(
+                tag,
+                login: widget.config.secrets[danbooruUserName] ?? '',
+                key: widget.config.secrets[danbooruKeyName] ?? '',
+              )
+              .then((r) {
+                danbooruAnon = r.authFailed;
+                return r.shots;
+              }),
       };
       if (shots == null) {
         return (
@@ -187,6 +195,9 @@ class _ArtDialogState extends State<_ArtDialog> {
       }
       if (source == artGelbooru && (key.isEmpty || user.isEmpty)) {
         return (shots, tr('没填账号,跳过'));
+      }
+      if (danbooruAnon) {
+        return (shots, tr('账号没通过(用户名或 Key 不对),按匿名搜'));
       }
       return (shots, shots.isEmpty ? tr('没有') : null);
     } on HttpException catch (e) {
@@ -398,6 +409,14 @@ class _ArtDialogState extends State<_ArtDialog> {
               ],
             ),
           ),
+          if (f?.note case final note? when f!.shots.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                note,
+                style: muted.copyWith(color: PennaColors.amber),
+              ),
+            ),
           const SizedBox(height: 8),
           Expanded(child: body),
         ],

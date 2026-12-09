@@ -47,54 +47,79 @@ void main() {
       server.listen((req) async {
         seen.add(req.uri);
         final q = req.uri.queryParameters;
+        final tags = q['tags'] ?? '';
         final res = req.response..headers.contentType = ContentType.json;
-        if (req.uri.path == '/posts.json') {
-          // 免费账号三个 tag 回 422。
-          if (q['tags']!.split(' ').length > 2) {
+        Map<String, Object> post(String name, String tags, [String r = 'g']) =>
+            {
+              'rating': r,
+              'file_url': 'http://x/$name.png',
+              'preview_url': 'http://x/$name-t.png',
+              'tag_string': tags,
+              'tags': tags,
+            };
+        switch (req.uri.path) {
+          // Danbooru:用户名 Story_Aura 当成错账号(401);免费账号三个 tag 回 422。
+          case '/profile.json':
+            if (q['login'] == 'me' && q['api_key'] == 'k') {
+              res.write(jsonEncode({'level_string': 'Member'}));
+            } else {
+              res.statusCode = 401;
+            }
+          case '/posts.json' when q['login'] == 'Story_Aura':
+            res.statusCode = 401;
+          case '/posts.json' when tags.split(' ').length > 2:
             res.statusCode = 422;
-          } else {
+          case '/posts.json':
             res.write(
-              jsonEncode([
-                {'rating': 'e', 'file_url': 'http://x/e.png'},
-                {
-                  'rating': 'g',
-                  'file_url': 'http://x/g.png',
-                  'tag_string': 'a',
-                },
-                {
-                  'rating': 's',
-                  'file_url': 'http://x/s.png',
-                  'tag_string': 'a official_art b',
-                },
-              ]),
+              jsonEncode(
+                tags.endsWith(' tachi-e')
+                    ? [post('tachi', 'tachi-e')]
+                    : [
+                        post('e', 'official_art', 'e'),
+                        post('white', 'official_art white_background', 's'),
+                        post('clear', 'official_art transparent_background'),
+                        post('tachi', 'official_art tachi-e'),
+                      ],
+              ),
             );
-          }
-        } else if (req.uri.path == '/index.php') {
-          res.write(
-            jsonEncode({
-              'post': [
-                {
-                  'file_url': 'http://x/gel.png',
-                  'preview_url': 'http://x/t.png',
-                },
+          // Gelbooru:Key 不对回 401;三个 tag 那组一张都没有(像杏目那样)。
+          case '/index.php' when q['api_key'] != 'KEY':
+            res.statusCode = 401;
+          case '/index.php':
+            final hits = switch (tags
+                .split(' -rating')
+                .first
+                .split(' ')
+                .skip(1)
+                .join(' ')) {
+              'tachi-e' => [post('a', 'x tachi-e')],
+              'official_art transparent_background' => [
+                post('b', 'official_art transparent_background'),
               ],
-            }),
-          );
-        } else {
-          res.write(
-            jsonEncode({
-              'query': {
-                'pages': {
-                  '1': {
-                    'images': [
-                      {'title': 'File:黄金船 立绘.png'},
-                      {'title': 'File:Emoji 1.png'},
-                    ],
+              'official_art white_background' => [
+                post('b', 'official_art transparent_background'),
+                post('c', 'official_art white_background'),
+              ],
+              'official_art' => [post('d', 'official_art')],
+              '' => [post('one', 'x')],
+              _ => <Map<String, Object>>[],
+            };
+            res.write(jsonEncode({if (hits.isNotEmpty) 'post': hits}));
+          default:
+            res.write(
+              jsonEncode({
+                'query': {
+                  'pages': {
+                    '1': {
+                      'images': [
+                        {'title': 'File:黄金船 立绘.png'},
+                        {'title': 'File:Emoji 1.png'},
+                      ],
+                    },
                   },
                 },
-              },
-            }),
-          );
+              }),
+            );
         }
         await res.close();
       });
@@ -106,32 +131,84 @@ void main() {
       return OfficialArt(moegirl: at, gelbooru: at, danbooru: at);
     }
 
-    test('Danbooru:带账号先三个 tag,422 就退回两个;只要全年龄和轻微,official_art 排前', () async {
+    test('Danbooru 免费账号:三个 tag 回 422 就搜两组,汇总去重,按立绘、透明底、白底排,露骨的不要', () async {
       final a = art();
-      final shots = await a.fromDanbooru(
+      final r = await a.fromDanbooru(
         'gold ship (umamusume)',
         login: 'me',
         key: 'k',
       );
       a.close();
-      expect(shots.map((s) => s.full), ['http://x/s.png', 'http://x/g.png']);
-      expect(shots.first.official, isTrue);
-      expect(seen.map((u) => u.queryParameters['tags']), [
-        'gold_ship_(umamusume) official_art tachi-e',
-        'gold_ship_(umamusume) tachi-e',
+      expect(r.authFailed, isFalse);
+      expect(r.shots.map((s) => s.full), [
+        'http://x/tachi.png',
+        'http://x/clear.png',
+        'http://x/white.png',
       ]);
+      expect(
+        seen.first.queryParameters['tags'],
+        'gold_ship_(umamusume) official_art tachi-e',
+      );
+      expect(seen.skip(1).map((u) => u.queryParameters['tags']).toSet(), {
+        'gold_ship_(umamusume) tachi-e',
+        'gold_ship_(umamusume) official_art',
+      });
     });
 
-    test('Gelbooru 三个 tag 带账号搜;萌百按中文名列页面上的图', () async {
+    test('Danbooru 账号没通过(401)就按匿名接着搜;用户名的空格换成下划线', () async {
       final a = art();
-      final gel = await a.fromGelbooru('gold ship', 'KEY', '42');
+      final r = await a.fromDanbooru(
+        'gold ship',
+        login: 'Story Aura',
+        key: 'k',
+      );
+      a.close();
+      expect(r.authFailed, isTrue);
+      expect(r.shots, isNotEmpty);
+      expect(seen.first.queryParameters['login'], 'Story_Aura');
+      expect(seen.last.queryParameters.containsKey('login'), isFalse);
+    });
+
+    test('Gelbooru 几组一起搜:三个 tag 没有也照样汇总别的组,去重后立绘在前', () async {
+      final a = art();
+      final gel = await a.fromGelbooru('almond eye (umamusume)', 'KEY', '42');
+      a.close();
+      expect(gel.map((s) => s.full), [
+        'http://x/a.png',
+        'http://x/b.png',
+        'http://x/c.png',
+        'http://x/d.png',
+      ]);
+      expect(gel.first.thumb, 'http://x/a-t.png');
+      expect(
+        seen.map((u) => u.queryParameters['tags']),
+        contains(
+          'almond_eye_(umamusume) official_art tachi-e '
+          '-rating:questionable -rating:explicit',
+        ),
+      );
+      expect(seen.every((u) => u.queryParameters['user_id'] == '42'), isTrue);
+    });
+
+    test('设置里的「测试」:对的账号通过并拿到等级,错的抛 401', () async {
+      final a = art();
+      expect(await a.checkDanbooru('me', 'k'), 'Member');
+      await expectLater(
+        a.checkDanbooru('me', 'wrong'),
+        throwsA(isA<HttpException>().having((e) => e.message, 'm', 'HTTP 401')),
+      );
+      await a.checkGelbooru('KEY', '42');
+      await expectLater(
+        a.checkGelbooru('nope', '42'),
+        throwsA(isA<HttpException>().having((e) => e.message, 'm', 'HTTP 401')),
+      );
+      a.close();
+    });
+
+    test('萌百按中文名列页面上的图', () async {
+      final a = art();
       final moe = await a.fromMoegirl('黄金船');
       a.close();
-      expect(gel.single.thumb, 'http://x/t.png');
-      final q = seen.first.queryParameters;
-      expect(q['tags'], startsWith('gold_ship official_art tachi-e'));
-      expect(q['api_key'], 'KEY');
-      expect(q['user_id'], '42');
       expect(
         moe.single.full,
         endsWith('/Special:FilePath/${Uri.encodeComponent('黄金船 立绘.png')}'),

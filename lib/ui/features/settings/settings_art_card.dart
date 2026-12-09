@@ -122,8 +122,9 @@ class OfficialArtCard extends StatelessWidget {
                 url: 'https://danbooru.donmai.us/api_keys',
                 steps: [
                   tr('登录 danbooru.donmai.us,没有账号先注册'),
-                  tr('打开 My Account → API Key,点 New API Key 新建一个'),
-                  tr('复制 Key 粘贴到 API Key 框,用户名填登录名'),
+                  tr('打开 My Account → API Key,点 New API Key 新建一个(权限和 IP 留空)'),
+                  tr('复制 Key 粘贴到 API Key 框,用户名填登录名(空格会换成下划线)'),
+                  tr('点「测试」看账号能不能用'),
                 ],
                 service: service,
               ),
@@ -158,6 +159,57 @@ class _Account extends StatefulWidget {
 
 class _AccountState extends State<_Account> {
   var _open = false;
+
+  /// 「测试」的结果(2026-12-10 用户要求):正在试、通过没有、写给人看的一句。
+  var _testing = false, _passed = false;
+  String? _result;
+
+  /// 拿框里的账号真去问一次:Danbooru 问账号资料(顺带拿到等级),Gelbooru 搜一张图。
+  Future<void> _test() async {
+    final key = _key.text.trim(), user = _user.text.trim();
+    if (key.isEmpty || user.isEmpty) {
+      return setState(() {
+        _passed = false;
+        _result = tr('先把两个框都填上');
+      });
+    }
+    setState(() => _testing = true);
+    final art = OfficialArt();
+    String result;
+    var passed = false;
+    try {
+      if (widget.keyName == gelbooruKeyName) {
+        await art.checkGelbooru(key, user);
+        result = tr('通过');
+      } else {
+        final level = await art.checkDanbooru(user, key);
+        // 免费账号(Member)一次只能搜两个 tag,不带 official_art。
+        result = const {'Member', 'Restricted'}.contains(level)
+            ? tr('通过 · {0} · 只能两个 tag 一起搜', [level])
+            : level.isEmpty
+            ? tr('通过')
+            : tr('通过 · {0}', [level]);
+      }
+      passed = true;
+    } on HttpException catch (e) {
+      // 带着地址的是 HttpClient 自己报的(地址里有 Key),不照抄。
+      result = e.uri != null
+          ? tr('没通过:连不上')
+          : e.message == 'HTTP 401' || e.message == 'HTTP 403'
+          ? tr('没通过:用户名或 Key 不对({0})', [e.message])
+          : tr('没通过:{0}', [e.message]);
+    } on Object catch (e) {
+      result = tr('没通过:{0}', ['${e.runtimeType}']);
+    } finally {
+      art.close();
+    }
+    if (!mounted) return;
+    setState(() {
+      _testing = false;
+      _passed = passed;
+      _result = result;
+    });
+  }
 
   /// 框里的字:Gelbooru 粘进整行凭证时两个框换成拆出来的,要跟着变。
   late final _key = TextEditingController(text: _secret(widget.keyName));
@@ -234,6 +286,16 @@ class _AccountState extends State<_Account> {
             const SizedBox(width: 8),
             Expanded(child: Text(widget.note, style: hintStyle)),
             TextButton.icon(
+              onPressed: _testing ? null : _test,
+              icon: _testing
+                  ? const SizedBox.square(
+                      dimension: 13,
+                      child: CircularProgressIndicator(strokeWidth: 1.6),
+                    )
+                  : const Icon(Icons.network_check, size: 15),
+              label: Text(tr('测试'), style: const TextStyle(fontSize: 12)),
+            ),
+            TextButton.icon(
               onPressed: () => setState(() => _open = !_open),
               icon: Icon(
                 _open ? Icons.expand_less : Icons.help_outline,
@@ -257,6 +319,31 @@ class _AccountState extends State<_Account> {
             ),
           ],
         ),
+        if (_result case final r?)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              children: [
+                Icon(
+                  _passed ? Icons.check_circle_outline : Icons.error_outline,
+                  size: 14,
+                  color: _passed ? PennaColors.diffAddText : PennaColors.amber,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    r,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: _passed
+                          ? PennaColors.diffAddText
+                          : PennaColors.amber,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         AnimatedSize(
           duration: Motion.of(context, Motion.fast),
           alignment: Alignment.topCenter,
