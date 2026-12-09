@@ -144,6 +144,7 @@ typedef _MineActions = ({
   VoidCallback onEdit,
   VoidCallback onDelete,
   VoidCallback onUpload,
+  VoidCallback? onRemoveImage,
 });
 
 /// 收藏的星标:收藏着是实心的。
@@ -214,6 +215,8 @@ class _MineTile extends StatelessWidget {
                 tr('上传图片'),
                 actions.onUpload,
               ),
+              if (actions.onRemoveImage case final remove?)
+                _iconButton(Icons.hide_image_outlined, tr('删除图片'), remove),
               _iconButton(
                 Icons.content_copy,
                 tr('复制'),
@@ -288,6 +291,12 @@ class _MineCard extends StatelessWidget {
                       tr('上传图片'),
                       actions.onUpload,
                     ),
+                    if (actions.onRemoveImage case final remove?)
+                      _iconButton(
+                        Icons.hide_image_outlined,
+                        tr('删除图片'),
+                        remove,
+                      ),
                     PennaButton(
                       label: tr('复制'),
                       icon: Icons.content_copy,

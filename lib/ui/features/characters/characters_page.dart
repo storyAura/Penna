@@ -137,6 +137,13 @@ class _CharactersPageState extends State<CharactersPage> {
       onEdit: () => _edit(card),
       onDelete: () => _delete(card),
       onUpload: () => _setImage(card, pickPreview(context)),
+      onRemoveImage: card.image.isEmpty
+          ? null
+          : () {
+              if (!widget.store.removeImage(card.id)) {
+                showToast(context, tr('保存失败'), warn: true);
+              }
+            },
     );
     return GalleryItem(
       key: ValueKey(card.id),

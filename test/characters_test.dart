@@ -762,4 +762,33 @@ void main() {
       expect(found, contains('服装·泳装:swimsuit'));
     });
   });
+
+  test('角色的图能单独删掉;自检测时用到的角色带上它的图', () {
+    final dir = Directory.systemTemp.createTempSync('penna_character_pic_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final store = CharacterStore(dir)
+      ..put(
+        name: '小葱',
+        alias: 'Si',
+        prompt: 'green hair',
+        image: (bytes: [1, 2, 3], ext: 'webp'),
+      )
+      ..put(name: '小绿', prompt: 'short hair');
+    addTearDown(store.dispose);
+    final vm = _studio(const [], store: store);
+    final si = store.find('小葱').single;
+    expect(File(si.image).existsSync(), isTrue);
+
+    // 提示词里写的是别名也认;没配图的不带。
+    final shot = (label: '', prompt: 'Si and 小绿 in a park', images: <String>[]);
+    expect(vm.castPictures('', [shot]).map((c) => c.name), ['小葱']);
+    expect(vm.castPictures('画一张风景', []), isEmpty);
+
+    expect(store.removeImage(si.id), isTrue);
+    expect(File(si.image).existsSync(), isFalse);
+    expect(store.find('小葱').single.image, isEmpty);
+    expect(store.find('小葱').single.prompt, 'green hair');
+    expect(store.removeImage(si.id), isFalse);
+    expect(vm.castPictures('', [shot]), isEmpty);
+  });
 }

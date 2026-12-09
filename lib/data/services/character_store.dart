@@ -241,6 +241,27 @@ class CharacterStore extends ChangeNotifier {
     return card != null && card.image != old.image;
   }
 
+  /// 只去掉图,别的不动。没有图或没存上时返回 false。
+  bool removeImage(String id) {
+    final old = _cards.where((c) => c.id == id).firstOrNull;
+    if (old == null || old.image.isEmpty) return false;
+    final card = (
+      id: old.id,
+      name: old.name,
+      ip: old.ip,
+      alias: old.alias,
+      intro: old.intro,
+      prompt: old.prompt,
+      clothing: old.clothing,
+      outfits: old.outfits,
+      image: '',
+      time: old.time,
+    );
+    if (!_set([for (final c in _cards) c.id == id ? card : c])) return false;
+    _retireImage(old.image);
+    return true;
+  }
+
   bool remove(String id) {
     final previous = _cards;
     if (!_set(previous.where((c) => c.id != id))) return false;

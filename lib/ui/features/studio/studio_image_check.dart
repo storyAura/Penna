@@ -111,6 +111,18 @@ extension StudioImageCheck on StudioViewModel {
       images.add((mime: ref.mime!, bytes: ref.bytes!));
       what.add('第 1 张图是用户发的参考图,不用评它。');
     }
+    // 2026-12-09 用户要求:用到了角色库里配了图的角色,拿那张图再核对一遍特征。
+    for (final c in castPictures(asks.lastOrNull?.text ?? '', shots)) {
+      if (images.length >= _maxCheckImages - 1) break;
+      final pic = await _checkImage(c.image);
+      if (pic == null) continue;
+      images.add(pic);
+      what.add(
+        '第 ${images.length} 张图是角色「${c.name}」的设定图,不用评它:'
+        '核对刚出的图里这个角色的脸、发型发色、瞳色、体型和衣着跟它对不对得上,对不上的写进意见。',
+      );
+    }
+    final refs = what.length;
     for (final s in shots) {
       final from = images.length + 1;
       for (final path in s.images) {
@@ -126,7 +138,7 @@ extension StudioImageCheck on StudioViewModel {
       );
     }
     if (canceled()) return null;
-    if (what.length == (ref == null ? 0 : 1)) {
+    if (what.length == refs) {
       fail(tr('没有能看的图'));
       return null;
     }
@@ -186,6 +198,14 @@ extension StudioImageCheck on StudioViewModel {
       ),
     );
     return pass;
+  }
+
+  /// 用户这句话 [ask] 或 [shots] 的提示词里提到的、自己存过又配了图的角色,最多 3 个。
+  List<CharacterCard> castPictures(String ask, List<CheckShot> shots) {
+    final text = [ask, for (final s in shots) s.prompt].join('\n');
+    return [
+      ...?characters?.find(text).where((c) => c.image.isNotEmpty).take(3),
+    ];
   }
 
   /// 给看图的模型看的一张图:缩小、转成 WebP;读不了是 null。

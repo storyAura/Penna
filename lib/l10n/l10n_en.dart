@@ -911,6 +911,7 @@ const en = <String, String>{
   '预览图没存上': 'Preview image not saved',
   '上传预览图': 'Upload preview image',
   '上传图片': 'Upload image',
+  '删除图片': 'Remove image',
   '前景': 'Foreground',
   '后景': 'Background',
   '中景': 'Middle ground',
