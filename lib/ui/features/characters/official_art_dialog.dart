@@ -5,22 +5,28 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../../core/harness/attachment.dart';
+import '../../../core/harness/characters/character_card_prompt.dart';
+import '../../../core/harness/characters/character_dict.dart';
 import '../../../core/harness/characters/official_art.dart';
 import '../../../core/harness/providers/llm_http.dart' show LlmException;
 import '../../../data/models/app_config.dart';
+import '../../../data/services/character_store.dart';
+import '../../../data/services/config_service.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/blur_veil.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../settings/settings_art_card.dart' show artSourceName;
 
-/// 看图写描述:原图、类型、角色名、作品 → 英文描述(`StudioCharacterArt.describeCharacterArt`)。
+/// 看图写描述:原图、类型、角色名、作品、第几种侧重 → 英文描述
+/// (`StudioCharacterArt.describeCharacterArt`)。
 typedef DescribeArt = Future<String> Function(
   Uint8List bytes,
   String mime,
   String name,
-  String series,
-);
+  String series, [
+  int variant,
+]);
 
 /// 挑好的立绘:存进角色库的 WebP、转好的描述(没转是 null)、转描述没成的原因。
 typedef ArtPick = ({Uint8List webp, String? custom, String? problem});
@@ -85,6 +91,12 @@ class _ArtDialogState extends State<_ArtDialog> {
   /// 萌百的缩略图由这边一张张下(同时要十几张会被回 429):下好的、没下成的。
   final _thumbs = <String, Uint8List>{};
   final _broken = <String>{};
+
+  /// 写了几版描述时让用户挑(2026-12-10 用户要求,设置里「描述写几版」):几段描述、挑中的第几段、
+  /// 下好的图。只写一版时是 null,直接存。
+  List<String>? _variants;
+  var _chosen = 0;
+  Uint8List? _webp;
 
   @override
   void initState() {
@@ -199,27 +211,93 @@ class _ArtDialogState extends State<_ArtDialog> {
     }
     String? custom, problem;
     if (_toNl && widget.describe != null) {
-      setState(() => _busy = tr('正在转成描述'));
+      final n = widget.config.artVersions.clamp(1, characterCardVariants);
+      setState(() => _busy = n == 1 ? tr('正在转成描述') : tr('正在写 {0} 版描述', [n]));
       final dot = shot.full.split('?').first.split('.').last.toLowerCase();
-      try {
-        custom = await widget.describe!(
-          bytes,
-          imageMimes[dot] ?? 'image/png',
-          widget.name,
-          widget.series,
-        );
-        if (custom.isEmpty) problem = tr('模型没有返回内容');
-      } on LlmException catch (e) {
-        problem = e.message;
-      }
+      final mime = imageMimes[dot] ?? 'image/png';
+      // 几版同时写,每版换一个侧重;没写成的记下原因。
+      final done = await Future.wait([
+        for (var v = 0; v < n; v++)
+          widget.describe!(bytes, mime, widget.name, widget.series, v).then(
+            (t) =>
+                (text: t.trim(), why: t.trim().isEmpty ? tr('模型没有返回内容') : null),
+            onError: (Object e) => (
+              text: '',
+              why: e is LlmException ? e.message : '${e.runtimeType}',
+            ),
+          ),
+      ]);
       if (!mounted) return;
+      final got = [
+        for (final d in done)
+          if (d.text.isNotEmpty) d.text,
+      ];
+      if (got.length > 1) {
+        return setState(() {
+          _variants = got;
+          _chosen = 0;
+          _webp = webp;
+          _busy = null;
+        });
+      }
+      custom = got.firstOrNull;
+      if (custom == null) problem = done.first.why;
     }
-    Navigator.of(context).pop((
-      webp: webp,
-      custom: custom == null || custom.isEmpty ? null : custom,
-      problem: problem,
-    ));
+    _done(webp, custom, problem);
   }
+
+  void _done(Uint8List webp, String? custom, String? problem) =>
+      Navigator.of(context).pop((
+        webp: webp,
+        custom: custom == null || custom.isEmpty ? null : custom,
+        problem: problem,
+      ));
+
+  /// 挑描述的那一页:每版一张卡片,点哪张用哪张。
+  List<Widget> _pickVariant(List<String> variants) => [
+    Text(
+      tr('写了 {0} 版描述,挑一段存进用户自定义', [variants.length]),
+      style: TextStyle(fontSize: 12.5, color: PennaColors.slate500),
+    ),
+    const SizedBox(height: 8),
+    for (final (i, text) in variants.indexed)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => setState(() => _chosen = i),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: i == _chosen ? PennaColors.primary : PennaColors.border,
+                width: i == _chosen ? 2 : 1,
+              ),
+            ),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '${tr('第 {0} 版', [i + 1])}  ',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: PennaColors.primary,
+                    ),
+                  ),
+                  TextSpan(
+                    text: text,
+                    style: monoStyle.copyWith(fontSize: 12, height: 1.45),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+  ];
 
   Widget _source(ArtFound f) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
@@ -338,8 +416,11 @@ class _ArtDialogState extends State<_ArtDialog> {
         height: 460,
         child: ListView(
           children: [
-            ..._found.map(_source),
-            if (_looking case final s?)
+            if (_variants case final v?)
+              ..._pickVariant(v)
+            else
+              ..._found.map(_source),
+            if (_looking case final s? when _variants == null)
               Row(
                 children: [
                   const SizedBox.square(
@@ -353,7 +434,7 @@ class _ArtDialogState extends State<_ArtDialog> {
                   ),
                 ],
               ),
-            if (nothing)
+            if (nothing && _variants == null)
               Padding(
                 padding: const EdgeInsets.only(top: 24),
                 child: Center(
@@ -367,7 +448,7 @@ class _ArtDialogState extends State<_ArtDialog> {
         ),
       ),
       actions: [
-        if (widget.describe != null)
+        if (widget.describe != null && _variants == null)
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -386,11 +467,125 @@ class _ArtDialogState extends State<_ArtDialog> {
           onPressed: _busy == null ? () => Navigator.of(context).pop() : null,
           child: Text(tr('取消')),
         ),
-        FilledButton(
-          onPressed: _picked == null || _busy != null ? null : _use,
-          child: Text(tr('用这张')),
-        ),
+        if (_variants case final v?)
+          FilledButton(
+            onPressed: () => _done(_webp!, v[_chosen], null),
+            child: Text(tr('用这段')),
+          )
+        else
+          FilledButton(
+            onPressed: _picked == null || _busy != null ? null : _use,
+            child: Text(tr('用这张')),
+          ),
       ],
     );
   }
+}
+
+final _han = RegExp(r'[\u4e00-\u9fff]');
+final _kana = RegExp(r'[\u3040-\u30ff]');
+
+/// 能当 booru tag 的名字:只有英文字母、数字和几个符号。
+final _latin = RegExp(r"^[A-Za-z][A-Za-z0-9 _().'\-:]*$");
+
+/// 对话里 Agent 写的名字 [name] 对上的角色:先找「我的」(名字或别名一字不差),
+/// 再找内置的第一个;都没有是 null。
+({CharacterCard? card, CharacterHit? hit})? findArtTarget(
+  String name,
+  CharacterStore? store,
+  CharacterDict? dict,
+) {
+  final key = name.trim().toLowerCase();
+  final mine = store?.find(name) ?? const <CharacterCard>[];
+  final card = mine
+      .where(
+        (c) =>
+            c.name.trim().toLowerCase() == key ||
+            c.tag == key ||
+            CharacterStore.aliasesOf(c).any((a) => a.toLowerCase() == key),
+      )
+      .firstOrNull;
+  if (card != null) return (card: card, hit: null);
+  final hit = dict?.search(name, limit: 1).firstOrNull;
+  if (hit != null) return (card: null, hit: hit);
+  return mine.isEmpty ? null : (card: mine.first, hit: null);
+}
+
+/// 找官方立绘(2026-12-10 用户要求):角色库卡片上的按钮、对话里 Agent 发起的卡片都走这里。
+/// 「我的」[card] 换上挑的图;内置的 [hit] 存进「我的」里挂着它的那一条(没有就新建一条,
+/// 特征照内置的),转好的描述写进「用户自定义」。存上了返回 true。
+Future<bool> findOfficialArt(
+  BuildContext context, {
+  required CharacterStore store,
+  required ConfigService config,
+  DescribeArt? describe,
+  CharacterCard? card,
+  CharacterHit? hit,
+}) async {
+  if (card == null && hit == null) return false;
+  final name = card?.name ?? hit!.name;
+  final names = [
+    name,
+    for (final a in (card?.alias ?? hit!.alias).split(RegExp('[,，、]')))
+      if (a.trim().isNotEmpty) a.trim(),
+  ];
+  final tag = card == null
+      ? hit!.name
+      : card.tag.isNotEmpty
+      ? card.tag
+      : names.where(_latin.hasMatch).firstOrNull;
+  final picked = await showOfficialArt(
+    context,
+    name: name,
+    series: card?.ip ?? hit!.series,
+    config: config.config,
+    zhName: names
+        .where((n) => _han.hasMatch(n) && !_kana.hasMatch(n))
+        .firstOrNull,
+    tag: tag,
+    describe: describe,
+  );
+  if (picked == null || !context.mounted) return false;
+  final image = (bytes: picked.webp, ext: 'webp');
+  final key = name.trim().toLowerCase();
+  final mine =
+      card ??
+      store.cards.where((c) => c.tag == hit!.name).firstOrNull ??
+      store.cards.where((c) => c.name.trim().toLowerCase() == key).firstOrNull;
+  final saved = mine != null
+      ? store.put(
+          id: mine.id,
+          name: mine.name,
+          prompt: mine.prompt,
+          tag: hit?.name,
+          custom: picked.custom,
+          image: image,
+        )
+      : store.put(
+          name: hit!.name,
+          prompt: [
+            characterTrigger(hit),
+            hit.looks,
+          ].where((s) => s.isNotEmpty).join(', '),
+          ip: hit.series,
+          alias: hit.alias,
+          clothing: hit.outfit,
+          tag: hit.name,
+          custom: picked.custom,
+          image: image,
+        );
+  if (!context.mounted) return saved != null;
+  if (saved == null) {
+    showToast(context, tr('保存失败'), warn: true);
+    return false;
+  }
+  if (picked.problem case final p?) {
+    showToast(context, tr('图已存好,描述没转成:{0}', [p]), warn: true);
+  } else {
+    showToast(
+      context,
+      picked.custom == null ? tr('已存进角色库') : tr('已存进角色库,描述写进了用户自定义'),
+    );
+  }
+  return true;
 }

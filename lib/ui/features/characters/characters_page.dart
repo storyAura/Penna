@@ -156,69 +156,16 @@ class _CharactersPageState extends State<CharactersPage> {
   /// 实验性功能「找官方立绘」开着。
   bool get _artOn => widget.config?.config.officialArt ?? false;
 
-  /// 找官方立绘(2026-12-10 用户要求):「我的」[card] 换上挑的图;内置的 [hit] 存进「我的」里
-  /// 挂着它的那一条(没有就新建一条,特征照内置的),转好的描述写进「用户自定义」。
   Future<void> _findArt({CharacterCard? card, CharacterHit? hit}) async {
-    final store = widget.store, config = widget.config;
-    if (config == null || (card == null && hit == null)) return;
-    final name = card?.name ?? hit!.name;
-    final names = [
-      name,
-      for (final a in (card?.alias ?? hit!.alias).split(RegExp('[,，、]')))
-        if (a.trim().isNotEmpty) a.trim(),
-    ];
-    final tag = card == null
-        ? hit!.name
-        : card.tag.isNotEmpty
-        ? card.tag
-        : names.where(_latin.hasMatch).firstOrNull;
-    final picked = await showOfficialArt(
+    final config = widget.config;
+    if (config == null) return;
+    await findOfficialArt(
       context,
-      name: name,
-      series: card?.ip ?? hit!.series,
-      config: config.config,
-      zhName: names
-          .where((n) => _han.hasMatch(n) && !_kana.hasMatch(n))
-          .firstOrNull,
-      tag: tag,
+      store: widget.store,
+      config: config,
       describe: widget.describe,
-    );
-    if (picked == null || !mounted) return;
-    final image = (bytes: picked.webp, ext: 'webp');
-    final key = name.trim().toLowerCase();
-    final mine =
-        card ??
-        store.cards.where((c) => c.tag == hit!.name).firstOrNull ??
-        store.cards
-            .where((c) => c.name.trim().toLowerCase() == key)
-            .firstOrNull;
-    final saved = mine != null
-        ? store.put(
-            id: mine.id,
-            name: mine.name,
-            prompt: mine.prompt,
-            tag: hit?.name,
-            custom: picked.custom,
-            image: image,
-          )
-        : store.put(
-            name: hit!.name,
-            prompt: _traits(hit),
-            ip: hit.series,
-            alias: hit.alias,
-            clothing: hit.outfit,
-            tag: hit.name,
-            custom: picked.custom,
-            image: image,
-          );
-    if (!mounted) return;
-    if (saved == null) return showToast(context, tr('保存失败'), warn: true);
-    if (picked.problem case final p?) {
-      return showToast(context, tr('图已存好,描述没转成:{0}', [p]), warn: true);
-    }
-    showToast(
-      context,
-      picked.custom == null ? tr('已存进角色库') : tr('已存进角色库,描述写进了用户自定义'),
+      card: card,
+      hit: hit,
     );
   }
 
@@ -275,6 +222,7 @@ class _CharactersPageState extends State<CharactersPage> {
         intro: card?.intro ?? '',
         prompt: card?.prompt ?? (from == null ? '' : _traits(from)),
         clothing: card?.clothing ?? from?.outfit ?? '',
+        custom: card?.custom ?? '',
         outfits: card?.outfits ?? const [],
         image: card?.image ?? '',
       ),
@@ -628,12 +576,6 @@ class _CharactersPageState extends State<CharactersPage> {
     );
   }
 }
-
-final _han = RegExp(r'[\u4e00-\u9fff]');
-final _kana = RegExp(r'[\u3040-\u30ff]');
-
-/// 能当 booru tag 的名字:只有英文字母、数字和几个符号。
-final _latin = RegExp(r"^[A-Za-z][A-Za-z0-9 _().'\-:]*$");
 
 /// 内置角色的整条提示词:触发词、外貌、服装。
 String _fullPrompt(CharacterHit c) =>

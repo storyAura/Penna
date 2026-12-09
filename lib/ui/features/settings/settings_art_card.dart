@@ -77,6 +77,22 @@ class OfficialArtCard extends StatelessWidget {
                   ),
               ],
             ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Text(tr('描述写几版'), style: hintStyle),
+                const SizedBox(width: 8),
+                for (final n in [1, 2, 3]) ...[
+                  PennaChip(
+                    label: tr('{0} 版', [n]),
+                    selected: cfg.artVersions == n,
+                    onTap: () =>
+                        service.update(service.config.copyWith(artVersions: n)),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+              ],
+            ),
             if (cfg.artSources.contains(artGelbooru))
               _Account(
                 title: tr('Gelbooru 账号'),

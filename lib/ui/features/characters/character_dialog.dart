@@ -12,6 +12,7 @@ class _CharacterDialog extends StatefulWidget {
     this.alias = '',
     this.intro = '',
     this.clothing = '',
+    this.custom = '',
     this.outfits = const [],
   });
 
@@ -19,6 +20,9 @@ class _CharacterDialog extends StatefulWidget {
   final String ip;
   final String alias;
   final String clothing;
+
+  /// 「用户自定义」:照立绘转的描述,也能手改(2026-12-10 用户要求)。
+  final String custom;
   final String intro;
   final String prompt;
   final List<CharacterOutfit> outfits;
@@ -37,6 +41,7 @@ class _CharacterDialogState extends State<_CharacterDialog> {
   late var _ip = widget.ip;
   late var _alias = widget.alias;
   late var _clothing = widget.clothing;
+  late var _custom = widget.custom;
   late var _intro = widget.intro;
   late var _prompt = widget.prompt;
 
@@ -129,6 +134,7 @@ class _CharacterDialogState extends State<_CharacterDialog> {
         intro: _intro,
         prompt: _prompt,
         clothing: _clothing,
+        custom: _custom,
         outfits: [for (final o in _outfits) (name: o.name, prompt: o.prompt)],
         image: webp == null ? picked : (bytes: webp, ext: 'webp'),
       );
@@ -268,6 +274,14 @@ class _CharacterDialogState extends State<_CharacterDialog> {
                   maxLines: 3,
                   value: _clothing,
                   onChanged: (v) => _clothing = v,
+                ),
+                const SizedBox(height: 8),
+                PennaField(
+                  label: tr('用户自定义'),
+                  hint: tr('写提示词时优先于特征和默认服装'),
+                  maxLines: 6,
+                  value: _custom,
+                  onChanged: (v) => _custom = v,
                 ),
                 for (final o in _outfits) _outfit(o),
                 Align(

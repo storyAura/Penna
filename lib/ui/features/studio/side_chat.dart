@@ -245,6 +245,7 @@ class SideChat extends ChangeNotifier {
     main.mangaGuide,
     '【用户给副聊天选的 Preset】只参考其中的画风和用词:\n${main.config.config.sidePreset.systemPrompt}',
     main.soulGuide,
+    main.findArtGuide,
     main.webSearchGuide,
     main.localGuide,
     main.lookupGuide,
@@ -259,6 +260,7 @@ class SideChat extends ChangeNotifier {
         '程序把主聊天最近的记录交给你,你再接着回答。',
     main.layoutGuide,
     main.soulGuide,
+    main.findArtGuide,
     main.comfyGuide,
     main.webSearchGuide,
     main.localGuide,
@@ -279,6 +281,7 @@ class SideChat extends ChangeNotifier {
     '【工作区】用户眼前的提示词(每段开头的【】是分段标注,〔译〕行是对照译文):\n'
         '${main.workspaceText}',
     main.soulGuide,
+    main.findArtGuide,
     main.webSearchGuide,
     main.localGuide,
     main.lookupGuide,

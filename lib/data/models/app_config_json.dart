@@ -119,6 +119,7 @@ AppConfig _configFromJson(Object? json) {
     artSources: m['artSources'] is List
         ? List.unmodifiable((m['artSources'] as List).whereType<String>())
         : const ['moegirl', 'gelbooru', 'danbooru'],
+    artVersions: ((m['artVersions'] as num?)?.toInt() ?? 1).clamp(1, 3),
     imageCheckLlmId: m['imageCheckLlmId'] as String?,
     imageCheckModel: m['imageCheckModel'] as String?,
     imageCheckTries: switch (m['imageCheckTries']) {
@@ -255,6 +256,7 @@ extension on AppConfig {
     'imageCheck': imageCheck,
     'officialArt': officialArt,
     'artSources': artSources,
+    'artVersions': artVersions,
     'imageCheckLlmId': ?imageCheckLlmId,
     'imageCheckModel': ?imageCheckModel,
     'imageCheckTries': imageCheckTries,

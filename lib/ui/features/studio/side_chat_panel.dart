@@ -430,6 +430,7 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
       userSkills: vm.skills?.skills ?? const [],
       onAddSkill: pane._addSkill,
       onAdoptLayout: pane._adoptLayout,
+      onFindArt: pane._findArt,
       onReuseAttachment: _reuse,
       comfy: vm.comfy,
       soul: vm.soulOn ? vm.soul : null,

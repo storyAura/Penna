@@ -2,9 +2,16 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:penna/core/harness/characters/character_card_prompt.dart';
 import 'package:penna/core/harness/characters/character_dict.dart';
 import 'package:penna/core/harness/characters/official_art.dart';
+import 'package:penna/core/harness/providers/llm_http.dart';
+import 'package:penna/data/models/app_config.dart';
 import 'package:penna/data/services/character_store.dart';
+import 'package:penna/ui/features/characters/official_art_dialog.dart';
+import 'package:penna/ui/features/studio/studio_view_model.dart';
+
+import 'fixtures.dart';
 
 void main() {
   test('萌百的图按文件名筛:表情、图标、截图、联动不要,带「立绘」的排前面', () {
@@ -163,5 +170,51 @@ void main() {
     });
     expect(text, contains('用户自定义:Gold Ship has grey hair'));
     dir.deleteSync(recursive: true);
+  });
+
+  test('Agent 写的名字对上角色:先「我的」(名字、别名、挂的 tag),再内置', () {
+    final dict = CharacterDict.parse(
+      'gawr gura\thololive\t1girl, shark girl\tblue hoodie\t噶呜·古拉, gura\n',
+    );
+    final store = CharacterStore()
+      ..put(name: '小绿', alias: 'midori', prompt: '1girl, green hair');
+    expect(findArtTarget('midori', store, dict)?.card?.name, '小绿');
+    expect(findArtTarget('噶呜·古拉', store, dict)?.hit?.name, 'gawr gura');
+    expect(findArtTarget('没有这个人', store, dict), isNull);
+  });
+
+  test('写几版描述:三种侧重各不一样,超出的按最后一种', () {
+    final a = characterCardPrompt('gura', 'hololive');
+    final b = characterCardPrompt('gura', 'hololive', variant: 1);
+    final c = characterCardPrompt('gura', 'hololive', variant: 2);
+    expect({a, b, c}.length, 3);
+    expect(characterCardPrompt('gura', 'hololive', variant: 9), c);
+    expect(AppConfig.fromJson(const {'artVersions': 7}).artVersions, 3);
+    expect(const AppConfig().artVersions, 1);
+  });
+
+  test('找立绘的说明只在实验性功能开着时进系统提示', () async {
+    final seen = <LlmRequest>[];
+    final service = tempConfig();
+    service.update(
+      service.config.putLlm(
+        const LlmProfile(id: 'a', name: 'A', baseUrl: 'http://a', model: 'm'),
+      ),
+    );
+    final vm = StudioViewModel(
+      config: service,
+      streamChat: (req) {
+        seen.add(req);
+        return Stream.value('好');
+      },
+    );
+    expect(vm.findArtGuide, isEmpty);
+    vm.send('一');
+    await pumpEventQueue();
+    expect(seen.last.messages.first['content'], isNot(contains('<find-art>')));
+    service.update(service.config.copyWith(officialArt: true));
+    vm.send('二');
+    await pumpEventQueue();
+    expect(seen.last.messages.first['content'], contains('<find-art>'));
   });
 }

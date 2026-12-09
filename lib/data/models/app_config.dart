@@ -65,6 +65,7 @@ class AppConfig {
     this.imageCheck = false,
     this.officialArt = false,
     this.artSources = const ['moegirl', 'gelbooru', 'danbooru'],
+    this.artVersions = 1,
     this.imageCheckLlmId,
     this.imageCheckModel,
     this.imageCheckTries = 1,
@@ -331,6 +332,9 @@ class AppConfig {
   final bool officialArt;
   final List<String> artSources;
 
+  /// 「转成描述」一次写几版(1 到 3,2026-12-10 用户要求;默认 1,不用挑),每版换一个侧重。
+  final int artVersions;
+
   /// 看图用哪个接口的哪个模型;null 是和这场对话同一个模型。
   final String? imageCheckLlmId;
   final String? imageCheckModel;
@@ -514,6 +518,7 @@ class AppConfig {
     bool? imageCheck,
     bool? officialArt,
     List<String>? artSources,
+    int? artVersions,
     String? Function()? imageCheckLlmId,
     String? Function()? imageCheckModel,
     int? imageCheckTries,
@@ -601,6 +606,7 @@ class AppConfig {
     imageCheck: imageCheck ?? this.imageCheck,
     officialArt: officialArt ?? this.officialArt,
     artSources: artSources ?? this.artSources,
+    artVersions: artVersions ?? this.artVersions,
     imageCheckLlmId: imageCheckLlmId == null
         ? this.imageCheckLlmId
         : imageCheckLlmId(),

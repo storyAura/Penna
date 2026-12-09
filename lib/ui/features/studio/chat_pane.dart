@@ -22,6 +22,7 @@ import '../../core/smooth_scroll.dart';
 import '../../core/theme.dart';
 import '../../core/tour_spot.dart';
 import '../../core/widgets.dart';
+import '../characters/official_art_dialog.dart';
 import '../../../data/services/skill_store.dart';
 import 'attachment_view.dart';
 import 'chat_message_view.dart';
@@ -322,6 +323,29 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
     showToast(context, problem ?? tr('已放到左侧'), warn: problem != null);
   }
 
+  /// 回复里的找立绘卡片:按名字找到角色,弹窗挑图存进角色库(实验性功能「找官方立绘」
+  /// 开着才给,关着时卡片不画)。
+  Future<bool> Function(String name)? get _findArt =>
+      !widget.config.config.officialArt
+      ? null
+      : (name) async {
+          final vm = widget.vm;
+          final store = vm.characters;
+          final target = findArtTarget(name, store, vm.characterDict);
+          if (store == null || target == null) {
+            showToast(context, tr('角色库里没有「{0}」', [name]), warn: true);
+            return false;
+          }
+          return findOfficialArt(
+            context,
+            store: store,
+            config: widget.config,
+            describe: vm.describeCharacterArt,
+            card: target.card,
+            hit: target.hit,
+          );
+        };
+
   void _adoptLayout(String json) {
     final ok = widget.vm.adoptLayout(json);
     showToast(context, ok ? tr('已放到布局画板') : tr('布局读不了'), warn: !ok);
@@ -451,6 +475,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
         userSkills: widget.vm.skills?.skills ?? const [],
         onAddSkill: _addSkill,
         onAdoptLayout: _adoptLayout,
+        onFindArt: _findArt,
         onOpenLayout: widget.onOpenLayout,
         onReuseAttachment: _reuse,
         comfy: widget.vm.comfy,

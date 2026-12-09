@@ -8,6 +8,10 @@ import 'dart:typed_data';
 /// 结果交给用户在小弹窗里挑一张。萌百的做法照用户的《萌娘百科立绘方案》:
 /// 页面图片列表走 MediaWiki API,原图走 `Special:FilePath` 跳转(萌百限制了 imageinfo)。
 
+/// Agent 请用户找立绘时写的标签:`<find-art>角色名</find-art>`,对话里画成一张卡片,
+/// 用户点开挑图(实验性功能开着才教给 Agent,也才画)。
+const findArtTag = 'find-art';
+
 /// 三个来源的 id(存进设置的就是它),先后就是查的顺序。
 const artMoegirl = 'moegirl',
     artGelbooru = 'gelbooru',

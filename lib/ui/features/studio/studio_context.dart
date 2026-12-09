@@ -354,6 +354,7 @@ extension StudioContext on StudioViewModel {
       // 「画面规划」是默认的第一步,不靠模型自己想起来用。
       _planFirstPrompt,
       _characterPrompt,
+      findArtGuide,
       // 有区域控制的 Agent 时,排布局交给它,这边只讲怎么转过去。
       if (!cfg.disabledSkills.contains('moss-layout'))
         layoutAgent == null ? _layoutPrompt : _askLayoutPrompt,
@@ -397,6 +398,7 @@ extension StudioContext on StudioViewModel {
         '${preset.systemPrompt}',
     builtinSkillList.firstWhere((s) => s.id == 'character-lib').body,
     _characterPrompt,
+    findArtGuide,
     soulGuide,
     _layoutPagesPrompt,
     webSearchGuide,
@@ -409,6 +411,17 @@ extension StudioContext on StudioViewModel {
     _layoutPrompt,
     _lookupFirstPrompt(cfg),
   ].where((s) => s.isNotEmpty).join('\n\n');
+
+  /// 实验性功能「找官方立绘」开着时才教 Agent 写 `<find-art>`(2026-12-10 用户要求):
+  /// 对话里画成一张卡片,用户点开挑图存进角色库。关着时是空串。
+  String get findArtGuide => !config.config.officialArt
+      ? ''
+      : '【找官方立绘】用户要找某个角色的官方立绘、设定图,或要给角色库里的角色配图、'
+            '整理长相衣着时,在回复里写 <find-art>角色名</find-art>(一个角色一个,'
+            '名字写角色库里的写法:内置角色写 Danbooru 名,如 gold ship (umamusume);'
+            '自己存的写它的名字)。程序在对话里放一张卡片,用户点开后从萌娘百科、'
+            'Gelbooru、Danbooru 里挑一张存进角色库,还可以顺手转成描述存进「用户自定义」。'
+            '你自己看不到这些图,不要说已经找到或存好了,只告诉用户点卡片挑图。';
 
   /// 告诉模型用户自己存了哪些角色,它才知道提到这些名字时该去查。
   String get _characterPrompt {

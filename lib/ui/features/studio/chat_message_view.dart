@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/harness/attachment.dart';
 import '../../../core/harness/characters/character_dict.dart';
+import '../../../core/harness/characters/official_art.dart' show findArtTag;
 import '../../../core/harness/chat_peek.dart';
 import '../../../core/harness/comfyui.dart' show isVideoFile, splitGenerate;
 import '../../../core/harness/draft_block.dart';
@@ -27,6 +28,7 @@ import '../../core/series_tint.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'attachment_view.dart';
+import 'chat_art_card.dart';
 import 'comfy_progress_view.dart';
 import 'comfy_video_tile.dart';
 import 'layout_card.dart';
@@ -89,6 +91,7 @@ class ChatMessageView extends StatelessWidget {
     this.userSkills = const [],
     this.onAddSkill,
     this.onAdoptLayout,
+    this.onFindArt,
     this.onOpenLayout,
     this.lookups = const [],
     this.onOption,
@@ -133,6 +136,10 @@ class ChatMessageView extends StatelessWidget {
 
   /// 把回复里的布局 JSON 再放到区域控制工作台上。
   final ValueChanged<String>? onAdoptLayout;
+
+  /// 回复里的 `<find-art>名字</find-art>`:弹出找立绘的窗口,存上了返回 true。
+  /// 实验性功能「找官方立绘」关着时不给,卡片也不画。
+  final Future<bool> Function(String name)? onFindArt;
 
   /// 切到区域控制工作台;只在主工作区的对话里有。
   final VoidCallback? onOpenLayout;
@@ -292,12 +299,11 @@ class ChatMessageView extends StatelessWidget {
     // 外接工具(MCP)的调用由程序做,正在写的那条上只提示在调哪些。
     final mcp = splitMcpCalls(model.prose);
     final souled = splitSoul(mcp.prose);
+    // 找立绘的卡片:说完才画,点开由用户挑图。
+    final art = splitToolTag(souled.prose, findArtTag);
     final peeked = splitToolTag(
       splitSaveNote(
-        splitPeek(
-          splitPeek(souled.prose, readSideChat).prose,
-          readMainChat,
-        ).prose,
+        splitPeek(splitPeek(art.prose, readSideChat).prose, readMainChat).prose,
       ).prose,
       readNotebookTag,
     ).prose;
@@ -491,6 +497,13 @@ class ChatMessageView extends StatelessWidget {
         ),
       ],
       ..._images(generate.asked),
+      if (onFindArt case final find? when !streaming)
+        for (final name in {...art.queries}) ...[
+          const SizedBox(height: 10),
+          PopIn(
+            child: FindArtCard(name: name, onOpen: () => find(name)),
+          ),
+        ],
       if (soul != null && !streaming && souled.remember.isNotEmpty) ...[
         const SizedBox(height: 10),
         PopIn(
