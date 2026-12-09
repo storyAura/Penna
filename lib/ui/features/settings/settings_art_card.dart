@@ -192,7 +192,11 @@ class _AccountState extends State<_Account> {
       onChanged: on,
       style: const TextStyle(fontSize: 12.5),
       contextMenuBuilder: pennaTextMenu,
-      decoration: InputDecoration(labelText: label, isDense: true),
+      decoration: InputDecoration(
+        labelText: label,
+        isDense: true,
+        labelStyle: const TextStyle(fontSize: 12.5),
+      ),
     ),
   );
 

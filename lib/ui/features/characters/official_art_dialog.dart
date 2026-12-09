@@ -82,6 +82,10 @@ class _ArtDialogState extends State<_ArtDialog> {
   /// 下载、转描述时的那一行字;空闲是 null。
   String? _busy;
 
+  /// 萌百的缩略图由这边一张张下(同时要十几张会被回 429):下好的、没下成的。
+  final _thumbs = <String, Uint8List>{};
+  final _broken = <String>{};
+
   @override
   void initState() {
     super.initState();
@@ -103,8 +107,32 @@ class _ArtDialogState extends State<_ArtDialog> {
       final (shots, note) = await _from(source);
       if (!mounted) return;
       setState(() => _found.add((source: source, shots: shots, note: note)));
+      if (source == artMoegirl) unawaited(_moegirlThumbs(shots));
     }
     if (mounted) setState(() => _looking = null);
+  }
+
+  /// 萌百的缩略图一张张下,隔 1 秒(萌百的要求);回 429 时多等一会再试一次。
+  Future<void> _moegirlThumbs(List<ArtShot> shots) async {
+    for (final s in shots) {
+      for (final wait in [1, 4]) {
+        await Future<void>.delayed(Duration(seconds: wait));
+        if (!mounted) return;
+        try {
+          final bytes = await _art.download(s.thumb);
+          if (!mounted) return;
+          setState(() => _thumbs[s.thumb] = bytes);
+          break;
+        } on HttpException catch (e) {
+          if (e.message == 'HTTP 429' && wait == 1) continue;
+          if (mounted) setState(() => _broken.add(s.thumb));
+          break;
+        } on Object {
+          if (mounted) setState(() => _broken.add(s.thumb));
+          break;
+        }
+      }
+    }
   }
 
   /// 查一个来源:候选图和没查成的原因。
@@ -151,7 +179,14 @@ class _ArtDialogState extends State<_ArtDialog> {
     Uint8List bytes;
     Uint8List? webp;
     try {
-      bytes = await _art.download(shot.full);
+      try {
+        bytes = await _art.download(shot.full);
+      } on HttpException catch (e) {
+        // 萌百刚下完缩略图时可能嫌太快:等一会再要一次。
+        if (e.message != 'HTTP 429') rethrow;
+        await Future<void>.delayed(const Duration(seconds: 3));
+        bytes = await _art.download(shot.full);
+      }
       webp = await toPreviewWebP(bytes);
     } on Object {
       webp = null;
@@ -239,25 +274,53 @@ class _ArtDialogState extends State<_ArtDialog> {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(6),
-            child: BlurVeil(
-              child: Image.network(
-                s.thumb,
-                fit: BoxFit.cover,
-                width: 100,
-                height: 134,
-                cacheWidth: 200,
-                headers: const {'User-Agent': artUserAgent},
-                errorBuilder: (_, _, _) => ColoredBox(
-                  color: PennaColors.slate100,
-                  child: Icon(
-                    Icons.broken_image_outlined,
-                    color: PennaColors.slate400,
-                  ),
-                ),
-              ),
-            ),
+            child: _thumb(s),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _thumb(ArtShot s) {
+    final broken = ColoredBox(
+      color: PennaColors.slate100,
+      child: Icon(Icons.broken_image_outlined, color: PennaColors.slate400),
+    );
+    if (s.source == artMoegirl) {
+      final bytes = _thumbs[s.thumb];
+      if (bytes == null) {
+        return _broken.contains(s.thumb)
+            ? broken
+            : ColoredBox(
+                color: PennaColors.slate100,
+                child: const Center(
+                  child: SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              );
+      }
+      return BlurVeil(
+        child: Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          width: 100,
+          height: 134,
+          cacheWidth: 200,
+          errorBuilder: (_, _, _) => broken,
+        ),
+      );
+    }
+    return BlurVeil(
+      child: Image.network(
+        s.thumb,
+        fit: BoxFit.cover,
+        width: 100,
+        height: 134,
+        cacheWidth: 200,
+        headers: const {'User-Agent': artUserAgent},
+        errorBuilder: (_, _, _) => broken,
       ),
     );
   }
