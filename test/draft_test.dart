@@ -186,9 +186,16 @@ void main() {
         mergeSections(current, '【场景】rain\n【质感】\n【光影】rim light'),
         '【主体】a fox\n〔译〕狐狸\n【场景】rain\n【光影】rim light',
       );
-      // 一个标注都对不上:算整篇重写。
-      expect(mergeSections(current, '【人物】a girl'), '【人物】a girl');
-      expect(mergeSections('plain text', '【主体】x'), '【主体】x');
+      // 只来了一段新标注(「每页加上我的画风」):接在后面,原来的段一段不少。
+      expect(mergeSections(current, '【画风】anime'), '$current\n【画风】anime');
+      expect(mergeSections('plain text', '【画风】x'), 'plain text\n【画风】x');
+      // 标注全对不上、段数又不比原来少:是另写的一整篇。没有标注的也是。
+      expect(
+        mergeSections(current, '【人物】a\n【地点】b\n【衣服】c'),
+        '【人物】a\n【地点】b\n【衣服】c',
+      );
+      expect(mergeSections('plain text', '【主体】x\n【光影】y'), '【主体】x\n【光影】y');
+      expect(mergeSections(current, 'a girl'), 'a girl');
     });
 
     test('改了好几段时可以一段一段地采纳或驳回', () {
@@ -229,6 +236,22 @@ void main() {
       expect(vm.pending!.added, '【主体】a fox\n〔译〕狐狸\n【场景】rain\n【质感】fur');
       vm.acceptDiff();
       expect(vm.finalPrompt, 'a fox\nrain\nfur');
+    });
+
+    // 2026-12-09 用户反馈:「每页加上我的画风」,每页都被换成只剩【画风】一段。
+    test('只添一段新的:接在后面,原来的段都在,也不挪到新的一页', () async {
+      const style =
+          '【画风】The image is a 2D anime illustration with clean lineart '
+          'and cel shading, visible film grain, cinematic low-light look.';
+      final vm = _studio(
+        streamChat: (_) => Stream.value('<draft>\n$style\n</draft>'),
+      )..setText(0, current);
+
+      vm.send('加上我的画风');
+      await pumpEventQueue();
+
+      expect(vm.pages, hasLength(1));
+      expect(vm.pending!.added, '$current\n$style');
     });
   });
 
@@ -272,7 +295,7 @@ void main() {
     test('采纳改动会记一条历史提示词,能放回成稿', () {
       final vm = _studio()..setText(0, 'old');
       vm
-        ..proposeDraft('【主体】a fox')
+        ..proposeDraft('【主体】a fox', merge: false)
         ..acceptDiff()
         ..setText(0, 'something else');
 
@@ -477,7 +500,7 @@ void main() {
         ],
       );
 
-      expect(vm.proposeDraft('【主体】a fox'), isNull);
+      expect(vm.proposeDraft('【主体】a fox', merge: false), isNull);
       vm.acceptDiff();
 
       expect(vm.blocks.first, (text: 'masterpiece,', pinned: true));

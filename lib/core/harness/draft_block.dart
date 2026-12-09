@@ -201,16 +201,32 @@ String cleanReplyPrompts(String reply) {
       );
 }
 
-/// 这份成稿并进 [current] 后,旧的段一段都不会留下:同标注的全写了,或两边一个标注都对不上。
+/// 这份成稿并进 [current] 后,旧的段一段都不会留下:同标注的全写了,或它本身就是另写的一整篇(见 [_wholeNew])。
 bool rewritesAllSections(String current, String draft) {
-  final old = {
-    for (final s in sectionSpans(current))
+  final old = _labels(current);
+  final fresh = sectionSpans(draft);
+  return (old.isNotEmpty &&
+          {for (final s in fresh) s.label}.containsAll(old)) ||
+      _wholeNew(old, fresh);
+}
+
+Set<String> _labels(String text) => {
+  for (final s in sectionSpans(text))
+    if (s.label.isNotEmpty) s.label,
+};
+
+/// 没带 replace 的成稿什么时候仍算另写的一整篇:它一个标注都没有,
+/// 或者标注和成稿 [old] 一个都对不上、段数又不比成稿少(至少两段)。
+/// 只来了一两段新标注是往后接:2026-12-09 用户反馈说「每页加上我的画风」,
+/// 以前「标注全对不上就整篇重写」把每页都换成了只剩【画风】一段。整篇重写要靠 `<draft replace>`。
+bool _wholeNew(Set<String> old, List<SectionSpan> fresh) {
+  final labels = {
+    for (final s in fresh)
       if (s.label.isNotEmpty) s.label,
   };
-  final fresh = {for (final s in sectionSpans(draft)) s.label};
-  return old.isEmpty ||
-      fresh.containsAll(old) ||
-      old.intersection(fresh).isEmpty;
+  if (labels.isEmpty) return true;
+  return labels.intersection(old).isEmpty &&
+      labels.length >= (old.length < 2 ? 2 : old.length);
 }
 
 final _wordOrHan = RegExp(r'[a-z]{5,}|[一-鿿]{2,}');
@@ -293,16 +309,14 @@ List<SectionSpan> sectionSpans(String text) {
 
 /// 把 Agent 给的 [draft] 并进成稿的一栏文字 [current],按标注对号入座:
 /// 标注相同的段换成新的,没见过的标注接在最后,只写了标注、后面留空的段删掉,
-/// [draft] 里没提到的段原样保留。两边没有一个标注对得上时算整篇重写,直接用 [draft]。
+/// [draft] 里没提到的段原样保留。[draft] 是另写的一整篇时(见 [_wholeNew])直接用它。
 String mergeSections(String current, String draft) {
   final old = sectionSpans(current);
   final fresh = sectionSpans(draft);
-  final known = {
-    for (final s in old)
-      if (s.label.isNotEmpty) s.label,
-  };
-  if (!fresh.any((s) => known.contains(s.label))) return draft;
+  if (_wholeNew(_labels(current), fresh)) return draft;
   final out = [
+    // 一个标注都没有的普通文字切不出段,整栏当一段留着。
+    if (old.isEmpty && current.trim().isNotEmpty) (label: '', text: current),
     for (final s in old)
       (label: s.label, text: current.substring(s.start, s.end)),
   ];
@@ -323,15 +337,12 @@ String mergeSections(String current, String draft) {
 
 /// 成稿被固定区隔成几栏时用的 [mergeSections]:[draft] 里的每一段去它标注所在的那一栏,
 /// 哪一栏都没有的新标注接在最后一栏后面。返回每一栏并好之后的文字,没被提到的栏原样返回。
-/// 和 [mergeSections] 一样,一个标注都对不上时算整篇重写:第一栏换成 [draft],其余清空。
+/// 和 [mergeSections] 一样,[draft] 是另写的一整篇时:第一栏换成 [draft],其余清空。
 List<String> mergeAcross(List<String> columns, String draft) {
-  final labels = [
-    for (final c in columns)
-      {
-        for (final s in sectionSpans(c))
-          if (s.label.isNotEmpty) s.label,
-      },
-  ];
+  final labels = [for (final c in columns) _labels(c)];
+  if (_wholeNew({for (final l in labels) ...l}, sectionSpans(draft))) {
+    return [draft, for (var i = 1; i < columns.length; i++) ''];
+  }
   // 每一栏分到的那几段;-1 是哪一栏都没有的新标注。
   final mine = <int, List<String>>{};
   for (final s in sectionSpans(draft)) {
@@ -341,9 +352,6 @@ List<String> mergeAcross(List<String> columns, String draft) {
       continue;
     }
     mine.putIfAbsent(owner, () => []).add(draft.substring(s.start, s.end));
-  }
-  if (!mine.keys.any((k) => k >= 0)) {
-    return [draft, for (var i = 1; i < columns.length; i++) ''];
   }
   final extra = mine[-1]?.join('\n');
   return [

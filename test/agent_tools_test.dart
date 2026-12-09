@@ -1585,7 +1585,10 @@ void main() {
       );
       expect(rewritesAllSections(_catPrompt, _catEdit), isTrue);
       expect(rewritesAllSections(_catPrompt, '【光影】x'), isFalse);
-      expect(rewritesAllSections(_catPrompt, '【构图】x'), isTrue);
+      // 只加一段新的不算重写,不会被挪到新的一页。
+      expect(rewritesAllSections(_catPrompt, '【画风】x'), isFalse);
+      expect(rewritesAllSections('plain cat', '【画风】x'), isFalse);
+      expect(rewritesAllSections(_catPrompt, '【构图】x\n【画风】y'), isTrue);
     });
 
     const cat = [(text: _catPrompt, pinned: false)];

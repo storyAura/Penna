@@ -43,12 +43,19 @@ void main() {
       ]);
     });
 
-    test('只写标注是删掉那段;一个标注都对不上算整篇重写', () {
+    test('只写标注是删掉那段;只来新标注接在最后,另写一整篇才换掉', () {
       expect(mergeAcross(['【主体】a fox', '【构图】wide\n【情绪】calm'], '【情绪】'), [
         '【主体】a fox',
         '【构图】wide',
       ]);
-      expect(mergeAcross(['【主体】a fox', '【构图】wide'], '【全新】x'), ['【全新】x', '']);
+      expect(mergeAcross(['【主体】a fox', '【构图】wide'], '【画风】x'), [
+        '【主体】a fox',
+        '【构图】wide\n【画风】x',
+      ]);
+      expect(mergeAcross(['【主体】a fox', '【构图】wide'], '【全新】x\n【另起】y'), [
+        '【全新】x\n【另起】y',
+        '',
+      ]);
     });
 
     test('只有一栏时和 mergeSections 一样', () {
