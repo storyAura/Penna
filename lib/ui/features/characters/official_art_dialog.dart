@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' as img show findDecoderForData;
 
 import '../../../core/harness/attachment.dart';
 import '../../../core/harness/characters/character_card_prompt.dart';
@@ -28,8 +29,11 @@ typedef DescribeArt = Future<String> Function(
   int variant,
 ]);
 
-/// 挑好的立绘:存进角色库的 WebP、转好的描述(没转是 null)、转描述没成的原因。
-typedef ArtPick = ({Uint8List webp, String? custom, String? problem});
+/// 挑好的立绘:存进角色库的图、转好的描述(没转是 null)、转描述没成的原因。
+typedef ArtPick = ({CharacterImage image, String? custom, String? problem});
+
+/// 立绘超过这么大才问要不要压缩,不然原图直接存(2026-12-11 用户要求)。
+const artAskBytes = 15 * 1024 * 1024;
 
 /// 找官方立绘的小弹窗(2026-12-10 用户要求):按开着的来源依次查,用户挑一张,
 /// 可以顺手转成描述。[zhName] 给萌娘百科查(中文名),[tag] 给两个 booru 查(Danbooru 名),
@@ -96,7 +100,7 @@ class _ArtDialogState extends State<_ArtDialog> {
   /// 下好的图。只写一版时是 null,直接存。
   List<String>? _variants;
   var _chosen = 0;
-  Uint8List? _webp;
+  CharacterImage? _image;
 
   @override
   void initState() {
@@ -219,7 +223,10 @@ class _ArtDialogState extends State<_ArtDialog> {
       setState(() => _busy = null);
       return showToast(context, tr('这张图下载不了,换一张试试'), warn: true);
     }
-    final (:bytes, :webp, :mime) = got;
+    final (:bytes, :ext, :mime) = got;
+    final image = await _sized((bytes: bytes, ext: ext));
+    if (!mounted) return;
+    if (image == null) return setState(() => _busy = null);
     String? custom, problem;
     if (_toNl && widget.describe != null) {
       final n = widget.config.artVersions.clamp(1, characterCardVariants);
@@ -245,20 +252,54 @@ class _ArtDialogState extends State<_ArtDialog> {
         return setState(() {
           _variants = got;
           _chosen = 0;
-          _webp = webp;
+          _image = image;
           _busy = null;
         });
       }
       custom = got.firstOrNull;
       if (custom == null) problem = done.first.why;
     }
-    _done(webp, custom, problem);
+    _done(image, custom, problem);
+  }
+
+  /// 超过 [artAskBytes] 时问一句:压缩(尺寸不变转 WebP)还是存原图。关掉弹窗是 null。
+  Future<CharacterImage?> _sized(CharacterImage image) async {
+    if (image.bytes.length <= artAskBytes) return image;
+    final mb = (image.bytes.length / 1024 / 1024).toStringAsFixed(1);
+    final small = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          tr('图片有 {0} MB', [mb]),
+          style: const TextStyle(fontSize: 16),
+        ),
+        content: Text(tr('压缩后再存?'), style: const TextStyle(fontSize: 13)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(tr('存原图')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(tr('压缩')),
+          ),
+        ],
+      ),
+    );
+    if (small == null || !mounted) return null;
+    if (!small) return image;
+    setState(() => _busy = tr('正在压缩'));
+    final webp = await toStoredWebP(Uint8List.fromList(image.bytes))
+        .then<Uint8List?>((w) => w, onError: (Object _) => null);
+    return webp == null || webp.length >= image.bytes.length
+        ? image
+        : (bytes: webp, ext: 'webp');
   }
 
   /// 下这张图(2026-12-10 用户反馈:原图下载不了就整张作废,可缩略图明明已经下到了):
   /// 原图不成就隔 2 秒、5 秒再试;还不成,萌百换服务器缩到 1200 宽的,最后用缩略图。
-  /// 反正最后存的是 768 边长的 WebP。返回原来的字节(转描述用)、WebP 和类型;都不成是 null。
-  Future<({Uint8List bytes, Uint8List webp, String mime})?> _fetch(
+  /// 返回下到的字节、后缀和类型;都不成是 null。
+  Future<({Uint8List bytes, String ext, String mime})?> _fetch(
     ArtShot s,
   ) async {
     final tries = [
@@ -277,18 +318,18 @@ class _ArtDialogState extends State<_ArtDialog> {
                 .download(url)
                 .then<Uint8List?>((b) => b, onError: (Object _) => null);
       if (bytes == null) continue;
-      final webp = await toPreviewWebP(bytes)
-          .then<Uint8List?>((w) => w, onError: (Object _) => null);
-      if (webp == null) continue;
+      // 只看文件头认不认得是图(下到的可能是报错网页),不整张解开。
+      if (img.findDecoderForData(bytes) == null) continue;
       final dot = url.split('?').first.split('.').last.toLowerCase();
-      return (bytes: bytes, webp: webp, mime: imageMimes[dot] ?? 'image/png');
+      final ext = imageMimes.containsKey(dot) ? dot : 'png';
+      return (bytes: bytes, ext: ext, mime: imageMimes[ext]!);
     }
     return null;
   }
 
-  void _done(Uint8List webp, String? custom, String? problem) =>
+  void _done(CharacterImage image, String? custom, String? problem) =>
       Navigator.of(context).pop((
-        webp: webp,
+        image: image,
         custom: custom == null || custom.isEmpty ? null : custom,
         problem: problem,
       ));
@@ -559,7 +600,7 @@ class _ArtDialogState extends State<_ArtDialog> {
         ),
         if (_variants case final v?)
           FilledButton(
-            onPressed: () => _done(_webp!, v[_chosen], null),
+            onPressed: () => _done(_image!, v[_chosen], null),
             child: Text(tr('用这段')),
           )
         else
@@ -636,7 +677,7 @@ Future<bool> findOfficialArt(
     describe: describe,
   );
   if (picked == null || !context.mounted) return false;
-  final image = (bytes: picked.webp, ext: 'webp');
+  final image = picked.image;
   final key = name.trim().toLowerCase();
   final mine =
       card ??

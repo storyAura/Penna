@@ -566,6 +566,90 @@ void main() {
     expect(scroll.position.extentAfter, greaterThan(200));
   });
 
+  testWidgets('模型思考时往上翻,想完收起思考也不把人拉到底', (tester) async {
+    final config = tempConfig()
+      ..update(
+        const AppConfig(
+          llms: [
+            LlmProfile(
+              id: 'a',
+              name: 'A',
+              baseUrl: 'http://localhost/v1',
+              model: 'm',
+            ),
+          ],
+        ),
+      );
+    final reply = StreamController<String>();
+    final vm = StudioViewModel(
+      config: config,
+      streamChat: (_) => reply.stream,
+      messages: [
+        for (var i = 0; i < 15; i++)
+          ChatMessage(fromUser: true, text: '第 $i 条', time: DateTime(2026)),
+      ],
+    );
+    final input = TextEditingController();
+    final focus = FocusNode();
+    addTearDown(input.dispose);
+    addTearDown(focus.dispose);
+    addTearDown(() async {
+      vm.dispose();
+      await reply.close();
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: vm,
+            builder: (_, _) => ChatPane(
+              vm: vm,
+              config: config,
+              input: input,
+              inputFocus: focus,
+              onQuickAction: (_) {},
+              onOpenSettings: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final scroll = tester
+        .widget<ListView>(
+          find.byWidgetPredicate(
+            (w) => w is ListView && w.controller is SmoothScrollController,
+          ),
+        )
+        .controller!;
+    expect(vm.send('下一条'), isNull);
+    await tester.pump();
+    reply.add('<think>');
+    for (var n = 0; n < 60; n++) {
+      reply.add('\n想了一行 $n');
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pump(const Duration(seconds: 1));
+    expect(scroll.position.extentAfter, lessThan(1));
+    final at = tester.getCenter(find.byType(ListView));
+    await tester.sendEventToBinding(
+      PointerScrollEvent(position: at, scrollDelta: const Offset(0, -300)),
+    );
+    // 滚轮是平滑滚动,多走几帧等它停下。
+    for (var n = 0; n < 60; n++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final before = scroll.offset;
+    for (var n = 0; n < 6; n++) {
+      reply.add('\n又想了一行 $n');
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    reply.add('</think>开始回复');
+    await tester.pump(const Duration(seconds: 1));
+    expect(scroll.offset, closeTo(before, 1));
+    expect(scroll.position.extentAfter, greaterThan(200));
+  });
+
   testWidgets('减少动画时切换页面和导航选中态立即完成', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;

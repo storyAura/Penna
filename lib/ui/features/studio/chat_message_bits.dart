@@ -317,6 +317,55 @@ class _ToolBlock extends StatelessWidget {
   }
 }
 
+/// 模型的思考:正在想的时候展开着看它写,想完收成一行,点开还能看。
+/// 用户往上翻着看时先不收(2026-12-11 用户反馈:想完一收,内容一下矮了,
+/// 聊天框被夹到了最底下),等他回到底部、下一次重画时再收。
+class _ThinkingBlock extends StatefulWidget {
+  const _ThinkingBlock({
+    required this.text,
+    required this.live,
+    required this.hold,
+  });
+
+  final String text;
+
+  /// 还在想(回复在写、正文还没开始)。
+  final bool live;
+
+  /// 用户翻到了上面:展开着的先别收。
+  final bool hold;
+
+  @override
+  State<_ThinkingBlock> createState() => _ThinkingBlockState();
+}
+
+class _ThinkingBlockState extends State<_ThinkingBlock> {
+  /// 是自动展开的(开始时正在想),还没被收起来。
+  late bool _open = widget.live;
+
+  @override
+  void didUpdateWidget(_ThinkingBlock old) {
+    super.didUpdateWidget(old);
+    if (widget.live) {
+      _open = true;
+    } else if (!widget.hold) {
+      _open = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => KeyedSubtree(
+    // 换个 key 让折叠块按新的状态重建。
+    key: ValueKey(_open),
+    child: _ToolBlock(
+      icon: Icons.psychology_outlined,
+      summary: widget.live ? tr('思考中…') : tr('思考过程'),
+      details: [widget.text],
+      open: _open,
+    ),
+  );
+}
+
 /// 回复里没有能显示的东西:模型什么都没回,或者只写了程序没接住的标签。
 /// 后一种收成一行灰字,点开看原文,用户至少看得出模型写了什么。
 class _RawReply extends StatefulWidget {

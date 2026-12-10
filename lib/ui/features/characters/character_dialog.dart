@@ -159,7 +159,11 @@ class _CharacterDialogState extends State<_CharacterDialog> {
     try {
       final file = File(path);
       if (file.lengthSync() > maxCharacterImageBytes) {
-        return showToast(context, tr('图片太大(上限 20 MB)'), warn: true);
+        return showToast(
+          context,
+          tr('图片太大(上限 {0} MB)', [maxCharacterImageBytes >> 20]),
+          warn: true,
+        );
       }
       final bytes = file.readAsBytesSync();
       setState(() {

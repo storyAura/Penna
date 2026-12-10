@@ -79,6 +79,7 @@ class ChatMessageView extends StatelessWidget {
     required this.onAdoptDraft,
     required this.draftStatus,
     this.streaming = false,
+    this.holdThinking = false,
     this.onRetry,
     this.onContinue,
     this.pager,
@@ -159,6 +160,9 @@ class ChatMessageView extends StatelessWidget {
 
   /// 这条回复还在生成。
   final bool streaming;
+
+  /// 用户往上翻着:想完的思考先别收起来,免得内容变矮把聊天框夹到底。
+  final bool holdThinking;
 
   /// 非空时显示「重新回复」;只给最后一条回复。
   final VoidCallback? onRetry;
@@ -381,16 +385,10 @@ class ChatMessageView extends StatelessWidget {
         : const <String>[];
     return [
       if (thinking.isNotEmpty) ...[
-        // 正在想的时候展开着看它写;想完(开始出正文、或回复结束)收成一行,点开还能看。
-        // 换个 key 让折叠块按新的状态重建。
-        KeyedSubtree(
-          key: ValueKey(streaming && think.rest.isEmpty),
-          child: _ToolBlock(
-            icon: Icons.psychology_outlined,
-            summary: streaming && think.rest.isEmpty ? tr('思考中…') : tr('思考过程'),
-            details: [thinking],
-            open: streaming && think.rest.isEmpty,
-          ),
+        _ThinkingBlock(
+          text: thinking,
+          live: streaming && think.rest.isEmpty,
+          hold: holdThinking,
         ),
         const SizedBox(height: 10),
       ],

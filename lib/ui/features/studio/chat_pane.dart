@@ -487,6 +487,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
         onGenerate: (prompt) =>
             widget.vm.generateReply(message, prompt: prompt),
         streaming: widget.vm.isStreaming && last,
+        holdThinking: !_follow,
         onRetry: !widget.vm.isStreaming && last && !message.fromUser
             ? _retry
             : null,

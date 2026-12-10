@@ -47,8 +47,8 @@ String fullPromptOf(CharacterCard c) =>
 /// 一张要存进角色库的图:内容和扩展名(不带点)。
 typedef CharacterImage = ({List<int> bytes, String ext});
 
-/// 图片的大小上限(字节)。
-const maxCharacterImageBytes = 20 * 1024 * 1024;
+/// 图片的大小上限(字节)。找立绘存原图,超过 15 MB 时用户还能选不压缩,所以放宽些。
+const maxCharacterImageBytes = 64 * 1024 * 1024;
 
 /// 角色库里用户自己的那部分:存在「文档\Penna\characters.json」,图片在旁边的 characters 文件夹里。
 /// 和档案库是两回事:档案库存的是整条成稿,这里存的是能反复拿来用的角色。
