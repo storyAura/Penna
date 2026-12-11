@@ -202,7 +202,7 @@ class _ComfySectionState extends State<ComfySection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeading('ComfyUI', tr('出图的后端')),
+        SectionHeading('ComfyUI', tr('用于出图的 ComfyUI 服务与工作流')),
         for (final server in _comfy.servers) ...[
           _ServerCard(
             key: ValueKey(server.id),

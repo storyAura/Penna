@@ -53,61 +53,200 @@ class ExperimentalSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: service,
-    builder: (context, _) => Column(
+    builder: (context, _) {
+      final left = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _ImageCheckCard(service: service),
+          gap,
+          OfficialArtCard(service: service),
+          gap,
+          ExperimentCard(
+            title: 'PennaSoul',
+            about: tr('跨对话保存用户明确要求记住的约定和偏好,以及常提到的角色。'),
+            can: tr('约定自动带入之后的每次对话;偏好和常用角色用于生成对话点子。'),
+            risk: tr(
+              '约定作用于所有对话的提示词写法,可能把一次性的要求当成长期规则;工作台、区域控制、漫画分镜和副聊天共用同一份记录。',
+            ),
+            value: service.config.soulOn,
+            onChanged: (v) => _toggleSoul(context, v),
+            below: SoulSection(soul: soul),
+          ),
+        ],
+      );
+      // 插件(docs/plugin-spec.md;2026-12-03 用户要求放进实验性功能,默认关;
+      // 2026-12-11 用户要求挪到右边一栏)。
+      final plugins = activePlugins;
+      final right = plugins == null
+          ? null
+          : ExperimentCard(
+              title: tr('插件'),
+              about: tr('载入第三方插件,扩展 Penna 的功能。'),
+              can: tr(
+                '插件可附带 Skill、Preset 和工作流,也可运行自带的程序,为出图、成稿和界面添加功能,或通过对外接口与其他软件联动。',
+              ),
+              risk: tr(
+                '带程序的插件在本机运行,拥有与 Penna 相同的系统权限,请只安装可信来源的插件;插件出错可能影响出图和成稿。',
+              ),
+              value: plugins.on,
+              onChanged: plugins.setOn,
+              below: plugins.on ? PluginSection(service: service) : null,
+            );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionHeading(tr('实验性功能'), tr('尚在试验')),
+          LayoutBuilder(
+            builder: (context, box) => right == null
+                ? left
+                : box.maxWidth < _twoColumnsAt
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [left, gap, right],
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 3, child: left),
+                      const SizedBox(width: 20),
+                      Expanded(flex: 2, child: right),
+                    ],
+                  ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+/// 窗口够宽时插件放在右边一栏。
+const _twoColumnsAt = 1000.0;
+
+/// 实验性功能的一块(2026-12-11 用户要求能折叠、写清说明):标题和开关,点标题折起或展开;
+/// 展开时是三行说明(是什么、能做什么、可能的负面影响)、它的设置,和卡片下面跟着的 [below]。
+class ExperimentCard extends StatefulWidget {
+  const ExperimentCard({
+    super.key,
+    required this.title,
+    required this.about,
+    required this.can,
+    required this.risk,
+    required this.value,
+    required this.onChanged,
+    this.children = const [],
+    this.below,
+  });
+
+  final String title, about, can, risk;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final List<Widget> children;
+  final Widget? below;
+
+  @override
+  State<ExperimentCard> createState() => _ExperimentCardState();
+}
+
+class _ExperimentCardState extends State<ExperimentCard> {
+  // 默认折起;打开开关时展开,方便接着设。
+  var _open = false;
+
+  Widget _line(String label, String text, Color color) => Padding(
+    padding: const EdgeInsets.only(top: 3, right: 8),
+    child: Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$label  ',
+            style: hintStyle.copyWith(
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+          TextSpan(text: text, style: hintStyle),
+        ],
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final below = widget.below;
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeading(tr('实验性功能'), tr('尚在试验')),
-        _ImageCheckCard(service: service),
-        gap,
-        OfficialArtCard(service: service),
-        gap,
         PennaCard(
           padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('PennaSoul', style: titleStyle),
-                    Text(tr('跨对话记住约定,可能污染提示词'), style: hintStyle),
-                  ],
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(4),
+                      onTap: () => setState(() => _open = !_open),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          children: [
+                            AnimatedRotation(
+                              turns: _open ? 0 : -0.25,
+                              duration: Motion.of(context, Motion.base),
+                              curve: Motion.expand,
+                              child: Icon(
+                                Icons.expand_more,
+                                size: 18,
+                                color: PennaColors.slate400,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(widget.title, style: titleStyle),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Switch(
+                    value: widget.value,
+                    onChanged: (v) {
+                      if (v) setState(() => _open = true);
+                      widget.onChanged(v);
+                    },
+                  ),
+                ],
               ),
-              Switch(
-                value: service.config.soulOn,
-                onChanged: (v) => _toggleSoul(context, v),
+              AnimatedSize(
+                duration: Motion.of(context, Motion.base),
+                curve: Motion.expand,
+                alignment: Alignment.topCenter,
+                child: _open
+                    ? Padding(
+                        padding: const EdgeInsets.only(left: 24, bottom: 6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _line(tr('说明'), widget.about, PennaColors.slate700),
+                            _line(tr('功能'), widget.can, PennaColors.slate700),
+                            _line(tr('风险'), widget.risk, PennaColors.amber),
+                            if (widget.children.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              ...widget.children,
+                            ],
+                          ],
+                        ),
+                      )
+                    : const SizedBox(width: double.infinity),
               ),
             ],
           ),
         ),
-        gap,
-        SoulSection(soul: soul),
-        // 插件(docs/plugin-spec.md;2026-12-03 用户要求放进实验性功能,默认关)。
-        if (activePlugins case final plugins?) ...[
-          gap,
-          PennaCard(
-            padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(tr('插件'), style: titleStyle),
-                      Text(tr('载入插件,扩展 Penna 的功能'), style: hintStyle),
-                    ],
-                  ),
-                ),
-                Switch(value: plugins.on, onChanged: plugins.setOn),
-              ],
-            ),
-          ),
-          if (plugins.on) ...[gap, PluginSection(service: service)],
-        ],
+        if (_open && below != null) ...[gap, below],
       ],
-    ),
-  );
+    );
+  }
 }
 
 /// 图片自检测(2026-11-29 用户要求):开关,和用哪个模型看图。
@@ -136,119 +275,97 @@ class _ImageCheckCard extends StatelessWidget {
         ? choices.first
         : mine.where((c) => c.$4 == cfg.imageCheckModel).firstOrNull ??
               mine.first;
-    return PennaCard(
-      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(tr('图片自检测'), style: titleStyle),
-                    Text(tr('看图不合格就改稿再出,改动直接写进成稿'), style: hintStyle),
-                  ],
-                ),
-              ),
-              Switch(
-                value: cfg.imageCheck,
-                onChanged: (v) =>
-                    service.update(service.config.copyWith(imageCheck: v)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Text(tr('看图的模型'), style: hintStyle),
-              const SizedBox(width: 8),
-              Flexible(
-                child: PopupMenuButton<String>(
-                  popUpAnimationStyle: Motion.menu(context),
-                  tooltip: tr('看图的模型'),
-                  position: PopupMenuPosition.under,
-                  onSelected: (v) {
-                    final c = choices.firstWhere((c) => c.$1 == v);
-                    service.update(
-                      service.config.copyWith(
-                        imageCheckLlmId: () => c.$3,
-                        imageCheckModel: () => c.$4,
-                      ),
-                    );
-                  },
-                  itemBuilder: (_) => [
-                    for (final c in choices)
-                      CheckedPopupMenuItem(
-                        value: c.$1,
-                        checked: c == now,
-                        height: 34,
-                        child: Text(
-                          c.$2,
-                          style: const TextStyle(fontSize: 12.5),
-                        ),
-                      ),
-                  ],
-                  child: PennaChip(
-                    label: now.$2,
-                    selected: cfg.imageCheckOther,
-                    onTap: null,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(tr('最多重试'), style: hintStyle),
-              for (final n in imageCheckTriesChoices)
-                PennaChip(
-                  label: tr('{0} 次', [n]),
-                  selected: cfg.imageCheckTries == n,
-                  onTap: () => _setTries(n),
-                ),
-              // 快捷档以外的自己填。
-              PennaChip(
-                label: imageCheckTriesChoices.contains(cfg.imageCheckTries)
-                    ? tr('自定义')
-                    : tr('{0} 次', [cfg.imageCheckTries]),
-                selected: !imageCheckTriesChoices.contains(cfg.imageCheckTries),
-                onTap: () async {
-                  final text = await askName(
-                    context,
-                    tr('最多重试几次(1–{0})', [maxImageCheckTries]),
-                    '${cfg.imageCheckTries}',
+    return ExperimentCard(
+      title: tr('图片自检测'),
+      about: tr('出图完成后,由看图模型对照提示词、参考图和角色设定检查画面。'),
+      can: tr('发现与要求不符时写出修改意见,由 Agent 修改成稿并重新出图,重试次数可设定。'),
+      risk: tr('每次检查额外消耗模型用量、延长出图时间;修改直接写入成稿,不经确认;看图模型的判断可能有误。'),
+      value: cfg.imageCheck,
+      onChanged: (v) => service.update(service.config.copyWith(imageCheck: v)),
+      children: [
+        Row(
+          children: [
+            Text(tr('看图的模型'), style: hintStyle),
+            const SizedBox(width: 8),
+            Flexible(
+              child: PopupMenuButton<String>(
+                popUpAnimationStyle: Motion.menu(context),
+                tooltip: tr('看图的模型'),
+                position: PopupMenuPosition.under,
+                onSelected: (v) {
+                  final c = choices.firstWhere((c) => c.$1 == v);
+                  service.update(
+                    service.config.copyWith(
+                      imageCheckLlmId: () => c.$3,
+                      imageCheckModel: () => c.$4,
+                    ),
                   );
-                  final n = int.tryParse(text?.trim() ?? '');
-                  if (n != null) _setTries(n);
                 },
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(tr('字的颜色'), style: hintStyle),
-              for (final (i, t) in reviewTints.indexed)
-                _TintDot(
-                  tint: t,
-                  selected: i == cfg.imageCheckTint,
-                  onTap: () => service.update(
-                    service.config.copyWith(imageCheckTint: i),
-                  ),
+                itemBuilder: (_) => [
+                  for (final c in choices)
+                    CheckedPopupMenuItem(
+                      value: c.$1,
+                      checked: c == now,
+                      height: 34,
+                      child: Text(c.$2, style: const TextStyle(fontSize: 12.5)),
+                    ),
+                ],
+                child: PennaChip(
+                  label: now.$2,
+                  selected: cfg.imageCheckOther,
+                  onTap: null,
                 ),
-            ],
-          ),
-          const SizedBox(height: 6),
-        ],
-      ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(tr('最多重试'), style: hintStyle),
+            for (final n in imageCheckTriesChoices)
+              PennaChip(
+                label: tr('{0} 次', [n]),
+                selected: cfg.imageCheckTries == n,
+                onTap: () => _setTries(n),
+              ),
+            // 快捷档以外的自己填。
+            PennaChip(
+              label: imageCheckTriesChoices.contains(cfg.imageCheckTries)
+                  ? tr('自定义')
+                  : tr('{0} 次', [cfg.imageCheckTries]),
+              selected: !imageCheckTriesChoices.contains(cfg.imageCheckTries),
+              onTap: () async {
+                final text = await askName(
+                  context,
+                  tr('最多重试几次(1–{0})', [maxImageCheckTries]),
+                  '${cfg.imageCheckTries}',
+                );
+                final n = int.tryParse(text?.trim() ?? '');
+                if (n != null) _setTries(n);
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(tr('字的颜色'), style: hintStyle),
+            for (final (i, t) in reviewTints.indexed)
+              _TintDot(
+                tint: t,
+                selected: i == cfg.imageCheckTint,
+                onTap: () =>
+                    service.update(service.config.copyWith(imageCheckTint: i)),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

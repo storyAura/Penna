@@ -346,24 +346,24 @@ class _ChatOptions extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeading(tr('对话'), tr('图片与成稿')),
+        SectionHeading(tr('对话'), tr('对话中的图片与成稿处理')),
         _toggle(
           tr('压缩大图'),
-          tr('超过 1 MB 的图片缩到 2048 像素以内,转为 WebP'),
+          tr('超过 1 MB 的图片缩小至 2048 像素以内并转为 WebP'),
           cfg.compressImages,
           (v) => service.update(service.config.copyWith(compressImages: v)),
         ),
         gap,
         _toggle(
           tr('图片模糊'),
-          tr('出的图和档案库的图点一下才显示'),
+          tr('生成的图片和档案库中的图片默认模糊,点击后显示'),
           cfg.blurImages,
           (v) => service.update(service.config.copyWith(blurImages: v)),
         ),
         gap,
         _toggle(
           tr('对话建议'),
-          tr('新对话里给几条创作点子'),
+          tr('新对话中提供几条创作建议'),
           cfg.chatIdeas,
           (v) => service.update(service.config.copyWith(chatIdeas: v)),
         ),
@@ -374,7 +374,7 @@ class _ChatOptions extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(tr('系列自动归档'), style: titleStyle),
-              Text(tr('久未使用的系列收进档案库'), style: hintStyle),
+              Text(tr('长期未使用的系列自动存入档案库'), style: hintStyle),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 6,
@@ -396,7 +396,7 @@ class _ChatOptions extends StatelessWidget {
         gap,
         _toggle(
           tr('自动审批'),
-          tr('成稿的改动直接采纳'),
+          tr('Agent 对成稿的修改无需确认,直接生效'),
           cfg.autoApprove,
           (v) => service.update(service.config.copyWith(autoApprove: v)),
         ),
@@ -410,8 +410,10 @@ class _ChatOptions extends StatelessWidget {
               // 跟着选的档位变,看得出眼前这一档到底带哪几页。
               Text(
                 cfg.contextPages == 0
-                    ? tr('Agent 看整个系列的全文')
-                    : tr('Agent 看前后各 {0} 页的全文,其余只看页名', [cfg.contextPages ~/ 2]),
+                    ? tr('Agent 读取整个系列的全文')
+                    : tr('Agent 读取前后各 {0} 页的全文,其余页面仅读取页名', [
+                        cfg.contextPages ~/ 2,
+                      ]),
                 style: hintStyle,
               ),
               const SizedBox(height: 10),
@@ -436,14 +438,14 @@ class _ChatOptions extends StatelessWidget {
           gap,
           _toggle(
             tr('内置角色预览图'),
-            tr('角色库下载内置角色的图'),
+            tr('在角色库中下载并显示内置角色的预览图'),
             cfg.characterPreviews,
             (v) =>
                 service.update(service.config.copyWith(characterPreviews: v)),
           ),
         ],
         gap,
-        SectionHeading(tr('区域控制'), tr('画布尺寸')),
+        SectionHeading(tr('区域控制'), tr('画布的尺寸规则')),
         _LayoutSnapCard(
           value: cfg.layoutSnap,
           onChanged: (v) =>
@@ -516,7 +518,7 @@ class _LayoutSnapCardState extends State<_LayoutSnapCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(tr('分辨率对齐'), style: titleStyle),
-          Text(tr('画布宽高取它的倍数'), style: hintStyle),
+          Text(tr('画布的宽和高按此数值的整数倍取值'), style: hintStyle),
           const SizedBox(height: 10),
           Wrap(
             spacing: 6,

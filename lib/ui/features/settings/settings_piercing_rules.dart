@@ -90,7 +90,7 @@ class PiercingRules extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(tr('按模型'), style: titleStyle),
-                  Text(tr('这些模型单独设,盖过上面的'), style: hintStyle),
+                  Text(tr('为指定模型单独设置,优先于通用设置'), style: hintStyle),
                 ],
               ),
             ),

@@ -208,7 +208,11 @@ class _RightBarState extends State<RightBar> {
   );
 
   Widget _history() {
-    final chats = byRecent(vm.pastChats);
+    // 眼前这场也列着(底色标出),点别的切过去时列表不增不减。
+    final chats = byRecent([
+      if (vm.messages.isNotEmpty) (id: vm.chatId, messages: vm.messages),
+      ...vm.pastChats,
+    ]);
     if (chats.isEmpty) {
       return Center(
         child: Text(
@@ -248,48 +252,58 @@ class _RightBarState extends State<RightBar> {
 
   Widget _historyRow(ChatSession chat) {
     final t = chatTime(chat);
+    final now = chat.id == vm.chatId;
     String two(int n) => '$n'.padLeft(2, '0');
     return InkWell(
       borderRadius: BorderRadius.circular(6),
-      // 生成回复期间换不了对话。
-      onTap: vm.isStreaming ? null : () => vm.openChat(chat.id),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 6, 2, 6),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    chatTitle(chat.messages),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: PennaColors.slate700,
+      // 生成回复期间换不了对话;眼前这场点了不用换。
+      onTap: vm.isStreaming || now ? null : () => vm.openChat(chat.id),
+      child: Ink(
+        decoration: BoxDecoration(
+          color: now ? PennaColors.primaryBg : null,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 6, 2, 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      chatTitle(chat.messages),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: PennaColors.slate700,
+                      ),
                     ),
-                  ),
-                  Text(
-                    tr('{0} · {1} 条', [
-                      '${two(t.hour)}:${two(t.minute)}',
-                      chat.messages.length,
-                    ]),
-                    style: TextStyle(fontSize: 11, color: PennaColors.slate400),
-                  ),
-                ],
+                    Text(
+                      tr('{0} · {1} 条', [
+                        '${two(t.hour)}:${two(t.minute)}',
+                        chat.messages.length,
+                      ]),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: PennaColors.slate400,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            IconButton(
-              tooltip: tr('删除这场对话'),
-              iconSize: 14,
-              visualDensity: VisualDensity.compact,
-              color: PennaColors.slate400,
-              icon: const Icon(Icons.close),
-              onPressed: () => vm.deleteChat(chat.id),
-            ),
-          ],
+              IconButton(
+                tooltip: tr('删除这场对话'),
+                iconSize: 14,
+                visualDensity: VisualDensity.compact,
+                color: PennaColors.slate400,
+                icon: const Icon(Icons.close),
+                onPressed: () => vm.deleteChat(chat.id),
+              ),
+            ],
+          ),
         ),
       ),
     );

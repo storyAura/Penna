@@ -9,7 +9,7 @@ import '../../core/motion.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'settings_agent_sections.dart' show hintStyle;
-import 'settings_sections.dart';
+import 'settings_soul_section.dart' show ExperimentCard;
 
 /// 来源在界面上叫什么。
 String artSourceName(String id) => switch (id) {
@@ -40,106 +40,87 @@ class OfficialArtCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cfg = service.config;
-    return PennaCard(
-      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    return ExperimentCard(
+      title: tr('找官方立绘'),
+      about: tr('按角色名从萌娘百科、Gelbooru、Danbooru 搜索官方立绘。'),
+      can: tr('选中的立绘可存为角色图,并由当前模型转写成外貌描述,存入角色的「用户自定义」;Agent 也能在对话中发起搜索。'),
+      risk: tr('需要访问第三方网站;搜索结果可能混入同人图或其他角色;转写描述消耗模型用量,内容可能与原设定有出入。'),
+      value: cfg.officialArt,
+      onChanged: (v) => service.update(service.config.copyWith(officialArt: v)),
+      children: [
+        if (cfg.officialArt) ...[
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(tr('找官方立绘'), style: titleStyle),
-                    Text(tr('角色库按名字找立绘,可转成描述'), style: hintStyle),
-                  ],
+              for (final s in artSources)
+                PennaChip(
+                  label: artSourceName(s),
+                  selected: cfg.artSources.contains(s),
+                  onTap: () => _toggle(s),
                 ),
-              ),
-              Switch(
-                value: cfg.officialArt,
-                onChanged: (v) =>
-                    service.update(service.config.copyWith(officialArt: v)),
-              ),
             ],
           ),
-          if (cfg.officialArt) ...[
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final s in artSources)
-                  PennaChip(
-                    label: artSourceName(s),
-                    selected: cfg.artSources.contains(s),
-                    onTap: () => _toggle(s),
-                  ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Text(tr('描述写几版'), style: hintStyle),
+              const SizedBox(width: 8),
+              for (final n in [1, 2, 3]) ...[
+                PennaChip(
+                  label: tr('{0} 版', [n]),
+                  selected: cfg.artVersions == n,
+                  onTap: () =>
+                      service.update(service.config.copyWith(artVersions: n)),
+                ),
+                const SizedBox(width: 6),
               ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Text(tr('描述写几版'), style: hintStyle),
-                const SizedBox(width: 8),
-                for (final n in [1, 2, 3]) ...[
-                  PennaChip(
-                    label: tr('{0} 版', [n]),
-                    selected: cfg.artVersions == n,
-                    onTap: () =>
-                        service.update(service.config.copyWith(artVersions: n)),
-                  ),
-                  const SizedBox(width: 6),
-                ],
+            ],
+          ),
+          if (cfg.artSources.contains(artGelbooru))
+            _Account(
+              title: tr('Gelbooru 账号'),
+              keyField: 'API Key',
+              userField: 'User ID',
+              keyName: gelbooruKeyName,
+              userName: gelbooruUserName,
+              url: 'https://gelbooru.com/index.php?page=account&s=options',
+              steps: [
+                tr('登录 gelbooru.com,没有账号先注册'),
+                tr('打开 My Account → Options'),
+                tr(
+                  '拉到最下面的 API Access Credentials,整行复制粘贴到 API Key 框,User ID 会自动填上',
+                ),
               ],
+              service: service,
             ),
-            if (cfg.artSources.contains(artGelbooru))
-              _Account(
-                title: tr('Gelbooru 账号'),
-                note: tr('不填就跳过 Gelbooru'),
-                keyField: 'API Key',
-                userField: 'User ID',
-                keyName: gelbooruKeyName,
-                userName: gelbooruUserName,
-                url: 'https://gelbooru.com/index.php?page=account&s=options',
-                steps: [
-                  tr('登录 gelbooru.com,没有账号先注册'),
-                  tr('打开 My Account → Options'),
-                  tr(
-                    '拉到最下面的 API Access Credentials,整行复制粘贴到 API Key 框,User ID 会自动填上',
-                  ),
-                ],
-                service: service,
-              ),
-            if (cfg.artSources.contains(artDanbooru))
-              _Account(
-                title: tr('Danbooru 账号'),
-                note: tr('可不填;Gold 以上的账号才能带上 official_art 一起搜'),
-                keyField: 'API Key',
-                userField: tr('用户名'),
-                keyName: danbooruKeyName,
-                userName: danbooruUserName,
-                url: 'https://danbooru.donmai.us/api_keys',
-                steps: [
-                  tr('登录 danbooru.donmai.us,没有账号先注册'),
-                  tr('打开 My Account → API Key,点 New API Key 新建一个(权限和 IP 留空)'),
-                  tr('复制 Key 粘贴到 API Key 框,用户名填登录名(空格会换成下划线)'),
-                  tr('点「测试」看账号能不能用'),
-                ],
-                service: service,
-              ),
-          ],
+          if (cfg.artSources.contains(artDanbooru))
+            _Account(
+              title: tr('Danbooru 账号'),
+              keyField: 'API Key',
+              userField: tr('用户名'),
+              keyName: danbooruKeyName,
+              userName: danbooruUserName,
+              url: 'https://danbooru.donmai.us/api_keys',
+              steps: [
+                tr('登录 danbooru.donmai.us,没有账号先注册'),
+                tr('打开 My Account → API Key,点 New API Key 新建一个(权限和 IP 留空)'),
+                tr('复制 Key 粘贴到 API Key 框,用户名填登录名(空格会换成下划线)'),
+                tr('点「测试」看账号能不能用'),
+              ],
+              service: service,
+            ),
         ],
-      ),
+      ],
     );
   }
 }
 
-/// 一个来源的账号:两个框、一行说明,和收起的「怎么获取」几步(带打开网页)。
+/// 一个来源的账号:两个框,和收起的「怎么获取」几步(带打开网页)。
 class _Account extends StatefulWidget {
   const _Account({
     required this.title,
-    required this.note,
     required this.keyField,
     required this.userField,
     required this.keyName,
@@ -149,7 +130,7 @@ class _Account extends StatefulWidget {
     required this.service,
   });
 
-  final String title, note, keyField, userField, keyName, userName, url;
+  final String title, keyField, userField, keyName, userName, url;
   final List<String> steps;
   final ConfigService service;
 
@@ -284,7 +265,7 @@ class _AccountState extends State<_Account> {
               ),
             ),
             const SizedBox(width: 8),
-            Expanded(child: Text(widget.note, style: hintStyle)),
+            const Spacer(),
             TextButton.icon(
               onPressed: _testing ? null : _test,
               icon: _testing

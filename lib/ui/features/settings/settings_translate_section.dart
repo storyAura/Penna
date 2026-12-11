@@ -26,7 +26,7 @@ class TranslateSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeading(tr('翻译'), tr('按顺序使用,失败自动换下一个')),
+        SectionHeading(tr('翻译'), tr('按列表顺序调用,失败时自动切换到下一个')),
         PennaCard(
           padding: const EdgeInsets.all(14),
           child: Row(

@@ -158,7 +158,17 @@ class _ComfyGalleryState extends State<ComfyGallery> {
     if (!isLocalComfy(_server.url)) return null;
     try {
       final dir = await _client.outputDir();
-      return dir != null && Directory(dir).existsSync() ? dir : null;
+      if (dir == null || !Directory(dir).existsSync()) return null;
+      // 找到一次就记进设置:以后 ComfyUI 没开也直接读硬盘。
+      // ponytail: 记下的不再自动更新;换了位置在文件夹按钮里点「自动查找」重找。
+      final config = runner.config;
+      final now = config.config.comfy;
+      config.update(
+        config.config.copyWith(
+          comfy: now.copyWith(outputDirs: {...now.outputDirs, _server.id: dir}),
+        ),
+      );
+      return dir;
     } on Object {
       return null;
     }
@@ -598,6 +608,22 @@ class _ComfyGalleryState extends State<ComfyGallery> {
               child: SizedBox.square(
                 dimension: 18,
                 child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+            // 本机的还不知道输出文件夹在哪:选一次,之后 ComfyUI 没开也能看。
+            (null, _) when _dir == null && isLocalComfy(_server.url) => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(tr('选择本机 ComfyUI 的输出文件夹后即可直接查看'), style: note),
+                  const SizedBox(height: 10),
+                  PennaButton(
+                    label: tr('选择输出文件夹…'),
+                    icon: Icons.folder_open_outlined,
+                    borderColor: PennaColors.border,
+                    onPressed: _pickDir,
+                  ),
+                ],
               ),
             ),
             (null, final error?) => Center(child: Text(error, style: note)),

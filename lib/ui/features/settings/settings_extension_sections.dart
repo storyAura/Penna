@@ -191,7 +191,7 @@ class SkillsSection extends StatelessWidget {
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionHeading('Skills', tr('核心常驻 · 其余用到时加载')),
+          SectionHeading('Skills', tr('核心 Skill 常驻,其余按需加载')),
           PennaCard(
             padding: const EdgeInsets.fromLTRB(14, 14, 6, 6),
             child: Column(

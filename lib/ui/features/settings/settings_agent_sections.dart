@@ -84,7 +84,7 @@ class _PresetSectionState extends State<PresetSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeading('Preset', tr('选中的即当前使用')),
+        SectionHeading('Preset', tr('选中的 Preset 即为当前使用的设定')),
         PresetPicker(service: _service),
         gap,
         Align(
@@ -185,7 +185,7 @@ class AbilitySection extends StatelessWidget {
             children: [
               ..._knob(
                 tr('温度'),
-                tr('选词有多大胆:低了每次都差不多,高了更有变化也更容易跑偏'),
+                tr('控制输出的随机程度:较低时结果稳定,较高时变化更多,也更容易偏离要求'),
                 preset.temperature.toStringAsFixed(1),
                 Slider(
                   value: preset.temperature,
@@ -197,7 +197,7 @@ class AbilitySection extends StatelessWidget {
               const SizedBox(height: 6),
               ..._knob(
                 'Top P',
-                tr('候选词留多少:1 不限制,调低就只在最有把握的那些词里选'),
+                tr('限制候选词的范围:1 为不限制,数值越低,越只从可能性最高的词中选择'),
                 preset.topP.toStringAsFixed(2),
                 Slider(
                   value: preset.topP,
@@ -207,7 +207,7 @@ class AbilitySection extends StatelessWidget {
                   onChanged: (v) => put(preset.copyWith(topP: v)),
                 ),
               ),
-              Text(tr('两个都管随机,一般只调一个'), style: hintStyle),
+              Text(tr('两项都影响随机性,通常只需调整其中一项'), style: hintStyle),
             ],
           ),
         ),
@@ -251,7 +251,7 @@ class _QuickActionSectionState extends State<QuickActionSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeading(tr('快捷操作'), tr('点一下接在聊天框末尾')),
+        SectionHeading(tr('快捷操作'), tr('点击后将预设内容追加到输入框末尾')),
         for (final (i, action) in actions.indexed) ...[
           PennaCard(
             padding: const EdgeInsets.all(14),

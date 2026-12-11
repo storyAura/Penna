@@ -275,7 +275,7 @@ class _UpdateCardState extends State<UpdateCard> {
                 Text(tr('版本与更新'), style: titleStyle),
                 SizedBox(height: 2),
                 Text(
-                  tr('当前版本 v{0} · 每次启动自动检查', [appVersion]),
+                  tr('当前版本 v{0} · 启动时自动检查更新', [appVersion]),
                   style: TextStyle(fontSize: 12, color: PennaColors.slate500),
                 ),
               ],

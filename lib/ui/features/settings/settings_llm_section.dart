@@ -123,6 +123,7 @@ class _LlmSectionState extends State<LlmSection> {
         _protocolLabels[protocolClaudeCode]!,
         _protocolLabels[protocolCodex]!,
       ],
+      above: box.localToGlobal(Offset.zero).dy,
     );
     if (picked == _protocolLabels[protocolClaudeCode]) {
       return _add(
@@ -186,7 +187,7 @@ class _LlmSectionState extends State<LlmSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeading(tr('API 管理'), tr('按顺序使用,失败自动换下一个 · 改动自动保存')),
+        SectionHeading(tr('API 管理'), tr('按列表顺序调用,失败时自动切换到下一个 · 修改自动保存')),
         if (cfg.llms.isNotEmpty) ...[
           PennaCard(
             padding: const EdgeInsets.all(14),
@@ -212,16 +213,16 @@ class _LlmSectionState extends State<LlmSection> {
                 WebSearchPicker(service: service),
                 gap,
                 // 选中的模型没出字就失败时换不换别的模型。
-                Text(tr('失败后'), style: titleStyle),
+                Text(tr('请求失败时'), style: titleStyle),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   children: [
                     for (final (mode, label) in [
-                      (failoverAll, tr('换其他接口')),
-                      (failoverProvider, tr('只在这个接口里换模型')),
-                      (failoverOff, tr('不换,直接报错')),
+                      (failoverAll, tr('切换到其他接口')),
+                      (failoverProvider, tr('仅切换同一接口内的模型')),
+                      (failoverOff, tr('不切换,直接报错')),
                     ])
                       PennaChip(
                         label: label,

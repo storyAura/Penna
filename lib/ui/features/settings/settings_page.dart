@@ -138,10 +138,11 @@ class _SettingsPageState extends State<SettingsPage> {
             child: Align(
               alignment: Alignment.topLeft,
               child: ConstrainedBox(
-                // API 管理、软件设置在右边另有一栏,放宽一些。
+                // API 管理、实验性功能、软件设置在右边另有一栏,放宽一些。
                 constraints: BoxConstraints(
                   maxWidth: switch (_tab) {
                     0 => llmSectionMaxWidth,
+                    4 => appSectionMaxWidth,
                     _ when _tab == _tabs.length - 1 => appSectionMaxWidth,
                     _ => 760,
                   },

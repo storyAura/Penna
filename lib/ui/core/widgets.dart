@@ -641,9 +641,23 @@ Future<String?> askName(
 
 /// 在鼠标的位置弹一个小菜单,返回选中的那一项。
 /// [at] 是窗口坐标;菜单按弹窗层自己的坐标放(它在标题栏下面,还可能被「界面大小」放大过)。
-Future<String?> popMenu(BuildContext context, Offset at, List<String> items) {
+/// 给了 [above](按钮顶边的窗口 y)时,下面放不下就整个弹在按钮上面,不往上挪盖住按钮
+/// (2026-12-11 用户反馈「常用服务」的菜单盖住了按钮和上面的卡片)。
+Future<String?> popMenu(
+  BuildContext context,
+  Offset at,
+  List<String> items, {
+  double? above,
+}) {
   final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
-  final p = overlay.globalToLocal(at);
+  var p = overlay.globalToLocal(at);
+  if (above != null) {
+    // 一项 34 高,上下各留 8。
+    final height = items.length * 34.0 + 16;
+    if (p.dy + height > overlay.size.height - 8) {
+      p = Offset(p.dx, overlay.globalToLocal(Offset(at.dx, above)).dy - height);
+    }
+  }
   return showMenu<String>(
     context: context,
     popUpAnimationStyle: Motion.menu(context),

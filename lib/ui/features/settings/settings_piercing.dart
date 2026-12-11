@@ -374,7 +374,7 @@ class _PiercingCardState extends State<PiercingCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(tr('穿甲弹'), style: titleStyle),
-                    Text(tr('所有 Preset 共用'), style: hintStyle),
+                    Text(tr('适用于所有 Preset'), style: hintStyle),
                   ],
                 ),
               ),
