@@ -195,6 +195,7 @@ Future<void> main() async {
       );
   vm.comfy.laneOf = plugins.laneOf;
   vm.comfy.laneName = plugins.laneName;
+  vm.comfy.laneEta = plugins.laneEta;
   vm.comfy.backendSnapshot = () => plugins.backendSnapshot;
   vm.comfy.backendSettingsNote = () => plugins.backendSettingsForAgent;
   vm.comfy.backendSet = plugins.applyBackendSet;

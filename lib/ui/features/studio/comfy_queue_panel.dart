@@ -47,22 +47,58 @@ String _took(Duration d) => d.inSeconds < 60
 
 /// 左侧栏里的出图队列:排着的、正在出的、出完的,新的在上;
 /// 每单左边是缩略图(点开看大图),右边是时间、状态、耗时和提示词。
-class ComfyQueuePanel extends StatelessWidget {
+/// 有自己一条队列的出图插件(Nibbles 这类)出过图时,顶上分页签,每条队列一页
+/// (2026-12-11 用户要求),「全部取消」「清空记录」只管这一页。
+class ComfyQueuePanel extends StatefulWidget {
   const ComfyQueuePanel({super.key, required this.runner});
 
   final ComfyRunner runner;
 
   @override
+  State<ComfyQueuePanel> createState() => _ComfyQueuePanelState();
+}
+
+class _ComfyQueuePanelState extends State<ComfyQueuePanel> {
+  /// 选中的那条队列:空串是 ComfyUI 那条。
+  String _lane = '';
+
+  @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: runner,
+    listenable: widget.runner,
     builder: (context, _) {
-      final jobs = runner.jobs;
+      final runner = widget.runner;
+      final lanes = {'', for (final j in runner.jobs) j.lane}.toList();
+      final lane = lanes.contains(_lane) ? _lane : '';
+      final jobs = [
+        for (final j in runner.jobs)
+          if (j.lane == lane) j,
+      ];
+      final tabs = lanes.length < 2
+          ? null
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final l in lanes)
+                    PennaChip(
+                      label: l.isEmpty
+                          ? 'ComfyUI'
+                          : runner.laneName?.call(l) ?? l,
+                      selected: l == lane,
+                      onTap: () => setState(() => _lane = l),
+                    ),
+                ],
+              ),
+            );
       if (jobs.isEmpty) {
-        return Center(
-          child: Text(
-            tr('还没有出过图'),
-            style: TextStyle(fontSize: 12, color: PennaColors.slate400),
-          ),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ?tabs,
+            Expanded(child: _empty()),
+          ],
         );
       }
       final finished = jobs.any(
@@ -78,6 +114,7 @@ class ComfyQueuePanel extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          ?tabs,
           Expanded(
             child: ListView.separated(
               padding: const EdgeInsets.all(8),
@@ -98,7 +135,7 @@ class ComfyQueuePanel extends StatelessWidget {
                         label: tr('全部取消'),
                         icon: Icons.cancel_outlined,
                         borderColor: PennaColors.border,
-                        onPressed: runner.cancelAll,
+                        onPressed: () => runner.cancelAll(lane: lane),
                       ),
                     ),
                   if (active && finished) const SizedBox(width: 6),
@@ -108,7 +145,7 @@ class ComfyQueuePanel extends StatelessWidget {
                         label: tr('清空记录'),
                         icon: Icons.delete_sweep_outlined,
                         borderColor: PennaColors.border,
-                        onPressed: runner.clearFinished,
+                        onPressed: () => runner.clearFinished(lane: lane),
                       ),
                     ),
                 ],
@@ -117,6 +154,13 @@ class ComfyQueuePanel extends StatelessWidget {
         ],
       );
     },
+  );
+
+  Widget _empty() => Center(
+    child: Text(
+      tr('还没有出过图'),
+      style: TextStyle(fontSize: 12, color: PennaColors.slate400),
+    ),
   );
 }
 
@@ -171,6 +215,8 @@ class _JobTile extends StatelessWidget {
                   ),
                 ),
                 if (took != null) Text(_took(took), style: small),
+                if (job.state == ComfyJobState.running && job.lane.isNotEmpty)
+                  _Eta(runner: runner, lane: job.lane, style: small),
                 if (job.note.isNotEmpty)
                   Text(
                     job.note,
@@ -272,6 +318,48 @@ class _JobTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 自己一条队列正在出的那一单大约还要多久(插件估的,隔一会儿重算一次)。不知道就不显示。
+class _Eta extends StatefulWidget {
+  const _Eta({required this.runner, required this.lane, required this.style});
+
+  final ComfyRunner runner;
+  final String lane;
+  final TextStyle style;
+
+  @override
+  State<_Eta> createState() => _EtaState();
+}
+
+class _EtaState extends State<_Eta> {
+  late final Timer _tick = Timer.periodic(
+    const Duration(seconds: 15),
+    (_) => setState(() {}),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _tick;
+  }
+
+  @override
+  void dispose() {
+    _tick.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final left = widget.runner.laneEta?.call(widget.lane);
+    if (left == null) return const SizedBox.shrink();
+    final minutes = (left.inSeconds / 60).ceil();
+    return Text(
+      minutes <= 1 ? tr('预计不到 1 分钟') : tr('预计还要约 {0} 分钟', [minutes]),
+      style: widget.style.copyWith(color: PennaColors.primary),
     );
   }
 }

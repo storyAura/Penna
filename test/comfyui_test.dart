@@ -1239,6 +1239,9 @@ void main() {
       expect((await b).images, hasLength(1));
       expect(lanes, ['nibbles', '', 'nibbles']);
       expect(ComfyJob.fromJson(runner.jobs.last.toJson()).lane, 'nibbles');
+      // 出图队列分页签:「清空记录」只清眼前那一页的队列。
+      runner.clearFinished(lane: '');
+      expect(runner.jobs.map((j) => j.lane), ['nibbles', 'nibbles']);
     });
 
     test('正在出图时再要一张:排进队列,前一张出完接着出;撤掉排着的;记录存盘读回', () async {

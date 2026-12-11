@@ -191,10 +191,12 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
   "width": 832,
   "height": 1216,
   "draft": "【画面】...\n【角色·Alice】1girl, ...",
-  "settings": { "token": "…", "model": "nai-diffusion-4-5-full", "steps": 23 }
+  "settings": { "token": "…", "model": "nai-diffusion-4-5-full", "steps": 23 },
+  "thumbs": { "C:\\…\\ref.png": "data:image/webp;base64,…" }
 }
 ```
 
+- `thumbs`:设置里每张图(`image` 项、`list` 里开着的图)的缩略图,长边 256 的 WebP data URL,键是原图路径。上传参考图时网站要一张小图的,直接用它。
 - `width` / `height` 只在 Penna 定了尺寸时有(区域控制、漫画分镜按画板),没有就用插件自己的设置。
 - `draft`:这条提示词是工作台某一页的成稿时,带分段标注的样子(〔译〕行去掉);插件可以按标注拆(NovelAI 拆角色提示词)。找不到对应的页时没有。
 - 区域控制交来的 `prompt` 是布局 JSON(`summary.caption` 和 `items`,每块有 `label`(`object` / `character` / `text`)、`caption`、`bbox`,坐标以画布中心为原点、`[y_min, x_min, y_max, x_max]`)。
@@ -208,6 +210,8 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 这一行画成一颗颗小标签,`text` 按「 · 」拆开,每段一颗。想给某一颗单独上色,另外返回 `items`:`[{ "text": "这张免费", "tone": "good" }, ...]`,`tone` 写 `good`(绿,免费这类)、`warn`(红,不够、不支持这类)或不写;有 `items` 时照它画,`text` 留给不认 `items` 的旧版本。
 
 **下拉框的选项由插件交来**:模型这类要登录网站后才知道的,清单里的 `choice` 先写一个占位选项,再在返回里加 `choices`,键是设置项的 `key`,值是选项列表,每项 `{ "value": "存的值", "label": "显示的名字" }` 或直接一个字符串。面板(和插件卡片)里这一项照它列,没问到之前用清单里的。例:`"choices": { "model": [{ "value": "", "label": "NIBBLES Preview" }, { "value": "3", "label": "Nibiru 9EP" }] }`。
+
+**预计时间**:返回里加 `eta`(秒),是用户眼前这一单大约还要多久(在线排队这类)。出图队列里正在出的那一单显示「预计还要约 N 分钟」,从问到那一刻往下减;插件出图时 Penna 每 30 秒问一次。不知道就不写。
 
 插件卡片(「设置 → 实验性功能 → 插件」)展开后有「检测」按钮:立刻调一次 `hook_backend_status`,把结果画在按钮旁边,用来确认账号、令牌通不通。
 

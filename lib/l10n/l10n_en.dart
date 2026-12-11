@@ -2121,4 +2121,6 @@ const en = <String, String>{
   '没有内容': 'Nothing here',
   '检测': 'Check',
   '检测中…': 'Checking…',
+  '预计不到 1 分钟': 'Less than 1 min left',
+  '预计还要约 {0} 分钟': 'About {0} min left',
 };

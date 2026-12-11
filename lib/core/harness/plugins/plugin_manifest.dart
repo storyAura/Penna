@@ -169,12 +169,14 @@ class PluginButton {
 /// 出图插件面板顶上的状态(规范「hook_backend_status」):一句话 [text],
 /// 画成一颗颗小标签的 [items](插件没分就按「 · 」拆开)。
 class PluginStatus {
-  const PluginStatus({
+  PluginStatus({
     required this.text,
     required this.warn,
     required this.items,
     this.choices = const {},
-  });
+    this.eta,
+    DateTime? at,
+  }) : at = at ?? DateTime(0);
 
   /// 插件交回的 JSON;`items` 里每项 `{ "text": "…", "tone": "good" | "warn" | "" }`。
   factory PluginStatus.parse(Map<String, Object?> out) {
@@ -199,10 +201,13 @@ class PluginStatus {
         if (x is Map && '${x['text'] ?? ''}'.trim().isNotEmpty)
           (text: '${x['text']}'.trim(), tone: '${x['tone'] ?? ''}'),
     ];
+    final eta = out['eta'];
     return PluginStatus(
       text: text,
       warn: warn,
       choices: Map.unmodifiable(choices),
+      eta: eta is num && eta >= 0 ? Duration(seconds: eta.round()) : null,
+      at: DateTime.now(),
       items: items.isNotEmpty
           ? items
           : [
@@ -221,6 +226,12 @@ class PluginStatus {
 
   /// 设置项 key → 眼下的选项(`choice` 类型的项照它列,清单里写的 options 只在问到之前用)。
   final Map<String, List<({String value, String label})>> choices;
+
+  /// 插件估的、眼前这一单大约还要多久(`eta`,秒);不知道是 null。
+  final Duration? eta;
+
+  /// 什么时候问到的([eta] 从这时算起)。
+  final DateTime at;
 }
 
 /// 面板里一个默认收起的折叠块:标题和里面的设置项。

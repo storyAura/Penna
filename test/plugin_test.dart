@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:penna/core/harness/comfyui.dart' show ComfyException;
 import 'package:penna/core/harness/mcp/mcp_client.dart';
 import 'package:penna/core/harness/plugins/penna_api_server.dart';
@@ -90,7 +91,7 @@ Future<Map<String, Object?>> call(String name, Map args) async {
     case 'ask_forbidden':
       return text(await penna('comfy_generate'));
     case 'hook_backend_status':
-      return text({'text': 'Anlas ${(args['settings'] as Map)['who']}', 'warn': true});
+      return text({'text': 'Anlas ${(args['settings'] as Map)['who']}', 'warn': true, 'eta': 90});
     case 'hook_generate':
       // 收到的参数写成一张「图」交回去,测试拆开看。
       final out = File('${Directory.systemTemp.createTempSync('penna-gen').path}/gen.png');
@@ -923,6 +924,11 @@ void main() {
     final status = host.statusOf(p)!;
     expect((status.text, status.warn), ('Anlas cat', true));
     expect(status.items, [(text: 'Anlas cat', tone: 'warn')]);
+    // 插件估的预计时间:出图队列里显示,从问到那一刻往下减。
+    expect(status.eta, const Duration(seconds: 90));
+    final left = host.laneEta(p.id)!;
+    expect(left <= const Duration(seconds: 90), isTrue);
+    expect(left > const Duration(seconds: 80), isTrue);
     final made = await host.generateVia(
       'a cat',
       width: 832,
@@ -951,6 +957,24 @@ void main() {
     expect(readPromptIndex(kept.single.parent.path).values, ['a cat']);
     expect(kept.single.readAsBytesSync(), made.single.bytes);
     expect(p.run, PluginRun.running, reason: '面板里改设置不重启插件');
+
+    // 设置里的图另附一张长边 256 的 WebP 缩略图(网站上传参考图要带),键是原图路径;关掉的那张不给。
+    final big = File(
+      '${Directory.systemTemp.createTempSync('penna-ref').path}/ref.png',
+    )..writeAsBytesSync(img.encodePng(img.Image(width: 600, height: 300)));
+    final refsField = p.manifest.settings.firstWhere((f) => f.key == 'refs');
+    host.setValue(p, refsField, [
+      {'_id': '1', 'image': big.path, 'strength': 0.6},
+      {'_id': '2', 'image': 'off.png', '_on': false},
+    ], restart: false);
+    final withRef = await host.generateVia('a dog')!;
+    final thumbs =
+        (jsonDecode(utf8.decode(withRef.single.bytes)) as Map)['thumbs'] as Map;
+    expect(thumbs.keys, [big.path]);
+    final thumb = img.decodeWebP(
+      base64Decode('${thumbs[big.path]}'.split(',').last),
+    )!;
+    expect((thumb.width, thumb.height), (256, 128));
 
     // Agent 改面板里的参数:数字夹在范围里,选项不分大小写,列表里的一项按第几项改;
     // 文字、图片、眼前藏着的项不让改;一处不对就都不改。

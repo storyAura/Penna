@@ -240,10 +240,12 @@ extension ComfyQueue on ComfyRunner {
   }
 
   /// 从记录里去掉出完的(排队的、正在出的留着)。
-  void clearFinished() {
+  /// 给了 [lane] 就只清那一条队列的。
+  void clearFinished({String? lane}) {
     _jobs = List.unmodifiable(
       _jobs.where(
         (j) =>
+            (lane != null && j.lane != lane) ||
             j.state == ComfyJobState.waiting ||
             j.state == ComfyJobState.running,
       ),

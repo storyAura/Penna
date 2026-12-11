@@ -126,6 +126,9 @@ class ComfyRunner extends ChangeNotifier {
   /// 一条队列在界面上叫什么(插件的名字)。
   String Function(String lane)? laneName;
 
+  /// 自己一条队列正在出的那一单大约还要多久(插件估的);不知道是 null。
+  Duration? Function(String lane)? laneEta;
+
   /// 自己一条队列的插件:正在出的是哪一单(队列 → 那一单的 id),和撤回它的办法。
   final _laneJobs = <String, int>{};
   final _laneCancel = <String, void Function()>{};

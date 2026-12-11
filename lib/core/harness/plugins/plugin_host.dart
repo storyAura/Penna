@@ -10,6 +10,7 @@ import '../../../data/services/comfy_images.dart';
 import '../../../data/services/config_service.dart';
 import '../../../data/services/skill_store.dart';
 import '../../../l10n/l10n.dart';
+import '../attachment.dart' show toThumbWebP;
 import '../comfyui.dart' show ComfyException, ComfyImage;
 import '../mcp/mcp_client.dart';
 import '../update/updater.dart' show compareVersions;
@@ -19,6 +20,7 @@ import 'plugin_manifest.dart';
 
 part 'plugin_install.dart';
 part 'plugin_host_calls.dart';
+part 'plugin_host_backend.dart';
 
 /// 插件程序的状态。
 enum PluginRun { off, starting, running, failed }
@@ -665,21 +667,30 @@ class PluginHost extends ChangeNotifier {
     void Function(void Function() cancel)? onCancel,
   ) async {
     final Map<String, Object?> out;
+    // 出图要等很久的(在线排队),等的时候隔一会儿问一次状态,队列里的预计时间跟着变。
+    final ticker = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => refreshStatus(p),
+    );
     try {
       final session = p._session!;
+      // 面板里改设置不重启插件,所以每次把眼前的设置一起交过去。
+      final values = settings ?? _settingsOf(p);
       final call = session.call('hook_generate', {
         'prompt': prompt,
         'width': ?width,
         'height': ?height,
         'draft': ?draft,
-        // 面板里改设置不重启插件,所以每次把眼前的设置一起交过去。
-        'settings': settings ?? _settingsOf(p),
+        'settings': values,
+        'thumbs': await _thumbsOf(p, values),
       }, timeout: p.manifest.backend?.wait ?? _generateWait);
       onCancel?.call(() => session.cancel(call.id));
       out = mcpResultJson(await call.result);
     } on McpException catch (e) {
       _writeLog(p, 'hook_generate: ${e.message}');
       throw ComfyException(e.message);
+    } finally {
+      ticker.cancel();
     }
     final images = <ComfyImage>[];
     // 插件出的原图本来只在它自己的数据文件夹里,用户找不到、档案库也看不到:
@@ -709,6 +720,9 @@ class PluginHost extends ChangeNotifier {
     refreshStatus(p);
     return images;
   }
+
+  // ponytail: 缩略图只记在内存里,不限张数(一张十几 KB,参考图就那么几张);多了再按用的先后清。
+  final _thumbs = <String, ({DateTime changed, String url})>{};
 
   /// 这个插件自己的数据文件夹(`PENNA_DATA_DIR`)。
   Directory dataDirOf(InstalledPlugin p) =>
