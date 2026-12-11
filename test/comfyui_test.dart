@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -805,7 +806,7 @@ void main() {
       ), reason: '用 ComfyUI 时把工作流转成横的');
       final sizes = <Object?>[];
       vm.comfy.backendSnapshot = () => 'settings';
-      vm.comfy.viaPlugin = (prompt, size, settings) {
+      vm.comfy.viaPlugin = (prompt, size, settings, {lane = '', onCancel}) {
         sizes.add(size);
         return Future.value([
           (name: 'a.png', bytes: Uint8List.fromList([1, 2, 3])),
@@ -1178,7 +1179,7 @@ void main() {
       final used = <Object?>[];
       runner.backendUsing = () => using;
       runner.backendSnapshot = () => now;
-      runner.viaPlugin = (prompt, size, settings) {
+      runner.viaPlugin = (prompt, size, settings, {lane = '', onCancel}) {
         used.add(settings);
         return null;
       };
@@ -1196,6 +1197,48 @@ void main() {
       expect(used, ['strength 0.4', 'strength 0.4', 'strength 0.9']);
       expect(ComfyJob.fromJson(cat.toJson()).note, '参考图 2 · 底图');
       expect(ComfyJob.fromJson({...cat.toJson()}..remove('note')).note, '');
+    });
+
+    test('自己一条队列的出图插件:慢的那张不堵 ComfyUI 那条;停下时插件收到取消', () async {
+      final service = tempConfig();
+      service.update(service.config.copyWith(comfy: _at(server.port)));
+      final runner = ComfyRunner(service);
+      Object? now = 'nib';
+      final slow = Completer<List<ComfyImage>>();
+      final lanes = <String>[];
+      var canceled = 0;
+      runner.backendSnapshot = () => now;
+      runner.laneOf = (s) => s == 'nib' ? 'nibbles' : '';
+      runner.laneName = (lane) => 'Nibbles';
+      runner.viaPlugin = (prompt, size, settings, {lane = '', onCancel}) {
+        lanes.add(lane);
+        if (prompt != 'slow') {
+          return Future.value([
+            (name: 'a.png', bytes: Uint8List.fromList([1, 2, 3])),
+          ]);
+        }
+        onCancel?.call(() {
+          canceled++;
+          slow.completeError(const ComfyException('已取消'));
+        });
+        return slow.future;
+      };
+      final a = runner.generate('slow', owner: 'nib-reply');
+      final b = runner.generate('slow too');
+      now = null;
+      final c = runner.generate('fast', owner: 'comfy-reply');
+      // ComfyUI 那条不等 Nibbles:它出完时 Nibbles 那张还在出。
+      expect((await c).images, hasLength(1));
+      expect(runner.laneJobFor('nib-reply')?.lane, 'nibbles');
+      expect(runner.laneState('nibbles'), (waiting: 1, running: true));
+      expect(runner.runningCount, 1);
+      // 停下正在出的那张:插件收到取消,排着的接着出。
+      runner.cancel(runner.laneJobFor('nib-reply')!.id);
+      expect(canceled, 1);
+      expect((await a).images, isEmpty);
+      expect((await b).images, hasLength(1));
+      expect(lanes, ['nibbles', '', 'nibbles']);
+      expect(ComfyJob.fromJson(runner.jobs.last.toJson()).lane, 'nibbles');
     });
 
     test('正在出图时再要一张:排进队列,前一张出完接着出;撤掉排着的;记录存盘读回', () async {

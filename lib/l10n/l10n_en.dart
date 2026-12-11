@@ -2105,4 +2105,6 @@ const en = <String, String>{
       'The input box changed, so the polished text was not inserted',
   '撤销润色': 'Undo polish',
   '润色输入框里的话': 'Polish the text in the input box',
+  '{0} 出图中': '{0} generating',
+  '出图插件没有在运行': 'The image plugin is not running',
 };

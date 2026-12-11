@@ -21,8 +21,12 @@ class ComfyJob {
     this.error,
     this.note = '',
     this.settings,
+    this.lane = '',
     this.state = ComfyJobState.waiting,
   });
+
+  /// 排在哪条队列:空串是 ComfyUI 那条,别的是自己一条队列的出图插件 id([ComfyRunner.laneOf])。
+  final String lane;
 
   final int id;
   final String prompt;
@@ -72,6 +76,7 @@ class ComfyJob {
     error: error ?? this.error,
     note: note ?? this.note,
     settings: settings,
+    lane: lane,
     state: state ?? this.state,
   );
 
@@ -85,6 +90,7 @@ class ComfyJob {
     if (images.isNotEmpty) 'images': images,
     if (error != null) 'error': error,
     if (note.isNotEmpty) 'note': note,
+    if (lane.isNotEmpty) 'lane': lane,
     'state': state.name,
   };
 
@@ -106,6 +112,7 @@ class ComfyJob {
       ]),
       error: j['error'] as String?,
       note: j['note'] is String ? j['note'] as String : '',
+      lane: j['lane'] is String ? j['lane'] as String : '',
       state: ComfyJobState.values.firstWhere(
         (s) => s.name == j['state'],
         orElse: () => ComfyJobState.done,
@@ -131,6 +138,7 @@ extension ComfyQueue on ComfyRunner {
         error: tr('没有可出图的提示词'),
       ));
     }
+    final settings = backendSnapshot?.call();
     final job = ComfyJob(
       id: ++_jobSeq,
       prompt: prompt,
@@ -138,7 +146,8 @@ extension ComfyQueue on ComfyRunner {
       owner: owner,
       queued: DateTime.now(),
       note: backendUsing?.call() ?? '',
-      settings: backendSnapshot?.call(),
+      settings: settings,
+      lane: laneOf?.call(settings) ?? '',
     );
     final done = Completer<ComfyResult>();
     _waiters[job.id] = done;
@@ -152,21 +161,50 @@ extension ComfyQueue on ComfyRunner {
   int get waiting =>
       _jobs.where((j) => j.state == ComfyJobState.waiting).length;
 
-  /// 排在 [owner] 那单前面还有几单在等(含正在出的);它不在排队时是 null。
+  /// 排在 [owner] 那单前面还有几单在等(含正在出的,只数同一条队列的);它不在排队时是 null。
   int? aheadOf(Object owner) {
+    final mine = _jobs
+        .where((j) => j.owner == owner && j.state == ComfyJobState.waiting)
+        .lastOrNull;
+    if (mine == null) return null;
     final waiting = _jobs.reversed
-        .where((j) => j.state == ComfyJobState.waiting)
+        .where((j) => j.state == ComfyJobState.waiting && j.lane == mine.lane)
         .toList();
-    final i = waiting.indexWhere((j) => j.owner == owner);
-    if (i < 0) return null;
-    return i + (_running ? 1 : 0);
+    return waiting.indexOf(mine) + (_laneBusy(mine.lane) ? 1 : 0);
   }
+
+  /// [lane] 那条队列正在出图。
+  bool _laneBusy(String lane) =>
+      lane.isEmpty ? _running : _laneJobs.containsKey(lane);
+
+  /// 自己一条队列里正在出的、[owner] 要的那一单;没有是 null(ComfyUI 那条看 [owner])。
+  ComfyJob? laneJobFor(Object owner) => _jobs
+      .where(
+        (j) =>
+            j.owner == owner &&
+            j.lane.isNotEmpty &&
+            j.state == ComfyJobState.running,
+      )
+      .firstOrNull;
+
+  /// [lane] 那条队列排着几单、正在出几单。
+  ({int waiting, bool running}) laneState(String lane) => (
+    waiting: _jobs
+        .where((j) => j.lane == lane && j.state == ComfyJobState.waiting)
+        .length,
+    running: _laneBusy(lane),
+  );
+
+  /// 正在出的一共几单(两条队列合起来)。
+  int get runningCount => (_running ? 1 : 0) + _laneJobs.length;
 
   /// 撤掉一单:还在排队的直接撤,正在出的停下。
   void cancel(int id) {
     final job = _jobs.where((j) => j.id == id).firstOrNull;
     if (job == null) return;
-    if (job.state == ComfyJobState.running) return stop();
+    if (job.state == ComfyJobState.running) {
+      return job.lane.isEmpty ? stop() : _stopLane(job.lane);
+    }
     if (job.state != ComfyJobState.waiting) return;
     _setJob(id, (j) => j.copyWith(state: ComfyJobState.canceled));
     _waiters.remove(id)?.complete((
@@ -178,10 +216,13 @@ extension ComfyQueue on ComfyRunner {
   }
 
   /// 一键全部取消:排着的都撤掉,正在出的停下(2026-11-23 用户要求)。
-  void cancelAll() {
+  /// 给了 [lane] 就只管那一条队列(出图插件面板上的「停止」)。
+  void cancelAll({String? lane}) {
     final waiting = [
       for (final j in _jobs)
-        if (j.state == ComfyJobState.waiting) j.id,
+        if (j.state == ComfyJobState.waiting &&
+            (lane == null || j.lane == lane))
+          j.id,
     ];
     for (final id in waiting) {
       _setJob(id, (j) => j.copyWith(state: ComfyJobState.canceled));
@@ -190,7 +231,10 @@ extension ComfyQueue on ComfyRunner {
         error: null,
       ));
     }
-    stop();
+    if (lane == null || lane.isEmpty) stop();
+    for (final l in [..._laneJobs.keys]) {
+      if (lane == null || l == lane) _stopLane(l);
+    }
     _changed();
     if (waiting.isNotEmpty) _saveJobs();
   }
@@ -208,23 +252,36 @@ extension ComfyQueue on ComfyRunner {
     _saveJobs();
   }
 
-  /// 没在出图时,取最早排进来的一单出;出完接着下一单。
+  /// 每条队列各自:没在出图时,取它最早排进来的一单出;出完接着下一单。
   Future<void> _pump() async {
-    if (_running) return;
+    final lanes = {
+      for (final j in _jobs)
+        if (j.state == ComfyJobState.waiting) j.lane,
+    };
+    for (final lane in lanes) {
+      unawaited(_pumpLane(lane));
+    }
+  }
+
+  Future<void> _pumpLane(String lane) async {
+    if (_laneBusy(lane)) return;
     final next = _jobs.reversed
-        .where((j) => j.state == ComfyJobState.waiting)
+        .where((j) => j.state == ComfyJobState.waiting && j.lane == lane)
         .firstOrNull;
     if (next == null) return;
     _setJob(
       next.id,
       (j) => j.copyWith(state: ComfyJobState.running, started: DateTime.now()),
     );
-    final result = await _execute(
-      next.prompt,
-      owner: next.owner,
-      size: next.size,
-      settings: next.settings,
-    );
+    // 自己一条队列的先占住([_executeLane] 第一步),别的单子不会同时进来。
+    final result = lane.isEmpty
+        ? await _execute(
+            next.prompt,
+            owner: next.owner,
+            size: next.size,
+            settings: next.settings,
+          )
+        : await _executeLane(next);
     _setJob(
       next.id,
       (j) => j.copyWith(
@@ -242,7 +299,7 @@ extension ComfyQueue on ComfyRunner {
     _changed();
     _saveJobs();
     _waiters.remove(next.id)?.complete(result);
-    await _pump();
+    await _pumpLane(lane);
   }
 
   /// 出完的最多留 [_maxJobs] 单;排着的、正在出的都留着。

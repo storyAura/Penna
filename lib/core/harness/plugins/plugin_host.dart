@@ -585,6 +585,31 @@ class PluginHost extends ChangeNotifier {
     return p == null ? null : (id: id, settings: _settingsOf(p));
   }
 
+  /// 排队那一刻的设置([backendSnapshot])该进哪条出图队列:清单写了 `"queue": "own"` 的插件
+  /// 是它的 id(自己一条),别的(ComfyUI、普通出图插件)是空串,排在 ComfyUI 那条里。
+  String laneOf(Object? snapshot) => switch (snapshot) {
+    (id: final String id, settings: _)
+        when _plugins
+                .where((p) => p.id == id)
+                .firstOrNull
+                ?.manifest
+                .backend
+                ?.ownQueue ??
+            false =>
+      id,
+    _ => '',
+  };
+
+  /// 一条出图队列在界面上叫什么(插件出图面板上的名字);ComfyUI 那条是空串。
+  String laneName(String lane) =>
+      _plugins
+          .where((p) => p.id == lane)
+          .firstOrNull
+          ?.manifest
+          .backend
+          ?.nameIn(_cfg.language) ??
+      lane;
+
   /// 选用中的出图插件这一张带着哪些图(见 [imagesInUse]),连成一句记在那一单出图上;
   /// 用 ComfyUI、或没带图时是空的。
   String get backendUsing {
@@ -599,6 +624,8 @@ class PluginHost extends ChangeNotifier {
   /// 文件夹;不知道是哪一套时不给,按天存。
   /// 设置里选了插件出图时,交给它出;选的是 ComfyUI(或那个插件已经卸了)返回 null。
   /// 选的插件没在跑时报错,不悄悄换回 ComfyUI。
+  /// [lane] 是自己一条队列的插件 id([laneOf]):排队后用户换回了 ComfyUI,这一单照旧交给它。
+  /// [onCancel] 收到一个撤回的办法:用户停下这一单时调它,插件收到 MCP 的取消通知。
   Future<List<ComfyImage>>? generateVia(
     String prompt, {
     int? width,
@@ -606,8 +633,10 @@ class PluginHost extends ChangeNotifier {
     String? draft,
     String? folder,
     Object? settings,
+    String lane = '',
+    void Function(void Function() cancel)? onCancel,
   }) {
-    final id = _cfg.imageBackend;
+    final id = lane.isEmpty ? _cfg.imageBackend : lane;
     if (id.isEmpty || !on) return null;
     final p = _plugins.where((p) => p.id == id).firstOrNull;
     if (p == null) return null;
@@ -621,7 +650,7 @@ class PluginHost extends ChangeNotifier {
     if (!backends.contains(p)) {
       return Future.error(ComfyException(tr('「{0}」没有在运行', [p.name])));
     }
-    return _generate(p, prompt, width, height, draft, folder, kept);
+    return _generate(p, prompt, width, height, draft, folder, kept, onCancel);
   }
 
   Future<List<ComfyImage>> _generate(
@@ -632,19 +661,21 @@ class PluginHost extends ChangeNotifier {
     String? draft,
     String? folder,
     Map<String, Object?>? settings,
+    void Function(void Function() cancel)? onCancel,
   ) async {
     final Map<String, Object?> out;
     try {
-      out = mcpResultJson(
-        await p._session!.call('hook_generate', {
-          'prompt': prompt,
-          'width': ?width,
-          'height': ?height,
-          'draft': ?draft,
-          // 面板里改设置不重启插件,所以每次把眼前的设置一起交过去。
-          'settings': settings ?? _settingsOf(p),
-        }, timeout: _generateWait).result,
-      );
+      final session = p._session!;
+      final call = session.call('hook_generate', {
+        'prompt': prompt,
+        'width': ?width,
+        'height': ?height,
+        'draft': ?draft,
+        // 面板里改设置不重启插件,所以每次把眼前的设置一起交过去。
+        'settings': settings ?? _settingsOf(p),
+      }, timeout: p.manifest.backend?.wait ?? _generateWait);
+      onCancel?.call(() => session.cancel(call.id));
+      out = mcpResultJson(await call.result);
     } on McpException catch (e) {
       _writeLog(p, 'hook_generate: ${e.message}');
       throw ComfyException(e.message);

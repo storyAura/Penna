@@ -31,15 +31,22 @@ double? comfyRunValue(ComfyRunner runner) => switch (runner.transfer) {
   null => runner.progress,
 };
 
+/// 自己一条队列的出图插件正在出的一单写成一句:「Nibbles 出图中」(插件报不了进度)。
+String laneRunLabel(ComfyRunner runner, String lane) =>
+    tr('{0} 出图中', [runner.laneName?.call(lane) ?? lane]);
+
 /// 出图进度:一行字(排队中 / 出图中 · 40% / 传回中)加一条进度条,右边可以停止。
+/// [job] 给了是自己一条队列的出图插件在出的那一单:不知道进度,停止只停它。
 class ComfyProgressRow extends StatelessWidget {
-  const ComfyProgressRow({super.key, required this.runner});
+  const ComfyProgressRow({super.key, required this.runner, this.job});
 
   final ComfyRunner runner;
+  final ComfyJob? job;
 
   @override
   Widget build(BuildContext context) {
-    final p = comfyRunValue(runner);
+    final lane = job;
+    final p = lane == null ? comfyRunValue(runner) : null;
     final style = TextStyle(fontSize: 12, color: PennaColors.slate500);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -50,7 +57,9 @@ class ComfyProgressRow extends StatelessWidget {
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                p == null && runner.transfer == null
+                lane != null
+                    ? laneRunLabel(runner, lane.lane)
+                    : p == null && runner.transfer == null
                     ? tr('排队中')
                     : comfyRunLabel(runner),
                 style: style,
@@ -61,7 +70,9 @@ class ComfyProgressRow extends StatelessWidget {
               icon: Icons.stop_circle_outlined,
               foreground: PennaColors.diffDelText,
               borderColor: PennaColors.border,
-              onPressed: runner.stop,
+              onPressed: lane == null
+                  ? runner.stop
+                  : () => runner.cancel(lane.id),
             ),
           ],
         ),

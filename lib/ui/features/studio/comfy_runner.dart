@@ -109,12 +109,26 @@ class ComfyRunner extends ChangeNotifier {
   /// 选了插件出图(规范「出图后端」,NovelAI 这类)时交给插件出,返回传回的图;
   /// 用 ComfyUI 时返回 null。没装插件时是 null。
   /// [settings] 是排队那一刻记下的插件设置([backendSnapshot]);null 就用眼前的。
+  /// [lane] 是自己一条队列的插件 id(见 [laneOf]),[onCancel] 收到撤回正在出的这一张的办法。
   Future<List<ComfyImage>>? Function(
     String prompt,
     ComfySize? size,
-    Object? settings,
-  )?
+    Object? settings, {
+    String lane,
+    void Function(void Function() cancel)? onCancel,
+  })?
   viaPlugin;
+
+  /// 排队那一刻的插件设置该进哪条队列:空串是 ComfyUI 那条,别的是自己一条队列的插件 id
+  /// (清单 `"queue": "own"`,2026-12-11 用户要求 Nibbles 这类慢的单独排)。没装插件时是 null。
+  String Function(Object? settings)? laneOf;
+
+  /// 一条队列在界面上叫什么(插件的名字)。
+  String Function(String lane)? laneName;
+
+  /// 自己一条队列的插件:正在出的是哪一单(队列 → 那一单的 id),和撤回它的办法。
+  final _laneJobs = <String, int>{};
+  final _laneCancel = <String, void Function()>{};
 
   /// 选了插件出图时,写给 Agent 的那段「眼前的参数、怎么改」;用 ComfyUI 时是空串或 null。
   String Function()? backendSettingsNote;
@@ -314,42 +328,11 @@ class ComfyRunner extends ChangeNotifier {
             },
           );
       if (run != _run) return (images: none, error: null);
-      final now = DateTime.now();
-      saved = [];
       // 云端出的原图另存进「Penna_Image\<yy_mm_dd>」;本机的 ComfyUI 自己的 output 里就有。
       final downloads = comfy.cloudDownload && !isLocalComfy(comfy.server.url)
           ? await cloudImageDir(comfy.cloudDir)
           : null;
-      for (final got in out) {
-        final image = afterImage == null
-            ? got
-            : await afterImage!(got, prompt, video: isVideoFile(got.name));
-        if (run != _run) return (images: none, error: null);
-        final small = await _forDisk(image);
-        final path = saveComfyImage(
-          imageDir,
-          small.name,
-          small.bytes,
-          now,
-        ).path;
-        // 这次运行里显示、复制的是传回来的原图;磁盘上的是压过的。视频不当图片附件。
-        if (!isVideoFile(image.name)) {
-          _attachments[path] = Attachment.image(
-            name: image.name,
-            mime: _mimeOf(image.name),
-            bytes: image.bytes,
-          );
-        }
-        saved.add((path: path, prompt: prompt, time: now));
-        if (downloads != null) {
-          try {
-            saveCloudCopy(downloads, image.name, image.bytes, now);
-          } on FileSystemException catch (e) {
-            // 图已经存进 Penna 的文件夹了,这份没存上不算出图失败。
-            debugPrint('云端的图没存进「下载」:${e.message}');
-          }
-        }
-      }
+      saved = await _keep(out, prompt, () => run != _run, downloads: downloads);
       if (run != _run) return (images: none, error: null);
       _images = List.unmodifiable(
         [...saved.reversed, ..._images].take(_maxImages),
@@ -369,6 +352,87 @@ class ComfyRunner extends ChangeNotifier {
     _error = error;
     notifyListeners();
     return (images: saved, error: error);
+  }
+
+  /// 把传回来的图过一遍插件的钩子、存进图片位置,返回存好的;[canceled] 为真时中途不存了。
+  /// [downloads] 给了就另存一份原图(云端 ComfyUI 的「存到本地」)。
+  Future<List<GeneratedImage>> _keep(
+    List<ComfyImage> out,
+    String prompt,
+    bool Function() canceled, {
+    String? downloads,
+  }) async {
+    final now = DateTime.now();
+    final saved = <GeneratedImage>[];
+    for (final got in out) {
+      final image = afterImage == null
+          ? got
+          : await afterImage!(got, prompt, video: isVideoFile(got.name));
+      if (canceled()) return const [];
+      final small = await _forDisk(image);
+      final path = saveComfyImage(imageDir, small.name, small.bytes, now).path;
+      // 这次运行里显示、复制的是传回来的原图;磁盘上的是压过的。视频不当图片附件。
+      if (!isVideoFile(image.name)) {
+        _attachments[path] = Attachment.image(
+          name: image.name,
+          mime: _mimeOf(image.name),
+          bytes: image.bytes,
+        );
+      }
+      saved.add((path: path, prompt: prompt, time: now));
+      if (downloads != null) {
+        try {
+          saveCloudCopy(downloads, image.name, image.bytes, now);
+        } on FileSystemException catch (e) {
+          // 图已经存进 Penna 的文件夹了,这份没存上不算出图失败。
+          debugPrint('云端的图没存进「下载」:${e.message}');
+        }
+      }
+    }
+    return saved;
+  }
+
+  /// 自己一条队列的插件出一单([ComfyJob.lane] 不是空串):不占 ComfyUI 那条的进度和停止,
+  /// 两条各出各的。撤回走 [_laneCancel],插件收到 MCP 的取消通知。
+  Future<ComfyResult> _executeLane(ComfyJob job) async {
+    const none = <GeneratedImage>[];
+    final lane = job.lane;
+    _laneJobs[lane] = job.id;
+    bool canceled() => _laneJobs[lane] != job.id;
+    String? error;
+    var saved = <GeneratedImage>[];
+    try {
+      final out = await viaPlugin?.call(
+        job.prompt,
+        job.size,
+        job.settings,
+        lane: lane,
+        onCancel: (cancel) => _laneCancel[lane] = cancel,
+      );
+      if (out == null) throw ComfyException(tr('出图插件没有在运行'));
+      if (!canceled()) saved = await _keep(out, job.prompt, canceled);
+    } on ComfyException catch (e) {
+      if (!e.canceled) error = e.message;
+    } on FileSystemException catch (e) {
+      error = tr('图片没存上:{0}', [e.message]);
+    } on Object catch (e) {
+      error = tr('出图失败({0})', [e.runtimeType]);
+    }
+    if (canceled()) return (images: none, error: null);
+    _laneJobs.remove(lane);
+    _laneCancel.remove(lane);
+    if (saved.isNotEmpty) {
+      _images = List.unmodifiable(
+        [...saved.reversed, ..._images].take(_maxImages),
+      );
+    }
+    return (images: saved, error: error);
+  }
+
+  /// 停下自己一条队列里正在出的那一单。
+  void _stopLane(String lane) {
+    _laneJobs.remove(lane);
+    _laneCancel.remove(lane)?.call();
   }
 
   /// 存盘用的那份:转成 WebP(尺寸不变);转不了或没变小就存原图。

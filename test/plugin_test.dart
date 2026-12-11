@@ -260,6 +260,25 @@ void main() {
         pennaVersion: '1.0.5',
       );
       expect(ok.backend!.nameIn('en'), 'NovelAI');
+      // 默认排在 ComfyUI 那条、最多等 5 分钟;写了 queue: own 自己一条,wait 按分钟、最多 120。
+      expect((ok.backend!.ownQueue, ok.backend!.wait.inMinutes), (false, 5));
+      final slow = parseManifest(
+        _manifest({
+          'server': server,
+          'permissions': ['image.backend'],
+          'backend': {
+            'name': 'Nibbles',
+            'settings': [],
+            'queue': 'own',
+            'wait': 500,
+          },
+        }),
+        pennaVersion: '1.0.5',
+      );
+      expect(
+        (slow.backend!.ownQueue, slow.backend!.wait.inMinutes),
+        (true, 120),
+      );
       // list 要写子字段、不能再套 list;position 的值是 auto 或 A1–E5。
       bad({
         'settings': [

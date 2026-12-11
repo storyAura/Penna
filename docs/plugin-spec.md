@@ -117,7 +117,7 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 |---|---|---|---|
 | `hook_comfy_before_queue` | `hook.beforeQueue` | 工作流交给 ComfyUI 之前 | 10 秒 |
 | `hook_comfy_after_image` | `hook.afterImage` | 每张图(或视频)传回来之后、Penna 存盘之前 | 60 秒 |
-| `hook_generate` | `image.backend` | 用户选了用这个插件出图时,代替 ComfyUI 出每一张 | 5 分钟 |
+| `hook_generate` | `image.backend` | 用户选了用这个插件出图时,代替 ComfyUI 出每一张 | 5 分钟(清单 `backend.wait` 可改) |
 | `hook_backend_status` | `image.backend` | 右侧栏面板打开时、面板里改了设置(停手 0.8 秒)、用它出完一张、点刷新时 | 20 秒 |
 
 超时、出错或者返回的东西读不了,就当这个插件没改,出图照常进行,原因记在插件日志和那一单出图上。
@@ -177,6 +177,9 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 - **令牌、账号、本机路径这类重要设置放在插件卡片里**(「设置 → 实验性功能 → 插件」里这个插件的卡片,点标题行的箭头展开),右侧栏面板只放出图时常调的参数。`secret` 类型的设置项一律不出现在面板里,写进 `backend` 也一样;面板里点名了的其余设置项不在卡片里重复。
 - 程序在跑时,右侧栏 ComfyUI 图标下面多一个这个插件的图标,点开是它的面板:最上面是开关「用 NovelAI 出图」,下面是 `backend.settings` 点名的设置项(要是 `settings` 里有的),再下面是 `folds` 的每一块,默认收起。面板里选项画成一行带下拉,数字一行带小框。
 - `prompt`(可选):选用这个插件出图时,接在 Agent 系统提示里的话,告诉 Agent 这个后端要怎么写成稿。
+- `queue`(可选):写 `"own"` 时这个插件的出图排在**自己的一条队列**里,和 ComfyUI 的队列同时各出各的(在线排队、一张要等很久的服务用它,免得堵住 ComfyUI)。排队那一刻用的是它,之后换回 ComfyUI,排着的照旧交给它。不写就和 ComfyUI 共用一条。
+- `wait`(可选):`hook_generate` 最多等几分钟,1 到 120,不写是 5。
+- 用户停下正在出的那一张时,Penna 给插件发 MCP 的 `notifications/cancelled`(`requestId` 是那次 `hook_generate` 的请求编号),插件可以借此撤掉服务那边的单子。
 - 开关打开后,Penna 的出图(工作台、区域控制、漫画分镜的出图按钮,Agent 出图,对外接口的 `comfy_generate` 和 `story_illustrate`)都改调这个钩子,一单一张,排队、进度条外的部分(存图、「出图」页签、档案库配图、`hook_comfy_after_image`)照常。选了它而程序没在跑时,那一单报错,不换回 ComfyUI。
 - 在面板里改设置不重启程序:每次调钩子时把全部设置的眼前值放在参数 `settings` 里。
 

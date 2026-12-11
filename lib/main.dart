@@ -182,14 +182,19 @@ Future<void> main() async {
   )..onApi = pennaApiFor(vm);
   vm.comfy.beforeQueue = plugins.beforeQueue;
   vm.comfy.afterImage = plugins.afterImage;
-  vm.comfy.viaPlugin = (prompt, size, settings) => plugins.generateVia(
-    prompt,
-    width: size?.width,
-    height: size?.height,
-    draft: vm.labeledDraftFor(prompt),
-    folder: vm.seriesNameFor(prompt),
-    settings: settings,
-  );
+  vm.comfy.viaPlugin = (prompt, size, settings, {lane = '', onCancel}) =>
+      plugins.generateVia(
+        prompt,
+        width: size?.width,
+        height: size?.height,
+        draft: vm.labeledDraftFor(prompt),
+        folder: vm.seriesNameFor(prompt),
+        settings: settings,
+        lane: lane,
+        onCancel: onCancel,
+      );
+  vm.comfy.laneOf = plugins.laneOf;
+  vm.comfy.laneName = plugins.laneName;
   vm.comfy.backendSnapshot = () => plugins.backendSnapshot;
   vm.comfy.backendSettingsNote = () => plugins.backendSettingsForAgent;
   vm.comfy.backendSet = plugins.applyBackendSet;

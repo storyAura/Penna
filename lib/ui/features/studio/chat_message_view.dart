@@ -246,10 +246,15 @@ class ChatMessageView extends StatelessWidget {
       if (runner != null && !streaming)
         ListenableBuilder(
           listenable: runner,
-          builder: (context, _) => runner.owner == message.time
+          builder: (context, _) =>
+              runner.owner == message.time ||
+                  runner.laneJobFor(message.time) != null
               ? Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: ComfyProgressRow(runner: runner),
+                  child: ComfyProgressRow(
+                    runner: runner,
+                    job: runner.laneJobFor(message.time),
+                  ),
                 )
               : runner.aheadOf(message.time) != null
               ? Padding(

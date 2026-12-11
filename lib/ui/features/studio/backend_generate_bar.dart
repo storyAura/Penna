@@ -10,9 +10,12 @@ import 'studio_view_model.dart';
 /// 调参数时不用回到下面的「最终提示词」卡片,也不用叫 Agent:改一项、点一下、看一张。
 /// 正在出时写进度、还排着几张,右边能停;这一页还没有成稿时按钮按不了,旁边说明原因。
 class BackendGenerateBar extends StatelessWidget {
-  const BackendGenerateBar({super.key, required this.vm});
+  const BackendGenerateBar({super.key, required this.vm, this.lane = ''});
 
   final StudioViewModel vm;
+
+  /// 这个插件自己一条队列时是它的 id(进度、排队、停止只看这一条);排在 ComfyUI 那条的是空串。
+  final String lane;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -22,9 +25,15 @@ class BackendGenerateBar extends StatelessWidget {
       final prompt = vm.finalPrompt;
       final empty = prompt.trim().isEmpty;
       final small = TextStyle(fontSize: 11, color: PennaColors.slate500);
+      final own = runner.laneState(lane);
+      final running = lane.isEmpty ? runner.running : own.running;
+      final waiting = lane.isEmpty ? runner.waiting : own.waiting;
       final state = [
-        if (runner.running) comfyRunLabel(runner, short: true),
-        if (runner.waiting > 0) tr('排队 {0} 张', [runner.waiting]),
+        if (running)
+          lane.isEmpty
+              ? comfyRunLabel(runner, short: true)
+              : laneRunLabel(runner, lane),
+        if (waiting > 0) tr('排队 {0} 张', [waiting]),
       ].join(' · ');
       return Container(
         // 窗口右下角有一行版本号的小字,底下留出它的高度,不让按钮压着它。
@@ -59,14 +68,15 @@ class BackendGenerateBar extends StatelessWidget {
                     onPressed: empty ? null : () => vm.queuePrompt(prompt),
                   ),
                 ),
-                if (runner.running || runner.waiting > 0) ...[
+                if (running || waiting > 0) ...[
                   const SizedBox(width: 6),
                   PennaButton(
                     label: tr('停止'),
                     icon: Icons.stop_circle_outlined,
                     tooltip: tr('正在出的停下,排着的都撤掉'),
                     borderColor: PennaColors.border,
-                    onPressed: runner.cancelAll,
+                    onPressed: () =>
+                        runner.cancelAll(lane: lane.isEmpty ? null : lane),
                   ),
                 ],
               ],

@@ -57,7 +57,7 @@ class _ActivityBarState extends State<ActivityBar> {
           child: ListenableBuilder(
             listenable: runner,
             builder: (context, _) {
-              final count = runner.waiting + (runner.running ? 1 : 0);
+              final count = runner.waiting + runner.runningCount;
               // 个数画在按钮自己的右上角里面,不压到旁边的按钮和标题。
               return Stack(
                 children: [
