@@ -35,6 +35,68 @@ typedef ArtPick = ({CharacterImage image, String? custom, String? problem});
 /// 立绘超过这么大才问要不要压缩,不然原图直接存(2026-12-11 用户要求)。
 const artAskBytes = 15 * 1024 * 1024;
 
+/// 超过 [artAskBytes] 时问一句:压缩(尺寸不变转 WebP)还是存原图。关掉弹窗是 null。
+/// 找立绘、添加角色上传的图都走这里;[onCompress] 在开始压缩时调。
+Future<CharacterImage?> sizedArt(
+  BuildContext context,
+  CharacterImage image, {
+  VoidCallback? onCompress,
+}) async {
+  if (image.bytes.length <= artAskBytes) return image;
+  final mb = (image.bytes.length / 1024 / 1024).toStringAsFixed(1);
+  final small = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(tr('图片有 {0} MB', [mb]), style: const TextStyle(fontSize: 16)),
+      content: Text(tr('压缩后再存?'), style: const TextStyle(fontSize: 13)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(tr('存原图')),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(tr('压缩')),
+        ),
+      ],
+    ),
+  );
+  if (small == null || !context.mounted) return null;
+  if (!small) return image;
+  onCompress?.call();
+  final webp = await toStoredWebP(Uint8List.fromList(image.bytes))
+      .then<Uint8List?>((w) => w, onError: (Object _) => null);
+  return webp == null || webp.length >= image.bytes.length
+      ? image
+      : (bytes: webp, ext: 'webp');
+}
+
+/// 同时写 [n] 版描述,每版换一个侧重;交回写成了的几版,一版都没成时 [why] 是第一版的原因。
+Future<({List<String> texts, String? why})> describeArtVersions(
+  DescribeArt describe,
+  Uint8List bytes,
+  String mime,
+  String name,
+  String series,
+  int n,
+) async {
+  final done = await Future.wait([
+    for (var v = 0; v < n; v++)
+      describe(bytes, mime, name, series, v).then(
+        (t) => (text: t.trim(), why: t.trim().isEmpty ? tr('模型没有返回内容') : null),
+        onError: (Object e) =>
+            (text: '', why: e is LlmException ? e.message : '${e.runtimeType}'),
+      ),
+  ]);
+  return (
+    texts: [
+      for (final d in done)
+        if (d.text.isNotEmpty) d.text,
+    ],
+    why: done.first.why,
+  );
+}
+
 /// 找官方立绘的小弹窗(2026-12-10 用户要求):按开着的来源依次查,用户挑一张,
 /// 可以顺手转成描述。[zhName] 给萌娘百科查(中文名),[tag] 给两个 booru 查(Danbooru 名),
 /// 没有的来源跳过。
@@ -231,23 +293,15 @@ class _ArtDialogState extends State<_ArtDialog> {
     if (_toNl && widget.describe != null) {
       final n = widget.config.artVersions.clamp(1, characterCardVariants);
       setState(() => _busy = n == 1 ? tr('正在转成描述') : tr('正在写 {0} 版描述', [n]));
-      // 几版同时写,每版换一个侧重;没写成的记下原因。
-      final done = await Future.wait([
-        for (var v = 0; v < n; v++)
-          widget.describe!(bytes, mime, widget.name, widget.series, v).then(
-            (t) =>
-                (text: t.trim(), why: t.trim().isEmpty ? tr('模型没有返回内容') : null),
-            onError: (Object e) => (
-              text: '',
-              why: e is LlmException ? e.message : '${e.runtimeType}',
-            ),
-          ),
-      ]);
+      final (texts: got, :why) = await describeArtVersions(
+        widget.describe!,
+        bytes,
+        mime,
+        widget.name,
+        widget.series,
+        n,
+      );
       if (!mounted) return;
-      final got = [
-        for (final d in done)
-          if (d.text.isNotEmpty) d.text,
-      ];
       if (got.length > 1) {
         return setState(() {
           _variants = got;
@@ -257,44 +311,16 @@ class _ArtDialogState extends State<_ArtDialog> {
         });
       }
       custom = got.firstOrNull;
-      if (custom == null) problem = done.first.why;
+      if (custom == null) problem = why;
     }
     _done(image, custom, problem);
   }
 
-  /// 超过 [artAskBytes] 时问一句:压缩(尺寸不变转 WebP)还是存原图。关掉弹窗是 null。
-  Future<CharacterImage?> _sized(CharacterImage image) async {
-    if (image.bytes.length <= artAskBytes) return image;
-    final mb = (image.bytes.length / 1024 / 1024).toStringAsFixed(1);
-    final small = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          tr('图片有 {0} MB', [mb]),
-          style: const TextStyle(fontSize: 16),
-        ),
-        content: Text(tr('压缩后再存?'), style: const TextStyle(fontSize: 13)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(tr('存原图')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(tr('压缩')),
-          ),
-        ],
-      ),
-    );
-    if (small == null || !mounted) return null;
-    if (!small) return image;
-    setState(() => _busy = tr('正在压缩'));
-    final webp = await toStoredWebP(Uint8List.fromList(image.bytes))
-        .then<Uint8List?>((w) => w, onError: (Object _) => null);
-    return webp == null || webp.length >= image.bytes.length
-        ? image
-        : (bytes: webp, ext: 'webp');
-  }
+  Future<CharacterImage?> _sized(CharacterImage image) => sizedArt(
+    context,
+    image,
+    onCompress: () => setState(() => _busy = tr('正在压缩')),
+  );
 
   /// 下这张图(2026-12-10 用户反馈:原图下载不了就整张作废,可缩略图明明已经下到了):
   /// 原图不成就隔 2 秒、5 秒再试;还不成,萌百换服务器缩到 1200 宽的,最后用缩略图。

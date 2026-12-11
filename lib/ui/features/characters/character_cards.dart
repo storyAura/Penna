@@ -132,40 +132,6 @@ Widget _viewable(BuildContext context, String path, Widget child) =>
       child: child,
     );
 
-class _Portrait extends StatelessWidget {
-  const _Portrait({required this.path, this.size = 76});
-
-  final String path;
-  final double size;
-
-  /// 高;不给就是正方形。列表里给竖的(立绘是全身的,方形只剩上半截)。
-
-  @override
-  Widget build(BuildContext context) {
-    final blank = ColoredBox(
-      color: PennaColors.slate100,
-      child: Icon(Icons.person_outline, color: PennaColors.slate400),
-    );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: path.isEmpty
-            ? blank
-            : Image.file(
-                File(path),
-                fit: BoxFit.cover,
-                alignment: Alignment.topCenter,
-                // 只按缩略图的大小解码,大图不占内存。
-                cacheWidth: (size * 2).round(),
-                errorBuilder: (_, _, _) => blank,
-              ),
-      ),
-    );
-  }
-}
-
 /// 「我的」里一个角色上的几个操作。
 typedef _MineActions = ({
   VoidCallback onEdit,
@@ -327,6 +293,15 @@ class _MineCard extends StatelessWidget {
                               if (card.ip.isNotEmpty)
                                 TextSpan(
                                   text: '  ${card.ip}',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: PennaColors.primary,
+                                  ),
+                                ),
+                              if (card.persona.original && card.ip != '原创')
+                                TextSpan(
+                                  text: '  ${tr('原创')}',
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w500,

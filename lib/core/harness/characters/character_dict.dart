@@ -263,6 +263,7 @@ List<CharacterEntry> _saved(String name, String body) {
       outfits: const <CharacterOutfit>[],
       custom: '',
       tag: '',
+      persona: noPersona,
     ),
   ];
 }

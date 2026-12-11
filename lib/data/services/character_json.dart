@@ -3,10 +3,27 @@ import 'dart:convert';
 /// 角色的一套服装:名字和这套衣服的提示词。
 typedef CharacterOutfit = ({String name, String prompt});
 
+/// 原创角色的设定(2026-12-11 用户要求,给以后的角色创作工作台打底):是不是原创、性格、口癖、配色。
+typedef CharacterPersona = ({
+  bool original,
+  String personality,
+  String catchphrase,
+  String palette,
+});
+
+/// 没有设定。
+const noPersona = (
+  original: false,
+  personality: '',
+  catchphrase: '',
+  palette: '',
+);
+
 /// 一个角色的内容(不含编号、图、时间)。[prompt] 是「特征」(长相),
 /// [clothing] 是默认的穿着,[outfits] 是另几套服装(JSON 里的 Clothing-2、Clothing-3…)。
 /// [custom] 是「用户自定义」:照官方立绘转成的英文描述(2026-12-10 用户要求),
 /// 写提示词时优先于特征和默认服装;[tag] 是它挂着的内置角色(Danbooru 名),没有是空串。
+/// [persona] 是原创角色的设定。
 typedef CharacterEntry = ({
   String name,
   String ip,
@@ -17,10 +34,12 @@ typedef CharacterEntry = ({
   List<CharacterOutfit> outfits,
   String custom,
   String tag,
+  CharacterPersona persona,
 });
 
 /// 角色的标准 JSON 写法:导出、导入、Agent 存角色、存盘都用它。
-/// Name、ip、Traits、Clothing 总是写;Alias、Intro、Clothing-N、Clothing-N-name、Custom、Tag 有才写。
+/// Name、ip、Traits、Clothing 总是写;Alias、Intro、Clothing-N、Clothing-N-name、Custom、Tag、
+/// Original、Personality、Catchphrase、Palette 有才写。
 Map<String, Object> characterToJson(CharacterEntry c) => {
   'Name': c.name,
   'ip': c.ip,
@@ -34,6 +53,10 @@ Map<String, Object> characterToJson(CharacterEntry c) => {
   },
   if (c.custom.isNotEmpty) 'Custom': c.custom,
   if (c.tag.isNotEmpty) 'Tag': c.tag,
+  if (c.persona.original) 'Original': true,
+  if (c.persona.personality.isNotEmpty) 'Personality': c.persona.personality,
+  if (c.persona.catchphrase.isNotEmpty) 'Catchphrase': c.persona.catchphrase,
+  if (c.persona.palette.isNotEmpty) 'Palette': c.persona.palette,
 };
 
 final _outfitKey = RegExp(r'^clothing-(\d+)$');
@@ -71,6 +94,16 @@ CharacterEntry? characterFromJson(Object? json) {
     ]),
     custom: text('custom'),
     tag: text('tag'),
+    persona: (
+      original: switch (m['original']) {
+        final bool v => v,
+        final String v => const {'true', 'yes', '是', '原创'}.contains(v.trim()),
+        _ => false,
+      },
+      personality: text('personality'),
+      catchphrase: text('catchphrase'),
+      palette: text('palette'),
+    ),
   );
   return entry.name.isEmpty || entry.prompt.isEmpty ? null : entry;
 }

@@ -11,7 +11,8 @@ export 'character_json.dart';
 
 /// 角色库里用户自己存的一个角色:名字、作品([ip])、特征([prompt],长相)、默认穿着([clothing])、
 /// 另几套服装([outfits]),和一张图([image] 是文件路径,没有就是空串)。
-/// [alias] 是别的叫法(逗号隔开),[intro] 是简介。
+/// [alias] 是别的叫法(逗号隔开),[intro] 是简介,[persona] 是原创角色的设定,
+/// [sheets] 是封面以外的几张设定图(正面、背面、表情……)。
 typedef CharacterCard = ({
   String id,
   String name,
@@ -23,7 +24,9 @@ typedef CharacterCard = ({
   List<CharacterOutfit> outfits,
   String custom,
   String tag,
+  CharacterPersona persona,
   String image,
+  List<String> sheets,
   DateTime time,
 });
 
@@ -38,6 +41,7 @@ CharacterEntry entryOf(CharacterCard c) => (
   outfits: c.outfits,
   custom: c.custom,
   tag: c.tag,
+  persona: c.persona,
 );
 
 /// 出图用的整条:特征接上默认穿着。
@@ -46,6 +50,16 @@ String fullPromptOf(CharacterCard c) =>
 
 /// 一张要存进角色库的图:内容和扩展名(不带点)。
 typedef CharacterImage = ({List<int> bytes, String ext});
+
+/// 窗口里排着的一张设定图:已经存着的([fresh] 是 null,[path] 是它的文件),
+/// 或新加的([fresh] 是要存的内容,[path] 只拿来预览)。
+typedef CharacterShot = ({String path, CharacterImage? fresh});
+
+/// [c] 的封面和设定图,封面在前。
+List<String> shotsOf(CharacterCard c) => [
+  if (c.image.isNotEmpty) c.image,
+  ...c.sheets,
+];
 
 /// 图片的大小上限(字节)。找立绘存原图,超过 15 MB 时用户还能选不压缩,所以放宽些。
 const maxCharacterImageBytes = 64 * 1024 * 1024;
@@ -129,7 +143,8 @@ class CharacterStore extends ChangeNotifier {
   ];
 
   /// 存一个角色。给了 [id] 就是改那一个;没给时同名的算同一个(换掉特征),否则新增。
-  /// [image]、[ip]、[alias]、[intro]、[clothing]、[outfits]、[custom]、[tag] 不给就留着原来的。
+  /// [image]、[ip]、[alias]、[intro]、[clothing]、[outfits]、[custom]、[tag]、[persona] 不给就留着原来的。
+  /// [image] 只换封面;[shots] 给了就是全部的图换成这几张,第一张当封面。
   /// 名字或特征为空、或图片和索引无法存下时返回 null。
   CharacterCard? put({
     String? id,
@@ -142,7 +157,9 @@ class CharacterStore extends ChangeNotifier {
     List<CharacterOutfit>? outfits,
     String? custom,
     String? tag,
+    CharacterPersona? persona,
     CharacterImage? image,
+    List<CharacterShot>? shots,
     DateTime? now,
   }) {
     if (name.trim().isEmpty || prompt.trim().isEmpty) return null;
@@ -156,12 +173,37 @@ class CharacterStore extends ChangeNotifier {
       stamp++;
     }
     final cardId = old?.id ?? '$stamp';
-    final previousImage = old?.image ?? '';
+    final previous = old == null ? const <String>[] : shotsOf(old);
     final images = _images;
-    final nextImage = image == null || images == null
-        ? previousImage
-        : _saveImage(images, image, time);
-    if (nextImage == null) return null;
+    final written = <String>[];
+    String? keep(CharacterImage? fresh, String path) {
+      if (fresh == null || images == null) return path;
+      final saved = _saveImage(images, fresh, time);
+      if (saved != null) written.add(saved);
+      return saved;
+    }
+
+    var nextImage = old?.image ?? '';
+    var nextSheets = old?.sheets ?? const <String>[];
+    if (shots != null) {
+      final paths = <String>[];
+      for (final s in shots) {
+        final path = keep(s.fresh, s.path);
+        if (path == null) {
+          for (final w in written) {
+            images?.remove(w);
+          }
+          return null;
+        }
+        if (path.isNotEmpty) paths.add(path);
+      }
+      nextImage = paths.firstOrNull ?? '';
+      nextSheets = List.unmodifiable(paths.skip(1));
+    } else if (image != null) {
+      final path = keep(image, nextImage);
+      if (path == null) return null;
+      nextImage = path;
+    }
     final card = (
       id: cardId,
       name: name.trim(),
@@ -175,7 +217,11 @@ class CharacterStore extends ChangeNotifier {
           : _cleanOutfits(outfits),
       custom: (custom ?? old?.custom ?? '').trim(),
       tag: (tag ?? old?.tag ?? '').trim(),
+      persona: persona == null
+          ? old?.persona ?? noPersona
+          : _cleanPersona(persona),
       image: nextImage,
+      sheets: nextSheets,
       time: time,
     );
     // 改的留在原位(用户可能拖着排过顺序),新加的放最前。
@@ -184,11 +230,12 @@ class CharacterStore extends ChangeNotifier {
           ? [card, ..._cards]
           : [for (final c in _cards) c.id == cardId ? card : c],
     );
-    if (card.image != previousImage) {
-      if (saved) {
-        _retireImage(previousImage);
-      } else {
-        _images?.remove(card.image);
+    if (saved) {
+      final now = shotsOf(card);
+      previous.where((p) => !now.contains(p)).forEach(_retireImage);
+    } else {
+      for (final w in written) {
+        images?.remove(w);
       }
     }
     return saved ? card : null;
@@ -210,6 +257,7 @@ class CharacterStore extends ChangeNotifier {
               outfits: e.outfits.isEmpty ? null : e.outfits,
               custom: given(e.custom),
               tag: given(e.tag),
+              persona: e.persona == noPersona ? null : e.persona,
             )
             case final card?)
           card.name,
@@ -218,6 +266,13 @@ class CharacterStore extends ChangeNotifier {
 
   /// 导出「我的」全部角色:标准 JSON 数组(不带图)。
   String exportJson() => exportCharacters(_cards.map(entryOf));
+
+  static CharacterPersona _cleanPersona(CharacterPersona p) => (
+    original: p.original,
+    personality: p.personality.trim(),
+    catchphrase: p.catchphrase.trim(),
+    palette: p.palette.trim(),
+  );
 
   /// 去掉名字和提示词都没写的服装,其余去掉首尾空白。
   static List<CharacterOutfit> _cleanOutfits(List<CharacterOutfit> outfits) =>
@@ -238,19 +293,6 @@ class CharacterStore extends ChangeNotifier {
     return _set([...rest.take(at), moving, ...rest.skip(at)]);
   }
 
-  /// 只换图([webp] 是已经转好的 WebP),名字和提示词不动。
-  bool setImage(String id, List<int> webp) {
-    final old = _cards.where((c) => c.id == id).firstOrNull;
-    if (old == null) return false;
-    final card = put(
-      id: id,
-      name: old.name,
-      prompt: old.prompt,
-      image: (bytes: webp, ext: 'webp'),
-    );
-    return card != null && card.image != old.image;
-  }
-
   /// 只去掉图,别的不动。没有图或没存上时返回 false。
   bool removeImage(String id) {
     final old = _cards.where((c) => c.id == id).firstOrNull;
@@ -266,7 +308,9 @@ class CharacterStore extends ChangeNotifier {
       outfits: old.outfits,
       custom: old.custom,
       tag: old.tag,
+      persona: old.persona,
       image: '',
+      sheets: old.sheets,
       time: old.time,
     );
     if (!_set([for (final c in _cards) c.id == id ? card : c])) return false;
@@ -278,7 +322,7 @@ class CharacterStore extends ChangeNotifier {
     final previous = _cards;
     if (!_set(previous.where((c) => c.id != id))) return false;
     for (final c in previous.where((c) => c.id == id)) {
-      _retireImage(c.image);
+      shotsOf(c).forEach(_retireImage);
     }
     return true;
   }
@@ -299,7 +343,7 @@ class CharacterStore extends ChangeNotifier {
   }
 
   void _retireImage(String path) {
-    if (path.isEmpty || _cards.any((c) => c.image == path)) return;
+    if (path.isEmpty || _cards.any((c) => shotsOf(c).contains(path))) return;
     final legacy = _legacyFile;
     // 迁移旧角色只复制索引;旧版本还会用同一张图。
     try {
@@ -333,6 +377,7 @@ class CharacterStore extends ChangeNotifier {
         'id': c.id,
         ...characterToJson(entryOf(c)),
         'image': c.image,
+        if (c.sheets.isNotEmpty) 'sheets': c.sheets,
         'time': c.time.toIso8601String(),
       },
   ], tr('角色库没存上:{0}'));
@@ -375,7 +420,11 @@ class CharacterStore extends ChangeNotifier {
                 outfits: e.outfits,
                 custom: e.custom,
                 tag: e.tag,
+                persona: e.persona,
                 image: c['image'] as String? ?? '',
+                sheets: List<String>.unmodifiable(
+                  (c['sheets'] as List? ?? const []).whereType<String>(),
+                ),
                 time: DateTime.parse(c['time'] as String),
               ),
         ]);
@@ -410,7 +459,9 @@ class CharacterStore extends ChangeNotifier {
         ]),
         custom: '',
         tag: '',
+        persona: noPersona,
         image: c['image'] as String? ?? '',
+        sheets: const <String>[],
         time: DateTime.parse(c['time'] as String),
       ),
   ]);

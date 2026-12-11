@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:penna/core/harness/attachment.dart';
+import 'package:penna/core/harness/characters/character_assist.dart';
 import 'package:penna/core/harness/characters/character_dict.dart';
 import 'package:penna/core/harness/characters/character_mentions.dart';
 import 'package:penna/core/harness/tags/tag_dictionary.dart';
@@ -331,7 +332,7 @@ void main() {
       ]);
     });
 
-    test('拖着换顺序;改一个不挪位置;只换图时存成 WebP', () {
+    test('拖着换顺序;改一个不挪位置;只换封面时原样存', () {
       final dir = Directory.systemTemp.createTempSync('penna_chars');
       addTearDown(() => dir.deleteSync(recursive: true));
       final store = CharacterStore(dir);
@@ -352,9 +353,87 @@ void main() {
       expect(order(), 'acb');
       store.put(name: 'b', prompt: 'bb');
       expect(order(), 'acb');
-      store.setImage(store.cards.first.id, [9]);
-      expect(store.cards.first.image, endsWith('.webp'));
+      final first = store.cards.first;
+      store.put(
+        id: first.id,
+        name: first.name,
+        prompt: first.prompt,
+        image: (bytes: [9], ext: 'png'),
+      );
+      expect(store.cards.first.image, endsWith('.png'));
       expect(store.cards.first.prompt, 'a');
+    });
+
+    test('几张设定图:第一张当封面,换掉的旧图回收,设定和原创标记存得下', () async {
+      final dir = Directory.systemTemp.createTempSync('penna_shots');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final store = CharacterStore(dir);
+      final card = store.put(
+        name: '小白',
+        prompt: '1girl, white hair',
+        persona: (
+          original: true,
+          personality: '冷淡',
+          catchphrase: '……嗯',
+          palette: '银、藏青',
+        ),
+        shots: [
+          (path: 'a.png', fresh: (bytes: [1], ext: 'png')),
+          (path: 'b.webp', fresh: (bytes: [2], ext: 'webp')),
+          (path: 'c.jpg', fresh: (bytes: [3], ext: 'jpg')),
+        ],
+      )!;
+      expect(card.image, endsWith('.png'));
+      expect(card.sheets.length, 2);
+      final [b, c] = card.sheets;
+      // 第三张换成封面,去掉第一张:第一张的文件回收,另两张留着。
+      final next = store.put(
+        id: card.id,
+        name: card.name,
+        prompt: card.prompt,
+        shots: [(path: c, fresh: null), (path: b, fresh: null)],
+      )!;
+      expect(shotsOf(next), [c, b]);
+      expect(File(card.image).existsSync(), isFalse);
+      expect(File(b).existsSync() && File(c).existsSync(), isTrue);
+      expect(next.persona.personality, '冷淡');
+
+      final reloaded = CharacterStore(dir);
+      await reloaded.load();
+      final back = reloaded.cards.single;
+      expect(shotsOf(back), [c, b]);
+      expect(back.persona, next.persona);
+      expect(characterToJson(entryOf(back)), containsPair('Original', true));
+      // 只去掉封面:设定图留着。
+      expect(reloaded.removeImage(back.id), isTrue);
+      expect(reloaded.cards.single.sheets, [b]);
+      expect(File(c).existsSync(), isFalse);
+      reloaded.remove(back.id);
+      expect(File(b).existsSync(), isFalse);
+    });
+  });
+
+  group('AI 帮写角色', () {
+    test('读 <character> 里的 JSON:只要改的项,Clothing-N 拼成几套服装', () {
+      final patch = parseCharacterPatch('''
+好的。
+<character>
+{"Traits": ["1girl", "silver hair"], "clothing-3": "pajamas", "Clothing-2": "maid dress",
+ "Clothing-2-name": "女仆装", "Original": true, "Personality": "冷淡", "Unknown": 1}
+</character>''');
+      expect(patch.fields, {
+        'traits': '1girl, silver hair',
+        'personality': '冷淡',
+      });
+      expect(patch.outfits, [
+        (name: '女仆装', prompt: 'maid dress'),
+        (name: '', prompt: 'pajamas'),
+      ]);
+      expect(patch.original, isTrue);
+      expect(parseCharacterPatch('{"Intro": "学生会长"}').fields, {
+        'intro': '学生会长',
+      });
+      expect(() => parseCharacterPatch('没有'), throwsFormatException);
     });
   });
 

@@ -6,12 +6,16 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/harness/attachment.dart';
+import '../../../core/harness/characters/character_assist.dart';
+import '../../../core/harness/characters/character_card_prompt.dart';
+import '../../../core/harness/providers/llm_http.dart' show LlmException;
 import '../../../core/harness/characters/character_dict.dart';
 import '../../../data/services/character_store.dart';
 import '../../../data/services/config_service.dart';
 import '../../core/gallery.dart';
 import '../../core/native_drop.dart';
 import '../../core/smooth_scroll.dart';
+import '../../core/blur_veil.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../settings/settings_sections.dart';
@@ -22,6 +26,7 @@ import '../../core/motion.dart';
 
 part 'character_cards.dart';
 part 'character_dialog.dart';
+part 'character_dialog_parts.dart';
 
 /// 内置角色一次最多列出几个。
 const _maxBuiltin = 30;
@@ -51,6 +56,8 @@ class CharactersPage extends StatefulWidget {
     required this.dict,
     this.config,
     this.describe,
+    this.assist,
+    this.draw,
   });
 
   final CharacterStore store;
@@ -60,6 +67,10 @@ class CharactersPage extends StatefulWidget {
 
   /// 选好立绘后转成描述用的(眼前对话的模型);不给就不能转。
   final DescribeArt? describe;
+
+  /// 添加角色窗口里的 AI 帮写、试出一张;不给就没有那两样(测试里)。
+  final AssistCharacter? assist;
+  final DrawCharacter? draw;
 
   /// 内置的角色;没有就只有用户自己的那部分(测试用)。
   final CharacterDict? dict;
@@ -147,12 +158,23 @@ class _CharactersPageState extends State<CharactersPage> {
   /// 「我的」按大缩略图(看图)还是列表看。
   var _grid = false;
 
-  /// 换图:[source] 是选的或拖上来的图转成的 WebP。
-  Future<void> _setImage(CharacterCard card, Future<Uint8List?> source) async {
-    final webp = await source;
-    if (webp != null && mounted && !widget.store.setImage(card.id, webp)) {
-      showToast(context, tr('预览图没存上'), warn: true);
-    }
+  /// 换封面:[path] 是拖上来的图,没给就让用户选一张。原样存,同添加角色。
+  Future<void> _setImage(CharacterCard card, [String? path]) async {
+    path ??= (await openFile(
+      acceptedTypeGroups: [
+        XTypeGroup(label: tr('图片'), extensions: imageMimes.keys.toList()),
+      ],
+    ))?.path;
+    if (path == null || !mounted) return;
+    final image = await readCharacterImage(context, path);
+    if (image == null || !mounted) return;
+    final saved = widget.store.put(
+      id: card.id,
+      name: card.name,
+      prompt: card.prompt,
+      image: image,
+    );
+    if (saved == null) showToast(context, tr('预览图没存上'), warn: true);
   }
 
   /// 实验性功能「找官方立绘」开着。
@@ -175,7 +197,7 @@ class _CharactersPageState extends State<CharactersPage> {
     final actions = (
       onEdit: () => _edit(card),
       onDelete: () => _delete(card),
-      onUpload: () => _setImage(card, pickPreview(context)),
+      onUpload: () => _setImage(card),
       onRemoveImage: card.image.isEmpty
           ? null
           : () {
@@ -189,7 +211,7 @@ class _CharactersPageState extends State<CharactersPage> {
       key: ValueKey(card.id),
       id: card.id,
       onMove: (dragged) => _reportSave(widget.store.move(dragged, card.id)),
-      onImage: (path) => _setImage(card, readPreview(context, path)),
+      onImage: (path) => _setImage(card, path),
       child: _grid
           ? _MineTile(card: card, actions: actions)
           : _MineCard(card: card, actions: actions),
@@ -218,15 +240,25 @@ class _CharactersPageState extends State<CharactersPage> {
       builder: (_) => _CharacterDialog(
         store: widget.store,
         id: card?.id,
-        name: card?.name ?? from?.name ?? '',
-        ip: card?.ip ?? from?.series ?? '',
-        alias: card?.alias ?? from?.alias ?? '',
-        intro: card?.intro ?? '',
-        prompt: card?.prompt ?? (from == null ? '' : _traits(from)),
-        clothing: card?.clothing ?? from?.outfit ?? '',
-        custom: card?.custom ?? '',
-        outfits: card?.outfits ?? const [],
-        image: card?.image ?? '',
+        entry: card != null
+            ? entryOf(card)
+            : (
+                name: from?.name ?? '',
+                ip: from?.series ?? '',
+                alias: from?.alias ?? '',
+                intro: '',
+                prompt: from == null ? '' : _traits(from),
+                clothing: from?.outfit ?? '',
+                outfits: const [],
+                custom: '',
+                tag: '',
+                persona: noPersona,
+              ),
+        shots: card == null ? const [] : shotsOf(card),
+        assist: widget.assist,
+        describe: widget.describe,
+        draw: widget.draw,
+        versions: widget.config?.config.artVersions ?? 1,
       ),
     );
     if (saved == true && mounted) showToast(context, tr('已存进角色库'));

@@ -315,6 +315,15 @@ class _AppShellState extends State<AppShell> {
                           dict: widget.vm.characterDict,
                           config: widget.vm.config,
                           describe: widget.vm.describeCharacterArt,
+                          assist: widget.vm.assistCharacter,
+                          draw: (prompt) => widget.vm.comfy
+                              .generate(prompt)
+                              .then(
+                                (r) => (
+                                  paths: [for (final i in r.images) i.path],
+                                  error: r.error,
+                                ),
+                              ),
                         ),
                       ),
                       _Page(

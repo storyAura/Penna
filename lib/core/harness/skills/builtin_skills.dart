@@ -186,6 +186,7 @@ temperature: 0.8
 - Name 用用户说的名字;ip 是出自哪部作品,原创角色写「原创」,不知道就留空。
 - Traits 只写长在身上的(发型、发色、眼睛、体型、种族特征),Clothing 写平时的穿着和饰品;都用英文提示词,不写场景、构图、光影。
 - 另外几套衣服写成 Clothing-2、Clothing-3……,Clothing-2-name 这类是那套的名字。Alias(别名,逗号隔开)、Intro(人设)没有就不写。
+- 原创角色可以写 "Original": true,以及 Personality(性格)、Catchphrase(口癖)、Palette(主要配色);没有就不写。
 - 同名的角色会被更新:写了的项换成新的,没写的留着原来的。改已有的角色时先查一次,再写全它。
 - 正文里用一句话说存了谁。只存一个、用户这条消息里带了图时,图会一起存进去。''',
   // 格式照 MOSS-Image 官方 USERGUIDE 的 Layout Prompts 一节。

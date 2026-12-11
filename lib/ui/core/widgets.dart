@@ -399,6 +399,15 @@ class _PennaFieldState extends State<PennaField> {
   late final _controller = TextEditingController(text: widget.value);
   bool _hidden = true;
 
+  /// 外面换了值(AI 帮写填进来的)时跟着换;自己打字带回来的一样,不动光标。
+  @override
+  void didUpdateWidget(PennaField old) {
+    super.didUpdateWidget(old);
+    if (widget.value != old.value && widget.value != _controller.text) {
+      _controller.text = widget.value;
+    }
+  }
+
   @override
   void dispose() {
     _controller.dispose();

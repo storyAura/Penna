@@ -1,7 +1,9 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:penna/core/harness/characters/character_assist.dart';
 import 'package:penna/core/harness/characters/character_dict.dart';
 import 'package:penna/data/services/character_store.dart';
 import 'package:penna/ui/core/theme.dart';
@@ -94,5 +96,78 @@ void main() {
       (reloaded.cards.single.ip, reloaded.cards.single.clothing),
       ('作品 A', 'blue dress'),
     );
+  });
+
+  testWidgets('AI 帮写:空着的直接填,写了的先给对比,挑了再换上', (tester) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = CharacterStore();
+    addTearDown(store.dispose);
+    String? asked;
+    Future<CharacterPatch> assist(
+      Map<String, Object> current,
+      String ask, {
+      Uint8List? image,
+      String mime = '',
+    }) async {
+      asked = '${current['Name']}|$ask';
+      return (
+        fields: {
+          'traits': '1girl, silver hair, cat ears',
+          'clothing': 'maid dress',
+        },
+        outfits: [(name: '睡衣', prompt: 'pajamas')],
+        original: true,
+      );
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: pennaTheme(),
+        home: Scaffold(
+          body: CharactersPage(store: store, dict: null, assist: assist),
+        ),
+      ),
+    );
+    await tester.tap(find.text('添加角色'));
+    await tester.pumpAndSettle();
+    Finder field(String label) => find.descendant(
+      of: find.byWidgetPredicate((w) => w is PennaField && w.label == label),
+      matching: find.byType(TextField),
+    );
+    String text(String label) =>
+        tester.widget<TextField>(field(label)).controller!.text;
+    await tester.enterText(field('名字'), '小白');
+    await tester.enterText(field('默认服装'), 'school uniform');
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextField),
+          )
+          .first,
+      '银发猫耳女仆,冷淡',
+    );
+    await tester.tap(find.text('AI 帮写'));
+    await tester.pumpAndSettle();
+    expect(asked, '小白|银发猫耳女仆,冷淡');
+    // 特征空着:直接填;默认服装写过了:等挑。
+    expect(text('特征'), '1girl, silver hair, cat ears');
+    expect(text('默认服装'), 'school uniform');
+    expect(find.text('AI 改了 1 项'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((w) => w is PennaField && w.label == '性格'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('换上选中的'));
+    await tester.pumpAndSettle();
+    expect(text('默认服装'), 'maid dress');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    final card = store.cards.single;
+    expect(card.clothing, 'maid dress');
+    expect(card.outfits, [(name: '睡衣', prompt: 'pajamas')]);
+    expect(card.persona.original, isTrue);
   });
 }

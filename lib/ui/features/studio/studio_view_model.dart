@@ -10,6 +10,7 @@ import '../../../core/harness/chat_peek.dart';
 import '../../../core/harness/comfy_workflow.dart' show latentSize;
 import '../../../core/harness/comfyui.dart';
 import '../../../core/harness/context_meter.dart';
+import '../../../core/harness/characters/character_assist.dart';
 import '../../../core/harness/characters/character_card_prompt.dart';
 import '../../../core/harness/characters/character_dict.dart';
 import '../../../core/harness/characters/character_mentions.dart';
