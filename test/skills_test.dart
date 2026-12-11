@@ -412,7 +412,7 @@ void main() {
 
       final system = seen.messages.first['content']!;
       expect(system, contains('<skill name="写提示词" when="'));
-      expect(system, contains('- 写 Skill:聊着写出一个新 Skill'));
+      expect(system, contains('- 写 Skill:通过对话编写新的 Skill'));
       expect(system, isNot(contains('<new-skill>')));
 
       config.update(config.config.copyWith(activePresetId: 'translate'));

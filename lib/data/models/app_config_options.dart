@@ -18,21 +18,24 @@ class Option {
 const coreSkillIds = {'writer', 'grilling', 'character-lib'};
 
 const builtinSkills = [
-  Option('writer', '写提示词', '写新的正面提示词,也管局部修改、同题变体和意译'),
-  Option('grilling', '画面规划', '用户只给了大概想法时,写词前先用一张问卷把画面定下来'),
-  Option('character-lib', '角色库', '用户提到某个具体角色时先查它的触发词和特征;要存角色时也用'),
-  Option('skill-creator', '写 Skill', '聊着写出一个新 Skill,自动加入 Skills'),
-  Option('danbooru-tags', '转标签', '把提示词改写成 Danbooru 标签,用到的标签都先查词库'),
-  Option('image-remix', '照图写', '用户给了图要照着写或改几处,或要整理反推出的 Tag 和描述'),
-  Option('moss-layout', '区域控制', '要按位置安排画面(画框、bbox、转成 MOSS-Image 布局 JSON)时写布局'),
-  Option('comic-page', '漫画分格', '一张图里排几格漫画:分格、气泡与台词归属、跨格一致,也能排成区域控制布局'),
+  Option('writer', '写提示词', '撰写新的正面提示词,并负责局部修改、同题变体和意译'),
+  Option('grilling', '画面规划', '用户只提供大致想法时,先通过一份问卷确定画面内容,再撰写提示词'),
+  Option('character-lib', '角色库', '用户提到具体角色时,先查询其触发词和外貌特征;保存角色时同样使用'),
+  Option('skill-creator', '写 Skill', '通过对话编写新的 Skill,完成后自动加入 Skills 列表'),
+  Option('danbooru-tags', '转标签', '将提示词改写为 Danbooru 标签,所用标签均先经词库核对'),
+  Option('image-remix', '照图写', '用户提供图片并要求仿照撰写或局部修改,或需要整理反推得到的 Tag 与描述时使用'),
+  Option(
+    'moss-layout',
+    '区域控制',
+    '需要按位置安排画面(画框、bbox,或转换为 MOSS-Image 布局 JSON)时编写布局',
+  ),
+  Option('comic-page', '漫画分格', '在一张图中编排多格漫画:分格、对白气泡归属与跨格一致性,也可转为区域控制布局'),
   Option(
     'hajimi',
     '哈吉咪主美',
-    '主美知识库:有故事和张力的场景、一组连续的分镜、战斗、双人对峙、天灾、心理崩坏、大特写,'
-        '设计角色、设定表、精二立绘、怪物 BOSS、地图,或要用构图、素描、配色方法把画面做扎实时加载',
+    '主美知识库:适用于富有故事性和张力的场景、连续分镜、战斗、双人对峙、天灾、心理崩坏、大特写,以及角色设计、设定表、精致二次元立绘、怪物 BOSS 和地图;需要运用构图、素描与配色方法完善画面时同样加载',
   ),
-  Option('local-reverse', '本地反推', '用户要用 Tag 反推、或点名用本机的某个模型反推图片时,调用本地模型'),
+  Option('local-reverse', '本地反推', '用户要求用 Tag 反推图片,或指定用本机某个模型反推时,调用本地模型'),
 ];
 
 /// 聊天框上方的快捷操作:点一下把 [prompt] 接在输入框末尾。

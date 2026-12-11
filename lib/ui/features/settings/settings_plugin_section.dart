@@ -251,33 +251,38 @@ class _PluginSectionState extends State<PluginSection> {
                 ),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Row(
+              // 按钮放不下时换行(日文的按钮更长,2026-12-11 用户反馈挤出卡片),
+              // 拖放的提示单独一行。
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  PennaButton(
-                    label: _busy ? tr('安装中…') : tr('安装插件'),
-                    icon: Icons.add,
-                    background: PennaColors.primary,
-                    foreground: Colors.white,
-                    onPressed: _busy ? null : _pick,
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      PennaButton(
+                        label: _busy ? tr('安装中…') : tr('安装插件'),
+                        icon: Icons.add,
+                        background: PennaColors.primary,
+                        foreground: Colors.white,
+                        onPressed: _busy ? null : _pick,
+                      ),
+                      PennaButton(
+                        label: tr('从 GitHub 安装'),
+                        icon: Icons.cloud_download_outlined,
+                        background: PennaColors.slate100,
+                        onPressed: _busy ? null : _fromGithub,
+                      ),
+                      PennaButton(
+                        label: _checking ? tr('检查中…') : tr('检查全部更新'),
+                        icon: Icons.update,
+                        background: PennaColors.slate100,
+                        onPressed: _busy || _checking ? null : _checkAll,
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  PennaButton(
-                    label: tr('从 GitHub 安装'),
-                    icon: Icons.cloud_download_outlined,
-                    background: PennaColors.slate100,
-                    onPressed: _busy ? null : _fromGithub,
-                  ),
-                  const SizedBox(width: 8),
-                  PennaButton(
-                    label: _checking ? tr('检查中…') : tr('检查全部更新'),
-                    icon: Icons.update,
-                    background: PennaColors.slate100,
-                    onPressed: _busy || _checking ? null : _checkAll,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(tr('或把插件的 .zip 拖到这里'), style: hintStyle),
-                  ),
+                  const SizedBox(height: 10),
+                  Text(tr('或把插件的 .zip 拖到这里'), style: hintStyle),
                 ],
               ),
             ),

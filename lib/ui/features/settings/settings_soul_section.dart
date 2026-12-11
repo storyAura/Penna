@@ -107,9 +107,9 @@ class ExperimentalSection extends StatelessWidget {
                 : Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(flex: 3, child: left),
+                      Expanded(child: left),
                       const SizedBox(width: 20),
-                      Expanded(flex: 2, child: right),
+                      Expanded(child: right),
                     ],
                   ),
           ),
@@ -151,21 +151,49 @@ class _ExperimentCardState extends State<ExperimentCard> {
   // 默认折起;打开开关时展开,方便接着设。
   var _open = false;
 
-  Widget _line(String label, String text, Color color) => Padding(
-    padding: const EdgeInsets.only(top: 3, right: 8),
-    child: Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: '$label  ',
-            style: hintStyle.copyWith(
-              fontWeight: FontWeight.w600,
-              color: color,
+  /// 一块说明(2026-12-11 用户从三张样稿里挑的「分色信息格」):图标 + 小标题,下面是正文。
+  Widget _tile(
+    IconData icon,
+    String label,
+    String text,
+    Color background,
+    Color accent, [
+    Color? border,
+  ]) => Container(
+    margin: const EdgeInsets.only(top: 8, right: 8),
+    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+    decoration: BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(8),
+      border: border == null ? null : Border.all(color: border),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 15, color: accent),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: accent,
+              ),
             ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          text,
+          style: TextStyle(
+            fontSize: 12.5,
+            height: 1.55,
+            color: PennaColors.slate700,
           ),
-          TextSpan(text: text, style: hintStyle),
-        ],
-      ),
+        ),
+      ],
     ),
   );
 
@@ -228,9 +256,28 @@ class _ExperimentCardState extends State<ExperimentCard> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            _line(tr('说明'), widget.about, PennaColors.slate700),
-                            _line(tr('功能'), widget.can, PennaColors.slate700),
-                            _line(tr('风险'), widget.risk, PennaColors.amber),
+                            _tile(
+                              Icons.info_outline,
+                              tr('说明'),
+                              widget.about,
+                              PennaColors.slate50,
+                              PennaColors.slate700,
+                            ),
+                            _tile(
+                              Icons.auto_awesome_outlined,
+                              tr('功能'),
+                              widget.can,
+                              PennaColors.primaryBg,
+                              PennaColors.primary,
+                            ),
+                            _tile(
+                              Icons.warning_amber_rounded,
+                              tr('风险'),
+                              widget.risk,
+                              PennaColors.lock,
+                              PennaColors.lockText,
+                              PennaColors.lockBorder,
+                            ),
                             if (widget.children.isNotEmpty) ...[
                               const SizedBox(height: 8),
                               ...widget.children,
