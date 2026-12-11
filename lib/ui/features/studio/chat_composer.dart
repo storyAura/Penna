@@ -23,7 +23,11 @@ class _Composer extends StatelessWidget {
     this.queued = const [],
     this.trailing,
     this.meter,
+    this.polish,
   });
+
+  /// 附件右边的「提示词润色」按钮(实验性功能开着才有)。
+  final Widget? polish;
 
   /// 上下文用了多少;没有可用的模型时为 null。
   final ContextMeter? meter;
@@ -159,6 +163,11 @@ class _Composer extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (polish case final p?)
+                      Transform.translate(
+                        offset: const Offset(-6, 0),
+                        child: p,
+                      ),
                     // 英文这类长语言放不下时只留图标,名字在悬停提示里。
                     Expanded(
                       child: LayoutBuilder(
@@ -406,4 +415,90 @@ class _QuickActions extends StatelessWidget {
       ],
     );
   }
+}
+
+/// 「提示词润色」按钮(实验性功能,主聊天和副聊天浮窗共用):点了把输入框里的话交给
+/// [polish],改好的换进输入框;换进去之后按钮变成「撤销润色」,输入框再被改动就变回来。
+class _PolishButton extends StatefulWidget {
+  const _PolishButton({required this.input, required this.polish});
+
+  final TextEditingController input;
+  final Future<({String? text, String? error})> Function(String) polish;
+
+  @override
+  State<_PolishButton> createState() => _PolishButtonState();
+}
+
+class _PolishButtonState extends State<_PolishButton> {
+  var _busy = false;
+
+  /// 润色前后的文字;输入框还是 [_after] 时能撤回 [_before]。
+  String? _before, _after;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.input.addListener(_edited);
+  }
+
+  @override
+  void dispose() {
+    widget.input.removeListener(_edited);
+    super.dispose();
+  }
+
+  void _edited() {
+    if (_after != null && widget.input.text != _after) {
+      setState(() => _before = _after = null);
+    }
+  }
+
+  void _put(String text) => widget.input.value = TextEditingValue(
+    text: text,
+    selection: TextSelection.collapsed(offset: text.length),
+  );
+
+  Future<void> _run() async {
+    if (_after != null) {
+      final before = _before!;
+      setState(() => _before = _after = null);
+      return _put(before);
+    }
+    final text = widget.input.text;
+    if (text.trim().isEmpty) {
+      return showToast(context, tr('输入框是空的'), warn: true);
+    }
+    setState(() => _busy = true);
+    final result = await widget.polish(text);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (result.error case final e?) return showToast(context, e, warn: true);
+    // 等结果时用户又改了输入框:不盖掉他写的。
+    if (widget.input.text != text) {
+      return showToast(context, tr('输入框已改动,润色结果没有放入'), warn: true);
+    }
+    _put(result.text!);
+    setState(() {
+      _before = text;
+      _after = result.text;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    onPressed: _busy ? null : _run,
+    tooltip: _after != null ? tr('撤销润色') : tr('润色输入框里的话'),
+    icon: _busy
+        ? const SizedBox.square(
+            dimension: 14,
+            child: CircularProgressIndicator(strokeWidth: 1.6),
+          )
+        : Icon(_after != null ? Icons.undo : Icons.auto_fix_high, size: 17),
+    color: _after != null ? PennaColors.primary : PennaColors.slate500,
+    style: IconButton.styleFrom(
+      minimumSize: const Size.square(28),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+  );
 }

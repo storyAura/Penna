@@ -672,6 +672,12 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
           'composer',
           _Composer(
             meter: widget.vm.contextMeter,
+            polish: widget.config.config.inputPolish.on
+                ? _PolishButton(
+                    input: widget.input,
+                    polish: widget.vm.polishInput,
+                  )
+                : null,
             trailing: widget.vm.side == null
                 ? null
                 : _SideToggle(

@@ -64,6 +64,7 @@ part 'studio_dispatch.dart';
 part 'studio_draft.dart';
 part 'studio_history.dart';
 part 'studio_image_check.dart';
+part 'studio_input_polish.dart';
 part 'studio_ideas.dart';
 part 'studio_layout_pages.dart';
 part 'studio_manga.dart';

@@ -540,6 +540,15 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
                         style: _roundButton,
                       ),
                     ),
+                    if (cfg.inputPolish.on)
+                      Transform.translate(
+                        offset: const Offset(-6, 0),
+                        child: _PolishButton(
+                          input: _input,
+                          polish: (text) =>
+                              widget.chat.main.polishInput(text, side: true),
+                        ),
+                      ),
                     Expanded(child: _options(cfg)),
                     if (widget.chat.meter case final m?) _ContextRing(meter: m),
                     Bouncy(

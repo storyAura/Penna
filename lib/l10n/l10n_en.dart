@@ -2091,4 +2091,18 @@ const en = <String, String>{
   '载入第三方插件,扩展 Penna 的功能。': 'Loads third-party plugins to extend Penna.',
   '插件可附带 Skill、Preset 和工作流,也可运行自带的程序,为出图、成稿和界面添加功能,或通过对外接口与其他软件联动。': 'Plugins can bring Skills, Presets and workflows, or run their own programs to add features to image generation, drafts and the interface, or connect other software through the external API.',
   '带程序的插件在本机运行,拥有与 Penna 相同的系统权限,请只安装可信来源的插件;插件出错可能影响出图和成稿。': 'Plugins with programs run on this computer with the same system permissions as Penna, so install only plugins from trusted sources; a faulty plugin can affect image generation and drafts.',
+  '润色要求': 'Polish instructions',
+  '留空使用内置要求': 'Leave empty to use the built-in instructions',
+  '提示词润色': 'Prompt Polish',
+  '在主聊天和副聊天的输入框中增加润色按钮,发送前改写输入框里的内容。': 'Adds a polish button to the main and side chat input boxes that rewrites the text before sending.',
+  '补全画面细节、理清指令,结果放回输入框供确认;可指定模型、开启穿甲弹、自定义润色要求。': 'Fills in scene details and clarifies instructions, then puts the result back in the input box for review; the model, Armor-Piercing and polish instructions can be customized.',
+  '每次润色额外消耗模型用量;改写可能偏离原意,发送前请核对;开启穿甲弹后改写结果更难预料。': 'Each polish uses extra model quota; rewrites may drift from the original meaning, so check before sending; with Armor-Piercing on, results are less predictable.',
+  '润色的模型': 'Polish model',
+  '按模型设置': 'Per-model settings',
+  '恢复内置': 'Restore built-in',
+  '输入框是空的': 'The input box is empty',
+  '输入框已改动,润色结果没有放入':
+      'The input box changed, so the polished text was not inserted',
+  '撤销润色': 'Undo polish',
+  '润色输入框里的话': 'Polish the text in the input box',
 };

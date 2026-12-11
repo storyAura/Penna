@@ -115,6 +115,7 @@ AppConfig _configFromJson(Object? json) {
     chatIdeas: m['chatIdeas'] as bool? ?? true,
     soulOn: m['soulOn'] as bool? ?? false,
     imageCheck: m['imageCheck'] as bool? ?? false,
+    inputPolish: InputPolish.fromJson(m['inputPolish']),
     officialArt: m['officialArt'] as bool? ?? false,
     artSources: m['artSources'] is List
         ? List.unmodifiable((m['artSources'] as List).whereType<String>())
@@ -254,6 +255,7 @@ extension on AppConfig {
     'chatIdeas': chatIdeas,
     'soulOn': soulOn,
     'imageCheck': imageCheck,
+    'inputPolish': inputPolish.toJson(),
     'officialArt': officialArt,
     'artSources': artSources,
     'artVersions': artVersions,

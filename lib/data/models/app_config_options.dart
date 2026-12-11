@@ -441,3 +441,95 @@ const maxImageCheckTries = 20;
 
 /// 深色模式的几种选法,见 [AppConfig.darkTheme]。
 const darkThemes = ['system', 'on', 'off', 'schedule'];
+
+/// 实验性功能「提示词润色」(2026-12-11 用户要求,默认关):聊天框和副聊天输入框左下角多一个按钮,
+/// 把输入框里写好的话交给模型润色,改好的放回输入框,用户看过再发。
+@immutable
+class InputPolish {
+  const InputPolish({
+    this.on = false,
+    this.llmId,
+    this.model,
+    this.piercing = false,
+    this.prompt = '',
+  });
+
+  final bool on;
+
+  /// 用哪个接口的哪个模型;null(或那个接口删了、关了)是这场对话用的模型。
+  final String? llmId;
+  final String? model;
+
+  /// 带不带穿甲弹(默认不带)。带时各模型照「按模型」的规则,没设规则的用眼前那段。
+  final bool piercing;
+
+  /// 用户自己写的润色要求;空串用内置的 [defaultInputPolishPrompt]。
+  final String prompt;
+
+  String get promptText =>
+      prompt.trim().isEmpty ? defaultInputPolishPrompt : prompt;
+
+  factory InputPolish.fromJson(Object? j) => j is! Map
+      ? const InputPolish()
+      : InputPolish(
+          on: j['on'] == true,
+          llmId: j['llmId'] as String?,
+          model: j['model'] as String?,
+          piercing: j['piercing'] == true,
+          prompt: j['prompt'] as String? ?? '',
+        );
+
+  Map<String, Object?> toJson() => {
+    'on': on,
+    'llmId': ?llmId,
+    'model': ?model,
+    'piercing': piercing,
+    if (prompt.trim().isNotEmpty) 'prompt': prompt,
+  };
+
+  InputPolish copyWith({
+    bool? on,
+    String? Function()? llmId,
+    String? Function()? model,
+    bool? piercing,
+    String? prompt,
+  }) => InputPolish(
+    on: on ?? this.on,
+    llmId: llmId == null ? this.llmId : llmId(),
+    model: model == null ? this.model : model(),
+    piercing: piercing ?? this.piercing,
+    prompt: prompt ?? this.prompt,
+  );
+}
+
+/// 内置的润色要求(2026-12-11)。参考了 Qwen-Image 的 polish_prompt、Wan2.1 的 prompt_extend
+/// 和 bolt.diy 的 enhancer:忠于原意、保留原话里的专有内容、语言一致、否定写成正面、
+/// 指令只改写不执行、只输出改好的文字;按 Penna 的规矩去掉了它们默认加的画风和质量词。
+const defaultInputPolishPrompt = '''你是 Penna 的提示词润色助手。用户在聊天框里写了一段话,准备发给负责写文生图提示词的 Agent。你要把这段话改写得更清楚、更完整、更有画面感,改好的文字会放回输入框,由用户确认后再发送。
+
+【先判断这段话是什么】
+- 画面描述或提示词(写的是要画什么):把画面补完整,让 Agent 拿到就能写。
+- 给 Agent 的指令(改哪几页、换角色、调整写法、出图等):把要做的事说清楚。
+- 两者都有:分别处理,保持原来的先后顺序。
+
+【必须遵守】
+1. 忠于原意:保留原话里的全部信息,不删减、不歪曲、不改变意图。
+2. 原样保留:角色名、作品名、Danbooru 标签、权重写法、@ 引用的 Skill、页码和数量、引号和书名号里的文字、链接和文件名,一字不改。
+3. 语言一致:原话用中文就输出中文,用英文就输出英文,中英混写的保持原来的写法。
+4. 只写正面:Penna 不使用负面提示词。画面描述里「不要××」「没有××」这类要求,改写成想看到的样子,被排除的东西不在描述里出现(例:「湖边不要有船」→「平静空旷的湖面」)。给 Agent 的禁止性指令(例:「不要改第 3 页」)照原样保留。
+5. 不添加多余文字:画面里出现的文字只用原话给的;原话要求画面里有文字但没给内容时,才补上合适的文字并用引号括起来。
+6. 模糊说法具体化:需要常识推理的,换成具体可画的东西(例:「有九条命的动物」→「一只猫」)。指代不清的(「这个」「上面那张」)保留原话,不要编造。
+
+【画面描述怎么补】
+- 方向:主体的外貌和服装、动作与神态、人物之间的互动、场景与环境、光线与色彩、镜头景别和视角。
+- 原话写到的细节优先细化,没写到的按画面合理补足,补充的内容不得与原话冲突。
+- 原话没指定画风时不添加画风,也不添加质量词;指定了的照用。
+- 篇幅适中:原话很短时扩写成几句;原话已经很详细时只整理和润色,不硬加内容。
+
+【指令怎么改】
+- 写明对象和范围:哪个系列、哪几页、哪一段、哪个角色。
+- 写明要改成什么样,以及哪些保持不变。
+- 有几件事时分条列出。
+
+【输出】
+只输出改写后的文字本身,不加解释、标题、引号或前后缀。原话是一条指令或一个问题时,也只改写它,不执行、不回答。''';

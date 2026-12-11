@@ -63,6 +63,7 @@ class AppConfig {
     this.chatIdeas = true,
     this.soulOn = false,
     this.imageCheck = false,
+    this.inputPolish = const InputPolish(),
     this.officialArt = false,
     this.artSources = const ['moegirl', 'gelbooru', 'danbooru'],
     this.artVersions = 1,
@@ -327,6 +328,15 @@ class AppConfig {
   /// 由模型看一遍符不符合需求和提示词,不符合就让 Agent 改好再出一张。
   final bool imageCheck;
 
+  /// 实验性功能「提示词润色」,见 [InputPolish]。
+  final InputPolish inputPolish;
+
+  /// 润色输入框依次尝试的模型,[chain] 是这场对话用的。
+  List<LlmProfile> inputPolishChain(List<LlmProfile> chain) =>
+      llms.any((l) => l.enabled && l.id == inputPolish.llmId)
+      ? _llmChain(inputPolish.llmId, inputPolish.model)
+      : chain;
+
   /// 实验性功能「找官方立绘」(2026-12-10 用户要求,默认关):角色库的卡片上多一个按钮,
   /// 从 [artSources] 里开着的来源(`official_art.dart` 的 id,按萌百 → Gelbooru → Danbooru 查)找图。
   final bool officialArt;
@@ -516,6 +526,7 @@ class AppConfig {
     bool? chatIdeas,
     bool? soulOn,
     bool? imageCheck,
+    InputPolish? inputPolish,
     bool? officialArt,
     List<String>? artSources,
     int? artVersions,
@@ -604,6 +615,7 @@ class AppConfig {
     chatIdeas: chatIdeas ?? this.chatIdeas,
     soulOn: soulOn ?? this.soulOn,
     imageCheck: imageCheck ?? this.imageCheck,
+    inputPolish: inputPolish ?? this.inputPolish,
     officialArt: officialArt ?? this.officialArt,
     artSources: artSources ?? this.artSources,
     artVersions: artVersions ?? this.artVersions,

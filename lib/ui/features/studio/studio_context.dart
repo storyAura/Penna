@@ -461,6 +461,7 @@ extension StudioContext on StudioViewModel {
     bool document = false,
     String? piercingMode,
     bool tools = false,
+    bool rules = false,
     void Function(LlmUsage)? onUsage,
     void Function(LlmCut)? onCut,
   }) {
@@ -476,8 +477,9 @@ extension StudioContext on StudioViewModel {
     // (`AppConfig.piercingRules`,2026-11-26 用户要求)都只给对话;润色、反推要原样的结果。
     final baseMode = piercingMode ?? cfg.piercingMode;
     final baseText = piercing ?? cfg.piercingText;
+    // [rules]:不是对话也照「按模型」换段(提示词润色带穿甲弹时),文档、工具调用的包装仍只给对话。
     ({String text, String mode}) planFor(String model) {
-      final rule = document ? cfg.piercingRuleFor(model) : null;
+      final rule = document || rules ? cfg.piercingRuleFor(model) : null;
       return rule == null
           ? (text: baseText, mode: baseMode)
           : (text: cfg.piercingSegment(rule.mode, rule.name), mode: rule.mode);

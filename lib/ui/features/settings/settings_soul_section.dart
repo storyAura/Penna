@@ -1,6 +1,7 @@
 import '../plugins/plugin_api.dart';
 import 'settings_plugin_section.dart';
 import 'settings_art_card.dart';
+import 'settings_polish_card.dart';
 
 import 'dart:math' show max;
 
@@ -60,6 +61,8 @@ class ExperimentalSection extends StatelessWidget {
           _ImageCheckCard(service: service),
           gap,
           OfficialArtCard(service: service),
+          gap,
+          InputPolishCard(service: service),
           gap,
           ExperimentCard(
             title: 'PennaSoul',
@@ -309,19 +312,6 @@ class _ImageCheckCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cfg = service.config;
-    // 菜单里的值:空的是跟对话一样,不然是「接口下标 模型下标」。
-    final choices = <(String, String, String?, String?)>[
-      ('', tr('和对话同一个模型'), null, null),
-      for (final (i, l) in cfg.llms.indexed)
-        if (l.enabled)
-          for (final (k, m) in l.models.indexed)
-            ('$i $k', '${l.name} · $m', l.id, m),
-    ];
-    final mine = choices.where((c) => c.$3 == cfg.imageCheckLlmId).toList();
-    final now = !cfg.imageCheckOther || mine.isEmpty
-        ? choices.first
-        : mine.where((c) => c.$4 == cfg.imageCheckModel).firstOrNull ??
-              mine.first;
     return ExperimentCard(
       title: tr('图片自检测'),
       about: tr('出图完成后,由看图模型对照提示词、参考图和角色设定检查画面。'),
@@ -330,41 +320,17 @@ class _ImageCheckCard extends StatelessWidget {
       value: cfg.imageCheck,
       onChanged: (v) => service.update(service.config.copyWith(imageCheck: v)),
       children: [
-        Row(
-          children: [
-            Text(tr('看图的模型'), style: hintStyle),
-            const SizedBox(width: 8),
-            Flexible(
-              child: PopupMenuButton<String>(
-                popUpAnimationStyle: Motion.menu(context),
-                tooltip: tr('看图的模型'),
-                position: PopupMenuPosition.under,
-                onSelected: (v) {
-                  final c = choices.firstWhere((c) => c.$1 == v);
-                  service.update(
-                    service.config.copyWith(
-                      imageCheckLlmId: () => c.$3,
-                      imageCheckModel: () => c.$4,
-                    ),
-                  );
-                },
-                itemBuilder: (_) => [
-                  for (final c in choices)
-                    CheckedPopupMenuItem(
-                      value: c.$1,
-                      checked: c == now,
-                      height: 34,
-                      child: Text(c.$2, style: const TextStyle(fontSize: 12.5)),
-                    ),
-                ],
-                child: PennaChip(
-                  label: now.$2,
-                  selected: cfg.imageCheckOther,
-                  onTap: null,
-                ),
-              ),
+        LlmPicker(
+          label: tr('看图的模型'),
+          config: cfg,
+          llmId: cfg.imageCheckOther ? cfg.imageCheckLlmId : null,
+          model: cfg.imageCheckModel,
+          onPick: (id, model) => service.update(
+            service.config.copyWith(
+              imageCheckLlmId: () => id,
+              imageCheckModel: () => model,
             ),
-          ],
+          ),
         ),
         const SizedBox(height: 8),
         Wrap(
