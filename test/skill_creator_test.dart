@@ -211,6 +211,37 @@ void main() {
       expect(again.id, made.id);
     });
 
+    testWidgets('聊天里的新 Preset 卡片:加入 → 使用 → 正在使用', (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final time = DateTime(2026, 12, 11, 12);
+      final vm = StudioViewModel(
+        config: tempConfig(),
+        streamChat: (_) => const Stream.empty(),
+        skills: tempSkills(),
+        messages: [
+          ChatMessage(fromUser: true, text: '建一个', time: time),
+          ChatMessage(fromUser: false, text: nibbles, time: time),
+        ],
+      );
+      addTearDown(vm.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: pennaTheme(),
+          home: AppShell(vm: vm, config: vm.config, skills: vm.skills!),
+        ),
+      );
+
+      expect(find.text('新 Preset · Nibbles'), findsOneWidget);
+      await tester.tap(find.text('加入 Preset'));
+      await tester.pump();
+      await tester.tap(find.text('使用'));
+      await tester.pump();
+      expect(find.text('正在使用'), findsOneWidget);
+      expect(vm.config.config.activePreset.name, 'Nibbles');
+    });
+
     test('写 Preset 取正文时带着已有 Preset 的全文', () async {
       final vm = _studio(
         (m) => Stream.value(
