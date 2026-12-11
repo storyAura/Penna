@@ -379,9 +379,13 @@ class PennaField extends StatefulWidget {
     this.obscure = false,
     this.maxLines = 1,
     this.focusNode,
+    this.badge,
   });
 
   final String label;
+
+  /// 接在名字后面的小标记(角色窗口里的 Tag / NL)。
+  final Widget? badge;
   final String value;
   final ValueChanged<String> onChanged;
   final String? hint;
@@ -425,13 +429,18 @@ class _PennaFieldState extends State<PennaField> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          widget.label,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-            color: PennaColors.slate500,
-          ),
+        Row(
+          children: [
+            Text(
+              widget.label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: PennaColors.slate500,
+              ),
+            ),
+            if (widget.badge case final b?) ...[const SizedBox(width: 6), b],
+          ],
         ),
         const SizedBox(height: 4),
         TextField(

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../../../core/harness/attachment.dart';
 import '../../../core/harness/characters/character_assist.dart';
 import '../../../core/harness/characters/character_card_prompt.dart';
+import '../../../core/harness/draft_block.dart' show isTagStyle;
 import '../../../core/harness/providers/llm_http.dart' show LlmException;
 import '../../../core/harness/characters/character_dict.dart';
 import '../../../data/services/character_store.dart';

@@ -159,14 +159,14 @@ class _ShotsColumn extends StatelessWidget {
         if (w.draw != null) ...[
           const SizedBox(height: 6),
           OutlinedButton.icon(
-            onPressed: !hasLooks || s._drawing ? null : s._draw,
-            icon: s._drawing
+            onPressed: !hasLooks || s._drawing.contains(-1) ? null : s._draw,
+            icon: s._drawing.contains(-1)
                 ? const SizedBox.square(
                     dimension: 14,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.brush_outlined, size: 16),
-            label: Text(s._drawing ? tr('正在出图') : tr('试出一张')),
+            label: Text(s._drawing.contains(-1) ? tr('正在出图') : tr('试出一张')),
           ),
         ],
       ],

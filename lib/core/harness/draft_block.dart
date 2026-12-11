@@ -243,9 +243,10 @@ Set<String> _promptWords(String text) => {
       m[0]!,
 };
 
-bool _isTags(String text) {
+/// [text] 是一串逗号隔开的标签(不是句子):至少 [minParts] 段,平均每段不超过 3.5 个词。
+bool isTagStyle(String text, {int minParts = 4}) {
   final parts = text.split(',');
-  return parts.length >= 4 &&
+  return parts.length >= minParts &&
       text.trim().split(RegExp(r'\s+')).length / parts.length <= 3.5;
 }
 
@@ -265,7 +266,7 @@ bool looksLikeAnotherPicture(
   bool newImage = false,
 }) {
   final a = stripSectionLabels(current), b = stripSectionLabels(next);
-  if (_isTags(a) != _isTags(b) || _isHan(a) != _isHan(b)) return false;
+  if (isTagStyle(a) != isTagStyle(b) || _isHan(a) != _isHan(b)) return false;
   final x = _promptWords(a), y = _promptWords(b);
   if (x.length < _minPromptWords || y.length < _minPromptWords) return false;
   final smaller = x.length < y.length ? x.length : y.length;

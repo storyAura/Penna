@@ -170,4 +170,49 @@ void main() {
     expect(card.outfits, [(name: '睡衣', prompt: 'pajamas')]);
     expect(card.persona.original, isTrue);
   });
+
+  testWidgets('每套服装能单独试出一张;服装标出 Tag 或 NL', (tester) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = CharacterStore()
+      ..put(
+        name: '小白',
+        prompt: '1girl, white hair',
+        clothing: 'She wears a long white coat.',
+        outfits: [(name: '睡衣', prompt: 'pajamas, slippers')],
+      );
+    addTearDown(store.dispose);
+    final prompts = <String>[];
+    Future<({List<String> paths, String? error})> draw(String p) async {
+      prompts.add(p);
+      return (paths: const <String>[], error: null);
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: pennaTheme(),
+        home: Scaffold(
+          body: CharactersPage(store: store, dict: null, draw: draw),
+        ),
+      ),
+    );
+    await tester.tap(find.text('修改'));
+    await tester.pumpAndSettle();
+    expect(find.text('NL'), findsOneWidget);
+    expect(find.text('Tag'), findsOneWidget);
+    final brush = find
+        .descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byIcon(Icons.brush_outlined),
+        )
+        .last;
+    await tester.ensureVisible(brush);
+    await tester.pumpAndSettle();
+    await tester.tap(brush);
+    await tester.pumpAndSettle();
+    expect(prompts, [
+      '1girl, white hair, pajamas, slippers, full body, standing, white background',
+    ]);
+  });
 }

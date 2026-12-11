@@ -122,7 +122,10 @@ class _CharacterDialogState extends State<_CharacterDialog> {
 
   /// 正拖着文件悬在窗口上。
   var _over = false;
-  var _saving = false, _failed = false, _drawing = false;
+  var _saving = false, _failed = false;
+
+  /// 正在试出图的:-1 是默认服装,别的是那套服装的 key。
+  final _drawing = <int>{};
 
   /// AI 正在做什么;没在做是 null。
   String? _busy;
@@ -142,12 +145,58 @@ class _CharacterDialogState extends State<_CharacterDialog> {
 
   void _set(String key, String v) => setState(() => _f[key] = v);
 
-  Widget _field(String key, {String? hint, int maxLines = 1}) => PennaField(
+  Widget _field(
+    String key, {
+    String? hint,
+    int maxLines = 1,
+    bool badge = false,
+  }) => PennaField(
     label: _fieldLabel(key),
     hint: hint,
     maxLines: maxLines,
     value: _f[key]!,
+    badge: badge ? _styleBadge(_f[key]!) : null,
     onChanged: (v) => _set(key, v),
+  );
+
+  /// 服装写的是标签还是句子(2026-12-11 用户要求标出来);空着不标。
+  static Widget? _styleBadge(String text) {
+    final t = text.trim();
+    if (t.isEmpty) return null;
+    final tags =
+        !RegExp(r'[.!?。](\s|$)').hasMatch(t) && isTagStyle(t, minParts: 1);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      decoration: BoxDecoration(
+        color: tags ? PennaColors.primaryBg : PennaColors.storyBg,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        tags ? 'Tag' : 'NL',
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: tags ? PennaColors.primary : PennaColors.story,
+        ),
+      ),
+    );
+  }
+
+  /// 试出图的按钮(默认服装是 -1,别的是那套服装的 key)。
+  Widget _drawButton(int key, {required bool ready}) => IconButton(
+    tooltip: tr('试出一张'),
+    iconSize: 16,
+    color: PennaColors.primary,
+    icon: _drawing.contains(key)
+        ? const SizedBox.square(
+            dimension: 14,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : const Icon(Icons.brush_outlined),
+    onPressed: !ready || _drawing.contains(key)
+        ? null
+        : () =>
+              _draw(key < 0 ? null : _outfits.firstWhere((o) => o.key == key)),
   );
 
   /// 窗口里眼前的内容。
@@ -203,6 +252,8 @@ class _CharacterDialogState extends State<_CharacterDialog> {
               onChanged: (v) => _editOutfit(o.key, name: v),
             ),
           ),
+          if (widget.draw != null)
+            _drawButton(o.key, ready: o.prompt.trim().isNotEmpty),
           IconButton(
             tooltip: tr('删除'),
             iconSize: 16,
@@ -215,6 +266,7 @@ class _CharacterDialogState extends State<_CharacterDialog> {
       const SizedBox(height: 8),
       PennaField(
         label: tr('服装提示词'),
+        badge: _styleBadge(o.prompt),
         maxLines: 5,
         value: o.prompt,
         onChanged: (v) => _editOutfit(o.key, prompt: v),
@@ -296,18 +348,20 @@ class _CharacterDialogState extends State<_CharacterDialog> {
 
   void _choose(String key, int i) => setState(() => _picks[key] = i);
 
-  /// 「试出一张」:有「用户自定义」用它,没有用特征加默认服装;出的图接在设定图后面。
-  Future<void> _draw() async {
+  /// 「试出一张」:有「用户自定义」用它,没有用特征加默认服装;给了 [outfit] 就是
+  /// 特征加那套服装(2026-12-11 用户要求每套服装都能单独试)。出的图接在设定图后面。
+  Future<void> _draw([_Outfit? outfit]) async {
+    final key = outfit?.key ?? -1;
     final custom = _f['custom']!.trim();
-    final look = custom.isNotEmpty
+    final look = outfit == null && custom.isNotEmpty
         ? custom
         : [
             _f['traits']!.trim(),
-            _f['clothing']!.trim(),
+            (outfit?.prompt ?? _f['clothing']!).trim(),
           ].where((s) => s.isNotEmpty).join(', ');
     // 设定图要看得清全身:站着、全身、白底。
     final prompt = '$look, full body, standing, white background';
-    setState(() => _drawing = true);
+    setState(() => _drawing.add(key));
     final made = await widget.draw!(prompt);
     final shots = <CharacterShot>[];
     for (final path in made.paths) {
@@ -323,7 +377,7 @@ class _CharacterDialogState extends State<_CharacterDialog> {
     }
     if (!mounted) return;
     setState(() {
-      _drawing = false;
+      _drawing.remove(key);
       _drawn.addAll(shots.map((s) => s.path));
       _shots = [..._shots, ...shots];
     });
@@ -528,7 +582,7 @@ class _CharacterDialogState extends State<_CharacterDialog> {
       const SizedBox(height: 8),
       _field('traits', hint: tr('发型、眼睛、体型'), maxLines: 5),
       const SizedBox(height: 8),
-      _field('clothing', maxLines: 3),
+      _field('clothing', maxLines: 3, badge: true),
       const SizedBox(height: 8),
       _field('custom', hint: tr('写提示词时优先于特征和默认服装'), maxLines: 6),
       for (final o in _outfits) _outfit(o),
