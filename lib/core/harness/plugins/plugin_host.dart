@@ -18,6 +18,7 @@ import 'plugin_github.dart';
 import 'plugin_manifest.dart';
 
 part 'plugin_install.dart';
+part 'plugin_host_calls.dart';
 
 /// 插件程序的状态。
 enum PluginRun { off, starting, running, failed }
@@ -735,6 +736,14 @@ class PluginHost extends ChangeNotifier {
     _statusTimers[p.id] = Timer(delay, () => unawaited(_askStatus(p)));
   }
 
+  /// 「检测」:马上问一次插件,返回它说的(程序没在跑是 null)。面板顶上那一行跟着换。
+  Future<PluginStatus?> checkStatus(InstalledPlugin p) async {
+    if (!hasStatus(p)) return null;
+    _statusTimers[p.id]?.cancel();
+    await _askStatus(p);
+    return _status[p.id];
+  }
+
   Future<void> _askStatus(InstalledPlugin p) async {
     final session = p._session;
     if (session == null) return;
@@ -753,58 +762,4 @@ class PluginHost extends ChangeNotifier {
 
   static String _why(Object e) =>
       e is McpException ? e.message : '${e.runtimeType}';
-
-  // ---- 按钮(规范第 8 节) ----
-
-  /// 放在 [where] 的按钮(只算程序在跑、提供了那个工具的)。
-  List<({InstalledPlugin plugin, PluginButton button})> buttonsAt(
-    String where,
-  ) => [
-    for (final p in _plugins)
-      if (p.run == PluginRun.running)
-        for (final b in p.manifest.buttons)
-          if (b.where == where && p._has(b.tool)) (plugin: p, button: b),
-  ];
-
-  /// 点了按钮:调它的工具,返回结果(规范的 message / text / images)和取消的办法。
-  ({void Function() cancel, Future<Map<String, Object?>> result}) press(
-    InstalledPlugin p,
-    PluginButton b,
-    Map<String, Object?> args,
-  ) {
-    final session = p._session;
-    if (session == null) {
-      return (cancel: () {}, result: Future.error(McpException(tr('插件没有在运行'))));
-    }
-    final call = session.call(b.tool, args, timeout: _buttonWait);
-    return (
-      cancel: () => session.cancel(call.id),
-      result: call.result.then(mcpResultJson),
-    );
-  }
-
-  // ---- 给 Agent 的工具 ----
-
-  /// 声明了 agent.tools 的插件的普通工具(不含 hook_、ui_ 开头的)。
-  List<({InstalledPlugin plugin, McpTool tool})> get agentTools => [
-    for (final p in _plugins)
-      if (p.run == PluginRun.running &&
-          p.manifest.permissions.contains('agent.tools'))
-        for (final t in p.tools)
-          if (!t.name.startsWith('hook_') && !t.name.startsWith('ui_'))
-            (plugin: p, tool: t),
-  ];
-
-  /// 替 Agent 调插件的一个工具,返回结果里的文字;调不成抛 [McpException]。
-  Future<String> callTool(
-    InstalledPlugin p,
-    String tool,
-    Map<String, Object?> args,
-  ) async {
-    final session = p._session;
-    if (session == null) throw McpException(tr('插件没有在运行'));
-    return mcpResultText(
-      await session.call(tool, args, timeout: _toolWait).result,
-    );
-  }
 }

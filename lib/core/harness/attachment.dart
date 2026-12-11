@@ -40,6 +40,18 @@ const imageMimes = {
   'gif': 'image/gif',
 };
 
+/// 本机的一张图(插件交来的这类)当附件看:类型照扩展名,认不出的按 PNG。
+Attachment imageFileAttachment(String path) {
+  final name = File(path).uri.pathSegments.last;
+  return Attachment.saved(
+    name: name,
+    file: path,
+    mime:
+        imageMimes[name.substring(name.lastIndexOf('.') + 1).toLowerCase()] ??
+        'image/png',
+  );
+}
+
 /// 随消息发给模型的附件:图片([bytes] + [mime])或文本文件([text])。
 @immutable
 class Attachment {

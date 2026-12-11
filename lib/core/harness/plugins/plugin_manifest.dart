@@ -19,7 +19,12 @@ const pluginPermissions = {
 };
 
 /// 按钮能放的位置(规范第 8 节)。
-const pluginPlaces = {'image.menu', 'comfy.panel', 'prompt.card'};
+const pluginPlaces = {
+  'image.menu',
+  'comfy.panel',
+  'prompt.card',
+  'backend.panel',
+};
 
 /// 设置项、表单字段的类型(规范第 7 节)。
 const _fieldTypes = {
@@ -101,6 +106,25 @@ class PluginField {
     return names == null || i < 0 ? option : names[i];
   }
 
+  /// 选项换成插件眼下交来的 [choices](hook_backend_status 的 `choices`:模型这类要问过网站才知道的)。
+  PluginField withChoices(List<({String value, String label})> choices) =>
+      PluginField(
+        key: key,
+        label: label,
+        type: type,
+        fallback: fallback,
+        options: List.unmodifiable([for (final c in choices) c.value]),
+        optionLabels: {
+          'zh': List.unmodifiable([for (final c in choices) c.label]),
+        },
+        min: min,
+        max: max,
+        multiline: multiline,
+        fields: fields,
+        toggle: toggle,
+        when: when,
+      );
+
   /// 没存过值、清单里也没写默认值时用的。
   Object? get empty => switch (type) {
     'bool' => false,
@@ -127,6 +151,7 @@ class PluginButton {
     required this.label,
     required this.tool,
     this.form = const [],
+    this.view = '',
   });
 
   final String id;
@@ -134,6 +159,9 @@ class PluginButton {
   final Map<String, String> label;
   final String tool;
   final List<PluginField> form;
+
+  /// 点了打开什么:空的是照常调工具、结果显示在小窗口里;`gallery` 是画廊窗口(规范第 8 节)。
+  final String view;
 
   String labelIn(String language) => _pick(label, language);
 }
@@ -145,12 +173,27 @@ class PluginStatus {
     required this.text,
     required this.warn,
     required this.items,
+    this.choices = const {},
   });
 
   /// 插件交回的 JSON;`items` 里每项 `{ "text": "…", "tone": "good" | "warn" | "" }`。
   factory PluginStatus.parse(Map<String, Object?> out) {
     final text = '${out['text'] ?? ''}';
     final warn = out['warn'] == true;
+    final choices = <String, List<({String value, String label})>>{};
+    if (out['choices'] case final Map m) {
+      for (final MapEntry(:key, :value) in m.entries) {
+        if (value is! List) continue;
+        final list = [
+          for (final c in value)
+            if (c is Map && c['value'] != null)
+              (value: '${c['value']}', label: '${c['label'] ?? c['value']}')
+            else if (c is String)
+              (value: c, label: c),
+        ];
+        if (list.isNotEmpty) choices['$key'] = List.unmodifiable(list);
+      }
+    }
     final items = <({String text, String tone})>[
       for (final x in out['items'] is List ? out['items'] as List : const [])
         if (x is Map && '${x['text'] ?? ''}'.trim().isNotEmpty)
@@ -159,6 +202,7 @@ class PluginStatus {
     return PluginStatus(
       text: text,
       warn: warn,
+      choices: Map.unmodifiable(choices),
       items: items.isNotEmpty
           ? items
           : [
@@ -174,6 +218,9 @@ class PluginStatus {
   /// 整行标红(余额不够这类)。
   final bool warn;
   final List<({String text, String tone})> items;
+
+  /// 设置项 key → 眼下的选项(`choice` 类型的项照它列,清单里写的 options 只在问到之前用)。
+  final Map<String, List<({String value, String label})>> choices;
 }
 
 /// 面板里一个默认收起的折叠块:标题和里面的设置项。
@@ -504,7 +551,10 @@ PluginButton _button(Map<String, Object?> b, Never Function(String) bad) {
   if (id is! String || id.trim().isEmpty) bad('ui.id');
   if (where is! String || !pluginPlaces.contains(where)) bad('ui.where');
   if (tool is! String || !tool.startsWith('ui_')) bad('ui.tool');
+  final view = b['view'] ?? '';
+  if (view != '' && view != 'gallery') bad('ui.view');
   return PluginButton(
+    view: view as String,
     id: id,
     where: where,
     label: _label(b['label'], 'ui.label', bad),

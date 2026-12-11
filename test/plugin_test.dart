@@ -331,6 +331,67 @@ void main() {
           {'key': 'k', 'label': 'x', 'type': 'choice'},
         ],
       });
+      // 出图插件面板里的按钮;view 只认 gallery(画廊窗口)。
+      bad({
+        'server': {'command': 'x'},
+        'ui': [
+          {
+            'id': 'a',
+            'where': 'backend.panel',
+            'label': 'x',
+            'tool': 'ui_a',
+            'view': 'web',
+          },
+        ],
+      });
+      final gallery = parseManifest(
+        _manifest({
+          'server': {'command': 'x'},
+          'ui': [
+            {
+              'id': 'g',
+              'where': 'backend.panel',
+              'label': '画廊',
+              'tool': 'ui_gallery',
+              'view': 'gallery',
+            },
+          ],
+        }),
+        pennaVersion: '1.0.5',
+      );
+      expect(gallery.buttons.single.view, 'gallery');
+    });
+
+    test('下拉框的选项可以由插件在状态里交来(模型这类要问过网站才知道)', () {
+      final status = PluginStatus.parse({
+        'text': 'alice',
+        'choices': {
+          'model': [
+            {'value': '', 'label': '网站默认'},
+            {'value': '3', 'label': 'Nibiru 9EP'},
+          ],
+          'sampler': ['euler', 'er_sde'],
+          'bad': 'x',
+        },
+      });
+      expect(status.choices.keys, ['model', 'sampler']);
+      const field = PluginField(
+        key: 'model',
+        label: {'zh': '模型'},
+        type: 'choice',
+        options: [''],
+        fallback: '',
+      );
+      final model = field.withChoices(status.choices['model']!);
+      expect(model.options, ['', '3']);
+      expect(model.optionLabelIn('3', 'en'), 'Nibiru 9EP');
+      expect(model.optionLabelIn('', 'zh-Hans'), '网站默认');
+      expect(
+        field
+            .withChoices(status.choices['sampler']!)
+            .optionLabelIn('er_sde', 'zh-Hans'),
+        'er_sde',
+      );
     });
   });
 

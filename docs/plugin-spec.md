@@ -207,6 +207,10 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 
 这一行画成一颗颗小标签,`text` 按「 · 」拆开,每段一颗。想给某一颗单独上色,另外返回 `items`:`[{ "text": "这张免费", "tone": "good" }, ...]`,`tone` 写 `good`(绿,免费这类)、`warn`(红,不够、不支持这类)或不写;有 `items` 时照它画,`text` 留给不认 `items` 的旧版本。
 
+**下拉框的选项由插件交来**:模型这类要登录网站后才知道的,清单里的 `choice` 先写一个占位选项,再在返回里加 `choices`,键是设置项的 `key`,值是选项列表,每项 `{ "value": "存的值", "label": "显示的名字" }` 或直接一个字符串。面板(和插件卡片)里这一项照它列,没问到之前用清单里的。例:`"choices": { "model": [{ "value": "", "label": "NIBBLES Preview" }, { "value": "3", "label": "Nibiru 9EP" }] }`。
+
+插件卡片(「设置 → 实验性功能 → 插件」)展开后有「检测」按钮:立刻调一次 `hook_backend_status`,把结果画在按钮旁边,用来确认账号、令牌通不通。
+
 ## 5. Penna 接口
 
 插件程序反过来请 Penna 做事,走的是 Penna 在本机开的一个 **MCP 接口(HTTP)**。外部 Agent 也用它,见第 9 节。
@@ -310,6 +314,7 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 | `image.menu` | 看大图时的右键菜单(对话、「出图」页签、档案库里的图点开都是它),插件的项排在菜单最后 | `path`(图片文件)、`video` |
 | `comfy.panel` | ComfyUI 侧栏最下面的「插件」一栏,每个按钮一行 | `flow`(当前工作流的名字)、`server`(当前 ComfyUI 地址) |
 | `prompt.card` | 「最终提示词」卡片上的「插件」菜单 | `series`、`page`、`prompt`(最终提示词)、`draft`(成稿原文) |
+| `backend.panel` | 出图插件在右侧栏的面板里,状态那一行下面(只显示这个插件自己的按钮) | 无 |
 
 有 `form` 时,填的值放在参数 `form` 里,例如 `{ "path": "…", "form": { "scale": "2" } }`。
 
@@ -332,6 +337,26 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 - 跑的时候显示转圈和「取消」,点取消 Penna 给插件发 MCP 的 `notifications/cancelled`。最多等 10 分钟。
 - 工具报错(结果的 `isError` 为真)时,卡片上显示它给的错误文字(截到 300 字)。
 - 想改成稿,在工具里调 `draft_set`(要 `draft.write` 权限),同样变成待确认改动;想出图,调 `comfy_generate`。
+
+### 画廊窗口(`"view": "gallery"`)
+
+按钮写 `"view": "gallery"` 时,点了打开一个画廊窗口(翻在线服务的作品这类),内容全由这个工具交来:
+
+- 列一页:参数 `{ "tab": "页签", "filters": { "筛选的 key": "选中的值" }, "cursor": "下一页的游标或 null" }`(第一次 `tab` 是空的)。返回:
+
+```json
+{
+  "tabs": [{ "value": "all", "label": "全部分享" }],
+  "filters": [{ "key": "sort", "options": [{ "value": "latest", "label": "最新发布" }] }],
+  "items": [{ "id": "g1", "thumb": "C:\\…\\g1.webp", "title": "标题", "subtitle": "作者 · 时间",
+              "badge": "R18", "blur": true, "prompt": "1girl, …" }],
+  "next": "下一页的游标,没有了写 null"
+}
+```
+
+  `thumb` 是插件下载好的本机文件。`blur` 为真的先糊着,点一下才显示(照服务自己的偏好设置定);`badge` 画在左上角;有 `prompt` 的卡片带「复制提示词」。往下滚到底时用 `next` 要下一页;换页签、换筛选从头列。
+- 点开一张:参数 `{ "open": "g1" }`,返回 `{ "image": "大图的本机路径" }`,Penna 用自己的大图查看器打开。
+- 按钮的工具收不到设置的眼前值,要登录就用环境变量 `PENNA_SETTING_<KEY>`。
 
 ## 9. 对外接口(给外部 Agent 用)
 

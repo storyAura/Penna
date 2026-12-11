@@ -6,8 +6,11 @@ import '../../../data/services/config_service.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';
 import '../../core/theme.dart';
+import '../../core/widgets.dart';
 import 'plugin_api.dart';
+import 'plugin_buttons.dart';
 import 'plugin_fields.dart';
+import 'plugin_gallery.dart';
 
 /// 能当出图后端的插件(NovelAI 这类),右侧栏里每个一个图标;没装插件时是空的。
 List<InstalledPlugin> pluginBackends() => activePlugins?.backends ?? const [];
@@ -57,7 +60,14 @@ class PluginBackendPanel extends StatelessWidget {
         }
         final cfg = config.config;
         final language = cfg.language;
-        final fields = {for (final f in p.manifest.settings) f.key: f};
+        // 选项要问过网站才知道的(模型这类):照插件在状态里交来的 choices 列。
+        final choices = host.statusOf(p)?.choices ?? const {};
+        final fields = {
+          for (final f in p.manifest.settings)
+            f.key: f.type == 'choice' && choices[f.key] != null
+                ? f.withChoices(choices[f.key]!)
+                : f,
+        };
         final backend = p.manifest.backend!;
         // 清单里写了 when 的项:它点名的那个设置项眼前是那几个值时才显示(换了模型,
         // 只有别的模型才有的参数就收起来)。
@@ -136,6 +146,22 @@ class PluginBackendPanel extends StatelessWidget {
                 ],
               ),
             ),
+            for (final s in host.buttonsAt('backend.panel'))
+              if (s.plugin.id == p.id)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: PennaButton(
+                    label: pluginButtonLabel(s),
+                    icon: s.button.view == 'gallery'
+                        ? Icons.photo_library_outlined
+                        : Icons.extension_outlined,
+                    background: PennaColors.card,
+                    borderColor: PennaColors.border,
+                    onPressed: () => s.button.view == 'gallery'
+                        ? showPluginGallery(context, s)
+                        : runPluginButton(context, s, const {}),
+                  ),
+                ),
             if (main.isNotEmpty)
               Container(
                 margin: const EdgeInsets.only(top: 8),
@@ -220,7 +246,7 @@ class _StatusLineState extends State<_StatusLine> {
               runSpacing: 5,
               children: [
                 for (final item in items)
-                  _StatusChip(text: item.text, tone: item.tone),
+                  PluginStatusChip(text: item.text, tone: item.tone),
               ],
             ),
           ),
@@ -242,8 +268,8 @@ class _StatusLineState extends State<_StatusLine> {
 }
 
 /// 状态里的一项。[tone] 是 good(这张免费这类,绿的)、warn(不够、不支持,红的),其余是平常的。
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.text, required this.tone});
+class PluginStatusChip extends StatelessWidget {
+  const PluginStatusChip({super.key, required this.text, required this.tone});
 
   final String text, tone;
 

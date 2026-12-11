@@ -2115,4 +2115,10 @@ const en = <String, String>{
   '润色输入框里的话': 'Polish the text in the input box',
   '{0} 出图中': '{0} generating',
   '出图插件没有在运行': 'The image plugin is not running',
+  '图片没取到': 'Could not get the image',
+  '显示缩略图': 'Show thumbnail',
+  '已复制提示词': 'Prompt copied',
+  '没有内容': 'Nothing here',
+  '检测': 'Check',
+  '检测中…': 'Checking…',
 };

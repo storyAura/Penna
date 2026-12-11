@@ -13,6 +13,7 @@ import '../../core/native_drop.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../plugins/plugin_api.dart';
+import '../plugins/plugin_backend_panel.dart' show PluginStatusChip;
 import '../plugins/plugin_buttons.dart';
 import 'settings_agent_sections.dart' show hintStyle;
 import 'settings_sections.dart';
@@ -318,6 +319,24 @@ class _PluginCardState extends State<_PluginCard> {
   bool _open = false;
   bool _checking = false;
 
+  /// 「检测」的结果(出图插件:登录、余额这类通不通);正在检测时 [_testing] 为真。
+  PluginStatus? _test;
+  bool _testing = false;
+
+  Future<void> _runTest() async {
+    setState(() => _testing = true);
+    // 刚改了账号时插件停手 1 秒后重启:等它起来再问。
+    for (var i = 0; i < 30 && !host.hasStatus(plugin); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    final r = await host.checkStatus(plugin);
+    if (!mounted) return;
+    setState(() {
+      _testing = false;
+      _test = r ?? PluginStatus.parse({'text': tr('插件没有在运行'), 'warn': true});
+    });
+  }
+
   PluginHost get host => widget.host;
 
   Future<void> _check() async {
@@ -520,6 +539,43 @@ class _PluginCardState extends State<_PluginCard> {
                 onChanged: (v) => host.setValue(plugin, f, v),
               ),
             ],
+          // 出图插件:填好账号后点一下,看登录、余额通不通(2026-12-11 用户要求)。
+          if (_open && on && m.backend != null) ...[
+            gap,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PennaButton(
+                  label: tr('检测'),
+                  icon: Icons.network_check,
+                  background: PennaColors.slate100,
+                  onPressed: _testing ? null : _runTest,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _testing
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(tr('检测中…'), style: hintStyle),
+                        )
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Wrap(
+                            spacing: 5,
+                            runSpacing: 5,
+                            children: [
+                              for (final item in _test?.items ?? const [])
+                                PluginStatusChip(
+                                  text: item.text,
+                                  tone: item.tone,
+                                ),
+                            ],
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

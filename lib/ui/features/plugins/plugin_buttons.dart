@@ -341,8 +341,7 @@ class _ResultDialogState extends State<_ResultDialog> {
   }
 
   Widget _thumb(BuildContext context, String path, List<String> all) {
-    Attachment of(String p) =>
-        Attachment.saved(name: File(p).uri.pathSegments.last, file: p);
+    Attachment of(String p) => imageFileAttachment(p);
     void open() => showImageViewer(
       context,
       of(path),
