@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:penna/core/harness/draft_block.dart';
+import 'package:penna/core/harness/preset_block.dart';
 import 'package:penna/core/harness/providers/openai_provider.dart';
 import 'package:penna/data/models/app_config.dart';
 import 'package:penna/data/services/skill_store.dart';
@@ -175,5 +176,54 @@ void main() {
 
     expect(skills.skills.single.body, contains('用胶片的语言描述画面'));
     expect(find.text('替换同名 Skill'), findsNothing);
+  });
+
+  group('对话写出的 Preset', () {
+    const nibbles =
+        '<new-preset>\n---\nname: Nibbles\nbase: 真实风格\ntemperature: 0.5\n---\n'
+        '你是 Nibbles 的写手。例子:<draft>\n【主体】a fox\n</draft>\n</new-preset>';
+
+    test('加进 Preset 列表、不换过去;照 base 带工具;不当成 Skill 和成稿', () async {
+      final vm = _studio((_) => Stream.value('写好了。\n$nibbles'));
+      final before = vm.config.config.activePreset.id;
+      vm.send('根据这个文档创建一个新的preset叫Nibbles');
+      await _settle();
+
+      final cfg = vm.config.config;
+      final made = cfg.presets.singleWhere((p) => p.name == 'Nibbles');
+      expect(made.systemPrompt, startsWith('你是 Nibbles 的写手'));
+      expect(made.temperature, 0.5);
+      expect(
+        made.tools,
+        cfg.presets.firstWhere((p) => p.id == 'realistic').tools,
+      );
+      expect(cfg.activePreset.id, before);
+      expect(vm.skills!.skills, isEmpty);
+      expect(vm.body, isEmpty);
+      expect(splitNewSkill('写好了。\n$nibbles').prose, '写好了。');
+
+      // 同名再写一次不自动覆盖,等用户点替换。
+      final again = presetFromText(
+        '---\nname: Nibbles\n---\n新的',
+        all: cfg.presets,
+        fallback: cfg.activePreset,
+      )!;
+      expect(again.id, made.id);
+    });
+
+    test('写 Preset 取正文时带着已有 Preset 的全文', () async {
+      final vm = _studio(
+        (m) => Stream.value(
+          m.messages.last['content']!.contains('【技能正文】')
+              ? '好的'
+              : '<load-skill>写 Preset</load-skill>',
+        ),
+      );
+      vm.send('照动漫风格改一份 Preset');
+      await _settle();
+      final tool = vm.messages.firstWhere((m) => m.tool).text;
+      expect(tool, contains('【已有的 Preset】'));
+      expect(tool, contains('<preset name="真实风格"'));
+    });
   });
 }

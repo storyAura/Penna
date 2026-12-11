@@ -814,8 +814,16 @@ const ja = <String, String>{
   '需要在 HuggingFace 申请访问': 'HuggingFace でのアクセス申請が必要',
   '写提示词': 'プロンプト作成',
   '写 Skill': 'Skill を書く',
-  '通过对话编写新的 Skill,完成后自动加入 Skills 列表':
-      '会話を通じて新しい Skill を作成し、完成後に Skills の一覧へ自動で追加します',
+  '通过对话编写新的 Skill,完成后自动加入 Skills 列表;用户要的是 Preset 时不用它':
+      '会話を通じて新しい Skill を作成し、完成後に Skills の一覧へ自動で追加します。Preset の作成には使いません',
+  '写 Preset': 'Preset 作成',
+  '用户要新建或修改 Preset(Agent 的写作设定、系统提示)时使用,可参考已有的 Preset,完成后自动加入 Preset 列表': 'Preset(Agent の執筆設定・システムプロンプト)を新規作成または修正します。既存の Preset を参考にでき、完成後に Preset の一覧へ自動で追加します',
+  '新 Preset': '新しい Preset',
+  '新 Preset · {0}': '新しい Preset · {0}',
+  '加入 Preset': 'Preset に追加',
+  '替换同名 Preset': '同名の Preset を置き換え',
+  '使用': '使用する',
+  '正在使用': '使用中',
   '转标签': 'タグに変換',
   '将提示词改写为 Danbooru 标签,所用标签均先经词库核对':
       'プロンプトを Danbooru タグに書き換えます。使うタグはすべて事前にタグ辞書で確認します',

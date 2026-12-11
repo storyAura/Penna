@@ -807,7 +807,17 @@ const zhHant = <String, String>{
   '需要在 HuggingFace 申请访问': '需要在 HuggingFace 申請訪問',
   '写提示词': '寫提示詞',
   '写 Skill': '寫 Skill',
-  '通过对话编写新的 Skill,完成后自动加入 Skills 列表': '透過對話編寫新的 Skill,完成後自動加入 Skills 列表',
+  '通过对话编写新的 Skill,完成后自动加入 Skills 列表;用户要的是 Preset 时不用它':
+      '透過對話編寫新的 Skill,完成後自動加入 Skills 列表;使用者要的是 Preset 時不用它',
+  '写 Preset': '寫 Preset',
+  '用户要新建或修改 Preset(Agent 的写作设定、系统提示)时使用,可参考已有的 Preset,完成后自动加入 Preset 列表':
+      '使用者要新建或修改 Preset(Agent 的寫作設定、系統提示)時使用,可參考已有的 Preset,完成後自動加入 Preset 列表',
+  '新 Preset': '新 Preset',
+  '新 Preset · {0}': '新 Preset · {0}',
+  '加入 Preset': '加入 Preset',
+  '替换同名 Preset': '替換同名 Preset',
+  '使用': '使用',
+  '正在使用': '正在使用',
   '转标签': '轉標籤',
   '将提示词改写为 Danbooru 标签,所用标签均先经词库核对': '將提示詞改寫為 Danbooru 標籤,所用標籤均先經詞庫核對',
   '照图写': '照圖寫',

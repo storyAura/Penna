@@ -22,6 +22,7 @@ import '../../../core/harness/providers/llm_http.dart' show LlmCut;
 import '../../../core/harness/tags/tag_search.dart';
 import '../../../core/harness/thinking.dart';
 import '../../../core/harness/web_search.dart';
+import '../../../data/services/config_service.dart';
 import '../../../data/services/skill_store.dart';
 import '../../../data/services/soul_store.dart';
 import '../../core/series_tint.dart';
@@ -91,6 +92,7 @@ class ChatMessageView extends StatelessWidget {
     this.userAvatar = '',
     this.userSkills = const [],
     this.onAddSkill,
+    this.presets,
     this.onAdoptLayout,
     this.onFindArt,
     this.onOpenLayout,
@@ -134,6 +136,9 @@ class ChatMessageView extends StatelessWidget {
 
   /// 把回复里新写的 Skill(整篇 SKILL.md)加进用户的 Skills。
   final ValueChanged<String>? onAddSkill;
+
+  /// 回复里新写的 Preset 加进哪份设置;为 null 时不画 Preset 卡片(副聊天不写 Preset)。
+  final ConfigService? presets;
 
   /// 把回复里的布局 JSON 再放到区域控制工作台上。
   final ValueChanged<String>? onAdoptLayout;
@@ -332,8 +337,11 @@ class ChatMessageView extends StatelessWidget {
         ).prose,
       ).prose,
     );
-    final made = splitNewSkill(splitAskLayout(tools.prose).prose);
+    final asking = splitAskLayout(tools.prose).prose;
+    final made = splitNewSkill(asking);
     final newSkill = made.skill;
+    final madePreset = presets == null ? null : splitNewPreset(asking);
+    final newPreset = madePreset?.text;
     final laid = splitLayout(made.prose);
     // 一条回复可以排好几张:写完的各一张卡片,还在写的那张接在最后。
     final layouts = [
@@ -429,12 +437,14 @@ class ChatMessageView extends StatelessWidget {
           drafts.isEmpty &&
           views.isEmpty &&
           newSkill == null &&
+          newPreset == null &&
           laid.json == null)
         TypingDots(since: m.time)
       else if (drafts.isEmpty &&
           views.isEmpty &&
           !deletes &&
           newSkill == null &&
+          newPreset == null &&
           laid.json == null &&
           picks.isEmpty &&
           !generate.asked &&
@@ -483,6 +493,18 @@ class ChatMessageView extends StatelessWidget {
             writing: streaming,
             userSkills: userSkills,
             onAdd: () => onAddSkill?.call(newSkill),
+          ),
+        ),
+      ],
+      if (newPreset != null) ...[
+        if (prose.isNotEmpty || drafts.isNotEmpty || newSkill != null)
+          const SizedBox(height: 10),
+        PopIn(
+          child: NewPresetCard(
+            text: newPreset,
+            complete: madePreset!.complete,
+            writing: streaming,
+            service: presets!,
           ),
         ),
       ],

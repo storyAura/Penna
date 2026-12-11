@@ -21,7 +21,16 @@ const builtinSkills = [
   Option('writer', '写提示词', '撰写新的正面提示词,并负责局部修改、同题变体和意译'),
   Option('grilling', '画面规划', '用户只提供大致想法时,先通过一份问卷确定画面内容,再撰写提示词'),
   Option('character-lib', '角色库', '用户提到具体角色时,先查询其触发词和外貌特征;保存角色时同样使用'),
-  Option('skill-creator', '写 Skill', '通过对话编写新的 Skill,完成后自动加入 Skills 列表'),
+  Option(
+    'skill-creator',
+    '写 Skill',
+    '通过对话编写新的 Skill,完成后自动加入 Skills 列表;用户要的是 Preset 时不用它',
+  ),
+  Option(
+    'preset-creator',
+    '写 Preset',
+    '用户要新建或修改 Preset(Agent 的写作设定、系统提示)时使用,可参考已有的 Preset,完成后自动加入 Preset 列表',
+  ),
   Option('danbooru-tags', '转标签', '将提示词改写为 Danbooru 标签,所用标签均先经词库核对'),
   Option('image-remix', '照图写', '用户提供图片并要求仿照撰写或局部修改,或需要整理反推得到的 Tag 与描述时使用'),
   Option(

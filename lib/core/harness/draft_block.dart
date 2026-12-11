@@ -186,10 +186,12 @@ String _cleanLayoutJson(String json) {
 final _draftBlock = RegExp(r'(<draft\b[^>]*>)([\s\S]*?)(</draft>)');
 final _layoutBlock = RegExp(r'(<layout\b[^>]*>)([\s\S]*?)(</layout>)');
 
-/// 回复说完后,清理里面每一份 `<draft>` 和 `<layout>`。写 Skill 的回复不动:
+/// 回复说完后,清理里面每一份 `<draft>` 和 `<layout>`。写 Skill、Preset 的回复不动:
 /// 它正文里的例子不是成稿。
 String cleanReplyPrompts(String reply) {
-  if (reply.contains('<new-skill')) return reply;
+  if (reply.contains('<new-skill') || reply.contains('<new-preset')) {
+    return reply;
+  }
   return reply
       .replaceAllMapped(
         _draftBlock,
@@ -426,34 +428,43 @@ String _withoutPartial(String text, String tag) {
   return text;
 }
 
-const _skillOpen = '<new-skill>';
-const _skillClose = '</new-skill>';
-
 /// 把回复里新写的 Skill(整篇 SKILL.md)拆出来;没有时 skill 为 null。
 /// [complete] 为 false 表示结束标签还没到(还在生成,或被停在半路)。
 /// 拆剩下的 [prose] 再交给 [splitDraft]:Skill 正文里举例用的 `<draft>` 不能被当成成稿。
+/// 新写的 Preset(`<new-preset>`)同理,也从 [prose] 里拆掉,要它的用 [splitNewPreset]。
 ({String prose, String? skill, bool complete}) splitNewSkill(String reply) {
-  final end = reply.lastIndexOf(_skillClose);
-  // 开始标签要独占一行的开头,而且取结束标签前最近的那个:
-  // 模型在前面的话里提到这个标签时,不会被当成 Skill 的开头。
-  // 前面垫一个换行后,找到的换行位置正好就是标签在 [reply] 里的位置。
-  final start = '\n$reply'.lastIndexOf(
-    '\n$_skillOpen',
-    end < 0 ? reply.length : end,
+  final skill = _splitMade(reply, 'new-skill');
+  return (
+    prose: _splitMade(skill.prose, 'new-preset').prose,
+    skill: skill.text,
+    complete: skill.complete,
   );
+}
+
+/// 回复里新写的 Preset(开头一段 `---` 包着的 name / base / temperature,后面是系统提示)。
+({String prose, String? text, bool complete}) splitNewPreset(String reply) =>
+    _splitMade(reply, 'new-preset');
+
+({String prose, String? text, bool complete}) _splitMade(
+  String reply,
+  String tag,
+) {
+  final open = '<$tag>';
+  final close = '</$tag>';
+  final end = reply.lastIndexOf(close);
+  // 开始标签要独占一行的开头,而且取结束标签前最近的那个:
+  // 模型在前面的话里提到这个标签时,不会被当成开头。
+  // 前面垫一个换行后,找到的换行位置正好就是标签在 [reply] 里的位置。
+  final start = '\n$reply'.lastIndexOf('\n$open', end < 0 ? reply.length : end);
   if (start < 0) {
-    return (
-      prose: _withoutPartial(reply, _skillOpen),
-      skill: null,
-      complete: false,
-    );
+    return (prose: _withoutPartial(reply, open), text: null, complete: false);
   }
-  final from = start + _skillOpen.length;
+  final from = start + open.length;
   final closed = end >= from;
   var inner =
       (closed
               ? reply.substring(from, end)
-              : _withoutPartial(reply.substring(from), _skillClose))
+              : _withoutPartial(reply.substring(from), close))
           .trim();
   // 有的模型会把整篇再套一层代码块。
   if (inner.startsWith('```')) {
@@ -468,9 +479,9 @@ const _skillClose = '</new-skill>';
   return (
     prose: [
       reply.substring(0, start).trim(),
-      if (closed) reply.substring(end + _skillClose.length).trim(),
+      if (closed) reply.substring(end + close.length).trim(),
     ].where((s) => s.isNotEmpty).join('\n\n'),
-    skill: inner,
+    text: inner,
     complete: closed,
   );
 }

@@ -478,6 +478,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
         draftStatus: _draftStatus,
         userSkills: widget.vm.skills?.skills ?? const [],
         onAddSkill: _addSkill,
+        presets: widget.vm.config,
         onAdoptLayout: _adoptLayout,
         onFindArt: _findArt,
         onOpenLayout: widget.onOpenLayout,

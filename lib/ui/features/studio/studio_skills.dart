@@ -76,7 +76,7 @@ extension StudioSkills on StudioViewModel {
     for (final name in asked) {
       final whole = find(name);
       if (whole != null) {
-        blocks.add(_skillBlock(whole));
+        blocks.add(_skillBlock(_withPresets(whole)));
         names.add(whole.name);
         continue;
       }
@@ -142,14 +142,29 @@ extension StudioSkills on StudioViewModel {
         if (s.id != id || s.body.isEmpty) continue;
         if (used + s.body.length > _skillPromptBudget) continue;
         used += s.body.length;
-        blocks.add(_skillBlock(s));
+        blocks.add(_skillBlock(_withPresets(s)));
       }
     }
     if (blocks.isEmpty) return text;
     return '$text\n\n【用户引用了下面的技能,请按它来完成这次请求】\n'
         '${blocks.join('\n\n')}';
   }
+
+  /// 「写 Preset」取正文时带上用户现在有的 Preset 全文,好照着改、复用。
+  UserSkill _withPresets(UserSkill s) {
+    if (s.id != presetCreatorId) return s;
+    final cfg = config.config;
+    return UserSkill(
+      id: s.id,
+      name: s.name,
+      description: s.description,
+      body: '${s.body}\n\n${presetsForAgent(cfg.presets, cfg.activePreset.id)}',
+    );
+  }
 }
+
+/// 内置「写 Preset」的 id。
+const presetCreatorId = 'preset-creator';
 
 String _oneLine(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
 

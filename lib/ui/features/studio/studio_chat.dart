@@ -215,6 +215,22 @@ extension StudioChat on StudioViewModel {
     }
   }
 
+  /// 回复里写完了一个新 Preset:直接加进 Preset 列表(不换过去,卡片上点「使用」才换)。
+  /// 已经有同名的就不动,等用户在卡片上点替换。
+  void _deliverPreset() {
+    if (_messages.isEmpty) return;
+    final made = splitNewPreset(_messages.last.text);
+    if (made.text == null || !made.complete) return;
+    final cfg = config.config;
+    final preset = presetFromText(
+      made.text!,
+      all: cfg.presets,
+      fallback: cfg.activePreset,
+    );
+    if (preset == null || cfg.presets.any((p) => p.id == preset.id)) return;
+    config.update(cfg.copyWith(presets: [...cfg.presets, preset]));
+  }
+
   /// 重新回复:眼前这份回复收起来(还能翻回去),把最后一条用户消息原样再发一次。
   /// 不能回复时返回给用户看的原因,成功返回 null。
   String? regenerate({DateTime? now}) {
@@ -437,6 +453,7 @@ extension StudioChat on StudioViewModel {
             // 区域控制那边:布局放到画板上之后再出图(用的是画板交出去的 JSON)。
             if (layoutOnly) _deliverComfy();
             unawaited(_deliverSkill());
+            _deliverPreset();
             // 程序自检出问题(人物块对不上角色卡、转来的任务没交出布局):
             // 叫醒 Agent 接着改,改完那一条再发排着的消息。
             if (_fixCast() || _checkHandoff()) return;

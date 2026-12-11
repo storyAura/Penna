@@ -260,7 +260,7 @@ void main() {
     });
 
     test('内置 Skill 都有正文', () {
-      expect(builtinSkillList, hasLength(10));
+      expect(builtinSkillList, hasLength(11));
       expect(
         builtinSkillList.where((s) => coreSkillIds.contains(s.id)),
         hasLength(coreSkillIds.length),
