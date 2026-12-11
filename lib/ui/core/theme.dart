@@ -29,6 +29,9 @@ class _Palette {
     required this.story,
     required this.storyBg,
     required this.storyBorder,
+    required this.emphasisUp,
+    required this.emphasisDown,
+    required this.emphasisMark,
   });
 
   final Color bg;
@@ -59,6 +62,11 @@ class _Palette {
   final Color story;
   final Color storyBg;
   final Color storyBorder;
+
+  /// NAI 权重上色(成稿里):加强、减弱 / 负权重、收尾的 `::`。都是底色,按强弱调透明度。
+  final Color emphasisUp;
+  final Color emphasisDown;
+  final Color emphasisMark;
 }
 
 const _light = _Palette(
@@ -88,6 +96,9 @@ const _light = _Palette(
   story: Color(0xFF6D28D9),
   storyBg: Color(0xFFF5F3FF),
   storyBorder: Color(0xFFDDD6FE),
+  emphasisUp: Color(0xFFEA580C),
+  emphasisDown: Color(0xFF2563EB),
+  emphasisMark: Color(0xFF16A34A),
 );
 
 const _dark = _Palette(
@@ -117,6 +128,9 @@ const _dark = _Palette(
   story: Color(0xFFB79CFF),
   storyBg: Color(0xFF221B36),
   storyBorder: Color(0xFF3F3266),
+  emphasisUp: Color(0xFFFB923C),
+  emphasisDown: Color(0xFF60A5FA),
+  emphasisMark: Color(0xFF4ADE80),
 );
 
 /// 界面用的颜色。都是取值时才读当前配色,所以不能放进 const 里;
@@ -156,6 +170,9 @@ abstract final class PennaColors {
   static Color get story => _p.story;
   static Color get storyBg => _p.storyBg;
   static Color get storyBorder => _p.storyBorder;
+  static Color get emphasisUp => _p.emphasisUp;
+  static Color get emphasisDown => _p.emphasisDown;
+  static Color get emphasisMark => _p.emphasisMark;
 }
 
 /// 随软件打包的默认字体(见 pubspec.yaml 的 fonts 与 font/ 目录)。

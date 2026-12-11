@@ -251,9 +251,14 @@ class PluginBackend {
     this.prompt = '',
     this.ownQueue = false,
     this.wait = const Duration(minutes: 5),
+    this.emphasis = '',
   });
 
   final Map<String, String> name;
+
+  /// 清单 `"emphasis"`:这个后端认哪种权重写法,插件在跑时成稿按它上色。现在只认 `nai`
+  /// (`{}` `[]` 和 `1.5::…::`,2026-12-11 用户要求)。
+  final String emphasis;
 
   /// 清单写了 `"queue": "own"`:它的出图排在自己的队列里,和 ComfyUI 的队列各出各的
   /// (2026-12-11 用户要求:Nibbles 这类在线排队、一张要等很久的,别堵住 ComfyUI)。
@@ -414,6 +419,7 @@ PluginManifest parseManifest(String text, {required String pennaVersion}) {
       settings: keysOf(b['settings'], 'backend.settings'),
       prompt: b['prompt'] is String ? (b['prompt'] as String).trim() : '',
       ownQueue: b['queue'] == 'own',
+      emphasis: b['emphasis'] == 'nai' ? 'nai' : '',
       wait: Duration(
         minutes: switch (b['wait']) {
           final num n => n.round().clamp(1, 120),

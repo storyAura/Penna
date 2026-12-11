@@ -54,7 +54,7 @@ class _BodyEditor extends StatefulWidget {
 }
 
 class _BodyEditorState extends State<_BodyEditor> {
-  late final _controller = TextEditingController(text: widget.body)
+  late final _controller = EmphasisController(text: widget.body)
     ..addListener(_reportSelection);
   final _focus = FocusNode();
 
@@ -114,8 +114,15 @@ class _BodyEditorState extends State<_BodyEditor> {
     );
   }
 
-  Widget _field() =>
-      PluginCompleter(controller: _controller, where: 'draft', child: _input());
+  Widget _field() => PluginCompleter(
+    controller: _controller,
+    where: 'draft',
+    // 出图插件启停时重画一遍(NAI 开着才按权重上色)。
+    child: switch (activePlugins) {
+      final p? => ListenableBuilder(listenable: p, builder: (_, _) => _input()),
+      null => _input(),
+    },
+  );
 
   Widget _input() => TextField(
     controller: _controller,
