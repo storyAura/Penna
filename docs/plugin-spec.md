@@ -118,7 +118,8 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 | `hook_comfy_before_queue` | `hook.beforeQueue` | 工作流交给 ComfyUI 之前 | 10 秒 |
 | `hook_comfy_after_image` | `hook.afterImage` | 每张图(或视频)传回来之后、Penna 存盘之前 | 60 秒 |
 | `hook_generate` | `image.backend` | 用户选了用这个插件出图时,代替 ComfyUI 出每一张 | 5 分钟(清单 `backend.wait` 可改) |
-| `hook_backend_status` | `image.backend` | 右侧栏面板打开时、面板里改了设置(停手 0.8 秒)、用它出完一张、点刷新时 | 20 秒 |
+| `hook_backend_status` | `image.backend` | 右侧栏面板打开时、面板里改了设置(停手 0.8 秒)、用它出完一张、点刷新时;插件卡片上点「检测」时(任何插件都能提供) | 20 秒 |
+| `hook_complete` | `prompt.complete` | 用户在成稿或 Agent 对话框里打字时(停手 0.12 秒) | 2 秒 |
 
 超时、出错或者返回的东西读不了,就当这个插件没改,出图照常进行,原因记在插件日志和那一单出图上。
 
@@ -180,7 +181,9 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 - `queue`(可选):写 `"own"` 时这个插件的出图排在**自己的一条队列**里,和 ComfyUI 的队列同时各出各的(在线排队、一张要等很久的服务用它,免得堵住 ComfyUI)。排队那一刻用的是它,之后换回 ComfyUI,排着的照旧交给它。不写就和 ComfyUI 共用一条。
 - `wait`(可选):`hook_generate` 最多等几分钟,1 到 120,不写是 5。
 - 用户停下正在出的那一张时,Penna 给插件发 MCP 的 `notifications/cancelled`(`requestId` 是那次 `hook_generate` 的请求编号),插件可以借此撤掉服务那边的单子。
-- 开关打开后,Penna 的出图(工作台、区域控制、漫画分镜的出图按钮,Agent 出图,对外接口的 `comfy_generate` 和 `story_illustrate`)都改调这个钩子,一单一张,排队、进度条外的部分(存图、「出图」页签、档案库配图、`hook_comfy_after_image`)照常。选了它而程序没在跑时,那一单报错,不换回 ComfyUI。
+- 开关打开后,Penna 的出图(Agent 出图,对外接口的 `comfy_generate` 和 `story_illustrate`)都改调这个钩子,一单一张,排队、进度条外的部分(存图、「出图」页签、档案库配图、`hook_comfy_after_image`)照常。选了它而程序没在跑时,那一单报错,不换回 ComfyUI。
+- 开关打开后,工作台「最终提示词」、区域控制顶栏的「出图」左边多一个「插件名 出图」按钮;原来的「出图」照旧交给 ComfyUI。「系列出图」「出选中的图」点了先问用哪个出,页签右键菜单多一项「用 插件名 出图」。每一单用谁出在排进队列那一刻定好,重新生成时还交给它。
+- 出好的原图存进「出图存到本地」的文件夹(和云端 ComfyUI 的原图同一处,「Penna_Image\系列名或日期_插件英文名」,如 `26_12_11_NovelAI`),插件数据文件夹里那份删掉;插件卡片上能关掉这一项。
 - 在面板里改设置不重启程序:每次调钩子时把全部设置的眼前值放在参数 `settings` 里。
 
 参数:
@@ -213,7 +216,30 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 
 **预计时间**:返回里加 `eta`(秒),是用户眼前这一单大约还要多久(在线排队这类)。出图队列里正在出的那一单显示「预计还要约 N 分钟」,从问到那一刻往下减;插件出图时 Penna 每 30 秒问一次。不知道就不写。
 
-插件卡片(「设置 → 实验性功能 → 插件」)展开后有「检测」按钮:立刻调一次 `hook_backend_status`,把结果画在按钮旁边,用来确认账号、令牌通不通。
+插件卡片(「设置 → 实验性功能 → 插件」)展开后有「检测」按钮:立刻调一次 `hook_backend_status`,把结果画在按钮旁边,用来确认账号、令牌通不通。不是出图插件也能提供它,只用来给「检测」看(补全插件报数据下好没有这类)。
+
+### hook_complete(补全,可选)
+
+用户在工作台的成稿或 Agent 对话框(主聊天、副聊天)里打字时,Penna 把光标前最后一个逗号、换行之后的那一截(最多 48 个字,输入法正在拼字时不问)交给插件,插件给出候选,Penna 在光标下面弹一列。Tab 写入;用 ↑↓ 挑过之后 Enter 也写入(不然 Enter 照常发送、换行);Esc 收起。装了好几个时按安装先后问,第一个给出东西的算数。
+
+参数:`{ "text": "a girl with lo", "where": "draft", "settings": { ... } }`。`where` 是 `draft`(成稿)或 `chat`(对话框)。
+
+返回:
+
+```json
+{
+  "replace": 2,
+  "items": [
+    { "text": "long hair, ", "label": "long hair", "hint": "长发", "count": 5000000 }
+  ],
+  "note": "画师表下载中 40%"
+}
+```
+
+- `replace`:换掉光标前几个字(上例换掉 `lo`)。
+- `items`:候选,按给的顺序列。`text` 原样写进去(下划线、括号转义、逗号这类写法插件自己按设置处理);`label` 是列表里显示的名字(不写用 `text`),`hint` 是旁边灰字,`count` 是右边的数字(不写不显示)。
+- `note`:列表最底下的一行灰字,没有候选时也显示(数据还在下载这类)。
+- 不补就返回 `{}`。
 
 ## 5. Penna 接口
 
@@ -262,6 +288,7 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 | `hook.afterImage` | 出图后改图 |
 | `comfy.generate` | 请 Penna 出图 |
 | `image.backend` | 替 Penna 出图(用户在右侧栏选用) |
+| `prompt.complete` | 成稿和对话框里打字时给出补全(`hook_complete`) |
 | `story.illustrate` | 请 Penna 的 Agent 给一段故事配图(对话、成稿留在 Penna 里) |
 | `draft.read` | 读工作台的成稿 |
 | `draft.write` | 提交待确认改动 |
@@ -376,7 +403,8 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 
 ## 10. 安装、卸载、更新
 
-- **安装**:插件是实验性功能,先在「设置 → 实验性功能」打开「插件」。把 zip 拖进插件那一块,或点「安装插件」选文件。先校验清单和路径,再弹安全提醒(带程序时),确认后解到「文档\Penna\plugins\<id>\」,附带的 Skill、Preset、工作流加进各自的列表。
+- **安装**:插件是实验性功能,先在「设置 → 实验性功能」打开「插件」。把 zip 拖进插件那一块,或点「安装插件」选文件。
+- **从文件夹安装**:点「从文件夹安装」选插件的文件夹(最外层有 `plugin.json`),或把文件夹拖进来。复制一份装进去,和装 zip 一样;`.git`、`__pycache__`、`plugin.log` 不带。写插件时改完再装一次就是更新。先校验清单和路径,再弹安全提醒(带程序时),确认后解到「文档\Penna\plugins\<id>\」,附带的 Skill、Preset、工作流加进各自的列表。
 - **从 GitHub 安装**:点「从 GitHub 安装」填地址。认两种:
   - 仓库 `https://github.com/作者/仓库`:装最新 Release 里的第一个 `.zip`,版本按 Release 的标签(`v1.2.0` 算 `1.2.0`);仓库没有 Release 时,用默认分支的代码。
   - 仓库里的一个文件夹 `https://github.com/作者/仓库/tree/分支/路径`:版本按那个文件夹里 `plugin.json` 的 `version`,装那个分支的代码里的这个文件夹。

@@ -771,6 +771,47 @@ void main() {
     expect(host.apiPort, isNull);
   });
 
+  test('从文件夹装:复制一份进去,.git、缓存和日志不带;没有 plugin.json 不收', () async {
+    final host = _host();
+    await host.load();
+    final dir = Directory.systemTemp.createTempSync('penna-plugin-dir');
+    void put(String path, String text) => (File(
+      '${dir.path}/$path',
+    )..createSync(recursive: true)).writeAsStringSync(text);
+    put('plugin.json', _manifest({}));
+    put('skills/tips.md', '---\nname: 文件夹技巧\ndescription: 测试\n---\n正文');
+    put('.git/HEAD', 'ref');
+    put('server/__pycache__/x.pyc', 'x');
+    put('plugin.log', 'old');
+    final pkg = await host.inspectFolder(dir);
+    expect(pkg.files.keys.toSet(), {'plugin.json', 'skills/tips.md'});
+    await host.install(pkg);
+    final into = host.plugins.single.dir.path;
+    expect(into, isNot(dir.path), reason: '装的是复制的那份');
+    expect(File('$into/skills/tips.md').existsSync(), isTrue);
+    expect(Directory('$into/.git').existsSync(), isFalse);
+    await expectLater(
+      host.inspectFolder(Directory('${dir.path}/skills')),
+      throwsA(isA<PluginException>()),
+    );
+  });
+
+  test('补全插件交回的结果:换掉的字数不超过光标前的,没东西就是 null', () {
+    final c = PluginCompletion.parse({
+      'replace': 99,
+      'items': [
+        {'text': 'long hair, ', 'label': 'long hair', 'hint': '长发', 'count': 5},
+        {'label': '没有 text 的不要'},
+      ],
+    }, 2)!;
+    expect(c.replace, 2);
+    expect(c.items, [
+      (text: 'long hair, ', label: 'long hair', hint: '长发', count: 5),
+    ]);
+    expect(PluginCompletion.parse({'note': ' 下载中 '}, 3)!.note, '下载中');
+    expect(PluginCompletion.parse({}, 3), isNull);
+  });
+
   test('插件包里有跳出目录的路径时整包拒收', () async {
     final host = _host();
     await host.load();
@@ -929,8 +970,14 @@ void main() {
     final left = host.laneEta(p.id)!;
     expect(left <= const Duration(seconds: 90), isTrue);
     expect(left > const Duration(seconds: 80), isTrue);
+    // 按钮点的是「出图」(ComfyUI)时排队记的是空串:面板里选着插件也不交给它。
+    expect(
+      host.generateVia('a cat', settings: host.backendSnapshot('')),
+      isNull,
+    );
     final made = await host.generateVia(
       'a cat',
+      settings: host.backendSnapshot(),
       width: 832,
       height: 1216,
       draft: '【角色·A】a cat',
@@ -953,6 +1000,9 @@ void main() {
         .where((f) => !f.path.endsWith(promptIndexName))
         .toList();
     expect(kept, hasLength(1));
+    // 文件夹名带插件名的后缀,分得清是谁出的;卡片上关了「出图存到本地」就不存。
+    final name = p.manifest.backend!.nameIn('en');
+    expect(kept.single.parent.path, endsWith('_$name'));
     // 提示词记在旁边的小文件里。
     expect(readPromptIndex(kept.single.parent.path).values, ['a cat']);
     expect(kept.single.readAsBytesSync(), made.single.bytes);
@@ -967,7 +1017,10 @@ void main() {
       {'_id': '1', 'image': big.path, 'strength': 0.6},
       {'_id': '2', 'image': 'off.png', '_on': false},
     ], restart: false);
-    final withRef = await host.generateVia('a dog')!;
+    final withRef = await host.generateVia(
+      'a dog',
+      settings: host.backendSnapshot(),
+    )!;
     final thumbs =
         (jsonDecode(utf8.decode(withRef.single.bytes)) as Map)['thumbs'] as Map;
     expect(thumbs.keys, [big.path]);
@@ -1015,6 +1068,9 @@ void main() {
     expect(p.run, PluginRun.off);
     expect(host.buttonsAt('image.menu'), isEmpty);
     // 选了它却没在跑:报错,不悄悄换回 ComfyUI。
-    await expectLater(host.generateVia('x'), throwsA(isA<ComfyException>()));
+    await expectLater(
+      host.generateVia('x', settings: host.backendSnapshot()),
+      throwsA(isA<ComfyException>()),
+    );
   }, timeout: const Timeout(Duration(seconds: 120)));
 }

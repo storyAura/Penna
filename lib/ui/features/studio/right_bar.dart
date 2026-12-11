@@ -202,6 +202,7 @@ class _RightBarState extends State<RightBar> {
             config: widget.config,
             footer: BackendGenerateBar(
               vm: vm,
+              via: '$panel',
               lane:
                   runner.laneOf?.call((
                     id: '$panel',

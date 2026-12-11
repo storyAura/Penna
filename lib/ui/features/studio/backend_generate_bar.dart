@@ -10,9 +10,17 @@ import 'studio_view_model.dart';
 /// 调参数时不用回到下面的「最终提示词」卡片,也不用叫 Agent:改一项、点一下、看一张。
 /// 正在出时写进度、还排着几张,右边能停;这一页还没有成稿时按钮按不了,旁边说明原因。
 class BackendGenerateBar extends StatelessWidget {
-  const BackendGenerateBar({super.key, required this.vm, this.lane = ''});
+  const BackendGenerateBar({
+    super.key,
+    required this.vm,
+    required this.via,
+    this.lane = '',
+  });
 
   final StudioViewModel vm;
+
+  /// 这个面板是哪个出图插件的(插件 id):这里点的出图总是交给它。
+  final String via;
 
   /// 这个插件自己一条队列时是它的 id(进度、排队、停止只看这一条);排在 ComfyUI 那条的是空串。
   final String lane;
@@ -65,7 +73,9 @@ class BackendGenerateBar extends StatelessWidget {
                     tooltip: tr('用这一页的最终提示词出图'),
                     background: PennaColors.primary,
                     foreground: Colors.white,
-                    onPressed: empty ? null : () => vm.queuePrompt(prompt),
+                    onPressed: empty
+                        ? null
+                        : () => vm.queuePrompt(prompt, via: via),
                   ),
                 ),
                 if (running || waiting > 0) ...[

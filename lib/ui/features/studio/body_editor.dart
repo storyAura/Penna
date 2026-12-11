@@ -114,7 +114,10 @@ class _BodyEditorState extends State<_BodyEditor> {
     );
   }
 
-  Widget _field() => TextField(
+  Widget _field() =>
+      PluginCompleter(controller: _controller, where: 'draft', child: _input());
+
+  Widget _input() => TextField(
     controller: _controller,
     focusNode: _focus,
     onChanged: widget.onChanged,

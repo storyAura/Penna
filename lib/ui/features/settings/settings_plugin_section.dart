@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/harness/plugins/plugin_host.dart';
 import '../../../core/harness/plugins/plugin_manifest.dart';
+import '../../../data/services/comfy_images.dart' show cloudImageDir;
 import '../../../data/services/config_service.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';
@@ -25,6 +26,7 @@ Map<String, String> get _permissionText => {
   'hook.afterImage': tr('出图后修改图片'),
   'comfy.generate': tr('用 ComfyUI 出图'),
   'image.backend': tr('替 Penna 出图(在右侧栏选用)'),
+  'prompt.complete': tr('成稿和对话框里打字时给出补全'),
   'story.illustrate': tr('让 Agent 给故事配图'),
   'draft.read': tr('读取成稿'),
   'draft.write': tr('提交成稿修改(要你采纳)'),
@@ -54,6 +56,15 @@ class _PluginSectionState extends State<PluginSection> {
   }
 
   Future<void> _install(File zip) => _run((host) => host.inspect(zip));
+
+  /// 选一个插件文件夹,复制一份装进去(2026-12-11 用户要求)。
+  Future<void> _pickFolder() async {
+    final dir = await getDirectoryPath();
+    if (dir != null) await _installFolder(Directory(dir));
+  }
+
+  Future<void> _installFolder(Directory dir) =>
+      _run((host) => host.inspectFolder(dir));
 
   /// 填 GitHub 地址,装最新版(2026-12-07 用户要求)。
   Future<void> _fromGithub() async {
@@ -193,7 +204,11 @@ class _PluginSectionState extends State<PluginSection> {
         final zip = d.files
             .where((f) => f.path.toLowerCase().endsWith('.zip'))
             .firstOrNull;
-        if (zip != null) unawaited(_install(File(zip.path)));
+        if (zip != null) return unawaited(_install(File(zip.path)));
+        final folder = d.files
+            .where((f) => Directory(f.path).existsSync())
+            .firstOrNull;
+        if (folder != null) unawaited(_installFolder(Directory(folder.path)));
       },
       child: ListenableBuilder(
         listenable: Listenable.merge([host, widget.service]),
@@ -269,6 +284,12 @@ class _PluginSectionState extends State<PluginSection> {
                         onPressed: _busy ? null : _pick,
                       ),
                       PennaButton(
+                        label: tr('从文件夹安装'),
+                        icon: Icons.folder_open_outlined,
+                        background: PennaColors.slate100,
+                        onPressed: _busy ? null : _pickFolder,
+                      ),
+                      PennaButton(
                         label: tr('从 GitHub 安装'),
                         icon: Icons.cloud_download_outlined,
                         background: PennaColors.slate100,
@@ -283,7 +304,7 @@ class _PluginSectionState extends State<PluginSection> {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Text(tr('或把插件的 .zip 拖到这里'), style: hintStyle),
+                  Text(tr('或把插件的 .zip 或文件夹拖到这里'), style: hintStyle),
                 ],
               ),
             ),
@@ -539,8 +560,12 @@ class _PluginCardState extends State<_PluginCard> {
                 onChanged: (v) => host.setValue(plugin, f, v),
               ),
             ],
+          if (_open && m.backend != null) ...[
+            gap,
+            _SaveImagesRow(host: host, plugin: plugin),
+          ],
           // 出图插件:填好账号后点一下,看登录、余额通不通(2026-12-11 用户要求)。
-          if (_open && on && m.backend != null) ...[
+          if (_open && on && (m.backend != null || host.hasStatus(plugin))) ...[
             gap,
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -578,6 +603,53 @@ class _PluginCardState extends State<_PluginCard> {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// 出图插件卡片上的「出图存到本地」(同「设置 → ComfyUI」的「云端出图存到本地」,
+/// 2026-12-11 用户要求):原图存进 Penna_Image,文件夹名带插件名的后缀;位置和云端的共用。
+class _SaveImagesRow extends StatelessWidget {
+  const _SaveImagesRow({required this.host, required this.plugin});
+
+  final PluginHost host;
+  final InstalledPlugin plugin;
+
+  Future<void> _open() async {
+    final dir = await cloudImageDir(host.config.config.comfy.cloudDir);
+    Directory(dir).createSync(recursive: true);
+    unawaited(Process.run(Platform.isWindows ? 'explorer' : 'xdg-open', [dir]));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final suffix = plugin.manifest.backend!.nameIn('en');
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tr('出图存到本地'), style: const TextStyle(fontSize: 13)),
+              Text(
+                tr('原图存进 Penna_Image,文件夹名带「_{0}」', [suffix]),
+                style: hintStyle,
+              ),
+            ],
+          ),
+        ),
+        PennaButton(
+          label: tr('打开'),
+          icon: Icons.folder_open_outlined,
+          borderColor: PennaColors.border,
+          onPressed: _open,
+        ),
+        const SizedBox(width: 6),
+        Switch(
+          value: host.savesImages(plugin),
+          onChanged: (v) => host.setSavesImages(plugin, v),
+        ),
+      ],
     );
   }
 }

@@ -9,6 +9,8 @@ import '../../../data/models/app_config.dart';
 import '../../core/series_tint.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../plugins/plugin_backend_panel.dart'
+    show activeBackend, pluginBackendName;
 import '../settings/settings_sections.dart';
 import 'studio_view_model.dart';
 import '../../../l10n/l10n.dart';
@@ -118,9 +120,9 @@ class _PageStripState extends State<PageStrip> {
     _do(context, vm.openPage(i));
   }
 
-  /// 按页的先后排进出图队列。
-  void _generate(BuildContext context, Iterable<int> which) {
-    final count = vm.generatePages(which);
+  /// 按页的先后排进出图队列;[via] 见 `ComfyQueue.generate`。
+  void _generate(BuildContext context, Iterable<int> which, [String via = '']) {
+    final count = vm.generatePages(which, via: via);
     _do(context, null);
     if (count == 0) {
       return showToast(context, tr('这些页还是空的'), warn: true);
@@ -132,9 +134,18 @@ class _PageStripState extends State<PageStrip> {
   Future<void> _batchMenu(BuildContext context, Offset at) async {
     final which = _picked;
     final generate = tr('出图({0} 张)', [which.length]);
+    // 面板上开着出图插件时多一项用它出(2026-12-11 用户要求)。
+    final plugin = widget.generate ? activeBackend(vm.config) : null;
+    final viaPlugin = plugin == null
+        ? null
+        : tr('用 {0} 出图({1} 张)', [
+            pluginBackendName(plugin, vm.config),
+            which.length,
+          ]);
     final picked = await popMenu(context, at, [
       tr('批量改名'),
       if (widget.generate) generate,
+      ?viaPlugin,
       tr('建立系列'),
       if (vm.seriesCount > 1) tr('移到别的系列…'),
       tr('删除选中的页'),
@@ -161,6 +172,7 @@ class _PageStripState extends State<PageStrip> {
       return;
     }
     if (picked == generate) return _generate(context, which);
+    if (picked == viaPlugin) return _generate(context, which, plugin!.id);
     _do(context, null);
   }
 
@@ -168,9 +180,14 @@ class _PageStripState extends State<PageStrip> {
     if (_picked.length > 1 && _picked.contains(i)) {
       return _batchMenu(context, at);
     }
+    final plugin = widget.generate ? activeBackend(vm.config) : null;
+    final viaPlugin = plugin == null
+        ? null
+        : tr('用 {0} 出图', [pluginBackendName(plugin, vm.config)]);
     final picked = await popMenu(context, at, [
       tr('改名'),
       if (widget.generate) tr('出图'),
+      ?viaPlugin,
       tr('脱离系列'),
       tr('建立系列'),
       if (vm.seriesCount > 1) tr('移到别的系列…'),
@@ -179,6 +196,7 @@ class _PageStripState extends State<PageStrip> {
     ]);
     if (!context.mounted || picked == null) return;
     if (picked == tr('出图')) return _generate(context, [i]);
+    if (picked == viaPlugin) return _generate(context, [i], plugin!.id);
     if (picked == tr('移到别的系列…')) return _moveTo(context, [i]);
     final page = vm.pages[i];
     if (picked == tr('脱离系列')) return _do(context, vm.detachPage(i));

@@ -139,9 +139,10 @@ class ComfyRunner extends ChangeNotifier {
   /// Agent 写的 `<comfy-set>` 交给选用中的出图插件改;用 ComfyUI 时返回 null(照旧改工作流)。
   ({List<String> changed, String? problem})? Function(String spec)? backendSet;
 
-  /// 选用中的出图插件眼前的设置,排队那一刻记在那一单上:连点几次、中间改了参数做比较时,
+  /// 出图插件眼前的设置,排队那一刻记在那一单上:连点几次、中间改了参数做比较时,
   /// 每一张用的是点下去那一刻的参数,不是轮到它时的。用 ComfyUI 时是 null。
-  Object? Function()? backendSnapshot;
+  /// 参数见 [ComfyQueue.generate] 的 via。
+  Object? Function([String? via])? backendSnapshot;
 
   /// 选用中的出图插件要 Agent 怎么写(清单 backend.prompt),接进系统提示;没有是 null 或空。
   String Function()? backendNote;

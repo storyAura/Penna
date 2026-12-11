@@ -579,13 +579,21 @@ class PluginHost extends ChangeNotifier {
     return out;
   }
 
-  /// 选用中的出图插件眼前的设置,出图队列排队那一刻记下(交回 [generateVia] 的 settings);
-  /// 用 ComfyUI 时是 null。
-  Object? get backendSnapshot {
-    final id = _cfg.imageBackend;
+  /// 出图插件眼前的设置,出图队列排队那一刻记下(交回 [generateVia] 的 settings);
+  /// 用 ComfyUI 时是 null。[via] 是按钮点名的:空串是 ComfyUI,插件 id 是那个插件;
+  /// null(Agent 出图)跟面板上的开关走(2026-12-11 用户要求出图按钮左边单独一个插件出图)。
+  Object? backendSnapshot([String? via]) {
+    final id = via ?? _cfg.imageBackend;
     if (id.isEmpty || !on) return null;
-    final p = backends.where((p) => p.id == id).firstOrNull;
-    return p == null ? null : (id: id, settings: _settingsOf(p));
+    // 选着却没在跑的也记下:出图时报错,不悄悄换回 ComfyUI。卸载了的才当 ComfyUI。
+    final p = _plugins.where((p) => p.id == id).firstOrNull;
+    if (p == null) return null;
+    return (
+      id: id,
+      settings: backends.contains(p)
+          ? _settingsOf(p)
+          : const <String, Object?>{},
+    );
   }
 
   /// 排队那一刻的设置([backendSnapshot])该进哪条出图队列:清单写了 `"queue": "own"` 的插件
@@ -639,17 +647,14 @@ class PluginHost extends ChangeNotifier {
     String lane = '',
     void Function(void Function() cancel)? onCancel,
   }) {
-    final id = lane.isEmpty ? _cfg.imageBackend : lane;
+    // 哪个插件出,看排队那一刻记下的([backendSnapshot]);没记(那一单走 ComfyUI)就不交给插件。
+    final (id, kept) = switch (settings) {
+      (id: final String at, settings: final Map<String, Object?> s) => (at, s),
+      _ => (lane, null),
+    };
     if (id.isEmpty || !on) return null;
     final p = _plugins.where((p) => p.id == id).firstOrNull;
     if (p == null) return null;
-    // 排队之后换了别的插件出图的,那份设置不是它的,不用。
-    final kept = switch (settings) {
-      (id: final String at, settings: final Map<String, Object?> s)
-          when at == id =>
-        s,
-      _ => null,
-    };
     if (!backends.contains(p)) {
       return Future.error(ComfyException(tr('「{0}」没有在运行', [p.name])));
     }
@@ -692,29 +697,7 @@ class PluginHost extends ChangeNotifier {
     } finally {
       ticker.cancel();
     }
-    final images = <ComfyImage>[];
-    // 插件出的原图本来只在它自己的数据文件夹里,用户找不到、档案库也看不到:
-    // 搬进「Penna_Image\<yy_mm_dd>」,和云端 ComfyUI 的原图放一处(档案库「图片」能看)。
-    final root =
-        await (originalsRoot?.call() ?? cloudImageDir(_cfg.comfy.cloudDir));
-    final own = '${dataDirOf(p).path}${Platform.pathSeparator}';
-    final now = DateTime.now();
-    for (final path
-        in out['images'] is List ? out['images'] as List : const []) {
-      final file = File('$path');
-      if (!file.existsSync()) continue;
-      final name = file.uri.pathSegments.last;
-      final bytes = await file.readAsBytes();
-      images.add((name: name, bytes: bytes));
-      try {
-        saveCloudCopy(root, name, bytes, now, folder: folder, prompt: prompt);
-        // 存好了,插件数据文件夹里那份就不留了(别处的文件不碰)。
-        if (file.absolute.path.startsWith(own)) file.deleteSync();
-      } on FileSystemException catch (e) {
-        // 没存上:插件那份还在,这张图照常显示。
-        _writeLog(p, 'Penna_Image: ${e.message}');
-      }
-    }
+    final images = await _keepOriginals(p, out['images'], folder, prompt);
     if (images.isEmpty) throw ComfyException(tr('「{0}」没有出图', [p.name]));
     // 出了一张,余额变了。
     refreshStatus(p);

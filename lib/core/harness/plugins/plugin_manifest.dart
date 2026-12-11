@@ -16,6 +16,7 @@ const pluginPermissions = {
   'story.illustrate',
   'draft.read',
   'draft.write',
+  'prompt.complete',
 };
 
 /// 按钮能放的位置(规范第 8 节)。

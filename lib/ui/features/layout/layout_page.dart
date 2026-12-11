@@ -18,6 +18,8 @@ import '../settings/settings_sections.dart';
 import '../studio/activity_bar.dart';
 import '../studio/right_bar.dart';
 import '../studio/chat_pane.dart';
+import '../plugins/plugin_backend_panel.dart'
+    show activeBackend, backendListenable;
 import '../studio/generate_buttons.dart';
 import '../studio/page_strip.dart';
 import '../studio/studio_view_model.dart';

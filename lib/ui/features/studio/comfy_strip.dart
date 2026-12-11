@@ -5,20 +5,36 @@ part of 'prompt_pane.dart';
 const _thumbHeight = 220.0;
 
 /// 「出图」按钮:把最终提示词交给 ComfyUI。正在出图时也能点,排进队列。
+/// 面板上开着出图插件时左边多一个用它出的(2026-12-11 用户要求)。
 class _GenerateButton extends StatelessWidget {
   const _GenerateButton({required this.vm});
 
   final StudioViewModel vm;
 
   @override
-  Widget build(BuildContext context) => PennaButton(
-    label: tr('出图'),
-    icon: Icons.brush_outlined,
-    tooltip: tr('用 {0} 出图', [imageBackendName(vm.comfy.config)]),
-    // 和旁边的「一键复制」分开:实心主题色,深色模式下也看得清。
-    background: PennaColors.primary,
-    foreground: Colors.white,
-    onPressed: () => vm.queuePrompt(vm.finalPrompt),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: backendListenable(vm.comfy.config),
+    builder: (context, _) {
+      final plugin = activeBackend(vm.comfy.config);
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (plugin != null) ...[
+            PluginGenerateButton(vm: vm, plugin: plugin),
+            const SizedBox(width: 8),
+          ],
+          PennaButton(
+            label: tr('出图'),
+            icon: Icons.brush_outlined,
+            tooltip: tr('用 {0} 出图', ['ComfyUI']),
+            // 和旁边的「一键复制」分开:实心主题色,深色模式下也看得清。
+            background: PennaColors.primary,
+            foreground: Colors.white,
+            onPressed: () => vm.queuePrompt(vm.finalPrompt, via: ''),
+          ),
+        ],
+      );
+    },
   );
 }
 

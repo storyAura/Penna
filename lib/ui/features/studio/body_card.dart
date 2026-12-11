@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../../core/tour_spot.dart';
 import '../../core/widgets.dart';
 import '../layout/layout_json_view.dart';
+import '../plugins/plugin_complete.dart';
 import 'page_strip.dart';
 import 'studio_view_model.dart';
 import '../../../l10n/l10n.dart';

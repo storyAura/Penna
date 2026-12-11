@@ -18,6 +18,7 @@ import '../../../core/harness/draft_block.dart';
 import '../../../data/models/app_config.dart';
 import '../../../data/services/config_service.dart';
 import '../../core/scroll_strip.dart';
+import '../plugins/plugin_complete.dart';
 import '../../core/native_drop.dart';
 import '../../core/smooth_scroll.dart';
 import '../../core/theme.dart';

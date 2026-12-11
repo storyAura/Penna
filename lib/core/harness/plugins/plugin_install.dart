@@ -7,7 +7,8 @@ const _maxFiles = 5000;
 
 /// 导出时不打进去的:日志、Python 的缓存。
 bool _skipOnExport(String path) =>
-    path == 'plugin.log' || path.split('/').contains('__pycache__');
+    path == 'plugin.log' ||
+    path.split('/').any((p) => p == '__pycache__' || p == '.git');
 
 /// 读好、核对过的插件包,等用户确认后再装。
 class PluginPackage {
@@ -47,6 +48,25 @@ extension PluginInstall on PluginHost {
       throw PluginException(tr('插件包太大(上限 50 MB)'));
     }
     return inspectBytes(await zip.readAsBytes());
+  }
+
+  /// 从本机的一个文件夹装(2026-12-11 用户要求,复制一份装进去,和装 zip 一样):
+  /// 文件夹里的文件打成内存里的 zip 再走 [inspectBytes];日志、缓存、.git 不带。
+  Future<PluginPackage> inspectFolder(Directory dir) async {
+    if (!File('${dir.path}${Platform.pathSeparator}plugin.json').existsSync()) {
+      throw PluginException(tr('这个文件夹里没有 plugin.json'));
+    }
+    final zip = Archive();
+    final base = dir.path.length + 1;
+    var size = 0;
+    for (final f in dir.listSync(recursive: true).whereType<File>()) {
+      final name = f.path.substring(base).replaceAll('\\', '/');
+      if (_skipOnExport(name)) continue;
+      size += f.lengthSync();
+      if (size > _maxZip) throw PluginException(tr('插件包太大(上限 50 MB)'));
+      zip.addFile(ArchiveFile.typedData(name, await f.readAsBytes()));
+    }
+    return inspectBytes(ZipEncoder().encodeBytes(zip));
   }
 
   /// 同 [inspect],读的是内存里的 zip。[folder] 是插件在 zip 里的哪个文件夹

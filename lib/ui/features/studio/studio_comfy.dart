@@ -40,10 +40,11 @@ extension StudioComfy on StudioViewModel {
   }
 
   /// 按钮上点的出图:照 [s] 这个系列(不给是眼前的)的张数排进队列,返回排了几张。
-  int queuePrompt(String prompt, {ComfySize? size, int? s}) {
+  /// [via] 见 [ComfyQueue.generate]:按钮点名谁出。
+  int queuePrompt(String prompt, {ComfySize? size, int? s, String? via}) {
     final count = batchOf(s ?? series);
     for (var i = 0; i < count; i++) {
-      unawaited(comfy.generate(prompt, size: size));
+      unawaited(comfy.generate(prompt, size: size, via: via));
     }
     return count;
   }

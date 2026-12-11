@@ -26,6 +26,35 @@ String imageBackendName(ConfigService config) {
   return p == null ? 'ComfyUI' : pluginBackendName(p, config);
 }
 
+/// 面板上开着「用它出图」、正在跑的出图插件;没有是 null。开着时各处出图按钮旁多一个用它出的
+/// (2026-12-11 用户要求),原来的按钮照旧用 ComfyUI;Agent 出图跟着这个开关走。
+InstalledPlugin? activeBackend(ConfigService config) {
+  final id = config.config.imageBackend;
+  return id.isEmpty
+      ? null
+      : pluginBackends().where((p) => p.id == id).firstOrNull;
+}
+
+/// 出图按钮要跟着重画的:设置(面板开关)和插件(启停)。
+Listenable backendListenable(ConfigService config) =>
+    Listenable.merge([config, ?activePlugins]);
+
+/// 面板开着出图插件时,在 [context] 那个按钮下面问一句用谁出:返回空串是 ComfyUI、插件 id
+/// 是它,点空白处是 null(不出)。没开插件时直接是 ComfyUI。
+Future<String?> pickBackend(BuildContext context, ConfigService config) async {
+  final p = activeBackend(config);
+  if (p == null) return '';
+  final box = context.findRenderObject()! as RenderBox;
+  final at = box.localToGlobal(box.size.bottomLeft(Offset.zero));
+  final comfy = tr('用 {0} 出图', ['ComfyUI']);
+  final plugin = tr('用 {0} 出图', [pluginBackendName(p, config)]);
+  final picked = await popMenu(context, at, [
+    plugin,
+    comfy,
+  ], above: box.localToGlobal(Offset.zero).dy);
+  return picked == null ? null : (picked == comfy ? '' : p.id);
+}
+
 /// 右侧栏里出图后端插件的面板(规范「出图后端」):开关「用它出图」,
 /// 下面是清单 backend.settings 点名的设置项。这里改的不重启插件,出图时跟着参数交过去。
 class PluginBackendPanel extends StatelessWidget {

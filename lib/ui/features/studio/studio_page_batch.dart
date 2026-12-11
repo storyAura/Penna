@@ -126,13 +126,19 @@ extension StudioPageBatch on StudioViewModel {
   }
 
   /// 把 [which] 这几页按页的先后排进出图队列(空白页跳过),返回排了几张。
-  int generatePages(Iterable<int> which) {
+  /// [via] 见 [ComfyQueue.generate]。
+  int generatePages(Iterable<int> which, {String? via}) {
     var queued = 0;
     for (final i in which.toList()..sort()) {
       if (i >= _pages.length) continue;
       final shot = shotOf(i);
       if (shot == null) continue;
-      queued += queuePrompt(shot.prompt, size: shot.size, s: _pages[i].series);
+      queued += queuePrompt(
+        shot.prompt,
+        size: shot.size,
+        s: _pages[i].series,
+        via: via,
+      );
     }
     return queued;
   }

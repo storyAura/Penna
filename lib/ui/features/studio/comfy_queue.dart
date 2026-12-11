@@ -127,10 +127,12 @@ const _maxJobs = 100;
 extension ComfyQueue on ComfyRunner {
   /// 排进队列,轮到时出图;等它出完再返回。前面没有在出的就马上出。
   /// [size] 给了就按这个宽高出(区域控制的画板尺寸)。
+  /// [via] 点名谁出:空串是 ComfyUI,插件 id 是那个出图插件;null(Agent 出图)跟面板开关走。
   Future<ComfyResult> generate(
     String prompt, {
     Object? owner,
     ComfySize? size,
+    String? via,
   }) {
     if (prompt.trim().isEmpty) {
       return Future.value((
@@ -138,7 +140,7 @@ extension ComfyQueue on ComfyRunner {
         error: tr('没有可出图的提示词'),
       ));
     }
-    final settings = backendSnapshot?.call();
+    final settings = backendSnapshot?.call(via);
     final job = ComfyJob(
       id: ++_jobSeq,
       prompt: prompt,

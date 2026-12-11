@@ -135,6 +135,22 @@ class _TopBar extends StatelessWidget {
             ],
           ),
         ),
+        // 面板上开着出图插件时,左边多一个用它出的(2026-12-11 用户要求)。
+        ListenableBuilder(
+          listenable: backendListenable(chat.config),
+          builder: (context, _) => switch (activeBackend(chat.config)) {
+            final plugin? => Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: PluginGenerateButton(
+                vm: chat,
+                plugin: plugin,
+                prompt: l.isEmpty ? '' : board.json,
+                size: (width: l.width, height: l.height),
+              ),
+            ),
+            null => const SizedBox.shrink(),
+          },
+        ),
         const SizedBox(width: 6),
         // 同工作台「最终提示词」上的出图:交出去的布局 JSON 排进出图队列,进度在左边的队列里。
         PennaButton(
@@ -148,6 +164,7 @@ class _TopBar extends StatelessWidget {
               : () => chat.queuePrompt(
                   board.json,
                   size: (width: l.width, height: l.height),
+                  via: '',
                 ),
         ),
         const SizedBox(width: 6),

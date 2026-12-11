@@ -805,7 +805,7 @@ void main() {
         height: 832,
       ), reason: '用 ComfyUI 时把工作流转成横的');
       final sizes = <Object?>[];
-      vm.comfy.backendSnapshot = () => 'settings';
+      vm.comfy.backendSnapshot = ([_]) => 'settings';
       vm.comfy.viaPlugin = (prompt, size, settings, {lane = '', onCancel}) {
         sizes.add(size);
         return Future.value([
@@ -1151,6 +1151,22 @@ void main() {
         '$root${sep}26_12_07${sep}x.png',
       );
       expect(folderNameOf('CON'), '');
+      // 出图插件出的:文件夹名接上插件名,分得清来源。
+      expect(
+        saveCloudCopy(root, 'x.png', bytes, at, suffix: 'NovelAI').path,
+        '$root${sep}26_12_07_NovelAI${sep}x.png',
+      );
+      expect(
+        saveCloudCopy(
+          root,
+          'x.png',
+          bytes,
+          at,
+          folder: 'set',
+          suffix: 'Nib',
+        ).path,
+        '$root${sep}set_Nib${sep}x.png',
+      );
       // 提示词记在同一个文件夹的小文件里,档案库靠它复制提示词、放回成稿。
       final c = saveCloudCopy(
         root,
@@ -1178,7 +1194,7 @@ void main() {
       Object? now = 'strength 0.4';
       final used = <Object?>[];
       runner.backendUsing = () => using;
-      runner.backendSnapshot = () => now;
+      runner.backendSnapshot = ([_]) => now;
       runner.viaPlugin = (prompt, size, settings, {lane = '', onCancel}) {
         used.add(settings);
         return null;
@@ -1207,7 +1223,7 @@ void main() {
       final slow = Completer<List<ComfyImage>>();
       final lanes = <String>[];
       var canceled = 0;
-      runner.backendSnapshot = () => now;
+      runner.backendSnapshot = ([_]) => now;
       runner.laneOf = (s) => s == 'nib' ? 'nibbles' : '';
       runner.laneName = (lane) => 'Nibbles';
       runner.viaPlugin = (prompt, size, settings, {lane = '', onCancel}) {

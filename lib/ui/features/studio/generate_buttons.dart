@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../../core/harness/comfyui.dart' show ComfySize;
+import '../../../core/harness/plugins/plugin_host.dart' show InstalledPlugin;
+import '../plugins/plugin_backend_panel.dart';
 import '../settings/settings_sections.dart';
 import 'studio_view_model.dart';
 
@@ -23,6 +26,8 @@ class SeriesGenerateButton extends StatelessWidget {
     if (which.isEmpty) {
       return showToast(context, tr('这个系列还是空的'), warn: true);
     }
+    final via = await pickBackend(context, vm.comfy.config);
+    if (via == null || !context.mounted) return;
     final total = which.length * vm.batch;
     if (total > _seriesConfirmAt &&
         !await confirmDelete(
@@ -34,7 +39,7 @@ class SeriesGenerateButton extends StatelessWidget {
       return;
     }
     // 按页的先后排:队列先进先出,第 1 页最先出。
-    final count = vm.generatePages(which);
+    final count = vm.generatePages(which, via: via);
     if (context.mounted) {
       showToast(context, tr('已排进出图队列 {0} 张', [count]));
     }
@@ -69,8 +74,10 @@ class PickedGenerateButton extends StatelessWidget {
     tooltip: tr('页签上选中的几页按顺序出图'),
     borderColor: PennaColors.primaryBorder,
     foreground: PennaColors.primary,
-    onPressed: () {
-      final count = vm.generatePages(pages);
+    onPressed: () async {
+      final via = await pickBackend(context, vm.comfy.config);
+      if (via == null || !context.mounted) return;
+      final count = vm.generatePages(pages, via: via);
       vm.pickedPages.value = const {};
       if (count == 0) {
         return showToast(context, tr('这些页还是空的'), warn: true);
@@ -78,4 +85,42 @@ class PickedGenerateButton extends StatelessWidget {
       showToast(context, tr('已排进出图队列 {0} 张', [count]));
     },
   );
+}
+
+/// 用出图插件出这一页的按钮(「NovelAI 出图」):[label] 给空串时只留图标(放不下的顶栏)。
+class PluginGenerateButton extends StatelessWidget {
+  const PluginGenerateButton({
+    super.key,
+    required this.vm,
+    required this.plugin,
+    this.label,
+    this.prompt,
+    this.size,
+  });
+
+  final StudioViewModel vm;
+  final InstalledPlugin plugin;
+  final String? label;
+
+  /// 交出去的提示词;不给是这一页的最终提示词。
+  final String? prompt;
+
+  /// 出图尺寸(区域控制的画板尺寸);不给由插件面板定。
+  final ComfySize? size;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = pluginBackendName(plugin, vm.comfy.config);
+    final text = prompt ?? vm.finalPrompt;
+    return PennaButton(
+      label: label ?? tr('{0} 出图', [name]),
+      icon: Icons.auto_awesome_outlined,
+      tooltip: tr('用 {0} 出图', [name]),
+      borderColor: PennaColors.primaryBorder,
+      foreground: PennaColors.primary,
+      onPressed: text.trim().isEmpty
+          ? null
+          : () => vm.queuePrompt(text, size: size, via: plugin.id),
+    );
+  }
 }

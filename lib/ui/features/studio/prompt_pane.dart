@@ -12,7 +12,8 @@ import '../../core/smooth_scroll.dart';
 import '../../core/tour_spot.dart';
 import '../../core/widgets.dart';
 import '../archive/archive_page.dart';
-import '../plugins/plugin_backend_panel.dart' show imageBackendName;
+import '../plugins/plugin_backend_panel.dart'
+    show activeBackend, backendListenable, pluginBackendName;
 import '../plugins/plugin_buttons.dart';
 import '../settings/settings_sections.dart';
 import 'body_card.dart';
@@ -349,6 +350,18 @@ class _DraftSectionState extends State<_DraftSection> {
               : null,
         ),
         const SizedBox(width: 6),
+        // 面板上开着出图插件时,左边多一个用它出的(2026-12-11 用户要求)。
+        if (activeBackend(vm.comfy.config) case final plugin?) ...[
+          PluginGenerateButton(
+            vm: vm,
+            plugin: plugin,
+            prompt: prompt,
+            label: label(
+              tr('{0} 出图', [pluginBackendName(plugin, vm.comfy.config)]),
+            ),
+          ),
+          const SizedBox(width: 6),
+        ],
         // 同区域控制顶栏的出图(2026-11-25 用户要求):眼前这页的最终提示词排进队列。
         PennaButton(
           label: label(tr('出图')),
@@ -356,7 +369,9 @@ class _DraftSectionState extends State<_DraftSection> {
           tooltip: tip(tr('出图'), tr('用 ComfyUI 出图')),
           background: PennaColors.primary,
           foreground: Colors.white,
-          onPressed: prompt.isEmpty ? null : () => vm.queuePrompt(prompt),
+          onPressed: prompt.isEmpty
+              ? null
+              : () => vm.queuePrompt(prompt, via: ''),
         ),
       ],
     );
@@ -370,27 +385,33 @@ class _DraftSectionState extends State<_DraftSection> {
     return Column(
       children: [
         // 按钮的字放不下时(窄窗口、英文这类长的语言)只留图标,名字挪进悬停提示。
-        LayoutBuilder(
-          builder: (context, box) {
-            final labels = [
-              tr('清空'),
-              tr('保存'),
-              if (series) tr('保存系列'),
-              tr('固定'),
-              tr('润色'),
-              if (_gloss) tr('翻译'),
-              tr('合并'),
-              _zhOpen ? tr('收起') : tr('展开'),
-              tr('出图'),
-            ];
-            // 左右边距、圆点和「工作区」三个字大约占 140。
-            final compact =
-                box.maxWidth < 140 + pennaButtonsWidth(context, labels);
-            String label(String s) => compact ? '' : s;
-            String? tip(String s, [String? more]) =>
-                compact ? (more == null ? s : '$s · $more') : more;
-            return _toolbar(context, prompt, words, series, label, tip);
-          },
+        ListenableBuilder(
+          listenable: backendListenable(vm.comfy.config),
+          builder: (context, _) => LayoutBuilder(
+            builder: (context, box) {
+              final plugin = activeBackend(vm.comfy.config);
+              final labels = [
+                if (plugin != null)
+                  tr('{0} 出图', [pluginBackendName(plugin, vm.comfy.config)]),
+                tr('清空'),
+                tr('保存'),
+                if (series) tr('保存系列'),
+                tr('固定'),
+                tr('润色'),
+                if (_gloss) tr('翻译'),
+                tr('合并'),
+                _zhOpen ? tr('收起') : tr('展开'),
+                tr('出图'),
+              ];
+              // 左右边距、圆点和「工作区」三个字大约占 140。
+              final compact =
+                  box.maxWidth < 140 + pennaButtonsWidth(context, labels);
+              String label(String s) => compact ? '' : s;
+              String? tip(String s, [String? more]) =>
+                  compact ? (more == null ? s : '$s · $more') : more;
+              return _toolbar(context, prompt, words, series, label, tip);
+            },
+          ),
         ),
         Expanded(
           child: ColoredBox(

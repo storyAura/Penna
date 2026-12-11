@@ -248,11 +248,19 @@ class _JobTile extends StatelessWidget {
                 : tr('重新生成'),
             child: InkWell(
               borderRadius: BorderRadius.circular(4),
-              // 重新生成是同一条提示词再排一单,种子会重摇。
+              // 重新生成是同一条提示词再排一单,种子会重摇;原来是哪个出图插件出的还交给它。
               onTap: active
                   ? () => runner.cancel(job.id)
-                  : () =>
-                        unawaited(runner.generate(job.prompt, size: job.size)),
+                  : () => unawaited(
+                      runner.generate(
+                        job.prompt,
+                        size: job.size,
+                        via: switch (job.settings) {
+                          (id: final String id, settings: _) => id,
+                          _ => job.lane,
+                        },
+                      ),
+                    ),
               child: Padding(
                 padding: const EdgeInsets.all(2),
                 child: Icon(

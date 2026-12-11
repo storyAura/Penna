@@ -62,6 +62,7 @@ String folderNameOf(String name) {
 ///
 /// [folder] 给了(出图插件按系列分:同一套图放一个文件夹,隔天接着出也在一起)就存进
 /// [root]\<folder>\,不按天分;名字里文件夹不能用的字符换成 `_`。
+/// [suffix] 给了接在文件夹名后面(出图插件的名字:「系列_NovelAI」「26_12_11_NovelAI」)。
 File saveCloudCopy(
   String root,
   String name,
@@ -69,13 +70,16 @@ File saveCloudCopy(
   DateTime time, {
   String? folder,
   String? prompt,
+  String? suffix,
 }) {
   String two(int n) => n.toString().padLeft(2, '0');
   final sep = Platform.pathSeparator;
   final sub = folderNameOf(folder ?? '');
-  final dir = sub.isNotEmpty
-      ? '$root$sep$sub'
-      : '$root$sep${two(time.year % 100)}_${two(time.month)}_${two(time.day)}';
+  final tail = folderNameOf(suffix ?? '');
+  final base = sub.isNotEmpty
+      ? sub
+      : '${two(time.year % 100)}_${two(time.month)}_${two(time.day)}';
+  final dir = '$root$sep$base${tail.isEmpty ? '' : '_$tail'}';
   Directory(dir).createSync(recursive: true);
   name = name.split(RegExp(r'[\/]')).last;
   final dot = name.lastIndexOf('.');
