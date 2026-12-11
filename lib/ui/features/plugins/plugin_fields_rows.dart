@@ -95,7 +95,7 @@ class _TextBox extends StatefulWidget {
 }
 
 class _TextBoxState extends State<_TextBox> {
-  late final _text = TextEditingController(text: widget.value);
+  late final _text = EmphasisController(text: widget.value);
 
   @override
   void dispose() {
@@ -109,6 +109,7 @@ class _TextBoxState extends State<_TextBox> {
       borderRadius: BorderRadius.circular(6),
       borderSide: BorderSide(color: PennaColors.border),
     );
+    _text.highlight = PluginFieldScope.emphasisOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

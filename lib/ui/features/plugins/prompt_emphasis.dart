@@ -71,6 +71,9 @@ bool get naiEmphasisOn =>
 class EmphasisController extends TextEditingController {
   EmphasisController({super.text});
 
+  /// 给了就照它上不上色(侧栏面板里按这个插件自己声明的);没给照 [naiEmphasisOn]。
+  bool? highlight;
+
   @override
   TextSpan buildTextSpan({
     required BuildContext context,
@@ -78,7 +81,7 @@ class EmphasisController extends TextEditingController {
     required bool withComposing,
   }) {
     final composing = withComposing && value.isComposingRangeValid;
-    if (composing || !naiEmphasisOn) {
+    if (composing || !(highlight ?? naiEmphasisOn)) {
       return super.buildTextSpan(
         context: context,
         style: style,

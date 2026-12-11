@@ -112,6 +112,12 @@ void main() {
         '1girl',
         'long_hair',
         'witch_hat',
+      ]); // NovelAI 的数字权重:数字和 :: 去掉,词里的数字留着。
+      expect(tagsIn('5::3d body, shiny skin::, -2.5::wet skin ::, score_9::'), [
+        '3d_body',
+        'shiny_skin',
+        'wet_skin',
+        'score_9',
       ]);
     });
   });

@@ -14,6 +14,7 @@ import '../../core/motion.dart';
 import '../../core/native_drop.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import 'prompt_emphasis.dart';
 
 part 'plugin_fields_image.dart';
 part 'plugin_fields_rows.dart';
@@ -32,11 +33,19 @@ class PluginFieldScope extends InheritedWidget {
     super.key,
     required this.valueOf,
     required this.pasteDir,
+    this.emphasis = false,
     required super.child,
   });
 
   final Object? Function(String key) valueOf;
   final String pasteDir;
+
+  /// 这个插件声明了 NAI 权重写法:多行文字框按权重上色。
+  final bool emphasis;
+
+  static bool emphasisOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<PluginFieldScope>()?.emphasis ??
+      false;
 
   /// [field] 眼前要不要显示;外面没套这一层时都显示。
   static bool shows(BuildContext context, PluginField field) {

@@ -49,6 +49,7 @@ bool _paired(String t) {
 }
 
 /// 整组加权的写法:`(masterpiece, best quality:1.2)`。
+final _naiWeight = RegExp(r'(?<![\w.])-?\d+(?:\.\d+)?::|::');
 final _weightedGroup = RegExp(r'\(([^()]*[,，、;；\n][^()]*):\s*[\d.]+\s*\)');
 
 /// 不是标签的东西:分区用的关键字,和 `<lora:xxx:1>` 这类写法。
@@ -59,7 +60,10 @@ bool _notATag(String piece) =>
 /// 分段标注和中文对照要先去掉再传进来。
 List<String> tagsIn(String prompt) {
   // 整组加权的先把外壳去掉,不然按逗号一切,括号和权重就落在两头的标签上了。
-  final flat = prompt.replaceAllMapped(_weightedGroup, (m) => m[1]!);
+  // NovelAI 的 `1.5::…::` 也一样:去掉数字和 ::,剩下逗号分开的标签。
+  final flat = prompt
+      .replaceAllMapped(_weightedGroup, (m) => m[1]!)
+      .replaceAll(_naiWeight, ' ');
   return {
     for (final piece in flat.split(_separators))
       if (piece.trim().isNotEmpty && !_notATag(piece.trim()))

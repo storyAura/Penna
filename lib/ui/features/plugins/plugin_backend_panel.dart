@@ -226,6 +226,7 @@ class PluginBackendPanel extends StatelessWidget {
         return PluginFieldScope(
           valueOf: valueOfKey,
           pasteDir: host.dataDirOf(p).path,
+          emphasis: p.manifest.backend?.emphasis == 'nai',
           child: footer == null || !active
               ? list
               : Column(
