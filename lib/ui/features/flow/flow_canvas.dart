@@ -17,7 +17,8 @@ part 'flow_canvas_paint.dart';
 
 /// 模拟画布(2026-12-14 用户要求:不用打开 ComfyUI 也能改工作流):Penna 自己画节点和连线。
 ///
-/// 拖空白处移动、滚轮缩放、拖节点、从接口拉线、点一项就改;双击空白处加节点,
+/// 拖空白处移动、滚轮缩放、拖节点、从接口拉线、点一项就改;点标题左边的箭头(或双击标题)
+/// 展开、收起;双击空白处加节点,
 /// 右键是菜单。改的是 [doc],每改完一步调 [onChanged]。
 // ponytail: 只管常用的改法;分组不能拖、没有框选,节点里的图片预览、专用面板(SnapRef 的卡片)
 // 不画。要这些时切到 ComfyUI 网页。
@@ -287,10 +288,17 @@ class _FlowCanvasState extends State<FlowCanvas> {
     if (hit.box == null) {
       setState(_selected.clear);
       if (twice) _addNode(_toFlow(e.localPosition));
+    } else if (_foldsAt(hit.box!, _toFlow(e.localPosition), twice: twice)) {
+      doc.collapse({hit.box!.node.id}, on: !hit.box!.node.collapsed);
+      _changed();
     } else if (hit.field case final f?) {
       _edit(hit.box!, f, _toFlow(e.localPosition));
     }
   }
+
+  /// 点在 [at] 是要展开 / 收起吗:点箭头,或双击标题。
+  bool _foldsAt(_NodeBox box, Offset at, {required bool twice}) =>
+      box.arrow.contains(at) || twice && box.title.contains(at);
 
   /// 按到一半被系统打断(弹出别的窗口):拖到哪算哪,马上存;正在拉的线扔掉。
   void _onCancel(PointerCancelEvent e) {

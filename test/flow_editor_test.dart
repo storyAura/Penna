@@ -431,6 +431,38 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('点标题左边的箭头收起、展开;双击标题也行', (tester) async {
+      final (doc, saves) = await open(tester);
+      final to = at(tester, doc);
+      final four = doc.node('4')!;
+      bool folded() => doc.node('4')!.collapsed;
+      final arrow = to(four.x + 15, four.y - 14);
+      await tester.tapAt(arrow);
+      await tester.pump(const Duration(seconds: 1));
+      expect(folded(), isTrue);
+      expect(saves[0], 1);
+      await tester.tapAt(arrow);
+      await tester.pump(const Duration(seconds: 1));
+      expect(folded(), isFalse);
+
+      // 单击标题只是选中。
+      final title = to(four.x + 100, four.y - 14);
+      await tester.tapAt(title);
+      await tester.pump();
+      expect(folded(), isFalse);
+      await tester.tapAt(title);
+      await tester.pump();
+      expect(folded(), isTrue);
+      // 展开后还能改里面的,存下来的和 ComfyUI 的写法一样。
+      final flags =
+          (doc.json['nodes']! as List).cast<Map>().firstWhere(
+                (n) => n['id'] == 4,
+              )['flags']
+              as Map;
+      expect(flags, {'collapsed': true});
+      await tester.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('双击空白处加节点;点一项改数字,超出范围的不收', (tester) async {
       final (doc, _) = await open(tester);
       final to = at(tester, doc);

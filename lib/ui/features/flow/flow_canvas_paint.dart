@@ -70,6 +70,10 @@ class _NodeBox {
   Rect get full =>
       Rect.fromLTWH(node.x, node.y - _titleH, width, height + _titleH);
 
+  /// 标题那一条,和它左边展开 / 收起的箭头。
+  Rect get title => Rect.fromLTWH(node.x, node.y - _titleH, width, _titleH);
+  Rect get arrow => Rect.fromLTWH(node.x + 4, node.y - _titleH, 22, _titleH);
+
   /// 占几行高的文字:带换行、比较长的,和说明卡片。
   bool _isLong(FlowField f) =>
       node.note ||
@@ -319,8 +323,8 @@ class _FlowPainter extends CustomPainter {
           : node.mode == 2
           ? '${node.title} · ${tr('已静音')}'
           : node.title,
-      Offset(node.x + _pad, node.y - _titleH + 6),
-      box.width - 2 * _pad - 34,
+      Offset(node.x + 26, node.y - _titleH + 6),
+      box.width - 26 - _pad - 34,
       size: 12.5,
       weight: FontWeight.w600,
       color: gone ? PennaColors.diffDelText : null,
@@ -336,11 +340,28 @@ class _FlowPainter extends CustomPainter {
         color: PennaColors.slate400,
       );
     }
+    _arrow(canvas, box.arrow.center, open: !node.collapsed);
     _ports(canvas, box);
     for (final (f, rect) in box.fieldRects) {
       _field(canvas, box, f, rect);
     }
     if (node.off) canvas.restore();
+  }
+
+  /// 展开的朝下,收起的朝右。
+  void _arrow(Canvas canvas, Offset at, {required bool open}) {
+    final points = open
+        ? const [Offset(-4, -2), Offset(0, 2.5), Offset(4, -2)]
+        : const [Offset(-2, -4), Offset(2.5, 0), Offset(-2, 4)];
+    canvas.drawPath(
+      Path()..addPolygon([for (final p in points) at + p], false),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..color = PennaColors.slate500,
+    );
   }
 
   void _ports(Canvas canvas, _NodeBox box) {
