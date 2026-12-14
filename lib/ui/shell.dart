@@ -25,6 +25,7 @@ import 'features/plugins/plugin_api.dart' show activePlugins;
 import 'features/plugins/plugin_pair.dart';
 import 'features/poses/pose_library.dart';
 import 'features/poses/poses_page.dart';
+import 'features/flow/flow_editor_page.dart';
 import 'features/settings/settings_page.dart';
 import 'features/studio/side_chat.dart';
 import 'features/studio/studio_page.dart';
@@ -46,7 +47,8 @@ const _studio = 0,
     _layoutPage = 5,
     _notebookPage = 6,
     _posesPage = 7,
-    _mangaPage = 8;
+    _mangaPage = 8,
+    _flowPage = 9;
 
 /// 图标栏上的页 id → 在 [Stack] 里排第几。
 const _pageOf = {
@@ -58,6 +60,7 @@ const _pageOf = {
   'notebook': _notebookPage,
   'poses': _posesPage,
   'manga': _mangaPage,
+  'flow': _flowPage,
 };
 
 /// 应用外壳:最左图标栏,右边在「工作台」「档案库」「角色库」「姿势图库」「本地反推」「布局」「记事本」「设置」之间切换。
@@ -115,6 +118,7 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     // 测试里没在 main() 接上:Agent 用的就是这一页上的本地反推。
     widget.vm.local ??= _local;
+    widget.vm.comfy.openEditor = () => _go(_flowPage);
     widget.vm.poses ??= _poses;
     widget.vm.archive ??= _archive;
     widget.vm.notebooks ??= _notebooks;
@@ -289,6 +293,14 @@ class _AppShellState extends State<AppShell> {
                           onOpenSettings: () => _go(_settings),
                           onOpenLayout: () => _go(_layoutPage),
                           inbox: _toChat,
+                        ),
+                      ),
+                      _Page(
+                        active: _page == _flowPage,
+                        child: FlowEditorPage(
+                          active: _page == _flowPage,
+                          runner: widget.vm.comfy,
+                          prompt: () => widget.vm.comfyPrompt,
                         ),
                       ),
                       _Page(

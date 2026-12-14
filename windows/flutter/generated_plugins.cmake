@@ -10,6 +10,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   pasteboard
   screen_retriever_windows
   video_player_win
+  webview_flutter_windows
   window_manager
 )
 

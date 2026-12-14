@@ -788,6 +788,14 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "3.2.0"
+  webview_flutter_windows:
+    dependency: "direct main"
+    description:
+      name: webview_flutter_windows
+      sha256: d7250d1ec5f4f1754cf3d09c25248b991ba6b86bab7a531885aea68c42d93bb1
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "1.3.2"
   win32:
     dependency: transitive
     description:

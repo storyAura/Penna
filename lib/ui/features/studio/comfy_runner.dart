@@ -93,6 +93,9 @@ class ComfyRunner extends ChangeNotifier {
   /// 已经看过(或存过)眼前工作流的「地址|工作流 id」,同一台同一个只看一次。
   final _synced = <String>{};
 
+  /// 打开「编辑工作流」页([AppShell] 接上);没接是 null。
+  void Function()? openEditor;
+
   /// 正在看连着的文件([ComfySync.syncFlow]);没在看是 null。
   Future<void>? _syncing;
 

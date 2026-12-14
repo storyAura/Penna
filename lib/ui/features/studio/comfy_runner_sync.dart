@@ -251,6 +251,64 @@ extension ComfySync on ComfyRunner {
     }
   }
 
+  /// 「编辑工作流」页的画布上改过了:存进工作流 [id]。现在这样还跑不了(线没接完、没有存图的节点)
+  /// 就不存,返回原因,留着上一份能用的。
+  String? putCanvas(String id, String text) {
+    final flow = _settings.flows.where((f) => f.id == id).firstOrNull;
+    if (flow == null) return tr('这个工作流已经删掉了');
+    try {
+      parseApiWorkflow(text);
+    } on ComfyException catch (e) {
+      return e.message;
+    }
+    if (flow.text != text) {
+      _put(_settings.putFlow((id: id, name: flow.name, text: text)));
+      _changed();
+    }
+    return null;
+  }
+
+  /// 画布上开着的、不是 Penna 里的工作流:加进列表并换过去。[path] 是它在 ComfyUI 里存的文件
+  /// (没存过是 null),已经有一个连着这个文件的就更新那一个。加不了返回原因。
+  Future<String?> adoptCanvas(String name, String text, {String? path}) async {
+    final server = _settings.server.id;
+    try {
+      parseApiWorkflow(text);
+    } on ComfyException catch (e) {
+      return e.message;
+    }
+    final have = path == null
+        ? null
+        : _settings.flowLinks.entries
+              .where((e) => e.value.server == server && e.value.path == path)
+              .map((e) => e.key)
+              .where((id) => _settings.flows.any((f) => f.id == id))
+              .firstOrNull;
+    if (have != null) {
+      _put(_settings.copyWith(flowId: have));
+      return putCanvas(have, text);
+    }
+    final id = '${DateTime.now().microsecondsSinceEpoch}';
+    _put(
+      _settings.putFlow((id: id, name: name, text: text)).copyWith(flowId: id),
+    );
+    _changed();
+    if (path == null) return null;
+    try {
+      final got = (await _client.readWorkflow(path))!;
+      _putLink(id, (
+        server: server,
+        path: path,
+        tag: got.tag,
+        base: jsonEncode(parseApiWorkflow(got.text)),
+      ));
+      _changed();
+    } on ComfyException {
+      // 工作流已经加上了;没连上的下次同步再连。
+    }
+    return null;
+  }
+
   /// 断开眼前工作流和文件:工作流留着,之后不再自动连。
   void unlinkFlow() {
     _putLink(flowId, (

@@ -30,6 +30,18 @@ Future<void> addComfyWorkflow(BuildContext context, ComfyRunner runner) async {
   }
 }
 
+/// 「工作流」标题右边的笔:打开「编辑工作流」页。
+Widget _editButton(VoidCallback onTap) => IconButton(
+  tooltip: tr('编辑工作流'),
+  iconSize: 14,
+  visualDensity: VisualDensity.compact,
+  constraints: const BoxConstraints.tightFor(width: 24, height: 20),
+  padding: EdgeInsets.zero,
+  color: PennaColors.slate500,
+  icon: const Icon(Icons.edit_outlined),
+  onPressed: onTap,
+);
+
 /// 工作流下拉下面的一行:连着 ComfyUI 里的哪个文件、什么时候更新过;点了能马上同步、换文件、断开。
 class _FlowLinkRow extends StatelessWidget {
   const _FlowLinkRow({required this.runner});

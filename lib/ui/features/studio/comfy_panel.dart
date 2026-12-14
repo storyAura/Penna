@@ -95,7 +95,12 @@ class ComfyPanel extends StatelessWidget {
             style: TextStyle(fontSize: 11, color: PennaColors.slate500),
           ),
         ),
-        _heading(tr('工作流')),
+        _heading(
+          tr('工作流'),
+          runner.openEditor == null || comfy.flows.isEmpty
+              ? null
+              : _editButton(runner.openEditor!),
+        ),
         // 按住把手拖着换顺序,设置里的工作流列表跟着变。
         // 这台 ComfyUI 跑不了的(缺节点、缺模型)标出来(2026-11-23 用户要求:切到云端后要知道)。
         _PresetMenu(

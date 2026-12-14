@@ -2,10 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:penna/core/harness/comfy_canvas.dart';
 import 'package:penna/core/harness/comfy_workflow.dart';
 import 'package:penna/data/models/comfy_settings.dart';
+import 'package:penna/ui/features/flow/flow_editor_page.dart';
 import 'package:penna/ui/features/studio/comfy_panel.dart';
 import 'package:penna/ui/features/studio/comfy_runner.dart';
 
@@ -319,6 +321,71 @@ void main() {
       expect(await runner.addFromComfy('没有.json'), isNotNull);
     });
   });
+
+  test('画布传回来的:能用的存进工作流;没有存图的节点时不存、说明原因;没见过的加进来', () async {
+    final config = tempConfig();
+    config.update(
+      config.config.copyWith(
+        comfy: const ComfySettings()
+            .putFlow((id: 'f', name: 'A', text: jsonEncode(_snap())))
+            .copyWith(flowId: 'f'),
+      ),
+    );
+    final runner = ComfyRunner(config);
+    final edited = jsonEncode(
+      patchCanvas(_snap(), setInput(canvasToApi(_snap()), '8', 'steps', 9)),
+    );
+    expect(runner.putCanvas('f', edited), isNull);
+    expect(config.config.comfy.flow!.text, edited);
+
+    final broken = _snap();
+    (broken['nodes']! as List).removeWhere((n) => (n as Map)['id'] == 10);
+    expect(runner.putCanvas('f', jsonEncode(broken)), isNotNull);
+    expect(config.config.comfy.flow!.text, edited);
+    expect(runner.putCanvas('没了', edited), isNotNull);
+
+    expect(await runner.adoptCanvas('新的', jsonEncode(_plain())), isNull);
+    expect(runner.workflowName, '新的');
+    expect(config.config.comfy.flows, hasLength(2));
+    expect(await runner.adoptCanvas('坏的', jsonEncode(broken)), isNotNull);
+    expect(config.config.comfy.flows, hasLength(2));
+  });
+
+  testWidgets('编辑工作流页:打不开内嵌网页时说明原因,能换工作流、能在浏览器里打开', (tester) async {
+    final config = tempConfig();
+    config.update(
+      config.config.copyWith(
+        comfy: const ComfySettings()
+            .putFlow((id: 'a', name: '甲', text: jsonEncode(_snap())))
+            .putFlow((id: 'b', name: '乙', text: jsonEncode(_plain())))
+            .copyWith(flowId: 'a'),
+      ),
+    );
+    final runner = ComfyRunner(config);
+    Widget page(bool active) => MaterialApp(
+      home: Scaffold(
+        body: FlowEditorPage(active: active, runner: runner, prompt: () => ''),
+      ),
+    );
+    // 当作这台电脑没装 WebView2。
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('io.jns.webview.win'),
+      (_) async => throw PlatformException(code: 'environment_creation_failed'),
+    );
+    // 没切到这一页时不开网页。
+    await tester.pumpWidget(page(false));
+    await tester.pump();
+    expect(find.text('重试'), findsNothing);
+    await tester.pumpWidget(page(true));
+    await tester.pumpAndSettle();
+    expect(find.text('重试'), findsOneWidget);
+    expect(find.text('在浏览器里打开'), findsOneWidget);
+    await tester.tap(find.text('甲'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('乙').last);
+    await tester.pumpAndSettle();
+    expect(runner.flowId, 'b');
+  }, skip: !Platform.isWindows);
 
   testWidgets('侧栏显示连着的文件;没连时是「连到 ComfyUI 里的文件」', (tester) async {
     final config = tempConfig();
