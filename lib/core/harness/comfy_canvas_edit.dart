@@ -94,17 +94,46 @@ Map<String, Object?>? restoreCanvas(
 bool sameWorkflow(Map<String, Object?> a, Map<String, Object?> b) =>
     _same(_plainApi(a), _plainApi(b));
 
-/// [canvas] 和 [api] 是同一个工作流的不同版本吗:八成以上的节点编号、类型都一样。
-bool sameOrigin(Map<String, Object?> canvas, Map<String, Object?> api) {
+/// [flow](画布或 API 格式)和 [api] 是同一个工作流的不同版本吗:八成以上的节点编号、
+/// 类型都一样。
+bool sameOrigin(Map<String, Object?> flow, Map<String, Object?> api) {
   final own = {
-    for (final n in canvas['nodes'] as List? ?? const [])
-      if (n is Map) '${n['id']}': '${n['type']}',
+    if (flow['nodes'] case final List nodes) ...{
+      for (final n in nodes)
+        if (n is Map) '${n['id']}': '${n['type']}',
+    } else
+      for (final MapEntry(:key, :value) in flow.entries)
+        if (value is Map) key: '${value['class_type']}',
   };
   final nodes = _plainApi(api);
   final hits = nodes.entries
       .where((e) => own[e.key] == e.value['class_type'])
       .length;
   return nodes.isNotEmpty && hits >= nodes.length * 0.8;
+}
+
+/// 新加一个工作流并换过去。LoRA 配置跟着工作流的 id 走,所以同一个工作流改过之后又导入、
+/// 又从 ComfyUI 加一次时,把原来那份的几套配置抄过来(2026-12-14 用户反馈:改好工作流,
+/// LoRA 配置全没了)。先看眼前这个,再从后加的往前找。
+ComfySettings addFlow(ComfySettings settings, ComfyFlow flow) {
+  final next = settings.putFlow(flow).copyWith(flowId: flow.id);
+  final raw = (jsonDecode(flow.text) as Map).cast<String, Object?>();
+  final flows = [?settings.flow, ...settings.flows.reversed];
+  for (final old in flows) {
+    final presets = [
+      for (final p in settings.loraPresets)
+        if (p.flow == old.id)
+          (server: p.server, flow: flow.id, name: p.name, loras: p.loras),
+    ];
+    if (presets.isEmpty) continue;
+    try {
+      if (!sameOrigin(raw, parseApiWorkflow(old.text))) continue;
+    } on ComfyException {
+      continue;
+    }
+    return next.copyWith(loraPresets: [...next.loraPresets, ...presets]);
+  }
+  return next;
 }
 
 /// ComfyUI 里的文件改过了:新的画布 [theirs],带上 Penna 这边从 [base](上次同步时的 API)

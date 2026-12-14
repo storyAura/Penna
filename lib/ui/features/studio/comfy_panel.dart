@@ -15,6 +15,7 @@ import '../../core/size_panel.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../plugins/plugin_buttons.dart';
+import '../settings/settings_sections.dart' show confirmDelete;
 import 'comfy_runner.dart';
 import 'lora_gallery.dart';
 import 'lora_strength.dart';
@@ -366,7 +367,9 @@ class ComfyPanel extends StatelessWidget {
                   ),
                   onCreate: () async {
                     final asked = await _askText(context, tr('存成一套 LoRA 配置'));
-                    if (asked != null) report(runner.saveLoraPreset(asked));
+                    if (asked != null && context.mounted) {
+                      await _savePreset(context, runner, asked);
+                    }
                   },
                   onRemove: runner.removeLoraPreset,
                   onReorder: runner.moveLoraPreset,
@@ -380,12 +383,7 @@ class ComfyPanel extends StatelessWidget {
                   color: PennaColors.primary,
                   icon: const Icon(Icons.save_outlined),
                   onPressed: runner.loraPresetChanged
-                      ? () {
-                          final problem = runner.saveLoraPreset(preset.name);
-                          problem == null
-                              ? showToast(context, tr('已保存'))
-                              : report(problem);
-                        }
+                      ? () => _savePreset(context, runner, preset.name)
                       : null,
                 ),
             ],

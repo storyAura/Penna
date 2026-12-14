@@ -397,3 +397,26 @@ class _ReorderEntryState extends State<_ReorderEntry> {
     ),
   );
 }
+
+/// 把眼前的 LoRA 存成配置 [name]。眼前一条都没有、要盖掉的那套里有时先问一句:
+/// 先前会不声不响地存成空的(2026-12-14 用户反馈:配置只剩下名字)。
+Future<void> _savePreset(
+  BuildContext context,
+  ComfyRunner runner,
+  String name,
+) async {
+  final old = runner.loraPresets
+      .where((p) => p.name == name.trim())
+      .firstOrNull;
+  if (!runner.hasLoras && (old?.loras.isNotEmpty ?? false)) {
+    final ok = await confirmDelete(
+      context,
+      tr('清空「{0}」?', [old!.name]),
+      tr('现在一条 LoRA 都没有,保存后这套配置里的 {0} 条会去掉。', [old.loras.length]),
+      action: tr('清空'),
+    );
+    if (!ok || !context.mounted) return;
+  }
+  final problem = runner.saveLoraPreset(name);
+  showToast(context, problem ?? tr('已保存'), warn: problem != null);
+}

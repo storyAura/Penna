@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import '../../data/models/comfy_settings.dart';
 import '../../l10n/l10n.dart';
 import 'comfyui.dart';
 

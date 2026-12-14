@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:penna/core/harness/comfy_canvas.dart';
 import 'package:penna/core/harness/comfy_workflow.dart';
 import 'package:penna/data/models/comfy_settings.dart';
+import 'package:penna/ui/core/theme.dart';
 import 'package:penna/ui/features/flow/flow_editor_page.dart';
 import 'package:penna/ui/features/studio/comfy_panel.dart';
 import 'package:penna/ui/features/studio/comfy_runner.dart';
@@ -405,6 +406,84 @@ void main() {
     expect(config.config.comfy.flows, hasLength(2));
     expect(await runner.adoptCanvas('坏的', jsonEncode(broken)), isNotNull);
     expect(config.config.comfy.flows, hasLength(2));
+  });
+
+  // 2026-12-14 用户反馈:改好工作流重新加进来,LoRA 配置全没了。
+  test('同一个工作流再加一次,LoRA 配置跟着过来;不相干的不带', () async {
+    final config = tempConfig();
+    config.update(
+      config.config.copyWith(
+        comfy: const ComfySettings()
+            .putFlow((id: 'f', name: 'A', text: jsonEncode(_snap())))
+            .copyWith(flowId: 'f')
+            .putLoraPreset((
+              server: 'local',
+              flow: 'f',
+              name: '柔和',
+              loras: const [(name: 'a.safetensors', strength: 0.6, on: true)],
+            )),
+      ),
+    );
+    final runner = ComfyRunner(config);
+    final edited = setInput(canvasToApi(_snap()), '8', 'steps', 9);
+    for (final text in [jsonEncode(_snap()), jsonEncode(edited)]) {
+      expect(await runner.adoptCanvas('改过的', text), isNull);
+      // 编号按时间取,紧挨着加会撞上。
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(runner.flowId, isNot('f'));
+      expect(runner.loraPresets.single.name, '柔和');
+      expect(runner.loraPresets.single.loras, hasLength(1));
+    }
+    expect(config.config.comfy.presetsOf('local', 'f'), hasLength(1));
+
+    expect(await runner.adoptCanvas('别的', jsonEncode(_plain())), isNull);
+    expect(runner.loraPresets, isEmpty);
+  });
+
+  testWidgets('一条 LoRA 都没有时,存进有内容的配置前先问', (tester) async {
+    tester.view
+      ..physicalSize = const Size(900, 1600)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final config = tempConfig();
+    config.update(
+      config.config.copyWith(
+        comfy: const ComfySettings()
+            .putFlow((id: 'f', name: 'A', text: jsonEncode(_snap())))
+            .copyWith(flowId: 'f'),
+      ),
+    );
+    final runner = ComfyRunner(config);
+    runner.edit((wf) => addLora(wf, 'a.safetensors', 0.6));
+    expect(runner.saveLoraPreset('柔和'), isNull);
+    final slot = loraSlots(runner.workflow!).single;
+    runner.edit((wf) => removeLora(wf, slot.node, slot.key, name: slot.name));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: pennaTheme(),
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: runner,
+            builder: (_, _) => ComfyPanel(runner: runner, config: config),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    Future<void> save() async {
+      await tester.tap(find.byIcon(Icons.save_outlined));
+      await tester.pumpAndSettle();
+    }
+
+    await save();
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(runner.loraPreset!.loras, hasLength(1));
+    await save();
+    await tester.tap(find.text('清空'));
+    await tester.pump();
+    expect(runner.loraPreset!.loras, isEmpty);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
   testWidgets('编辑工作流页:打不开内嵌网页时说明原因,能换工作流、能在浏览器里打开', (tester) async {

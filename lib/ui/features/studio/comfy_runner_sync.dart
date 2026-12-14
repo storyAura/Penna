@@ -216,11 +216,7 @@ extension ComfySync on ComfyRunner {
       final base = parseApiWorkflow(got.text);
       final id = '${DateTime.now().microsecondsSinceEpoch}';
       final name = path.split('/').last.replaceAll(RegExp(r'\.json$'), '');
-      _put(
-        _settings
-            .putFlow((id: id, name: name, text: got.text))
-            .copyWith(flowId: id),
-      );
+      _put(addFlow(_settings, (id: id, name: name, text: got.text)));
       _putLink(id, (
         server: server,
         path: path,
@@ -313,9 +309,7 @@ extension ComfySync on ComfyRunner {
       return putCanvas(have, text);
     }
     final id = '${DateTime.now().microsecondsSinceEpoch}';
-    _put(
-      _settings.putFlow((id: id, name: name, text: text)).copyWith(flowId: id),
-    );
+    _put(addFlow(_settings, (id: id, name: name, text: text)));
     _changed();
     if (path == null) return null;
     try {

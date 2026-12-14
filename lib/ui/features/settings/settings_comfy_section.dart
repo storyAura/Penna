@@ -5,6 +5,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/harness/comfy_canvas.dart';
 import '../../../core/harness/comfyui.dart';
 import '../../../data/models/app_config.dart';
 import '../../../data/services/comfy_images.dart';
@@ -93,9 +94,7 @@ class _ComfySectionState extends State<ComfySection> {
       final id = '${DateTime.now().microsecondsSinceEpoch}';
       final name = picked.name.replaceAll(RegExp(r'\.json$'), '');
       // 导进来就换成它。
-      _put(
-        _comfy.putFlow((id: id, name: name, text: text)).copyWith(flowId: id),
-      );
+      _put(addFlow(_comfy, (id: id, name: name, text: text)));
     } on ComfyException catch (e) {
       if (mounted) showToast(context, e.message, warn: true);
     } on Exception {
@@ -118,9 +117,7 @@ class _ComfySectionState extends State<ComfySection> {
     if (asset == null) return;
     final text = await rootBundle.loadString(asset.$2);
     final id = '${DateTime.now().microsecondsSinceEpoch}';
-    _put(
-      _comfy.putFlow((id: id, name: asset.$1, text: text)).copyWith(flowId: id),
-    );
+    _put(addFlow(_comfy, (id: id, name: asset.$1, text: text)));
   }
 
   Future<void> _removeFlow(ComfyFlow flow) async {

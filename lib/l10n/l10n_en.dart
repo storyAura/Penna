@@ -2233,4 +2233,7 @@ const en = <String, String>{
   '这样还用不了:{0}': 'Cannot run yet: {0}',
   '有修改没保存': 'Unsaved changes',
   '改好点「保存修改」': 'Click "Save changes" when done',
+  '清空「{0}」?': 'Clear "{0}"?',
+  '现在一条 LoRA 都没有,保存后这套配置里的 {0} 条会去掉。':
+      'There are no LoRAs right now. Saving removes the {0} in this preset.',
 };

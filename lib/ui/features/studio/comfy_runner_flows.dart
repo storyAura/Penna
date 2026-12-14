@@ -420,6 +420,9 @@ extension ComfyFlows on ComfyRunner {
       (name: l.name, strength: l.strength, on: l.on),
   ];
 
+  /// 眼前工作流里有 LoRA。
+  bool get hasLoras => workflow != null && _lorasOf(workflow!).isNotEmpty;
+
   /// 把眼前工作流的 LoRA(开关、权重)存成一套配置并用上它;同名的换掉。
   String? saveLoraPreset(String name) {
     final wf = workflow;
