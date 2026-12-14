@@ -117,6 +117,8 @@ AppConfig _configFromJson(Object? json) {
     imageCheck: m['imageCheck'] as bool? ?? false,
     inputPolish: InputPolish.fromJson(m['inputPolish']),
     officialArt: m['officialArt'] as bool? ?? false,
+    flowEditor: m['flowEditor'] as bool? ?? false,
+    flowWeb: m['flowWeb'] as bool? ?? false,
     artSources: m['artSources'] is List
         ? List.unmodifiable((m['artSources'] as List).whereType<String>())
         : const ['moegirl', 'gelbooru', 'danbooru'],
@@ -257,6 +259,8 @@ extension on AppConfig {
     'imageCheck': imageCheck,
     'inputPolish': inputPolish.toJson(),
     'officialArt': officialArt,
+    'flowEditor': flowEditor,
+    'flowWeb': flowWeb,
     'artSources': artSources,
     'artVersions': artVersions,
     'imageCheckLlmId': ?imageCheckLlmId,

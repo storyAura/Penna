@@ -65,6 +65,20 @@ class ExperimentalSection extends StatelessWidget {
           InputPolishCard(service: service),
           gap,
           ExperimentCard(
+            title: tr('编辑工作流'),
+            about: tr('在 Penna 里修改 ComfyUI 工作流。'),
+            can: tr(
+              '图标栏多出一页画布,可增减节点、连线、调整参数;能在 Penna 的模拟画布和 ComfyUI 网页之间切换。对话里可以让 Agent 修改工作流,确认后生效,可以撤销。',
+            ),
+            risk: tr(
+              '改错连线或参数时,工作流可能无法出图;模拟画布不支持子图和部分节点的专用面板;ComfyUI 网页占用约 1 GB 内存。',
+            ),
+            value: service.config.flowEditor,
+            onChanged: (v) =>
+                service.update(service.config.copyWith(flowEditor: v)),
+          ),
+          gap,
+          ExperimentCard(
             title: 'PennaSoul',
             about: tr('跨对话保存用户明确要求记住的约定和偏好,以及常提到的角色。'),
             can: tr('约定自动带入之后的每次对话;偏好和常用角色用于生成对话点子。'),

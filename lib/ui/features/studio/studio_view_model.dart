@@ -5,6 +5,7 @@ import 'dart:math' show Random, max;
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/harness/comfy_canvas.dart';
 import '../../../core/harness/attachment.dart';
 import '../../../core/harness/chat_peek.dart';
 import '../../../core/harness/comfy_workflow.dart' show latentSize;
@@ -63,6 +64,7 @@ part 'studio_chat.dart';
 part 'studio_comfy.dart';
 part 'studio_context.dart';
 part 'studio_dispatch.dart';
+part 'studio_flow_edit.dart';
 part 'studio_draft.dart';
 part 'studio_history.dart';
 part 'studio_image_check.dart';
@@ -371,6 +373,9 @@ class StudioViewModel extends ChangeNotifier {
 
   /// 单独定了张数的系列(「这个系列每次都跑 4 张」)。
   Map<int, int> _seriesBatch = {};
+
+  /// Agent 改过的工作流(回复的时刻 → 改之前、改之后的全文),撤销用,只管这次运行。
+  final _flowUndo = <DateTime, ({String before, String after})>{};
 
   /// 用户固定的系列:不自动归档。
   Set<int> _seriesPinned = const {};

@@ -7,6 +7,30 @@ extension ComfyFlows on ComfyRunner {
   void _put(ComfySettings next) =>
       config.update(config.config.copyWith(comfy: next));
 
+  /// [server] 那台的节点资料存在本机哪里。
+  String nodeCachePath(String server) => [
+    config.dir.path,
+    'comfy_nodes',
+    '${server.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}.json.gz',
+  ].join(Platform.pathSeparator);
+
+  /// 眼前这台的节点资料;没连上时读本机存着的那份,一次都没连过是空的。
+  Future<NodeSpecs> nodeSpecs() async {
+    final server = _settings.server.id;
+    if (_specsOf != server) {
+      final got = await readNodeCache(nodeCachePath(server));
+      // 读的时候可能正好连上了。
+      if (_specsOf != server && _settings.server.id == server) {
+        _specs = got?.$2 ?? const {};
+        _specsOf = got == null ? null : server;
+      }
+    }
+    return _specsOf == server ? _specs : const {};
+  }
+
+  /// 已经读进来的节点资料([nodeSpecs] 读);没读过、换了一台是空的。
+  NodeSpecs get specs => _specsOf == _settings.server.id ? _specs : const {};
+
   /// 这台 ComfyUI 里的 LoRA 文件(连上之后读)。
   List<String> get loraOptions => loraNamesOf(_info);
 

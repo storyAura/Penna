@@ -30,6 +30,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'attachment_view.dart';
 import 'chat_art_card.dart';
+import 'chat_flow_card.dart';
 import 'comfy_progress_view.dart';
 import 'comfy_video_tile.dart';
 import 'layout_card.dart';
@@ -95,6 +96,7 @@ class ChatMessageView extends StatelessWidget {
     this.presets,
     this.onAdoptLayout,
     this.onFindArt,
+    this.flowEdits,
     this.onOpenLayout,
     this.lookups = const [],
     this.onOption,
@@ -146,6 +148,9 @@ class ChatMessageView extends StatelessWidget {
   /// 回复里的 `<find-art>名字</find-art>`:弹出找立绘的窗口,存上了返回 true。
   /// 实验性功能「找官方立绘」关着时不给,卡片也不画。
   final Future<bool> Function(String name)? onFindArt;
+
+  /// 画 Agent 提的工作流改动(`FlowEditCard`)要它;不给就不画。
+  final StudioViewModel? flowEdits;
 
   /// 切到区域控制工作台;只在主工作区的对话里有。
   final VoidCallback? onOpenLayout;
@@ -312,7 +317,15 @@ class ChatMessageView extends StatelessWidget {
     // PennaSoul 的两个标签同样说完才做,记了的在下面另画提示条。
     // 外接工具(MCP)的调用由程序做,正在写的那条上只提示在调哪些。
     final mcp = splitMcpCalls(model.prose);
-    final souled = splitSoul(mcp.prose);
+    // 改工作流的三个标签:看的、找的走工具循环,改动说完画成卡片。
+    final flowed = splitToolTag(
+      splitToolTag(
+        splitPeek(mcp.prose, readWorkflowTag).prose,
+        findNodesTag,
+      ).prose,
+      editWorkflowTag,
+    );
+    final souled = splitSoul(flowed.prose);
     // 找立绘的卡片:说完才画,点开由用户挑图。
     final art = splitToolTag(souled.prose, findArtTag);
     final peeked = splitToolTag(
@@ -519,6 +532,12 @@ class ChatMessageView extends StatelessWidget {
             onAdopt: onAdoptLayout == null ? null : () => onAdoptLayout!(json),
             onOpen: onOpenLayout,
           ),
+        ),
+      ],
+      if (flowEdits != null && !streaming && message.flowEdit != null) ...[
+        const SizedBox(height: 10),
+        PopIn(
+          child: FlowEditCard(vm: flowEdits!, message: message),
         ),
       ],
       ..._images(generate.asked),

@@ -65,6 +65,8 @@ class AppConfig {
     this.imageCheck = false,
     this.inputPolish = const InputPolish(),
     this.officialArt = false,
+    this.flowEditor = false,
+    this.flowWeb = false,
     this.artSources = const ['moegirl', 'gelbooru', 'danbooru'],
     this.artVersions = 1,
     this.imageCheckLlmId,
@@ -340,6 +342,10 @@ class AppConfig {
   /// 实验性功能「找官方立绘」(2026-12-10 用户要求,默认关):角色库的卡片上多一个按钮,
   /// 从 [artSources] 里开着的来源(`official_art.dart` 的 id,按萌百 → Gelbooru → Danbooru 查)找图。
   final bool officialArt;
+
+  /// 实验性功能「编辑工作流」(2026-12-14 用户要求,默认关):图标栏多一页画布,Agent 也能改工作流。
+  /// [flowWeb] 是用 ComfyUI 网页改,不是模拟画布。
+  final bool flowEditor, flowWeb;
   final List<String> artSources;
 
   /// 「转成描述」一次写几版(1 到 3,2026-12-10 用户要求;默认 1,不用挑),每版换一个侧重。
@@ -528,6 +534,8 @@ class AppConfig {
     bool? imageCheck,
     InputPolish? inputPolish,
     bool? officialArt,
+    bool? flowEditor,
+    bool? flowWeb,
     List<String>? artSources,
     int? artVersions,
     String? Function()? imageCheckLlmId,
@@ -617,6 +625,8 @@ class AppConfig {
     imageCheck: imageCheck ?? this.imageCheck,
     inputPolish: inputPolish ?? this.inputPolish,
     officialArt: officialArt ?? this.officialArt,
+    flowEditor: flowEditor ?? this.flowEditor,
+    flowWeb: flowWeb ?? this.flowWeb,
     artSources: artSources ?? this.artSources,
     artVersions: artVersions ?? this.artVersions,
     imageCheckLlmId: imageCheckLlmId == null

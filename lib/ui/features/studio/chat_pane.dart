@@ -482,6 +482,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
         presets: widget.vm.config,
         onAdoptLayout: _adoptLayout,
         onFindArt: _findArt,
+        flowEdits: widget.vm,
         onOpenLayout: widget.onOpenLayout,
         onReuseAttachment: _reuse,
         comfy: widget.vm.comfy,

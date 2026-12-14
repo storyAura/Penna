@@ -5,6 +5,15 @@ import '../../../core/harness/providers/llm_http.dart';
 import '../../../core/harness/thinking.dart';
 import '../../../l10n/l10n.dart';
 
+/// Agent 提的一份工作流改动:改哪个工作流([flow] 是它的 id)、改哪几处、到哪一步了。
+typedef FlowEditNote = ({String flow, List<String> changes, String state});
+
+/// [FlowEditNote.state]:等用户点头、改了、用户不要、改了又撤销。
+const flowEditAsk = 'ask',
+    flowEditDone = 'done',
+    flowEditNo = 'no',
+    flowEditBack = 'back';
+
 @immutable
 class ChatMessage {
   const ChatMessage({
@@ -28,7 +37,11 @@ class ChatMessage {
     this.thinking = '',
     this.took,
     this.reviewer,
+    this.flowEdit,
   });
+
+  /// 这条回复提的工作流改动(`<edit-workflow>`,画成卡片);没提是 null。
+  final FlowEditNote? flowEdit;
 
   /// 这条是图片自检测里看图的模型说的([reviewerSelf] / [reviewerOther]);别的消息是 null。
   /// 它算一条程序写的消息([tool]),界面上单独一行,用看图的模型的名字说话。
@@ -98,6 +111,7 @@ class ChatMessage {
     List<String>? images,
     String? thinking,
     Duration? took,
+    FlowEditNote? flowEdit,
 
     /// 为真时去掉 [cut](接着写的时候:这条又在写了)。
     bool uncut = false,
@@ -122,6 +136,7 @@ class ChatMessage {
     thinking: thinking ?? this.thinking,
     took: took ?? this.took,
     reviewer: reviewer,
+    flowEdit: flowEdit ?? this.flowEdit,
   );
 
   /// 存盘用。给了 [files] 才存附件(另存成文件,这里只记文件名)。
@@ -145,6 +160,8 @@ class ChatMessage {
     if (thinking.isNotEmpty) 'thinking': thinking,
     if (took case final t?) 'tookMs': t.inMilliseconds,
     'reviewer': ?reviewer,
+    if (flowEdit case final e?)
+      'flowEdit': {'flow': e.flow, 'changes': e.changes, 'state': e.state},
     if (otherReplies.isNotEmpty) ...{
       'otherReplies': [
         for (final reply in otherReplies)
@@ -191,6 +208,19 @@ class ChatMessage {
         ]),
     ]),
     replyAt: j['replyAt'] as int? ?? 0,
+    flowEdit: switch (j['flowEdit']) {
+      {
+        'flow': final String flow,
+        'changes': final List changes,
+        'state': final String state,
+      } =>
+        (
+          flow: flow,
+          changes: List<String>.unmodifiable(changes.map((c) => '$c')),
+          state: state,
+        ),
+      _ => null,
+    },
     cut: LlmCut.values.asNameMap()[j['cut']],
     images: List.unmodifiable(((j['images'] as List?) ?? const []).cast()),
     thinking: j['thinking'] as String? ?? '',

@@ -88,6 +88,10 @@ class ComfyRunner extends ChangeNotifier {
 
   /// 这台 ComfyUI 的节点和下拉名单(模型、LoRA、采样器);[_optionsOf] 是读它时连的哪台。
   ComfyNodeInfo _info = const {};
+
+  /// 节点资料(模拟画布、Agent 改工作流用);[_specsOf] 是哪台的。
+  NodeSpecs _specs = const {};
+  String? _specsOf;
   String? _optionsOf;
 
   /// 已经看过(或存过)眼前工作流的「地址|工作流 id」,同一台同一个只看一次。
@@ -238,10 +242,15 @@ class ComfyRunner extends ChangeNotifier {
       _status = (connected: true, ms: p.ms, version: p.version, error: null);
       unawaited(syncFlow());
       if (full || _optionsOf != url) {
-        final info = await client.objectInfo();
+        final server = config.config.comfy.server.id;
+        final (info, specs) = await client.objectInfo(
+          cache: nodeCachePath(server),
+        );
         // 读的时候换了一台:这份名单不是眼前那台的,不要。
         if (config.config.comfy.server.url == url) {
           _info = info;
+          _specs = specs;
+          _specsOf = server;
           _optionsOf = url;
           _problems.clear();
         }

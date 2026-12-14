@@ -413,6 +413,16 @@ class _CanvasEdit {
     (json['nodes']! as List).removeWhere((n) => n is Map && '${n['id']}' == id);
   }
 
+  /// 放一个做好的节点上去。
+  void addMade(String id, _Json node) {
+    nodes[id] = node;
+    (json['nodes']! as List).add(node);
+    final number = int.tryParse(id);
+    if (number != null && number > ((json['last_node_id'] as num?) ?? 0)) {
+      json['last_node_id'] = number;
+    }
+  }
+
   /// 新加的节点放在画布最上面一排的上方,不压着别的、也不落进哪个组里。
   void _addNode(String id, _Json node) {
     final widgets = {

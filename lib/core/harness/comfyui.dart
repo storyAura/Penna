@@ -16,6 +16,7 @@ export 'comfyui_progress.dart' show ComfyProgress;
 
 part 'comfy_history.dart';
 part 'comfy_node_info.dart';
+part 'comfy_node_spec.dart';
 part 'comfy_upload.dart';
 part 'comfy_prepare.dart';
 
@@ -419,13 +420,24 @@ class ComfyClient {
   }
 
   /// 这台 ComfyUI 的全部节点和下拉名单(云端装的节点多时有十几 MB,在 isolate 里读)。
-  Future<ComfyNodeInfo> objectInfo() async {
+  /// 给了 [cache] 就把原文压缩后存在那里(见 [readNodeCache])。
+  Future<(ComfyNodeInfo, NodeSpecs)> objectInfo({String? cache}) async {
     final bytes = await _send('GET', '/object_info');
     try {
-      return await Isolate.run(
-        () =>
-            parseNodeInfo(jsonDecode(utf8.decode(bytes, allowMalformed: true))),
-      );
+      return await Isolate.run(() {
+        final json = jsonDecode(utf8.decode(bytes, allowMalformed: true));
+        final read = (parseNodeInfo(json), parseNodeSpecs(json));
+        if (cache != null && read.$2.isNotEmpty) {
+          try {
+            File(cache)
+              ..createSync(recursive: true)
+              ..writeAsBytesSync(gzip.encode(bytes));
+          } on FileSystemException {
+            // 存不了只是下次没开 ComfyUI 时加不了节点。
+          }
+        }
+        return read;
+      });
     } on FormatException {
       throw ComfyException(tr('ComfyUI 返回的不是 JSON,地址可能填错了'));
     }

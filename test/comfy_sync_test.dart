@@ -355,6 +355,7 @@ void main() {
     final config = tempConfig();
     config.update(
       config.config.copyWith(
+        flowWeb: true,
         comfy: const ComfySettings()
             .putFlow((id: 'a', name: '甲', text: jsonEncode(_snap())))
             .putFlow((id: 'b', name: '乙', text: jsonEncode(_plain())))

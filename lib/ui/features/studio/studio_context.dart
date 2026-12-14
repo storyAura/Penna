@@ -40,6 +40,8 @@ extension StudioContext on StudioViewModel {
     final reads = layoutOnly || mangaOnly ? null : _readSeries(prose);
     // 要记事本里某个本子的内容。
     final notes = layoutOnly || mangaOnly ? null : _readNotebook(prose);
+    // 要看工作流、找节点,或者写的改动没通过核对(让它重写)。
+    final flow = _flowTools(prose);
     // 要调外接工具(MCP):模型自己写的标签,或接口把原生函数调用换成的。
     final tools = _wantsMcp(prose);
     if (queries.isEmpty &&
@@ -51,6 +53,7 @@ extension StudioContext on StudioViewModel {
             pose == null &&
             reads == null &&
             notes == null &&
+            flow == null &&
             !tools &&
             !peek ||
         _toolRounds >= _maxToolRounds) {
@@ -109,6 +112,7 @@ extension StudioContext on StudioViewModel {
             ?pose?.text,
             ?reads?.text,
             ?notes?.text,
+            ?flow?.text,
             ?called?.text,
           ].join('\n\n'),
           attachments: pose?.images ?? const [],
@@ -123,6 +127,7 @@ extension StudioContext on StudioViewModel {
             ?pose?.note,
             ?reads?.note,
             ?notes?.note,
+            ?flow?.note,
             ?called?.note,
           ].join(' · '),
           toolDetails: [
@@ -163,6 +168,7 @@ extension StudioContext on StudioViewModel {
           pose == null &&
           reads == null &&
           notes == null &&
+          flow == null &&
           !tools &&
           !peek;
       if (finished != null && only) {
@@ -356,6 +362,7 @@ extension StudioContext on StudioViewModel {
       _skillPrompt(cfg),
       webSearchGuide,
       _comfyPrompt,
+      flowEditGuide,
       _posePrompt,
       // 「画面规划」是默认的第一步,不靠模型自己想起来用。
       _planFirstPrompt,

@@ -20,6 +20,16 @@ Future<String?> _pickSaved(BuildContext context, ComfyRunner runner) async {
   );
 }
 
+/// 从 [names] 里挑一个(模型、采样器这类名单,能搜)。
+Future<String?> pickComfyName(
+  BuildContext context,
+  String title,
+  List<String> names,
+) => showDialog<String>(
+  context: context,
+  builder: (context) => _NamePicker(title: title, names: names),
+);
+
 /// 「从 ComfyUI 添加」:挑一个加进列表、连着那个文件(侧栏的下拉、设置页共用)。
 Future<void> addComfyWorkflow(BuildContext context, ComfyRunner runner) async {
   final path = await _pickSaved(context, runner);

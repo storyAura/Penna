@@ -268,6 +268,12 @@ extension ComfySync on ComfyRunner {
     return null;
   }
 
+  /// 工作流 [id] 的全文换成 [text](撤销 Agent 的改动用)。
+  void putText(String id, String text) {
+    final flow = _settings.flows.where((f) => f.id == id).firstOrNull;
+    if (flow != null) _putText(flow, text);
+  }
+
   /// 画布上开着的、不是 Penna 里的工作流:加进列表并换过去。[path] 是它在 ComfyUI 里存的文件
   /// (没存过是 null),已经有一个连着这个文件的就更新那一个。加不了返回原因。
   Future<String?> adoptCanvas(String name, String text, {String? path}) async {

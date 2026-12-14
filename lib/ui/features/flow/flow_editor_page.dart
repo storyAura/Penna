@@ -6,16 +6,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart';
 
+import '../../../core/harness/comfy_canvas.dart';
+import '../../../core/harness/comfyui.dart' show NodeSpecs;
 import '../../../l10n/l10n.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../studio/comfy_runner.dart';
+import 'flow_canvas.dart';
 
-/// 「编辑工作流」(2026-12-14 用户要求):整页内嵌 ComfyUI 自己的画布,打开的是侧栏选着的工作流,
-/// 改了自动存回 Penna。第一次切到这一页才开网页,离开后让它歇着(不占显卡和处理器)。
+/// 「编辑工作流」(2026-12-14 用户要求,实验性功能):整页改侧栏选着的工作流,改了自动存回 Penna。
+/// 两种改法,顶栏切换(`AppConfig.flowWeb`):
 ///
-/// 只有 Windows 能内嵌(系统自带的 WebView2);别的系统在浏览器里打开,
-/// 存了由 [ComfySync.syncFlow] 同步回来。和网页传话的脚本是 `assets/comfy/penna-editor.js`。
+/// - 模拟画布([FlowCanvas],默认):Penna 自己画,不用打开 ComfyUI;
+/// - ComfyUI 网页:内嵌它自己的画布。第一次用才开网页,离开后让它歇着(不占显卡和处理器)。
+///   只有 Windows 能内嵌(系统自带的 WebView2);别的系统在浏览器里打开,存了由
+///   [ComfySync.syncFlow] 同步回来。和网页传话的脚本是 `assets/comfy/penna-editor.js`。
 class FlowEditorPage extends StatefulWidget {
   const FlowEditorPage({
     super.key,
@@ -91,6 +96,18 @@ class _FlowEditorPageState extends State<FlowEditorPage> {
   /// 等网页报「放好了」。
   Completer<void>? _opened;
 
+  /// 模拟画布上的工作流,和它是哪个、什么内容(同 [_shown])。
+  FlowDoc? _doc;
+  (String, String)? _docOf;
+
+  /// 眼前这台的节点资料;还没读过是 null。
+  NodeSpecs? _specs;
+
+  late bool _wasWeb = _useWeb;
+
+  /// 用 ComfyUI 网页改(不是模拟画布)。
+  bool get _useWeb => runner.config.config.flowWeb;
+
   ComfyRunner get runner => widget.runner;
 
   @override
@@ -118,6 +135,7 @@ class _FlowEditorPageState extends State<FlowEditorPage> {
 
   void _enter() {
     _rest?.cancel();
+    if (!_useWeb) return _syncDoc();
     if (!Platform.isWindows) return;
     final web = _web;
     if (web == null) {
@@ -250,9 +268,68 @@ class _FlowEditorPageState extends State<FlowEditorPage> {
     }
   }
 
+  /// 模拟画布跟上侧栏选着的工作流;节点资料没读过、换了一台时先读。
+  void _syncDoc() {
+    unawaited(
+      runner.nodeSpecs().then((specs) {
+        if (!mounted || identical(specs, _specs)) return;
+        setState(() => _specs = specs);
+        _doc?.specs = specs;
+        _showDoc();
+      }),
+    );
+    if (_specs != null) _showDoc();
+  }
+
+  void _showDoc() {
+    final flow = runner.config.config.comfy.flow;
+    final want = flow == null ? null : (flow.id, _signature(flow.text));
+    if (!mounted || want == _docOf) return;
+    setState(() {
+      _doc = flow == null
+          ? null
+          : FlowDoc.parse(flow.text, specs: _specs ?? const {});
+      if (_docOf?.$1 != want?.$1) _savedAt = null;
+      _docOf = want;
+      _problem = null;
+    });
+  }
+
+  /// 模拟画布上改完一步:存进 Penna。
+  void _docChanged() {
+    final id = _docOf?.$1, text = _doc?.text;
+    if (id == null || text == null) return;
+    // 存之前先记下,别又重读一遍(会丢撤销)。
+    _docOf = (id, _signature(text));
+    final problem = runner.putCanvas(id, text);
+    setState(() {
+      _problem = problem;
+      if (problem == null) _savedAt = DateTime.now();
+    });
+  }
+
+  /// 换一种改法。
+  void _setWeb(bool web) {
+    final config = runner.config;
+    if (web == config.config.flowWeb) return;
+    config.update(config.config.copyWith(flowWeb: web));
+  }
+
   /// 侧栏换了工作流、改了参数、文件同步过、换了一台:画布跟上。
   void _sync() {
-    if (!mounted || !widget.active || _web == null) return;
+    if (!mounted || !widget.active) return;
+    if (_wasWeb != _useWeb) {
+      _wasWeb = _useWeb;
+      setState(() {
+        _problem = null;
+        _savedAt = null;
+      });
+      // 离开网页时把最后的改动传完;传回来会再通知到这里,模拟画布跟着更新。
+      if (!_useWeb) _leave();
+      return _enter();
+    }
+    if (!_useWeb) return _syncDoc();
+    if (_web == null) return;
     final comfy = runner.config.config.comfy;
     if (_url != null && _url != comfy.server.url) {
       unawaited(_retry());
@@ -339,7 +416,12 @@ class _FlowEditorPageState extends State<FlowEditorPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: runner.config,
+    builder: (context, _) => _page(),
+  );
+
+  Widget _page() => Column(
     children: [
       ListenableBuilder(
         listenable: Listenable.merge([runner, runner.config]),
@@ -351,7 +433,7 @@ class _FlowEditorPageState extends State<FlowEditorPage> {
   );
 
   Widget _bar() {
-    final foreign = _foreign;
+    final foreign = _useWeb ? _foreign : null;
     return Container(
       color: PennaColors.card,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -366,6 +448,8 @@ class _FlowEditorPageState extends State<FlowEditorPage> {
               onPressed: () => _pickFlow(button),
             ),
           ),
+          const SizedBox(width: 8),
+          _modes(),
           const SizedBox(width: 12),
           Expanded(child: _status()),
           if (foreign != null) ...[
@@ -384,7 +468,7 @@ class _FlowEditorPageState extends State<FlowEditorPage> {
             ),
             const SizedBox(width: 6),
           ],
-          if (Platform.isWindows) ...[
+          if (_useWeb && Platform.isWindows) ...[
             PennaButton(
               label: tr('重新打开'),
               icon: Icons.refresh,
@@ -393,27 +477,52 @@ class _FlowEditorPageState extends State<FlowEditorPage> {
             ),
             const SizedBox(width: 6),
           ],
-          PennaButton(
-            label: tr('在浏览器里打开'),
-            icon: Icons.open_in_new,
-            borderColor: PennaColors.border,
-            onPressed: _openBrowser,
-          ),
+          if (_useWeb)
+            PennaButton(
+              label: tr('在浏览器里打开'),
+              icon: Icons.open_in_new,
+              borderColor: PennaColors.border,
+              onPressed: _openBrowser,
+            ),
         ],
       ),
     );
   }
 
+  /// 「模拟画布 / ComfyUI 网页」。
+  Widget _modes() => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (final (web, label, tip) in [
+        (false, tr('模拟画布'), tr('不用打开 ComfyUI')),
+        (true, tr('ComfyUI 网页'), tr('要先打开 ComfyUI')),
+      ]) ...[
+        Tooltip(
+          message: tip,
+          child: PennaChip(
+            label: label,
+            selected: web == _useWeb,
+            onTap: () => _setWeb(web),
+          ),
+        ),
+        const SizedBox(width: 6),
+      ],
+    ],
+  );
+
   Widget _status() {
     final at = _savedAt;
     String two(int n) => '$n'.padLeft(2, '0');
-    final name = _foreign?.split('/').last.replaceAll(RegExp(r'\.json$'), '');
+    final name = (_useWeb ? _foreign : null)
+        ?.split('/')
+        .last
+        .replaceAll(RegExp(r'\.json$'), '');
     final problem = _problem;
     final text = name != null
         ? tr('正在看「{0}」', [name])
         : problem != null
         ? tr('这样还用不了,没存:{0}', [problem])
-        : !_ready || _opening
+        : (_useWeb ? !_ready || _opening : _doc == null)
         ? ''
         : at == null
         ? tr('改了自动存进 Penna')
@@ -433,7 +542,18 @@ class _FlowEditorPageState extends State<FlowEditorPage> {
     );
   }
 
+  Widget _simulated() {
+    if (runner.config.config.comfy.flow == null) {
+      return _notice(tr('还没导入,出图用内置文生图'));
+    }
+    if (_specs == null) return _notice('');
+    final doc = _doc;
+    if (doc == null) return _notice(tr('这个工作流读不了,换成 ComfyUI 网页试试'));
+    return FlowCanvas(doc: doc, view: _docOf!.$1, onChanged: _docChanged);
+  }
+
   Widget _body() {
+    if (!_useWeb) return _simulated();
     if (!Platform.isWindows) return _notice(tr('在浏览器里改好保存,Penna 自动更新'));
     if (_error case final error?) return _notice(error, retry: true);
     final web = _web;
@@ -468,7 +588,7 @@ class _FlowEditorPageState extends State<FlowEditorPage> {
           const SizedBox(height: 12),
           if (text.isEmpty)
             Text(
-              tr('正在打开 ComfyUI'),
+              _useWeb ? tr('正在打开 ComfyUI') : tr('正在读取'),
               style: TextStyle(fontSize: 12, color: PennaColors.slate400),
             )
           else if (retry)
