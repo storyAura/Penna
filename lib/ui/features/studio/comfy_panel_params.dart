@@ -20,7 +20,15 @@ String _fileLabel(String key) => switch (key) {
   'unet_name' => 'UNet',
   'ckpt_name' => 'Checkpoint',
   'vae_name' => 'VAE',
+  'adapter' => 'SnapRef',
   _ => tr('文本编码器'),
+};
+
+/// 角色参考参数显示的名字。
+String _refLabel(String key) => switch (key) {
+  'strength' => tr('参考强度'),
+  'fidelity' => tr('保真度'),
+  _ => tr('图 {0} 权重', [key.split('_').last]),
 };
 
 /// [name] 在 [known](这台 ComfyUI 的名单;还没读到是 null)里对不上(见 [serverName])。
@@ -39,6 +47,10 @@ List<Widget> _params(
   final size = latentSize(wf);
   final duration = durationSlot(wf);
   final samplers = samplerSlots(wf);
+  final filled = {
+    for (final s in runner.uploads)
+      if (isSnapRef(s.type) && runner.hasReference(s)) s.id,
+  };
   return [
     if (models.isNotEmpty) _heading(tr('模型')),
     for (final m in models)
@@ -90,6 +102,34 @@ List<Widget> _params(
           );
         },
       ),
+    ],
+    // 角色参考(SnapRef);放了几张图时才有各张的权重,只列放了图的。
+    for (final r in refSlots(wf)) ...[
+      _heading(tr('角色参考')),
+      for (final MapEntry(:key, :value) in r.values.entries)
+        if (!key.contains('_') ||
+            filled.length > 1 &&
+                filled.contains('${r.node}/reference_${key.split('_').last}'))
+          _ParamRow(
+            label: _refLabel(key),
+            value: '$value',
+            onTap: () async {
+              final asked = await _askText(
+                context,
+                key == 'fidelity'
+                    ? '${_refLabel(key)} (0–1)'
+                    : '${_refLabel(key)} (0–2)',
+                initial: '$value',
+              );
+              final n = num.tryParse(asked?.trim() ?? '');
+              if (n == null) return;
+              report(
+                runner.edit(
+                  (wf) => setInput(wf, r.node, key, clampRef(key, n)),
+                ),
+              );
+            },
+          ),
     ],
     for (final s in samplers)
       _Fold(

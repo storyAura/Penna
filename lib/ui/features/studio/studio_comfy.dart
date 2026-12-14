@@ -131,7 +131,22 @@ extension StudioComfy on StudioViewModel {
         '只说这个系列每次出几张,写 series_batch=张数;只有这一次要几张,写 count=张数,和出图写在同一条回复里。'
         '最多 $maxBatch 张,开新对话时程序会调回 1 张。'
         '用户没提的参数不要改。'
+        '$_characterRefNote'
         '${_orientationNote.isEmpty ? '' : '\n$_orientationNote'}';
+  }
+
+  /// 眼前的工作流带 SnapRef 角色参考时,告诉模型提示词该怎么写。
+  String get _characterRefNote {
+    final refs = comfy.characterRefs;
+    if (refs == null) return '';
+    return '\n【角色参考】眼前的工作流能照参考图画角色(SnapRef,最多 ${refs.slots} 张,都要是同一个角色),'
+        '现在放着 ${refs.filled} 张;用户附在对话里的图,出图时会自动放进去。'
+        '有参考图时,长相和衣服由图来定:提示词只写场景、姿势、表情、镜头和光线,不写角色的名字、发型、发色、瞳色和原来的衣服。'
+        '用户要换衣服时才写新衣服,同时写 <$comfySetTag>fidelity=0.6</$comfySetTag>'
+        '(保真度 0 到 1,1 是照图不变,0.5 到 0.75 能换衣服;cfg 是 1 时不起作用),换回原来的衣服再调回 1。'
+        '角色不够像或太死板时调 ref_strength(参考强度 0 到 2,1 是标准)。'
+        '两个不同的角色会混成一个人,用户要画两个人时告诉他分开出。'
+        '一张参考图都没有时照常写角色的外貌。';
   }
 
   /// 写给副聊天的系统提示也带上(副聊天同样能出图、换工作流)。

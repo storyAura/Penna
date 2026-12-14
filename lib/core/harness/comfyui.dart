@@ -428,7 +428,7 @@ class ComfyClient {
   /// [size] 给了就按它的宽高出(见 [prepareWorkflow])。
   /// [canceled] 返回 true 时把单子从队列里撤掉(正在跑的就打断),抛 canceled 的 [ComfyException]。
   /// [onProgress] 报整单的进度(0 到 1),听不到 WebSocket 时不报。
-  /// [uploads] 是要先传上去的文件(节点编号 → 本机路径,见 [uploadSlots])。
+  /// [uploads] 是要先传上去的文件(格子的 id → 本机路径,见 [uploadSlots])。
   /// [info] 是这台的节点名单:模型名的文件夹分隔换成它的写法(见 [adaptToServer])。
   /// [onDownload] 报跑完之后往回传到哪了。
   /// 出的也可能是视频(见 [isVideoFile])。

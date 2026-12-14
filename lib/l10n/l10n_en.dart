@@ -2158,4 +2158,9 @@ const en = <String, String>{
       'Originals go to Penna_Image, folder names end with "_{0}"',
   '{0} 出图': '{0} Generate',
   '用 {0} 出图({1} 张)': 'Generate with {0} ({1})',
+  '角色参考': 'Character reference',
+  '角色参考图 {0}': 'Character image {0}',
+  '参考强度': 'Strength',
+  '保真度': 'Fidelity',
+  '图 {0} 权重': 'Image {0} weight',
 };

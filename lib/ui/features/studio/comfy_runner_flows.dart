@@ -59,6 +59,7 @@ extension ComfyFlows on ComfyRunner {
     final size = latentSize(wf);
     final sampler = samplerSlots(wf).firstOrNull;
     final duration = durationSlot(wf);
+    final ref = refSlots(wf).firstOrNull;
     return [
       if (size != null) 'size=${size.width}x${size.height}',
       if (duration != null)
@@ -68,8 +69,26 @@ extension ComfyFlows on ComfyRunner {
       if (sampler != null)
         for (final MapEntry(:key, :value) in sampler.values.entries)
           '$key=$value',
+      if (ref != null) ...[
+        if (ref.values['strength'] case final v?) 'ref_strength=$v',
+        if (ref.values['fidelity'] case final v?) 'fidelity=$v',
+      ],
     ].join(' ');
   }
+
+  /// 眼前的工作流有几个角色参考图格子、放了几张;没有 SnapRef 节点是 null。
+  ({int slots, int filled})? get characterRefs {
+    final slots = [
+      for (final s in uploads)
+        if (isSnapRef(s.type)) s,
+    ];
+    if (slots.isEmpty) return null;
+    return (slots: slots.length, filled: slots.where(hasReference).length);
+  }
+
+  /// SnapRef 的格子 [s] 里放着图(选了文件,或工作流里原来就写着)。
+  bool hasReference(UploadSlot s) =>
+      uploadFiles[s.id] != null || s.value != noReference;
 
   ComfyWorkflow? _parse(String text) {
     try {
@@ -292,10 +311,10 @@ extension ComfyFlows on ComfyRunner {
   List<UploadSlot> get uploads =>
       workflow == null ? const [] : uploadSlots(workflow!);
 
-  /// 眼前这个工作流各节点选好的文件:节点编号 → 本机路径。
+  /// 眼前这个工作流各格子选好的文件:格子的 id → 本机路径。
   Map<String, String> get uploadFiles => _settings.inputs[flowId] ?? const {};
 
-  /// 给 [node] 选一个要上传的文件(null 是不传,用工作流里原来写的)。
+  /// 给 [node](格子的 id)选一个要上传的文件(null 是不传,用工作流里原来写的)。
   void setUpload(String node, String? path) {
     _put(_settings.putInput(flowId, node, path));
     _changed();
@@ -317,7 +336,7 @@ extension ComfyFlows on ComfyRunner {
     if (slots.isEmpty || files.isEmpty) return 0;
     var next = _settings;
     for (final (i, slot) in slots.indexed) {
-      next = next.putInput(flowId, slot.node, files.elementAtOrNull(i));
+      next = next.putInput(flowId, slot.id, files.elementAtOrNull(i));
     }
     if (mapEquals(next.inputs[flowId], _settings.inputs[flowId])) return 0;
     _put(next);

@@ -39,10 +39,10 @@ List<Widget> _uploads(
     _heading('${tr('上传素材')} · ${slots.length}'),
     for (final (i, slot) in slots.indexed)
       _UploadRow(
-        key: ValueKey(slot.node),
+        key: ValueKey(slot.id),
         slot: slot,
         number: i + 1,
-        file: files[slot.node],
+        file: files[slot.id],
         onPick: () async {
           final picked = await openFile(
             acceptedTypeGroups: [
@@ -52,9 +52,9 @@ List<Widget> _uploads(
               ),
             ],
           );
-          if (picked != null) runner.setUpload(slot.node, picked.path);
+          if (picked != null) runner.setUpload(slot.id, picked.path);
         },
-        onClear: () => runner.setUpload(slot.node, null),
+        onClear: () => runner.setUpload(slot.id, null),
         onPreview: (path) =>
             showImageViewer(context, comfyImageAttachment(path), shown: true),
         // ponytail: 照图片原尺寸(取 8 的倍数),大图出图也大;要按面积缩时再加。
@@ -147,7 +147,11 @@ class _UploadRow extends StatelessWidget {
                       style: const TextStyle(fontSize: 12),
                     ),
                     Text(
-                      chosen == null && slot.value.trim().isEmpty
+                      chosen == null &&
+                              const {
+                                '',
+                                noReference,
+                              }.contains(slot.value.trim())
                           ? tr('可选')
                           : _short(chosen ?? slot.value),
                       overflow: TextOverflow.ellipsis,

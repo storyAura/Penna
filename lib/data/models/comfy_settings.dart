@@ -587,7 +587,7 @@ class ComfySettings {
     );
   }
 
-  /// [flow] 那个工作流的 [node] 要上传的文件换成 [path](null 是不传,用工作流里原来写的)。
+  /// [flow] 那个工作流的 [node](格子的 id,见 `UploadSlot`)要上传的文件换成 [path](null 是不传,用工作流里原来写的)。
   ComfySettings putInput(String flow, String node, String? path) {
     final files = {...?inputs[flow]};
     path == null ? files.remove(node) : files[node] = path;
