@@ -196,6 +196,7 @@ class ComfyClient {
     String method,
     String path, [
     Object? body,
+    String tag = '',
   ]) async {
     final uri = Uri.tryParse('$_root$path');
     if (uri == null || !uri.isScheme('http') && !uri.isScheme('https')) {
@@ -206,6 +207,8 @@ class ComfyClient {
       if (key.isNotEmpty) {
         req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $key');
       }
+      // 只要变过的:没变服务器回 304。
+      if (tag.isNotEmpty) req.headers.set(HttpHeaders.ifNoneMatchHeader, tag);
       if (body case (final ContentType type, final List<int> bytes)) {
         // 传文件(multipart):自己拼好的整段。
         req.headers.contentType = type;
@@ -285,10 +288,45 @@ class ComfyClient {
     ];
   }
 
-  /// 把 [text] 存成 ComfyUI 的 workflows/[path];那里已经有同名文件就不盖。
-  Future<void> saveWorkflow(String path, String text) => _send(
+  /// 读 ComfyUI 的 workflows/[path] 和它的版本(ETag)。给了 [tag] 而文件没变过返回 null
+  /// (ComfyUI 回 304,不传正文);文件不在了抛 [ComfyException]。
+  Future<({String text, String tag})?> readWorkflow(
+    String path, {
+    String tag = '',
+  }) async {
+    final http = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final res = await _open(
+        http,
+        'GET',
+        '/userdata/${Uri.encodeComponent('workflows/$path')}',
+        null,
+        tag,
+      );
+      if (res.statusCode == HttpStatus.notModified) return null;
+      if (res.statusCode == HttpStatus.notFound) {
+        throw ComfyException(tr('ComfyUI 里找不到「{0}」了', [path]));
+      }
+      if (res.statusCode != HttpStatus.ok) {
+        throw ComfyException(tr('ComfyUI 返回 {0}:{1}', [res.statusCode, path]));
+      }
+      final text = await utf8.decodeStream(res);
+      return (text: text, tag: res.headers.value(HttpHeaders.etagHeader) ?? '');
+    } on FormatException {
+      throw ComfyException(tr('读不了「{0}」', [path]));
+    } finally {
+      http.close(force: true);
+    }
+  }
+
+  /// 把 [text] 存成 ComfyUI 的 workflows/[path];那里已经有同名文件就不盖([overwrite] 才盖)。
+  Future<void> saveWorkflow(
+    String path,
+    String text, {
+    bool overwrite = false,
+  }) => _send(
     'POST',
-    '/userdata/${Uri.encodeComponent('workflows/$path')}?overwrite=false',
+    '/userdata/${Uri.encodeComponent('workflows/$path')}?overwrite=$overwrite',
     (ContentType.json, utf8.encode(text)),
   );
 

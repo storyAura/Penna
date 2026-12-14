@@ -1,5 +1,9 @@
+import 'dart:convert';
+
 import '../../l10n/l10n.dart';
 import 'comfyui.dart';
+
+part 'comfy_canvas_edit.dart';
 
 // 把 ComfyUI 普通保存的工作流(画布格式:nodes、links、groups)转成「导出 (API)」格式。
 // 照官方前端 graphToPrompt 的规则:

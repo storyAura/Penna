@@ -12,6 +12,7 @@ import '../../../data/services/config_service.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../studio/comfy_panel.dart' show addComfyWorkflow;
 import '../studio/comfy_runner.dart';
 import 'settings_agent_sections.dart';
 import 'settings_sections.dart';
@@ -361,6 +362,14 @@ class _ComfySectionState extends State<ComfySection> {
                       borderColor: PennaColors.border,
                       onPressed: () => _addStandard(button),
                     ),
+                  ),
+                  const SizedBox(width: 6),
+                  PennaButton(
+                    label: tr('从 ComfyUI 添加'),
+                    icon: Icons.link,
+                    tooltip: tr('在 ComfyUI 里保存后自动更新'),
+                    borderColor: PennaColors.border,
+                    onPressed: () => addComfyWorkflow(context, widget.runner),
                   ),
                   const SizedBox(width: 6),
                   PennaButton(

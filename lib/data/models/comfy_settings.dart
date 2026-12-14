@@ -23,6 +23,12 @@ bool isLocalComfy(String url) =>
 /// 导入的一个「导出 (API)」工作流。
 typedef ComfyFlow = ({String id, String name, String text});
 
+/// 一个工作流连着 ComfyUI 里的哪个文件(2026-12-14 用户要求:在 ComfyUI 里存了,这边自动更新):
+/// [server] 哪台,[path] 是它 workflows 文件夹下的路径,[tag] 是上次读到的版本(ETag),
+/// [base] 是那一版的 API 格式全文(比出 Penna 这边之后改了哪些)。
+/// [path] 是空串表示用户断开过,不再自动连。
+typedef FlowLink = ({String server, String path, String tag, String base});
+
 /// 一个 LoRA 在一套配置里的样子。
 typedef LoraSetting = ({String name, double strength, bool on});
 
@@ -92,6 +98,7 @@ class ComfySettings {
     this.serverId = comfyLocalId,
     this.flows = const [],
     this.flowId = builtinWorkflowId,
+    this.flowLinks = const {},
     this.loraPresets = const [],
     this.loraPresetOf = const {},
     this.inputs = const {},
@@ -164,6 +171,17 @@ class ComfySettings {
           (servers.isEmpty ? comfyLocalId : servers.first.id),
       flows: List.unmodifiable(flows),
       flowId: flowId,
+      flowLinks: Map.unmodifiable({
+        if (m['flowLinks'] case final Map links)
+          for (final MapEntry(:key, :value) in links.entries)
+            if (key is String && value is Map)
+              key: (
+                server: '${value['server'] ?? ''}',
+                path: '${value['path'] ?? ''}',
+                tag: '${value['tag'] ?? ''}',
+                base: '${value['base'] ?? ''}',
+              ),
+      }),
       loraPresets: List.unmodifiable([
         for (final p in m['loraPresets'] as List? ?? const [])
           if (p is Map && p['name'] is String)
@@ -264,6 +282,9 @@ class ComfySettings {
   /// 眼前用的工作流;[builtinWorkflowId] 是内置文生图。
   final String flowId;
 
+  /// 各工作流(按 id)连着 ComfyUI 里的哪个文件。
+  final Map<String, FlowLink> flowLinks;
+
   /// 所有工作流的 LoRA 配置,同一台同一个工作流的按显示的先后排。
   final List<LoraPreset> loraPresets;
 
@@ -346,6 +367,16 @@ class ComfySettings {
       for (final f in flows) {'id': f.id, 'name': f.name, 'text': f.text},
     ],
     'flowId': flowId,
+    if (flowLinks.isNotEmpty)
+      'flowLinks': {
+        for (final MapEntry(:key, :value) in flowLinks.entries)
+          key: {
+            'server': value.server,
+            'path': value.path,
+            'tag': value.tag,
+            'base': value.base,
+          },
+      },
     'loraPresets': [
       for (final p in loraPresets)
         {
@@ -386,6 +417,7 @@ class ComfySettings {
     String? serverId,
     List<ComfyFlow>? flows,
     String? flowId,
+    Map<String, FlowLink>? flowLinks,
     List<LoraPreset>? loraPresets,
     Map<String, String>? loraPresetOf,
     Map<String, Map<String, String>>? inputs,
@@ -405,6 +437,7 @@ class ComfySettings {
     serverId: serverId ?? this.serverId,
     flows: flows == null ? this.flows : List.unmodifiable(flows),
     flowId: flowId ?? this.flowId,
+    flowLinks: flowLinks == null ? this.flowLinks : Map.unmodifiable(flowLinks),
     loraPresets: loraPresets == null
         ? this.loraPresets
         : List.unmodifiable(loraPresets),
@@ -485,6 +518,10 @@ class ComfySettings {
         for (final MapEntry(:key, :value) in loraPresetOf.entries)
           if (!key.startsWith('$id|')) key: value,
       },
+      flowLinks: {
+        for (final MapEntry(:key, :value) in flowLinks.entries)
+          if (value.server != id) key: value,
+      },
     );
   }
 
@@ -514,6 +551,7 @@ class ComfySettings {
           if (!key.endsWith('|$id')) key: value,
       },
       inputs: {...inputs}..remove(id),
+      flowLinks: {...flowLinks}..remove(id),
     );
   }
 

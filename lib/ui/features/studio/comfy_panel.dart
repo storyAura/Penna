@@ -23,6 +23,7 @@ import 'studio_view_model.dart' show maxBatch;
 
 import 'image_viewer.dart';
 
+part 'comfy_panel_link.dart';
 part 'comfy_panel_lists.dart';
 part 'comfy_panel_params.dart';
 
@@ -110,7 +111,10 @@ class ComfyPanel extends StatelessWidget {
           selected: runner.flowId,
           onSelected: runner.selectFlow,
           onReorder: runner.moveFlow,
+          createLabel: tr('从 ComfyUI 添加'),
+          onCreate: () => addComfyWorkflow(context, runner),
         ),
+        if (comfy.flows.isNotEmpty) _FlowLinkRow(runner: runner),
         if (runner.problemsOf(runner.flowId) case final p when p.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 4, left: 2),

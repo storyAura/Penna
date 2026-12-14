@@ -172,32 +172,12 @@ extension ComfyFlows on ComfyRunner {
     _changed();
   }
 
-  /// 连上 [url] 那台时,眼前的工作流它的 workflows 文件夹里没有同名的,就存一份到
-  /// workflows/Penna/(2026-11-25 用户要求换 ComfyUI 时看看有没有,没有就传一个上去)。
-  /// 内置文生图不存;读不了、存不了就算了,下次连上再试。
-  Future<void> _syncFlow(ComfyClient client, String url) async {
-    final flow = _settings.flow;
-    if (flow == null || !_synced.add('$url|${flow.id}')) return;
-    final name = '${flow.name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')}.json';
-    try {
-      final have = await client.savedWorkflows();
-      if (have.any((f) => f.split('/').last == name)) return;
-      await client.saveWorkflow('Penna/$name', flow.text);
-    } on Object catch (e) {
-      _synced.remove('$url|${flow.id}');
-      debugPrint(
-        tr('工作流没存到 ComfyUI:{0}', [
-          e is ComfyException ? e.message : e.runtimeType,
-        ]),
-      );
-    }
-  }
-
   /// 换工作流。
   void selectFlow(String id) {
     if (id == flowId) return;
     _put(_settings.copyWith(flowId: id));
     _changed();
+    if (_status?.connected ?? false) unawaited(syncFlow());
   }
 
   /// 换一台 ComfyUI,马上测连接、重读名单;那台给眼前这个工作流选过 LoRA 配置的,换上它。
@@ -231,9 +211,14 @@ extension ComfyFlows on ComfyRunner {
           name: builtinWorkflowName,
           text: '',
         );
+    // 画布格式的把改动写回画布,排版留着(2026-12-14);写不回去的照旧存 API 格式。
+    final canvas = _canvasOf(flow.text);
+    final text = jsonEncode(
+      canvas == null ? next : patchCanvas(canvas, next) ?? next,
+    );
     _put(
       _settings
-          .putFlow((id: flow.id, name: flow.name, text: jsonEncode(next)))
+          .putFlow((id: flow.id, name: flow.name, text: text))
           .copyWith(flowId: flow.id),
     );
     _changed();

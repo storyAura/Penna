@@ -203,6 +203,7 @@ class _PresetMenu extends StatelessWidget {
     required this.onSelected,
     required this.onReorder,
     this.onCreate,
+    this.createLabel,
     this.onRemove,
     this.icon,
     this.warnings = const {},
@@ -217,6 +218,9 @@ class _PresetMenu extends StatelessWidget {
   final ValueChanged<String> onSelected;
   final ValueChanged<String>? onRemove;
   final VoidCallback? onCreate;
+
+  /// 最后那一项写什么;不给是「新建」。
+  final String? createLabel;
   final IconData? icon;
 
   /// 第 from 个挪到第 to 个(挪完之后的位置)。
@@ -251,7 +255,10 @@ class _PresetMenu extends StatelessWidget {
               children: [
                 Icon(Icons.add, size: 14, color: PennaColors.primary),
                 const SizedBox(width: 6),
-                Text(tr('新建'), style: const TextStyle(fontSize: 12.5)),
+                Text(
+                  createLabel ?? tr('新建'),
+                  style: const TextStyle(fontSize: 12.5),
+                ),
               ],
             ),
           ),

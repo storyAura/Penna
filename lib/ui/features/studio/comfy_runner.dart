@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../../../core/harness/attachment.dart';
+import '../../../core/harness/comfy_canvas.dart';
 import '../../../core/harness/comfy_workflow.dart';
 import '../../../core/harness/comfyui.dart';
 import '../../../data/models/app_config.dart';
@@ -18,6 +19,7 @@ import '../../../l10n/l10n.dart';
 
 part 'comfy_queue.dart';
 part 'comfy_runner_flows.dart';
+part 'comfy_runner_sync.dart';
 
 /// 建过的附件,按路径记着:每次重建都新建一个的话,图会重新读一遍、闪一下
 /// (附件读出的内容按对象记,图片按内容判断是不是同一张)。这次运行出的图记的是原图。
@@ -90,6 +92,13 @@ class ComfyRunner extends ChangeNotifier {
 
   /// 已经看过(或存过)眼前工作流的「地址|工作流 id」,同一台同一个只看一次。
   final _synced = <String>{};
+
+  /// 正在看连着的文件([ComfySync.syncFlow]);没在看是 null。
+  Future<void>? _syncing;
+
+  /// 各工作流上一次照文件更新的时刻、文件读不了的原因(只管这次运行)。
+  final _pulledAt = <String, DateTime>{};
+  final _linkProblems = <String, String>{};
 
   /// 各工作流在这台上缺什么(工作流 id → 当时的全文、缺的),换了名单就清掉。
   final _problems = <String, (String, List<String>)>{};
@@ -224,7 +233,7 @@ class ComfyRunner extends ChangeNotifier {
     try {
       final p = await client.ping();
       _status = (connected: true, ms: p.ms, version: p.version, error: null);
-      unawaited(_syncFlow(client, url));
+      unawaited(syncFlow());
       if (full || _optionsOf != url) {
         final info = await client.objectInfo();
         // 读的时候换了一台:这份名单不是眼前那台的,不要。
@@ -298,12 +307,18 @@ class ComfyRunner extends ChangeNotifier {
     _owner = owner;
     notifyListeners();
     final client = _client;
-    final comfy = config.config.comfy;
+    var comfy = config.config.comfy;
     var saved = <GeneratedImage>[];
     String? error;
     try {
+      final plugin = await viaPlugin?.call(prompt, size, settings);
+      // 刚在 ComfyUI 里存过的改动,这一张就用上。
+      if (plugin == null && flowLink != null) {
+        await syncFlow();
+        comfy = config.config.comfy;
+      }
       final out =
-          await viaPlugin?.call(prompt, size, settings) ??
+          plugin ??
           await client.run(
             // 空的是内置文生图。
             comfy.flow?.text ?? '',

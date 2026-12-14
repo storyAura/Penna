@@ -361,6 +361,12 @@ class _PennaAppState extends State<PennaApp> with WindowListener {
     windowManager.addListener(this);
   }
 
+  /// 切回 Penna 时看一眼连着的工作流文件:在 ComfyUI 里刚存过的马上更新。
+  @override
+  void onWindowFocus() {
+    if (_vm.comfy.status?.connected ?? false) unawaited(_vm.comfy.syncFlow());
+  }
+
   @override
   Future<void> onWindowClose() async {
     if (_closing) return;
