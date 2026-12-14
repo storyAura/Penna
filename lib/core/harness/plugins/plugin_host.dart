@@ -11,7 +11,7 @@ import '../../../data/services/config_service.dart';
 import '../../../data/services/skill_store.dart';
 import '../../../l10n/l10n.dart';
 import '../attachment.dart' show toThumbWebP;
-import '../comfyui.dart' show ComfyException, ComfyImage;
+import '../comfyui.dart' show ComfyException, ComfyImage, NodeSupport;
 import '../mcp/mcp_client.dart';
 import '../update/updater.dart' show compareVersions;
 import 'penna_api_server.dart';
@@ -156,6 +156,13 @@ class PluginHost extends ChangeNotifier {
 
   /// 插件功能开没开(实验性功能里的总开关)。
   bool get on => _cfg.pluginsOn;
+
+  /// 开着的插件教 Penna 认的节点;整个插件功能关着时没有。
+  List<NodeSupport> get nodeSupports => [
+    if (on)
+      for (final p in _plugins)
+        if (enabled(p)) ...p.manifest.nodes,
+  ];
 
   /// 打开 / 关掉整个插件功能:关掉时停掉全部插件程序和接口。
   Future<void> setOn(bool value) async {

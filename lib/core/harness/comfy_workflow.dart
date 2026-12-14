@@ -114,28 +114,13 @@ List<ModelSlot> modelSlots(ComfyWorkflow wf) => [
 
 final _fileKey = RegExp(r'^(ckpt_name|unet_name|clip_name\d*|vae_name)$');
 
-/// 角色参考节点的参考强度、保真度、各张图的权重。
-final _refKey = RegExp(r'^(strength|fidelity|weight_\d+|strength_\d+)$');
-
-/// 工作流里的 SnapRef 角色参考节点:编号、能改的参数现在的值。
-List<({String node, Map<String, num> values})> refSlots(ComfyWorkflow wf) => [
-  for (final (id, type, inputs) in _nodes(wf))
-    if (isSnapRef(type))
-      (
-        node: id,
-        values: {
-          for (final MapEntry(:key, :value) in inputs.entries)
-            if (_refKey.hasMatch(key) && value is num) key: value,
-        },
-      ),
-];
-
 /// 侧栏能换的模型文件(2026-11-23 用户要求开放):大模型(ckpt / unet)、
-/// 文本编码器(clip_name、clip_name1…)、VAE、SnapRef 的适配器,按节点编号排。
+/// 文本编码器(clip_name、clip_name1…)、VAE、插件教过的节点的模型文件,按节点编号排。
 List<ModelSlot> fileSlots(ComfyWorkflow wf) => [
   for (final (id, type, inputs) in _nodes(wf))
     for (final key in inputs.keys)
-      if ((_fileKey.hasMatch(key) || key == 'adapter' && isSnapRef(type)) &&
+      if ((_fileKey.hasMatch(key) ||
+              (nodeSupportOf(type)?.files.containsKey(key) ?? false)) &&
           inputs[key] is String)
         (node: id, type: type, key: key, value: inputs[key] as String),
 ];
@@ -332,12 +317,6 @@ const _setKeys = {
   'scheduler': 'scheduler',
 };
 
-/// 同上,对应角色参考节点的输入名。
-const _refSetKeys = {'ref_strength': 'strength', 'fidelity': 'fidelity'};
-
-/// 角色参考的参数收到节点认的范围:保真度 0 到 1,强度和权重 0 到 2。
-num clampRef(String key, num v) => v.clamp(0, key == 'fidelity' ? 1 : 2);
-
 /// 照 Agent 写的 `<comfy-set>size=832x1216 steps=30</comfy-set>` 改工作流:
 /// size 可以写宽x高,也可以写比例(3:4,面积照现在的、取 64 的倍数);
 /// 采样器参数改排第一的采样器。返回改好的和改了哪些(给人看的)。
@@ -368,12 +347,17 @@ num clampRef(String key, num v) => v.clamp(0, key == 'fidelity' ? 1 : 2);
       changed.add('$key=$value');
       continue;
     }
-    if (_refSetKeys[key] case final input?) {
-      final ref = refSlots(out).firstOrNull;
+    // 插件教过的节点的参数。
+    final own = [
+      for (final s in supportedNodes(out))
+        for (final p in s.values.keys)
+          if (p.key == key) (s.node, p),
+    ].firstOrNull;
+    if (own != null) {
       final n = num.tryParse(value);
-      if (n == null || ref?.values[input] == null) continue;
-      final v = clampRef(input, n);
-      out = setInput(out, ref!.node, input, v);
+      if (n == null) continue;
+      final v = n.clamp(own.$2.min, own.$2.max);
+      out = setInput(out, own.$1, own.$2.input, v);
       changed.add('$key=$v');
       continue;
     }

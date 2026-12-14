@@ -19,7 +19,7 @@ typedef _Json = Map<String, Object?>;
 
 _Json _read(String path) => jsonDecode(File(path).readAsStringSync()) as _Json;
 
-_Json _snap() => _read('assets/comfy/snapref-moss.json');
+_Json _snap() => _read('test/fixtures/snapref-moss.json');
 
 /// 一份没有 Power Lora Loader 的画布:加 LoRA 要新插节点。
 _Json _plain() {

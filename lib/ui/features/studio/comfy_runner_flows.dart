@@ -83,7 +83,6 @@ extension ComfyFlows on ComfyRunner {
     final size = latentSize(wf);
     final sampler = samplerSlots(wf).firstOrNull;
     final duration = durationSlot(wf);
-    final ref = refSlots(wf).firstOrNull;
     return [
       if (size != null) 'size=${size.width}x${size.height}',
       if (duration != null)
@@ -93,26 +92,29 @@ extension ComfyFlows on ComfyRunner {
       if (sampler != null)
         for (final MapEntry(:key, :value) in sampler.values.entries)
           '$key=$value',
-      if (ref != null) ...[
-        if (ref.values['strength'] case final v?) 'ref_strength=$v',
-        if (ref.values['fidelity'] case final v?) 'fidelity=$v',
-      ],
+      for (final n in supportedNodes(wf))
+        for (final MapEntry(key: p, :value) in n.values.entries)
+          if (p.key.isNotEmpty) '${p.key}=$value',
     ].join(' ');
   }
 
-  /// 眼前的工作流有几个角色参考图格子、放了几张;没有 SnapRef 节点是 null。
-  ({int slots, int filled})? get characterRefs {
-    final slots = [
-      for (final s in uploads)
-        if (isSnapRef(s.type)) s,
-    ];
-    if (slots.isEmpty) return null;
-    return (slots: slots.length, filled: slots.where(hasReference).length);
-  }
+  /// 眼前工作流里插件教过的节点要提醒 Agent 的话,连上放图的格子有几个、放了几张。
+  String get nodeNotes => [
+    for (final n in supportedNodes(workflow ?? const {}))
+      if (n.support.prompt.isNotEmpty)
+        if ([
+              for (final s in uploads)
+                if (s.node == n.node) s,
+            ]
+            case final slots)
+          n.support.prompt
+              .replaceAll('{slots}', '${slots.length}')
+              .replaceAll('{filled}', '${slots.where(hasImage).length}'),
+  ].join('\n');
 
-  /// SnapRef 的格子 [s] 里放着图(选了文件,或工作流里原来就写着)。
-  bool hasReference(UploadSlot s) =>
-      uploadFiles[s.id] != null || s.value != noReference;
+  /// 格子 [s] 里放着图(选了文件,或工作流里原来就写着)。
+  bool hasImage(UploadSlot s) =>
+      uploadFiles[s.id] != null || s.value.trim() != s.empty;
 
   ComfyWorkflow? _parse(String text) {
     try {

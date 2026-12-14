@@ -1,0 +1,347 @@
+{
+  "apiVersion": 1,
+  "id": "snapref",
+  "name": "SnapRef 角色参考",
+  "version": "1.0.0",
+  "author": "storyAura",
+  "description": "照参考图画角色:带 SnapRef Moss 工作流,侧栏放参考图、调参考强度和保真度,Agent 按参考图的写法写提示词",
+  "homepage": "https://github.com/storyAura/Penna-SnapRef",
+  "minPenna": "1.0.5",
+  "contents": {
+    "workflows": [
+      "workflows/SnapRef Moss.json"
+    ]
+  },
+  "nodes": [
+    {
+      "type": "SnapRefMoss",
+      "label": {
+        "zh": "角色参考",
+        "zh-Hant": "角色參考",
+        "en": "Character reference",
+        "ja": "キャラ参照"
+      },
+      "empty": "none",
+      "images": [
+        {
+          "input": "reference_1",
+          "label": {
+            "zh": "角色参考图 1",
+            "zh-Hant": "角色參考圖 1",
+            "en": "Character image 1",
+            "ja": "キャラ参照画像 1"
+          }
+        },
+        {
+          "input": "reference_2",
+          "label": {
+            "zh": "角色参考图 2",
+            "zh-Hant": "角色參考圖 2",
+            "en": "Character image 2",
+            "ja": "キャラ参照画像 2"
+          }
+        },
+        {
+          "input": "reference_3",
+          "label": {
+            "zh": "角色参考图 3",
+            "zh-Hant": "角色參考圖 3",
+            "en": "Character image 3",
+            "ja": "キャラ参照画像 3"
+          }
+        },
+        {
+          "input": "reference_4",
+          "label": {
+            "zh": "角色参考图 4",
+            "zh-Hant": "角色參考圖 4",
+            "en": "Character image 4",
+            "ja": "キャラ参照画像 4"
+          }
+        }
+      ],
+      "files": [
+        {
+          "input": "adapter",
+          "label": "SnapRef"
+        }
+      ],
+      "params": [
+        {
+          "input": "strength",
+          "label": {
+            "zh": "参考强度",
+            "zh-Hant": "參考強度",
+            "en": "Strength",
+            "ja": "参照の強さ"
+          },
+          "min": 0,
+          "max": 2,
+          "key": "ref_strength"
+        },
+        {
+          "input": "fidelity",
+          "label": {
+            "zh": "保真度",
+            "zh-Hant": "保真度",
+            "en": "Fidelity",
+            "ja": "忠実度"
+          },
+          "min": 0,
+          "max": 1,
+          "key": "fidelity"
+        },
+        {
+          "input": "weight_1",
+          "label": {
+            "zh": "图 1 权重",
+            "zh-Hant": "圖 1 權重",
+            "en": "Image 1 weight",
+            "ja": "画像 1 の重み"
+          },
+          "min": 0,
+          "max": 2,
+          "image": "reference_1"
+        },
+        {
+          "input": "weight_2",
+          "label": {
+            "zh": "图 2 权重",
+            "zh-Hant": "圖 2 權重",
+            "en": "Image 2 weight",
+            "ja": "画像 2 の重み"
+          },
+          "min": 0,
+          "max": 2,
+          "image": "reference_2"
+        },
+        {
+          "input": "weight_3",
+          "label": {
+            "zh": "图 3 权重",
+            "zh-Hant": "圖 3 權重",
+            "en": "Image 3 weight",
+            "ja": "画像 3 の重み"
+          },
+          "min": 0,
+          "max": 2,
+          "image": "reference_3"
+        },
+        {
+          "input": "weight_4",
+          "label": {
+            "zh": "图 4 权重",
+            "zh-Hant": "圖 4 權重",
+            "en": "Image 4 weight",
+            "ja": "画像 4 の重み"
+          },
+          "min": 0,
+          "max": 2,
+          "image": "reference_4"
+        }
+      ],
+      "prompt": "【角色参考】眼前的工作流能照参考图画角色(SnapRef,最多 {slots} 张,都要是同一个角色),现在放着 {filled} 张;用户附在对话里的图,出图时会自动放进去。有参考图时,长相和衣服由图来定:提示词只写场景、姿势、表情、镜头和光线,不写角色的名字、发型、发色、瞳色和原来的衣服。用户要换衣服时才写新衣服,同时写 <comfy-set>fidelity=0.6</comfy-set>(保真度 0 到 1,1 是照图不变,0.5 到 0.75 能换衣服;cfg 是 1 时不起作用),换回原来的衣服再调回 1。角色不够像或太死板时调 ref_strength(参考强度 0 到 2,1 是标准)。两个不同的角色会混成一个人,用户要画两个人时告诉他分开出。一张参考图都没有时照常写角色的外貌。"
+    },
+    {
+      "type": "SnapRefSimple",
+      "label": {
+        "zh": "角色参考",
+        "zh-Hant": "角色參考",
+        "en": "Character reference",
+        "ja": "キャラ参照"
+      },
+      "empty": "none",
+      "images": [
+        {
+          "input": "reference",
+          "label": {
+            "zh": "角色参考图 1",
+            "zh-Hant": "角色參考圖 1",
+            "en": "Character image 1",
+            "ja": "キャラ参照画像 1"
+          }
+        },
+        {
+          "input": "reference_2",
+          "label": {
+            "zh": "角色参考图 2",
+            "zh-Hant": "角色參考圖 2",
+            "en": "Character image 2",
+            "ja": "キャラ参照画像 2"
+          }
+        },
+        {
+          "input": "reference_3",
+          "label": {
+            "zh": "角色参考图 3",
+            "zh-Hant": "角色參考圖 3",
+            "en": "Character image 3",
+            "ja": "キャラ参照画像 3"
+          }
+        },
+        {
+          "input": "reference_4",
+          "label": {
+            "zh": "角色参考图 4",
+            "zh-Hant": "角色參考圖 4",
+            "en": "Character image 4",
+            "ja": "キャラ参照画像 4"
+          }
+        },
+        {
+          "input": "reference_5",
+          "label": {
+            "zh": "角色参考图 5",
+            "zh-Hant": "角色參考圖 5",
+            "en": "Character image 5",
+            "ja": "キャラ参照画像 5"
+          }
+        },
+        {
+          "input": "reference_6",
+          "label": {
+            "zh": "角色参考图 6",
+            "zh-Hant": "角色參考圖 6",
+            "en": "Character image 6",
+            "ja": "キャラ参照画像 6"
+          }
+        },
+        {
+          "input": "reference_7",
+          "label": {
+            "zh": "角色参考图 7",
+            "zh-Hant": "角色參考圖 7",
+            "en": "Character image 7",
+            "ja": "キャラ参照画像 7"
+          }
+        },
+        {
+          "input": "reference_8",
+          "label": {
+            "zh": "角色参考图 8",
+            "zh-Hant": "角色參考圖 8",
+            "en": "Character image 8",
+            "ja": "キャラ参照画像 8"
+          }
+        }
+      ],
+      "files": [
+        {
+          "input": "adapter",
+          "label": "SnapRef"
+        }
+      ],
+      "params": [
+        {
+          "input": "strength",
+          "label": {
+            "zh": "参考强度",
+            "zh-Hant": "參考強度",
+            "en": "Strength",
+            "ja": "参照の強さ"
+          },
+          "min": 0,
+          "max": 2,
+          "key": "ref_strength"
+        },
+        {
+          "input": "fidelity",
+          "label": {
+            "zh": "保真度",
+            "zh-Hant": "保真度",
+            "en": "Fidelity",
+            "ja": "忠実度"
+          },
+          "min": 0,
+          "max": 1,
+          "key": "fidelity"
+        },
+        {
+          "input": "strength_2",
+          "label": {
+            "zh": "图 2 权重",
+            "zh-Hant": "圖 2 權重",
+            "en": "Image 2 weight",
+            "ja": "画像 2 の重み"
+          },
+          "min": 0,
+          "max": 2,
+          "image": "reference_2"
+        },
+        {
+          "input": "strength_3",
+          "label": {
+            "zh": "图 3 权重",
+            "zh-Hant": "圖 3 權重",
+            "en": "Image 3 weight",
+            "ja": "画像 3 の重み"
+          },
+          "min": 0,
+          "max": 2,
+          "image": "reference_3"
+        },
+        {
+          "input": "strength_4",
+          "label": {
+            "zh": "图 4 权重",
+            "zh-Hant": "圖 4 權重",
+            "en": "Image 4 weight",
+            "ja": "画像 4 の重み"
+          },
+          "min": 0,
+          "max": 2,
+          "image": "reference_4"
+        },
+        {
+          "input": "strength_5",
+          "label": {
+            "zh": "图 5 权重",
+            "zh-Hant": "圖 5 權重",
+            "en": "Image 5 weight",
+            "ja": "画像 5 の重み"
+          },
+          "min": 0,
+          "max": 2,
+          "image": "reference_5"
+        },
+        {
+          "input": "strength_6",
+          "label": {
+            "zh": "图 6 权重",
+            "zh-Hant": "圖 6 權重",
+            "en": "Image 6 weight",
+            "ja": "画像 6 の重み"
+          },
+          "min": 0,
+          "max": 2,
+          "image": "reference_6"
+        },
+        {
+          "input": "strength_7",
+          "label": {
+            "zh": "图 7 权重",
+            "zh-Hant": "圖 7 權重",
+            "en": "Image 7 weight",
+            "ja": "画像 7 の重み"
+          },
+          "min": 0,
+          "max": 2,
+          "image": "reference_7"
+        },
+        {
+          "input": "strength_8",
+          "label": {
+            "zh": "图 8 权重",
+            "zh-Hant": "圖 8 權重",
+            "en": "Image 8 weight",
+            "ja": "画像 8 の重み"
+          },
+          "min": 0,
+          "max": 2,
+          "image": "reference_8"
+        }
+      ],
+      "prompt": "【角色参考】眼前的工作流能照参考图画角色(SnapRef,最多 {slots} 张,都要是同一个角色),现在放着 {filled} 张;用户附在对话里的图,出图时会自动放进去。有参考图时,长相和衣服由图来定:提示词只写场景、姿势、表情、镜头和光线,不写角色的名字、发型、发色、瞳色和原来的衣服。用户要换衣服时才写新衣服,同时写 <comfy-set>fidelity=0.6</comfy-set>(保真度 0 到 1,1 是照图不变,0.5 到 0.75 能换衣服;cfg 是 1 时不起作用),换回原来的衣服再调回 1。角色不够像或太死板时调 ref_strength(参考强度 0 到 2,1 是标准)。两个不同的角色会混成一个人,用户要画两个人时告诉他分开出。一张参考图都没有时照常写角色的外貌。"
+    }
+  ]
+}

@@ -4,7 +4,7 @@
 
 插件给 Penna 加功能,不用改 Penna 的源码。一个插件可以:
 
-- **带内容**:附带 Skill、Preset、ComfyUI 工作流,装上就能用。
+- **带内容**:附带 Skill、Preset、ComfyUI 工作流,装上就能用;还可以教 Penna 认识新的 ComfyUI 节点(见「认识新节点」)。
 - **带程序**:附带一个小程序(任何语言),给 Agent 提供新工具、在出图前后插一手,也能反过来请 Penna 出图、读写成稿。
 - **加按钮**:在图片右键菜单、ComfyUI 侧栏、最终提示词卡片上放按钮,点了运行插件的功能。
 
@@ -78,10 +78,45 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 | `minPenna` | 否 | 最低 Penna 版本 |
 | `contents` | 否 | 附带的内容,路径相对 zip 根目录 |
 | `server` | 否 | 插件程序怎么启动,见第 3 节。有它就是「带程序的插件」 |
+| `nodes` | 否 | 教 Penna 认识的 ComfyUI 节点,见下面「认识新节点」。不用 `server`,也不用权限 |
 | `permissions` | 有 `server` 时必填 | 插件要用的能力,见第 6 节 |
 | `settings` | 否 | 设置项,Penna 画在插件的设置页里,见第 7 节 |
 | `ui` | 否 | 放在 Penna 界面上的按钮,见第 8 节。要有 `server` |
 | `backend` | 否 | 能替 Penna 出图,见第 4 节「hook_generate」。要有 `server` 和权限 `image.backend` |
+
+### 认识新节点
+
+有的 ComfyUI 节点把图片直接选在节点里,或者有自己的参数(角色参考、风格参考这类)。清单的 `nodes` 告诉 Penna 怎么认它们:工作流里有这种节点时,侧栏「上传素材」列出放图的格子(对话里附的图也自动填进去),下面多一块参数,Agent 也知道怎么用。插件关掉或卸载后就不认了。
+
+```json
+"nodes": [
+  {
+    "type": "SnapRefMoss",
+    "label": { "zh": "角色参考", "en": "Character reference" },
+    "empty": "none",
+    "images": [
+      { "input": "reference_1", "label": { "zh": "角色参考图 1", "en": "Character image 1" } },
+      { "input": "reference_2", "label": { "zh": "角色参考图 2", "en": "Character image 2" } }
+    ],
+    "files": [ { "input": "adapter", "label": "SnapRef" } ],
+    "params": [
+      { "input": "strength", "label": { "zh": "参考强度", "en": "Strength" }, "min": 0, "max": 2, "key": "ref_strength" },
+      { "input": "weight_1", "label": { "zh": "图 1 权重", "en": "Image 1 weight" }, "min": 0, "max": 2, "image": "reference_1" }
+    ],
+    "prompt": "眼前的工作流能照参考图画角色,最多 {slots} 张,现在放着 {filled} 张。有参考图时只写场景,不写长相。"
+  }
+]
+```
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `type` | 是 | 节点类型(ComfyUI 的 `class_type`)。以 `*` 结尾时开头对上就算 |
+| `label` | 是 | 侧栏那一块参数的标题。`label` 都可以写一个字符串,或按语言写的表(至少有 `zh`) |
+| `images` | 否 | 放图的格子:`input` 是节点的输入名,`label` 是显示的名字。出图前 Penna 把图传到 ComfyUI,再填进这个输入 |
+| `empty` | 否 | 没放图时格子里写的值,默认空串。节点要能接受它 |
+| `files` | 否 | 能换的模型文件,列在侧栏「模型」里,选项读 ComfyUI 的下拉名单 |
+| `params` | 否 | 能调的数字参数,`min`、`max` 必填。`key` 是 Agent 改它时用的名字(小写字母和 `_`,不能和 Penna 自己的 `steps`、`cfg`、`size` 等重名),不写就只有用户能改;`image` 写着某个放图的格子时,至少放了两张图、而且那一格放了图才显示(各张图的权重用) |
+| `prompt` | 否 | 接进 Agent 系统提示的话,最多 2000 字。`{slots}` 换成格子数,`{filled}` 换成放了几张 |
 
 ## 3. 插件程序
 

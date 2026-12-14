@@ -16,19 +16,14 @@ String _paramName(String key) => switch (key) {
 };
 
 /// 模型文件那一行的名字。
-String _fileLabel(String key) => switch (key) {
+String _fileLabel(ModelSlot m) => switch (m.key) {
   'unet_name' => 'UNet',
   'ckpt_name' => 'Checkpoint',
   'vae_name' => 'VAE',
-  'adapter' => 'SnapRef',
-  _ => tr('文本编码器'),
-};
-
-/// 角色参考参数显示的名字。
-String _refLabel(String key) => switch (key) {
-  'strength' => tr('参考强度'),
-  'fidelity' => tr('保真度'),
-  _ => tr('图 {0} 权重', [key.split('_').last]),
+  _ => switch (nodeSupportOf(m.type)?.files[m.key]) {
+    final label? => nodeLabel(label),
+    null => tr('文本编码器'),
+  },
 };
 
 /// [name] 在 [known](这台 ComfyUI 的名单;还没读到是 null)里对不上(见 [serverName])。
@@ -49,14 +44,14 @@ List<Widget> _params(
   final samplers = samplerSlots(wf);
   final filled = {
     for (final s in runner.uploads)
-      if (isSnapRef(s.type) && runner.hasReference(s)) s.id,
+      if (s.id != s.node && runner.hasImage(s)) s.id,
   };
   return [
     if (models.isNotEmpty) _heading(tr('模型')),
     for (final m in models)
       if (_missing(m.value, runner.knownOptions(m.type, m.key)) case final gone)
         _ParamRow(
-          label: _fileLabel(m.key),
+          label: _fileLabel(m),
           value: _short(m.value),
           warn: gone,
           tooltip: [
@@ -67,7 +62,7 @@ List<Widget> _params(
           onTap: () async {
             final names = await runner.optionsFor(m.type, m.key);
             if (!context.mounted) return;
-            final picked = await _pickName(context, _fileLabel(m.key), names);
+            final picked = await _pickName(context, _fileLabel(m), names);
             if (picked != null) {
               report(runner.edit((wf) => setInput(wf, m.node, m.key, picked)));
             }
@@ -103,34 +98,33 @@ List<Widget> _params(
         },
       ),
     ],
-    // 角色参考(SnapRef);放了几张图时才有各张的权重,只列放了图的。
-    for (final r in refSlots(wf)) ...[
-      _heading(tr('角色参考')),
-      for (final MapEntry(:key, :value) in r.values.entries)
-        if (!key.contains('_') ||
-            filled.length > 1 &&
-                filled.contains('${r.node}/reference_${key.split('_').last}'))
-          _ParamRow(
-            label: _refLabel(key),
-            value: '$value',
-            onTap: () async {
-              final asked = await _askText(
-                context,
-                key == 'fidelity'
-                    ? '${_refLabel(key)} (0–1)'
-                    : '${_refLabel(key)} (0–2)',
-                initial: '$value',
-              );
-              final n = num.tryParse(asked?.trim() ?? '');
-              if (n == null) return;
-              report(
-                runner.edit(
-                  (wf) => setInput(wf, r.node, key, clampRef(key, n)),
-                ),
-              );
-            },
-          ),
-    ],
+    // 插件教过的节点(角色参考这类);带着图的参数只在放了几张图时、那一张放了才有。
+    for (final n in supportedNodes(wf))
+      if (n.values.isNotEmpty) ...[
+        _heading(nodeLabel(n.support.label)),
+        for (final MapEntry(key: p, :value) in n.values.entries)
+          if (p.image.isEmpty ||
+              filled.length > 1 && filled.contains('${n.node}/${p.image}'))
+            _ParamRow(
+              label: nodeLabel(p.label),
+              value: '$value',
+              onTap: () async {
+                final asked = await _askText(
+                  context,
+                  '${nodeLabel(p.label)} (${p.min}–${p.max})',
+                  initial: '$value',
+                );
+                final v = num.tryParse(asked?.trim() ?? '');
+                if (v == null) return;
+                report(
+                  runner.edit(
+                    (wf) =>
+                        setInput(wf, n.node, p.input, v.clamp(p.min, p.max)),
+                  ),
+                );
+              },
+            ),
+      ],
     for (final s in samplers)
       _Fold(
         key: ValueKey('sampler/${s.node}'),

@@ -796,6 +796,40 @@ void main() {
     );
   });
 
+  test('教 Penna 认节点的插件:装上、开着才认,工作流一起进列表;关掉插件功能就不认', () async {
+    final host = _host();
+    await host.load();
+    final dir = Directory.systemTemp.createTempSync('penna-plugin-dir');
+    File('${dir.path}/plugin.json').writeAsStringSync(
+      File('test/fixtures/snapref-plugin.json')
+          .readAsStringSync()
+          .replaceFirst('"minPenna": "1.0.5"', '"minPenna": "1.0.0"'),
+    );
+    File('${dir.path}/workflows/SnapRef Moss.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(
+        File('test/fixtures/snapref-moss.json').readAsStringSync(),
+      );
+    expect(host.nodeSupports, isEmpty);
+    final pkg = await host.inspectFolder(dir);
+    expect(pkg.manifest.hasServer, isFalse);
+    await host.install(pkg);
+    expect(host.nodeSupports.map((n) => n.type), [
+      'SnapRefMoss',
+      'SnapRefSimple',
+    ]);
+    expect(
+      host.config.config.comfy.flows.map((f) => f.name),
+      contains('SnapRef Moss'),
+    );
+    await host.setOn(false);
+    expect(host.nodeSupports, isEmpty);
+    await host.setOn(true);
+    await host.uninstall(host.plugins.single);
+    expect(host.nodeSupports, isEmpty);
+    expect(host.config.config.comfy.flows, isEmpty);
+  });
+
   test('补全插件交回的结果:换掉的字数不超过光标前的,没东西就是 null', () {
     final c = PluginCompletion.parse({
       'replace': 99,

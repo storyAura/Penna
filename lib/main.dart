@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'core/harness/comfyui.dart' show nodeSupports;
 import 'core/harness/characters/character_dict.dart';
 import 'core/harness/llm_log.dart';
 import 'core/harness/local/model_scan.dart';
@@ -180,6 +181,7 @@ Future<void> main() async {
     config: config,
     skills: skills,
   )..onApi = pennaApiFor(vm);
+  nodeSupports = () => plugins.nodeSupports;
   vm.comfy.beforeQueue = plugins.beforeQueue;
   vm.comfy.afterImage = plugins.afterImage;
   vm.comfy.viaPlugin = (prompt, size, settings, {lane = '', onCancel}) =>

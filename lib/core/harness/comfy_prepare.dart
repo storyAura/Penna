@@ -6,7 +6,6 @@ const standardWorkflows = [
   ('Penna General', 'assets/comfy/penna-general.json'),
   ('Qwen-Image 2.1 Edit', 'assets/comfy/qwen-image-2.1-edit.json'),
   ('MiniMax H3 Video', 'assets/comfy/minimax-h3-video.json'),
-  ('SnapRef Moss', 'assets/comfy/snapref-moss.json'),
 ];
 
 /// 没导入工作流时用的:最基本的文生图,模型用 ComfyUI 里的 [checkpoint]。

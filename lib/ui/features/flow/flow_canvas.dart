@@ -20,7 +20,7 @@ part 'flow_canvas_paint.dart';
 /// 拖空白处移动、滚轮缩放、拖节点、从接口拉线、点一项就改;点标题左边的箭头(或双击标题)
 /// 展开、收起;双击空白处加节点,
 /// 右键是菜单。改的是 [doc],每改完一步调 [onChanged]。
-// ponytail: 只管常用的改法;分组不能拖、没有框选,节点里的图片预览、专用面板(SnapRef 的卡片)
+// ponytail: 只管常用的改法;分组不能拖、没有框选,节点里的图片预览、专用面板
 // 不画。要这些时切到 ComfyUI 网页。
 class FlowCanvas extends StatefulWidget {
   const FlowCanvas({

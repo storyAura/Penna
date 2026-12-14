@@ -7,7 +7,8 @@ part of 'comfyui.dart';
 
 /// 一个要上传素材的格子:[kind] 是 image / video / audio,[title] 是节点在 ComfyUI 里的标题,
 /// [value] 是工作流里原来写的文件名(不另选文件时用它)。
-/// [id] 记选了哪个文件:加载节点就是节点编号;SnapRef 一个节点有好几个格子,是「节点编号/输入名」。
+/// [id] 记选了哪个文件:加载节点就是节点编号;插件教过的节点([NodeSupport])一个有好几个格子,
+/// 是「节点编号/输入名」。[empty] 是没放图时格子里写的值。
 typedef UploadSlot = ({
   String id,
   String node,
@@ -16,6 +17,7 @@ typedef UploadSlot = ({
   String kind,
   String title,
   String value,
+  String empty,
 });
 
 /// 各种素材在选文件时认的后缀。
@@ -33,29 +35,21 @@ const _uploadKeys = {
   'audio': 'audio',
 };
 
-/// SnapRef 的角色参考节点(SnapRefMoss、Anima 的 SnapRefSimple):图片直接选在节点里,
-/// 输入叫 `reference`、`reference_1`、`reference_2`…,没选写 `none`。
-bool isSnapRef(Object? type) => '$type'.startsWith('SnapRef');
-
-final _referenceKey = RegExp(r'^reference(?:_(\d+))?$');
-
-/// SnapRef 节点里没放图的格子写的值。
-const noReference = 'none';
-
 /// 工作流里要上传素材的格子,按节点编号排(和连线的先后不一定一样,看标题分辨)。
 List<UploadSlot> uploadSlots(Map<String, Object?> wf) => [
   for (final id in wf.keys.toList()..sort(_byId))
-    if (wf[id] case final Map node when isSnapRef(node['class_type'])) ...[
-      for (final MapEntry(:key, :value) in _inputs(node).entries)
-        if (_referenceKey.firstMatch(key) case final m? when value is String)
+    if (nodeSupportOf((wf[id] as Map?)?['class_type']) case final support?) ...[
+      for (final MapEntry(:key, value: label) in support.images.entries)
+        if (_inputs(wf[id])[key] case final String value)
           (
             id: '$id/$key',
             node: id,
-            type: '${node['class_type']}',
+            type: '${(wf[id]! as Map)['class_type']}',
             key: key,
             kind: 'image',
-            title: tr('角色参考图 {0}', [m[1] ?? 1]),
+            title: nodeLabel(label),
             value: value,
+            empty: support.empty,
           ),
     ] else if (wf[id] case final Map node
         when '${node['class_type']}'.toLowerCase().contains('load'))
@@ -71,6 +65,7 @@ List<UploadSlot> uploadSlots(Map<String, Object?> wf) => [
             kind: kind,
             title: '${(node['_meta'] as Map?)?['title'] ?? ''}',
             value: _inputs(node)[key] as String,
+            empty: '',
           ),
 ];
 
@@ -120,8 +115,8 @@ extension ComfyUploads on ComfyClient {
 
   /// 传好 [uploads](格子的 id → 本机路径)里的文件,换掉那几个节点的输入(不改原来的)。
   /// 对不上节点的跳过(工作流改过了)。工作流里文件名留空、又没选文件的节点算可选素材:
-  /// 整个去掉,接它的输入也去掉(同 ComfyUI 里绕过一个加载节点)。SnapRef 节点不去掉:
-  /// 没放图的格子写着 `none`,它自己会跳过。
+  /// 整个去掉,接它的输入也去掉(同 ComfyUI 里绕过一个加载节点)。插件教过的节点不去掉:
+  /// 没放图的格子写着它自己认得的空值。
   Future<Map<String, Object?>> _withUploads(
     Map<String, Object?> wf,
     Map<String, String> uploads,

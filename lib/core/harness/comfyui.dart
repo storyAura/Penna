@@ -17,6 +17,7 @@ export 'comfyui_progress.dart' show ComfyProgress;
 part 'comfy_history.dart';
 part 'comfy_node_info.dart';
 part 'comfy_node_spec.dart';
+part 'comfy_node_support.dart';
 part 'comfy_upload.dart';
 part 'comfy_prepare.dart';
 

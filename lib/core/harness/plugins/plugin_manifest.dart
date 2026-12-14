@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../l10n/l10n.dart';
+import '../comfyui.dart' show NodeParam, NodeSupport;
 import '../update/updater.dart' show compareVersions;
 
 /// 这版 Penna 认得的插件规范版本(docs/plugin-spec.md)。
@@ -297,6 +298,7 @@ class PluginManifest {
     this.settings = const [],
     this.buttons = const [],
     this.backend,
+    this.nodes = const [],
   });
 
   final String id;
@@ -316,6 +318,9 @@ class PluginManifest {
   final Set<String> permissions;
   final List<PluginField> settings;
   final List<PluginButton> buttons;
+
+  /// 教 Penna 认的 ComfyUI 节点(规范「认识新节点」)。
+  final List<NodeSupport> nodes;
 
   /// 能当出图后端;不能是 null。
   final PluginBackend? backend;
@@ -455,6 +460,9 @@ PluginManifest parseManifest(String text, {required String pennaVersion}) {
     settings: List.unmodifiable(settings),
     buttons: List.unmodifiable(buttons),
     backend: backend,
+    nodes: List.unmodifiable([
+      for (final n in _list(m['nodes'], 'nodes', bad)) _node(n, bad),
+    ]),
   );
 }
 
@@ -561,6 +569,78 @@ Map<String, List<String>> _when(
   }
   return Map.unmodifiable(out);
 }
+
+/// `nodes` 的一项。
+NodeSupport _node(Map<String, Object?> n, Never Function(String) bad) {
+  final type = n['type'];
+  if (type is! String || !RegExp(r'^[^*\s][^*]*\*?$').hasMatch(type)) {
+    bad('nodes.type');
+  }
+  Map<String, Map<String, String>> named(String key) {
+    final out = <String, Map<String, String>>{};
+    for (final x in _list(n[key], 'nodes.$key', bad)) {
+      final input = x['input'];
+      if (input is! String || input.isEmpty) bad('nodes.$key.input');
+      out[input] = _label(x['label'], 'nodes.$key.label', bad);
+    }
+    return Map.unmodifiable(out);
+  }
+
+  final images = named('images');
+  final params = <NodeParam>[];
+  for (final p in _list(n['params'], 'nodes.params', bad)) {
+    final input = p['input'], min = p['min'], max = p['max'];
+    final key = p['key'] ?? '', image = p['image'] ?? '';
+    if (input is! String || input.isEmpty) bad('nodes.params.input');
+    if (min is! num || max is! num || min > max) bad('nodes.params.min');
+    // Agent 写 `键=值`,键只认小写字母和下划线;不能占用 Penna 自己的。
+    if (key is! String ||
+        key.isNotEmpty && !RegExp(r'^[a-z_]+$').hasMatch(key) ||
+        _ownSetKeys.contains(key)) {
+      bad('nodes.params.key');
+    }
+    if (image is! String || image.isNotEmpty && !images.containsKey(image)) {
+      bad('nodes.params.image');
+    }
+    params.add((
+      input: input,
+      label: _label(p['label'], 'nodes.params.label', bad),
+      min: min,
+      max: max,
+      key: key,
+      image: image,
+    ));
+  }
+  final prompt = n['prompt'] ?? '', empty = n['empty'] ?? '';
+  if (prompt is! String || prompt.length > 2000) bad('nodes.prompt');
+  if (empty is! String) bad('nodes.empty');
+  return NodeSupport(
+    type: type,
+    label: _label(n['label'], 'nodes.label', bad),
+    images: images,
+    empty: empty,
+    files: named('files'),
+    params: List.unmodifiable(params),
+    prompt: prompt.trim(),
+  );
+}
+
+/// Penna 自己在 `<comfy-set>` 里用的键。
+const _ownSetKeys = {
+  'size',
+  'ratio',
+  'duration',
+  'length',
+  'steps',
+  'cfg',
+  'denoise',
+  'sampler',
+  'sampler_name',
+  'scheduler',
+  'batch',
+  'series_batch',
+  'count',
+};
 
 PluginButton _button(Map<String, Object?> b, Never Function(String) bad) {
   final id = b['id'];

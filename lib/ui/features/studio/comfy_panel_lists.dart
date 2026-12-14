@@ -147,11 +147,7 @@ class _UploadRow extends StatelessWidget {
                       style: const TextStyle(fontSize: 12),
                     ),
                     Text(
-                      chosen == null &&
-                              const {
-                                '',
-                                noReference,
-                              }.contains(slot.value.trim())
+                      chosen == null && slot.value.trim() == slot.empty
                           ? tr('可选')
                           : _short(chosen ?? slot.value),
                       overflow: TextOverflow.ellipsis,
