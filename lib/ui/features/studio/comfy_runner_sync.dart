@@ -152,9 +152,10 @@ extension ComfySync on ComfyRunner {
     final link = _settings.flowLinks[id];
     if (link == null || link.path.isEmpty || link.server != server) return;
     try {
-      final got = await client.readWorkflow(link.path, tag: link.tag);
+      final clash = _linkClashes[id];
+      final got = await client.readWorkflow(link.path, tag: clash ?? link.tag);
       if (got == null) {
-        if (_linkProblems.remove(id) != null) _changed();
+        if (clash == null && _linkProblems.remove(id) != null) _changed();
         return;
       }
       final base = parseApiWorkflow(got.text);
@@ -163,9 +164,23 @@ extension ComfySync on ComfyRunner {
       if (flow == null || _settings.flowLinks[id] != link) return;
       final theirs = _canvasOf(got.text), mine = _parse(flow.text);
       final before = _parse(link.base);
-      final text = theirs == null || mine == null || before == null
+      // 内容没变、只是存过一次(或只挪了位置)。
+      final same = before != null && sameWorkflow(before, base);
+      final merged = theirs == null || mine == null || before == null
+          ? null
+          : mergeIntoCanvas(theirs, before, mine);
+      if (merged == null && !same && mine != null) {
+        // 合不到一起:留着 Penna 里的,要换成文件里的由用户自己点。
+        _linkClashes[id] = got.tag;
+        _linkProblems[id] = tr('文件改过,和 Penna 里的合不到一起');
+        return _changed();
+      }
+      _linkClashes.remove(id);
+      final text = merged != null
+          ? jsonEncode(merged)
+          : mine == null
           ? got.text
-          : jsonEncode(mergeIntoCanvas(theirs, before, mine));
+          : flow.text;
       _put(
         _settings
             .putFlow((id: id, name: flow.name, text: text))
@@ -181,7 +196,7 @@ extension ComfySync on ComfyRunner {
               },
             ),
       );
-      _pulledAt[id] = DateTime.now();
+      if (text != flow.text) _pulledAt[id] = DateTime.now();
       _linkProblems.remove(id);
       _changed();
     } on ComfyException catch (e) {
@@ -221,7 +236,8 @@ extension ComfySync on ComfyRunner {
 
   /// 眼前的工作流改连 [path]:和它是同一个工作流时留着 Penna 这边的参数,不是就换成文件里的。
   /// 连不了返回原因。
-  Future<String?> linkFlow(String path) async {
+  /// [replace] 为真时不管是不是同一个,都换成文件里的。
+  Future<String?> linkFlow(String path, {bool replace = false}) async {
     final id = flowId;
     try {
       final server = _settings.server.id;
@@ -230,7 +246,8 @@ extension ComfySync on ComfyRunner {
       final flow = _settings.flows.where((f) => f.id == id).firstOrNull;
       if (flow == null) return tr('还没导入,出图用内置文生图');
       final file = _canvasOf(got.text), mine = _parse(flow.text);
-      final same = file != null && mine != null && sameOrigin(file, mine);
+      final same =
+          !replace && file != null && mine != null && sameOrigin(file, mine);
       if (!same) {
         _putText(flow, got.text);
       } else if (_canvasOf(flow.text) == null) {
@@ -244,6 +261,7 @@ extension ComfySync on ComfyRunner {
         base: jsonEncode(base),
       ));
       _linkProblems.remove(id);
+      _linkClashes.remove(id);
       _changed();
       return null;
     } on ComfyException catch (e) {
@@ -313,6 +331,37 @@ extension ComfySync on ComfyRunner {
       // 工作流已经加上了;没连上的下次同步再连。
     }
     return null;
+  }
+
+  /// 眼前工作流的文件改过、但和 Penna 里的合不到一起。
+  bool get flowClashes => flowLink != null && _linkClashes.containsKey(flowId);
+
+  /// 画布上的草稿 [text] 现在这样跑得了吗;跑不了返回原因。
+  String? checkCanvas(String text) {
+    try {
+      parseApiWorkflow(text);
+      return null;
+    } on ComfyException catch (e) {
+      return e.message;
+    }
+  }
+
+  /// 用户点了「保存修改」:画布上的草稿 [text] 存进工作流 [id]。[start] 是开始改时的全文,
+  /// 这期间侧栏、同步改过的几处一起带上(同一处都改了听画布的)。
+  String? saveCanvas(String id, {required String start, required String text}) {
+    final flow = _settings.flows.where((f) => f.id == id).firstOrNull;
+    final draft = _canvasOf(text);
+    final before = _parse(start), now = flow == null ? null : _parse(flow.text);
+    if (flow == null ||
+        flow.text == start ||
+        draft == null ||
+        before == null ||
+        now == null ||
+        checkCanvas(text) != null) {
+      return putCanvas(id, text);
+    }
+    final merged = mergeIntoCanvas(draft, before, now);
+    return putCanvas(id, merged == null ? text : jsonEncode(merged));
   }
 
   /// 断开眼前工作流和文件:工作流留着,之后不再自动连。

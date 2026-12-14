@@ -74,12 +74,22 @@ class _FlowLinkRow extends StatelessWidget {
 
     if (runner.flowLink == null) return link();
     final box = context.findRenderObject()! as RenderBox;
+    final take = tr('用文件里的');
     final sync = tr('马上同步'), change = tr('换一个文件'), cut = tr('断开');
     final picked = await popMenu(
       context,
       box.localToGlobal(Offset(0, box.size.height)),
-      [sync, change, cut],
+      [if (runner.flowClashes) take, sync, change, cut],
     );
+    if (picked == take) {
+      final problem = await runner.linkFlow(
+        runner.flowLink!.path,
+        replace: true,
+      );
+      if (problem != null && context.mounted) {
+        showToast(context, problem, warn: true);
+      }
+    }
     if (picked == sync) await runner.syncFlow();
     if (picked == cut) runner.unlinkFlow();
     if (picked == change && context.mounted) await link();

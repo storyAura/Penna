@@ -28,6 +28,7 @@ class FlowCanvas extends StatefulWidget {
     required this.doc,
     required this.view,
     required this.onChanged,
+    this.onSave,
   });
 
   final FlowDoc doc;
@@ -35,6 +36,9 @@ class FlowCanvas extends StatefulWidget {
   /// 换了它就重新看全部(换了一个工作流);同一个工作流重读时留在原处。
   final Object view;
   final VoidCallback onChanged;
+
+  /// Ctrl+S;现在不能存时是 null。
+  final VoidCallback? onSave;
 
   @override
   State<FlowCanvas> createState() => _FlowCanvasState();
@@ -489,6 +493,8 @@ class _FlowCanvasState extends State<FlowCanvas> {
     final key = event.logicalKey;
     if (ctrl && key == LogicalKeyboardKey.keyZ) {
       shift ? _redo() : _undo();
+    } else if (ctrl && key == LogicalKeyboardKey.keyS) {
+      widget.onSave?.call();
     } else if (ctrl && key == LogicalKeyboardKey.keyY) {
       _redo();
     } else if (_selected.isNotEmpty &&

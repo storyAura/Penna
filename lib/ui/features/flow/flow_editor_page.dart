@@ -11,10 +11,12 @@ import '../../../core/harness/comfyui.dart' show NodeSpecs;
 import '../../../l10n/l10n.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../../data/models/comfy_settings.dart' show ComfyFlow;
 import '../studio/comfy_runner.dart';
 import 'flow_canvas.dart';
 
-/// 「编辑工作流」(2026-12-14 用户要求,实验性功能):整页改侧栏选着的工作流,改了自动存回 Penna。
+/// 「编辑工作流」(2026-12-14 用户要求,实验性功能):整页改侧栏选着的工作流。改的先是草稿,
+/// 点「保存修改」才换上(同日用户要求要确认)。
 /// 两种改法,顶栏切换(`AppConfig.flowWeb`):
 ///
 /// - 模拟画布([FlowCanvas],默认):Penna 自己画,不用打开 ComfyUI;
@@ -104,6 +106,60 @@ class _FlowEditorPageState extends State<FlowEditorPage> {
   NodeSpecs? _specs;
 
   late bool _wasWeb = _useWeb;
+
+  /// 改了还没点「保存修改」的:工作流 id → 开始改时的全文、改成的样子。换到别的工作流、
+  /// 换改法、离开这一页都留着。
+  // ponytail: 只在内存里,关掉软件就没了。
+  final _drafts = <String, ({String start, String text})>{};
+
+  /// 画布上该放的:有草稿放草稿。
+  String _textOf(ComfyFlow flow) {
+    final draft = _drafts[flow.id];
+    if (draft == null) return flow.text;
+    // 已经一样了(在 ComfyUI 里按 Ctrl+S 存过、同步回来了)。
+    if (_signature(draft.text) == _signature(flow.text)) {
+      _drafts.remove(flow.id);
+      return flow.text;
+    }
+    return draft.text;
+  }
+
+  /// 画布上改过:记成草稿。
+  void _note(String id, String text) {
+    final flow = runner.config.config.comfy.flows
+        .where((f) => f.id == id)
+        .firstOrNull;
+    if (flow == null) return;
+    setState(() {
+      _drafts[id] = (start: _drafts[id]?.start ?? flow.text, text: text);
+      _problem = runner.checkCanvas(text);
+    });
+  }
+
+  /// 眼前工作流的草稿。
+  ({String start, String text})? get _draft =>
+      _drafts[runner.config.config.comfy.flow?.id];
+
+  void _save() {
+    final id = runner.config.config.comfy.flow?.id, draft = _draft;
+    if (id == null || draft == null) return;
+    // 先拿掉草稿再存:存的时候会通知到 [_sync]。
+    _drafts.remove(id);
+    final problem = runner.saveCanvas(id, start: draft.start, text: draft.text);
+    if (problem != null) _drafts[id] = draft;
+    setState(() {
+      _problem = problem;
+      if (problem == null) _savedAt = DateTime.now();
+    });
+  }
+
+  void _discard() {
+    setState(() {
+      _drafts.remove(runner.config.config.comfy.flow?.id);
+      _problem = null;
+    });
+    _sync();
+  }
 
   /// 用 ComfyUI 网页改(不是模拟画布)。
   bool get _useWeb => runner.config.config.flowWeb;
@@ -252,13 +308,9 @@ class _FlowEditorPageState extends State<FlowEditorPage> {
       case 'change':
         final key = message['key'], text = message['text'];
         if (key is! String || text is! String) return;
-        // 存之前先记下:存的时候会通知到 [_sync],别又放一遍。
+        // 画布上已经是这样了,别又放一遍。
         if (_shown?.$1 == key) _shown = (key, _signature(text));
-        final problem = runner.putCanvas(key, text);
-        setState(() {
-          _problem = problem;
-          if (problem == null) _savedAt = DateTime.now();
-        });
+        _note(key, text);
       case 'tab':
         setState(
           () => _foreign = message['ours'] == true
@@ -283,29 +335,26 @@ class _FlowEditorPageState extends State<FlowEditorPage> {
 
   void _showDoc() {
     final flow = runner.config.config.comfy.flow;
-    final want = flow == null ? null : (flow.id, _signature(flow.text));
+    final text = flow == null ? '' : _textOf(flow);
+    final want = flow == null ? null : (flow.id, _signature(text));
     if (!mounted || want == _docOf) return;
     setState(() {
       _doc = flow == null
           ? null
-          : FlowDoc.parse(flow.text, specs: _specs ?? const {});
+          : FlowDoc.parse(text, specs: _specs ?? const {});
       if (_docOf?.$1 != want?.$1) _savedAt = null;
       _docOf = want;
-      _problem = null;
+      _problem = _draft == null ? null : runner.checkCanvas(text);
     });
   }
 
-  /// 模拟画布上改完一步:存进 Penna。
+  /// 模拟画布上改完一步:记进草稿。
   void _docChanged() {
     final id = _docOf?.$1, text = _doc?.text;
     if (id == null || text == null) return;
-    // 存之前先记下,别又重读一遍(会丢撤销)。
+    // 画布上已经是这样了,别又重读一遍(会丢撤销)。
     _docOf = (id, _signature(text));
-    final problem = runner.putCanvas(id, text);
-    setState(() {
-      _problem = problem;
-      if (problem == null) _savedAt = DateTime.now();
-    });
+    _note(id, text);
   }
 
   /// 换一种改法。
@@ -339,8 +388,9 @@ class _FlowEditorPageState extends State<FlowEditorPage> {
     unawaited(_run('window.__penna.prompt=${jsonEncode(widget.prompt())}'));
     final flow = comfy.flow;
     if (flow == null) return;
-    final want = (flow.id, _signature(flow.text));
-    if (want != _shown) unawaited(_show(flow.id, flow.name, flow.text, want));
+    final text = _textOf(flow);
+    final want = (flow.id, _signature(text));
+    if (want != _shown) unawaited(_show(flow.id, flow.name, text, want));
   }
 
   Future<void> _show(
@@ -366,7 +416,7 @@ class _FlowEditorPageState extends State<FlowEditorPage> {
     setState(() {
       _shown = want;
       _foreign = null;
-      _problem = null;
+      _problem = _draft == null ? null : runner.checkCanvas(text);
       _savedAt = null;
     });
     // 放的时候又换了。
@@ -452,6 +502,22 @@ class _FlowEditorPageState extends State<FlowEditorPage> {
           _modes(),
           const SizedBox(width: 12),
           Expanded(child: _status()),
+          if (foreign == null && _draft != null) ...[
+            PennaButton(
+              label: tr('放弃修改'),
+              borderColor: PennaColors.border,
+              onPressed: _discard,
+            ),
+            const SizedBox(width: 6),
+            PennaButton(
+              label: tr('保存修改'),
+              icon: Icons.check,
+              background: PennaColors.primary,
+              foreground: Colors.white,
+              onPressed: _problem == null ? _save : null,
+            ),
+            const SizedBox(width: 6),
+          ],
           if (foreign != null) ...[
             PennaButton(
               label: tr('在 Penna 里用它'),
@@ -521,11 +587,13 @@ class _FlowEditorPageState extends State<FlowEditorPage> {
     final text = name != null
         ? tr('正在看「{0}」', [name])
         : problem != null
-        ? tr('这样还用不了,没存:{0}', [problem])
+        ? tr('这样还用不了:{0}', [problem])
+        : _draft != null
+        ? tr('有修改没保存')
         : (_useWeb ? !_ready || _opening : _doc == null)
         ? ''
         : at == null
-        ? tr('改了自动存进 Penna')
+        ? tr('改好点「保存修改」')
         : tr('已存进 Penna · {0}', ['${two(at.hour)}:${two(at.minute)}']);
     return Tooltip(
       message: text,
@@ -549,7 +617,12 @@ class _FlowEditorPageState extends State<FlowEditorPage> {
     if (_specs == null) return _notice('');
     final doc = _doc;
     if (doc == null) return _notice(tr('这个工作流读不了,换成 ComfyUI 网页试试'));
-    return FlowCanvas(doc: doc, view: _docOf!.$1, onChanged: _docChanged);
+    return FlowCanvas(
+      doc: doc,
+      view: _docOf!.$1,
+      onChanged: _docChanged,
+      onSave: _problem == null ? _save : null,
+    );
   }
 
   Widget _body() {

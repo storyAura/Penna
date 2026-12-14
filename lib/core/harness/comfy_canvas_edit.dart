@@ -26,7 +26,11 @@ Map<String, _Json> _plainApi(_Json api) => {
 };
 
 _Json _plainInputs(_Json inputs, String type) {
-  if (!type.contains('Power Lora Loader')) return {...inputs};
+  // 已经收过的原样:再收一遍会把 LoRA 名单当成没有([mergeIntoCanvas] 合好的又交给
+  // [patchCanvas])。2026-12-14 用户反馈同步之后 LoRA 全没了。
+  if (!type.contains('Power Lora Loader') || inputs.containsKey(_loraList)) {
+    return {...inputs};
+  }
   // 「导出 (API)」的还带着标题行、「添加」按钮这些不算参数的:只要连线和 LoRA。
   return {
     for (final MapEntry(:key, :value) in inputs.entries)
@@ -86,6 +90,10 @@ Map<String, Object?>? restoreCanvas(
   Map<String, Object?> api,
 ) => sameOrigin(canvas, api) ? patchCanvas(canvas, api, bypass: true) : null;
 
+/// 两份 API 格式的工作流,跑起来一样吗。
+bool sameWorkflow(Map<String, Object?> a, Map<String, Object?> b) =>
+    _same(_plainApi(a), _plainApi(b));
+
 /// [canvas] 和 [api] 是同一个工作流的不同版本吗:八成以上的节点编号、类型都一样。
 bool sameOrigin(Map<String, Object?> canvas, Map<String, Object?> api) {
   final own = {
@@ -100,8 +108,9 @@ bool sameOrigin(Map<String, Object?> canvas, Map<String, Object?> api) {
 }
 
 /// ComfyUI 里的文件改过了:新的画布 [theirs],带上 Penna 这边从 [base](上次同步时的 API)
-/// 到 [mine](现在的 API)改过的几处。同一处文件也改了的听文件的;带不过去就用文件原样的。
-Map<String, Object?> mergeIntoCanvas(
+/// 到 [mine](现在的 API)改过的几处。同一处文件也改了的听文件的。合不到一起返回 null,
+/// 由调用方决定留哪一份:不能悄悄拿一份盖掉另一份。
+Map<String, Object?>? mergeIntoCanvas(
   Map<String, Object?> theirs,
   Map<String, Object?> base,
   Map<String, Object?> mine,
@@ -146,7 +155,7 @@ Map<String, Object?> mergeIntoCanvas(
       (v) => !_isLink(v) || out.containsKey((v as List)[0]),
     ),
   );
-  return (whole ? patchCanvas(theirs, out) : null) ?? theirs;
+  return whole ? patchCanvas(theirs, out) : null;
 }
 
 /// [api] 里不在 [known] 的节点,编号和 [taken] 撞了的换成没用过的(连线跟着换)。

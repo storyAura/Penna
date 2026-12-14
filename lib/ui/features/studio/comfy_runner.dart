@@ -107,6 +107,9 @@ class ComfyRunner extends ChangeNotifier {
   final _pulledAt = <String, DateTime>{};
   final _linkProblems = <String, String>{};
 
+  /// 文件改过、但和 Penna 里的合不到一起的工作流 → 那一版文件的版本号(不反复重读)。
+  final _linkClashes = <String, String>{};
+
   /// 各工作流在这台上缺什么(工作流 id → 当时的全文、缺的),换了名单就清掉。
   final _problems = <String, (String, List<String>)>{};
 

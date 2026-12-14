@@ -496,40 +496,70 @@ void main() {
     });
   });
 
-  testWidgets('页面默认是模拟画布,不用连上 ComfyUI;改了存进工作流', (tester) async {
+  // 2026-12-14 用户要求:改好后要有按钮确认。
+  testWidgets('页面默认是模拟画布,不用连上 ComfyUI;点「保存修改」才存,「放弃修改」回到原来', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1600, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final config = _config();
     final runner = ComfyRunner(config);
     await tester.runAsync(runner.nodeSpecs);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: FlowEditorPage(active: true, runner: runner, prompt: () => ''),
-        ),
+    Widget page(bool active) => MaterialApp(
+      home: Scaffold(
+        body: FlowEditorPage(active: active, runner: runner, prompt: () => ''),
       ),
     );
+    await tester.pumpWidget(page(true));
     await tester.pumpAndSettle();
-    final canvas = tester.widget<FlowCanvas>(find.byType(FlowCanvas));
-    canvas.doc.setField('4', 'steps', 9);
-    canvas.onChanged();
+    FlowCanvas canvas() => tester.widget<FlowCanvas>(find.byType(FlowCanvas));
+    Object? saved() => samplerSlots(runner.workflow!).single.values['steps'];
+    Object? shown() => canvas().doc.node('4')!.fields.last.value;
+    Future<void> change(int steps) async {
+      canvas().doc.setField('4', 'steps', steps);
+      canvas().onChanged();
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('保存修改'), findsNothing);
+    await change(9);
+    expect(find.text('有修改没保存'), findsOneWidget);
+    expect(saved(), 28);
+    await tester.tap(find.text('放弃修改'));
     await tester.pumpAndSettle();
-    expect(samplerSlots(runner.workflow!).single.values['steps'], 9);
-    // 自己存的不重读(撤销还在);侧栏改的跟上。
-    expect(
-      tester.widget<FlowCanvas>(find.byType(FlowCanvas)).doc,
-      same(canvas.doc),
-    );
-    runner.edit((wf) => setInput(wf, '4', 'steps', 5));
+    expect((shown(), saved()), (28, 28));
+    expect(find.text('保存修改'), findsNothing);
+
+    // 改着的时候离开再回来、侧栏又改了别的:都留着,存的时候合在一起。
+    await change(9);
+    await tester.pumpWidget(page(false));
+    await tester.pumpWidget(page(true));
     await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<FlowCanvas>(find.byType(FlowCanvas))
-          .doc
-          .node('4')!
-          .fields
-          .last
-          .value,
-      5,
-    );
+    runner.edit((wf) => setLatentSize(wf, (width: 640, height: 960)));
+    await tester.pumpAndSettle();
+    expect((shown(), saved()), (9, 28));
+    final doc = canvas().doc;
+    await tester.tap(find.text('保存修改'));
+    await tester.pumpAndSettle();
+    expect(saved(), 9);
+    expect(latentSize(runner.workflow!), (width: 640, height: 960));
+    expect(find.text('保存修改'), findsNothing);
+    expect(canvas().doc, isNot(same(doc)), reason: '侧栏改的尺寸要显示出来');
+
+    // 只有画布改过时不重读,撤销还在。
+    await change(11);
+    final same_ = canvas().doc;
+    await tester.tap(find.text('保存修改'));
+    await tester.pumpAndSettle();
+    expect(canvas().doc, same(same_));
+    expect(canvas().doc.canUndo, isTrue);
+
+    // 还跑不了的不让存。
+    canvas().doc.remove({'6'});
+    canvas().onChanged();
+    await tester.pumpAndSettle();
+    expect(canvas().onSave, isNull);
+    expect(saved(), 11);
   });
 
   test('实验性功能关着时图标栏没有这一页,开着才有', () {

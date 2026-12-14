@@ -2178,8 +2178,6 @@ const en = <String, String>{
   '重新打开': 'Reload',
   '在浏览器里打开': 'Open in browser',
   '正在看「{0}」': 'Viewing "{0}"',
-  '这样还用不了,没存:{0}': 'Not saved, cannot run yet: {0}',
-  '改了自动存进 Penna': 'Changes are saved to Penna',
   '已存进 Penna · {0}': 'Saved to Penna · {0}',
   '在浏览器里改好保存,Penna 自动更新': 'Edit and save in the browser; Penna updates itself',
   '正在打开 ComfyUI': 'Opening ComfyUI',
@@ -2227,4 +2225,12 @@ const en = <String, String>{
   '不改': 'Do not change',
   '同意修改': 'Apply changes',
   '看画布': 'View canvas',
+  '文件改过,和 Penna 里的合不到一起':
+      'The file changed and cannot be merged with Penna\'s version',
+  '用文件里的': 'Use the file\'s version',
+  '放弃修改': 'Discard changes',
+  '保存修改': 'Save changes',
+  '这样还用不了:{0}': 'Cannot run yet: {0}',
+  '有修改没保存': 'Unsaved changes',
+  '改好点「保存修改」': 'Click "Save changes" when done',
 };

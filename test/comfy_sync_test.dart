@@ -182,12 +182,30 @@ void main() {
     (_nodeOf(file, 3)['widgets_values']! as List)[2] = 30;
     (_nodeOf(file, 3)['widgets_values_named']! as Map)['steps'] = 30;
     _nodeOf(file, 4)['pos'] = [5000, 5000];
-    final got = mergeIntoCanvas(file, base, mine);
+    final got = mergeIntoCanvas(file, base, mine)!;
     final api = canvasToApi(got);
     expect(samplerSlots(api).single.values['steps'], 30);
     expect(latentSize(api), (width: 640, height: 960));
     expect(loraSlots(api).single.name, 'a.safetensors');
     expect(_nodeOf(got, 4)['pos'], [5000, 5000]);
+  });
+
+  // 2026-12-14 用户反馈:同步之后调好的 LoRA 全没了。
+  test('Power Lora 的名单跟着带到新版文件上,不会清空', () {
+    final base = canvasToApi(_snap());
+    var mine = addLora(base, 'a.safetensors', 0.6);
+    mine = addLora(mine, 'b.safetensors', 0.4);
+    // 文件只是又存了一次,或者改了别处。
+    final file = _snap();
+    (_nodeOf(file, 8)['widgets_values']! as List)[2] = 40;
+    (_nodeOf(file, 8)['widgets_values_named']! as Map)['steps'] = 40;
+    for (final theirs in [_snap(), file]) {
+      final api = canvasToApi(mergeIntoCanvas(theirs, base, mine)!);
+      expect(loraSlots(api).map((l) => (l.name, l.strength)), [
+        ('a.safetensors', 0.6),
+        ('b.safetensors', 0.4),
+      ]);
+    }
   });
 
   group('连着 ComfyUI 里的文件', () {
@@ -307,6 +325,44 @@ void main() {
       runner.unlinkFlow();
       await runner.syncFlow();
       expect(runner.flowLink, isNull);
+    });
+
+    test('合不到一起时留着 Penna 里的、说明原因;要换成文件里的由用户点', () async {
+      // 这份文件里采样器存的控件个数对不上,往里写不进去。
+      _Json file({int height = 1024}) {
+        final f = _plain();
+        (_nodeOf(f, 3)['widgets_values']! as List).add('多出来的');
+        (_nodeOf(f, 4)['widgets_values']! as List)[1] = height;
+        (_nodeOf(f, 4)['widgets_values_named']! as Map)['height'] = height;
+        return f;
+      }
+
+      files['A.json'] = jsonEncode(file());
+      final runner = runnerWith('A', jsonEncode(_plain()));
+      await runner.syncFlow();
+      runner.edit((wf) => setInput(wf, '3', 'steps', 7));
+      Object? steps() => samplerSlots(runner.workflow!).single.values['steps'];
+
+      // 只是又存了一次,内容没变:当没事。
+      files['A.json'] = '${jsonEncode(file())} ';
+      await runner.syncFlow();
+      expect((steps(), runner.flowLinkProblem), (7, null));
+
+      files['A.json'] = jsonEncode(file(height: 640));
+      await runner.syncFlow();
+      expect(steps(), 7);
+      expect(latentSize(runner.workflow!)!.height, 1024);
+      expect(runner.flowClashes, isTrue);
+      expect(runner.flowLinkProblem, isNotNull);
+      final before = sent;
+      await runner.syncFlow();
+      expect(sent, before, reason: '同一版不反复重读');
+      expect(runner.flowLinkProblem, isNotNull);
+
+      expect(await runner.linkFlow('A.json', replace: true), isNull);
+      expect((steps(), runner.flowClashes), (20, false));
+      expect(latentSize(runner.workflow!)!.height, 640);
+      expect(runner.flowLinkProblem, isNull);
     });
 
     test('从 ComfyUI 添加:换过去、连着;只是碰巧同名的不连', () async {
