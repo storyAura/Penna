@@ -1614,6 +1614,28 @@ void main() {
       );
     });
 
+    // 2026-12-15 用户反馈:要新的一页,Agent 写了已有的页码,原来那页被盖掉。
+    test('写了页码,那一页却是另一张画:也放到新的一页;点名要改那一页的照办', () async {
+      for (final (ask, length) in [('来一张机器人', 2), ('把第 1 页换成机器人', 1)]) {
+        final vm = studio('<draft replace page="1">$_robotPrompt</draft>');
+        vm.send(ask);
+        await pumpEventQueue();
+        expect(vm.seriesLength, length, reason: ask);
+        final first = vm.pages.first.blocks.map((b) => b.text).join();
+        expect(first, contains('kitten'));
+        expect(vm.pending == null, length == 2);
+        expect(
+          vm.messages.last.toolSummary ?? '',
+          length == 2 ? contains('新的一页') : isNot(contains('新的一页')),
+        );
+      }
+      expect(asksToChangePage('开个新页 复刻这个'), isFalse);
+      expect(asksToChangePage('小海湾另开一页'), isFalse);
+      expect(asksToChangePage('更新这一页'), isTrue);
+      expect(asksToChangePage('把当前这一页的角色换成沐风'), isTrue);
+      expect(asksToChangePage('参考这个角色换成超级小海湾'), isFalse);
+    });
+
     test('只改了几个词:还在这一页,提待确认改动', () async {
       final vm = studio('<draft>$_catEdit</draft>');
       vm.send('换成傍晚');

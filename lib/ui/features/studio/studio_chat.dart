@@ -126,7 +126,9 @@ extension StudioChat on StudioViewModel {
           if (draft.complete)
             placeDraft(
               draft.text,
-              page: draft.page ?? page,
+              page: draft.page == null || fixing
+                  ? draft.page ?? page
+                  : _checkedPage(draft, ask, written),
               replacing: fixing ? null : quote,
               written: written,
               name: draft.name,
@@ -177,7 +179,7 @@ extension StudioChat on StudioViewModel {
         for (final d in ready)
           placeDraft(
             d.text,
-            page: d.page,
+            page: _checkedPage(d, ask, written),
             written: written,
             name: d.name,
             seriesTitle: d.series,
@@ -188,6 +190,13 @@ extension StudioChat on StudioViewModel {
     for (final problem in problems.nonNulls) {
       _note(tr('成稿没放上:{0}', [problem]));
     }
+  }
+
+  /// [safePage],改放到新的一页时在回复上记一句。
+  String? _checkedPage(AgentDraft draft, ChatMessage ask, Set<int> written) {
+    final page = safePage(draft, ask, written);
+    if (page != draft.page) _note(tr('另一张画,放到了新的一页'));
+    return page;
   }
 
   /// 成稿只写到了别的页(比如新开的一页):换过去,让用户看到刚写好的。

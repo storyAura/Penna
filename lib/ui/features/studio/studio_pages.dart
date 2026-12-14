@@ -501,15 +501,48 @@ extension StudioPages on StudioViewModel {
     if (layoutOnly || ask.quote != null || ask.time == _newPageFor?.time) {
       return null;
     }
-    if (body.trim().isEmpty || _blocks.any((b) => b.pinned)) return null;
-    final draft = done.first;
-    if (!draft.replace && !rewritesAllSections(body, draft.text)) return null;
-    final image = ask.attachments.any((a) => a.isImage);
-    if (!looksLikeAnotherPicture(body, draft.text, newImage: image)) {
-      return null;
-    }
+    if (!_isAnotherPicture(_page, done.first, ask)) return null;
     _newPageFor = ask;
     return '新';
+  }
+
+  /// 成稿 [draft] 标的页码能照着放吗:那一页上已经是另一张画时返回 `新`,不盖掉
+  /// (2026-12-15 用户反馈:要新的一页,Agent 却写成 `<draft replace page="5">`,原来那页没了;
+  /// 叫它恢复,又把别的系列的第 5 页写了回来)。用户点名要改那一页的照办;
+  /// [written] 是这条回复写过的页,不查。
+  // ponytail: 重新回复时又写错页码会再开一页,不去找上次开的那页。
+  String? safePage(AgentDraft draft, ChatMessage ask, Set<int> written) {
+    final n = int.tryParse(draft.page ?? '');
+    final mine = [
+      for (final (i, p) in _pages.indexed)
+        if (p.series == series) i,
+    ];
+    if (n == null || n < 1 || n > mine.length || layoutOnly) return draft.page;
+    if (ask.quote != null || asksToChangePage(ask.text)) return draft.page;
+    final at = mine[n - 1];
+    return !written.contains(at) && _isAnotherPicture(at, draft, ask)
+        ? '新'
+        : draft.page;
+  }
+
+  /// [draft] 放到第 [at] 页会不会把那张画换成另一张:整篇重写(或写了好几段),用词又换了大半;
+  /// 发了新参考图、还给它起了别的名字,也算(同一个姿势换角色,用词大多还在)。
+  bool _isAnotherPicture(int at, AgentDraft draft, ChatMessage ask) {
+    final page = pages[at];
+    final old = page.blocks.map((b) => b.text).join();
+    if (old.trim().isEmpty || page.blocks.any((b) => b.pinned)) return false;
+    final name = draft.name?.trim() ?? '';
+    final renamed =
+        name.isNotEmpty &&
+        page.name.isNotEmpty &&
+        name != page.name &&
+        !asksToChangePage(ask.text);
+    final image = ask.attachments.any((a) => a.isImage);
+    final whole = draft.replace || rewritesAllSections(old, draft.text);
+    // 只写了一两段,或者页名没变:是在改那一页。
+    if (!whole && !(renamed && draft.sections.length > 2)) return false;
+    return (whole && renamed && image) ||
+        looksLikeAnotherPicture(old, draft.text, newImage: image || renamed);
   }
 
   /// 把一份新成稿放到它该去的那一页:那页是空的直接填,有内容就提出待确认改动。

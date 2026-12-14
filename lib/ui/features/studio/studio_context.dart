@@ -377,8 +377,7 @@ extension StudioContext on StudioViewModel {
       if (draft.isNotEmpty) ...[
         '【当前系列】「${seriesName(series)}」,共 $seriesLength 页\n'
             '【当前成稿】\n$draft',
-        '【一页一张画】用户这次要的如果是另一张画(新主题、新角色、新参考图、"再来一张"),'
-            '写 <draft page="新" name="页名">,不要写进当前页。',
+        _onePicturePerPage,
         _movedNote,
       ] else if (_messages.length > 2)
         '【当前系列】「${seriesName(series)}」,共 $seriesLength 页,眼前是第 ${pageNumber(_page)} 页,'
@@ -701,6 +700,7 @@ extension StudioContext on StudioViewModel {
     return [
       '【当前系列】「${seriesName(series)}」,共 $seriesLength 页\n'
           '第 ${pageNumber(_page)} 页$name(用户眼前这页):\n${_joined(labels: true)}',
+      if (body.trim().isNotEmpty) _onePicturePerPage,
       _siblingPages,
       _seriesRefPrompt,
       _movedNote,

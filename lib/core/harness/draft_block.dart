@@ -85,6 +85,14 @@ bool wantsShowOnly(String ask) => RegExp(
   r'(?:不要|别|不用)再?(?:写进|放进|放到|写到|塞进)|(?:不要|别)动成稿',
 ).hasMatch(ask);
 
+/// 用户这句话点名要改已有的页(「第 5 页换成……」「这页的角色换掉」),不是要新开一页。
+bool asksToChangePage(String ask) =>
+    RegExp(r'页|頁|ページ|page|替换|替換|覆盖|覆蓋', caseSensitive: false).hasMatch(ask) &&
+    !RegExp(
+      r'(?:(?<!更)新|另|单独|單獨|再[开開加写寫来來]|多[开開加写寫来來]|new|another).{0,4}(?:页|頁|ページ|page)',
+      caseSensitive: false,
+    ).hasMatch(ask);
+
 /// 行首的分段标注,例如「【主体】」。里面没有字的是 [freeMark]。
 final _label = RegExp(r'^【([^】\n]{0,12})】[ \t]*', multiLine: true);
 

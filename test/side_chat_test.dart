@@ -170,6 +170,44 @@ void main() {
     expect(vm.body, '【主体】a garden');
   });
 
+  // 2026-12-15 用户反馈:发了参考图换角色,副聊天把已有的一页盖掉了。
+  test('副聊天写错页码:发了新参考图、又起了别的名字时放到新的一页', () async {
+    String draft(String who) =>
+        '【画面】$who in a close portrait, turning her head over her shoulder toward the camera\n'
+        '【人物】$who has long hair, jellyfish earrings and a white lace collar\n'
+        '【光影】warm light from the left, blurred dark background';
+    final seen = <LlmRequest>[];
+    final (vm, side) = _chats([
+      '<draft name="梵儿">${draft('femme soule')}</draft>',
+      '<draft replace page="1" name="小海湾">${draft('super creek')}</draft>',
+      '<draft replace page="1" name="梵儿">${draft('a smiling femme soule')}</draft>',
+    ], seen);
+    side.send('写梵儿');
+    await pumpEventQueue();
+    side.send(
+      '参考这个角色换成超级小海湾',
+      attachments: [
+        Attachment.image(
+          name: 'a.png',
+          mime: 'image/png',
+          bytes: Uint8List.fromList(const [1]),
+        ),
+      ],
+    );
+    await pumpEventQueue();
+    expect(seen.last.messages.first['content'], contains('【一页一张画】'));
+    expect(vm.seriesLength, 2);
+    expect(vm.pageIndex, 1);
+    expect(vm.body, contains('super creek'));
+    expect(vm.pages.first.blocks.single.text, contains('femme soule'));
+    expect(side.messages.last.toolSummary, contains('新的一页'));
+
+    // 名字没变、只是改了几个词:还是改那一页。
+    side.send('笑一点');
+    await pumpEventQueue();
+    expect(vm.seriesLength, 2);
+  });
+
   test('换页不换副聊天;主聊天开新对话时副聊天从头开始', () async {
     final seen = <LlmRequest>[];
     final (vm, side) = _chats([

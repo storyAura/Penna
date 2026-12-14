@@ -322,6 +322,13 @@ class SideChat extends ChangeNotifier {
     final notes = <String>[
       if (showOnly && parsed.isNotEmpty) tr('只给你看,没有写进成稿'),
     ];
+    // 写了页码、那一页却是另一张画:放到新的一页(见 safePage)。
+    String? checked(AgentDraft d, ChatMessage ask) {
+      final page = main.safePage(d, ask, written);
+      if (page != d.page) notes.add(tr('另一张画,放到了新的一页'));
+      return page;
+    }
+
     final problems = main.asAgentStep(written, () {
       if (fixing) main.acceptForReview(drafts);
       // 删页和主聊天一样(见 deleteDraftPages)。
@@ -335,7 +342,9 @@ class SideChat extends ChangeNotifier {
           if (d.complete)
             main.placeDraft(
               d.text,
-              page: d.page ?? page,
+              page: d.page == null || ask == null || fixing
+                  ? d.page ?? page
+                  : checked(d, ask),
               written: written,
               name: d.name,
               seriesTitle: d.series,
