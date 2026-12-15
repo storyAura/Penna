@@ -33,7 +33,7 @@ extension PluginHostCalls on PluginHost {
 
   // ---- 补全(规范第 4 节 hook_complete) ----
 
-  /// 光标前是 [before] 时的补全;[where] 是 `draft`(成稿)或 `chat`(对话框)。
+  /// 光标前是 [before] 时的补全;[where] 现在总是 `draft`(成稿)。
   /// 按顺序问声明了 `prompt.complete` 的插件,第一个给出候选或提示的算数;出错、超时当没有。
   Future<PluginCompletion?> complete(String before, String where) async {
     for (final p in _hooked('prompt.complete', 'hook_complete')) {

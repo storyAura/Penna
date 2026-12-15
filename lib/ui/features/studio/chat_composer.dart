@@ -129,25 +129,21 @@ class _Composer extends StatelessWidget {
                   ),
                 Focus(
                   onKeyEvent: onKey,
-                  // 补全插件的列表先拿按键(Enter 是选中候选,不是发送)。
-                  child: PluginCompleter(
+                  // 补全只在成稿里弹(2026-12-15 用户要求),这里不包 PluginCompleter。
+                  child: TextField(
+                    contextMenuBuilder: (context, state) =>
+                        pennaTextMenu(context, state, onPaste: onPaste),
                     controller: input,
-                    where: 'chat',
-                    child: TextField(
-                      contextMenuBuilder: (context, state) =>
-                          pennaTextMenu(context, state, onPaste: onPaste),
-                      controller: input,
-                      focusNode: inputFocus,
-                      // 跟着内容长高,最多十行,再多就在框里滚。
-                      minLines: 3,
-                      maxLines: 10,
-                      style: const TextStyle(fontSize: 14, height: 1.5),
-                      decoration: InputDecoration(
-                        hintText: tr('Enter 发送 · Shift+Enter 换行 · @ 引用 Skill'),
-                        hintStyle: TextStyle(color: PennaColors.slate400),
-                        border: InputBorder.none,
-                        isDense: true,
-                      ),
+                    focusNode: inputFocus,
+                    // 跟着内容长高,最多十行,再多就在框里滚。
+                    minLines: 3,
+                    maxLines: 10,
+                    style: const TextStyle(fontSize: 14, height: 1.5),
+                    decoration: InputDecoration(
+                      hintText: tr('Enter 发送 · Shift+Enter 换行 · @ 引用 Skill'),
+                      hintStyle: TextStyle(color: PennaColors.slate400),
+                      border: InputBorder.none,
+                      isDense: true,
                     ),
                   ),
                 ),

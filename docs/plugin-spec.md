@@ -154,7 +154,7 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 | `hook_comfy_after_image` | `hook.afterImage` | 每张图(或视频)传回来之后、Penna 存盘之前 | 60 秒 |
 | `hook_generate` | `image.backend` | 用户选了用这个插件出图时,代替 ComfyUI 出每一张 | 5 分钟(清单 `backend.wait` 可改) |
 | `hook_backend_status` | `image.backend` | 右侧栏面板打开时、面板里改了设置(停手 0.8 秒)、用它出完一张、点刷新时;插件卡片上点「检测」时(任何插件都能提供) | 20 秒 |
-| `hook_complete` | `prompt.complete` | 用户在成稿或 Agent 对话框里打字时(停手 0.12 秒) | 2 秒 |
+| `hook_complete` | `prompt.complete` | 用户在成稿里打字时(停手 0.12 秒) | 2 秒 |
 
 超时、出错或者返回的东西读不了,就当这个插件没改,出图照常进行,原因记在插件日志和那一单出图上。
 
@@ -256,9 +256,9 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 
 ### hook_complete(补全,可选)
 
-用户在工作台的成稿或 Agent 对话框(主聊天、副聊天)里打字时,Penna 把光标前最后一个逗号、换行之后的那一截(最多 48 个字,输入法正在拼字时不问)交给插件,插件给出候选,Penna 在光标下面弹一列。Tab 写入;用 ↑↓ 挑过之后 Enter 也写入(不然 Enter 照常发送、换行);Esc 收起。装了好几个时按安装先后问,第一个给出东西的算数。
+用户在工作台的成稿里打字时,Penna 把光标前最后一个逗号、换行之后的那一截(最多 48 个字,输入法正在拼字时不问)交给插件,插件给出候选,Penna 在光标下面弹一列。Tab 写入;用 ↑↓ 挑过之后 Enter 也写入(不然 Enter 照常换行);Esc 收起。装了好几个时按安装先后问,第一个给出东西的算数。
 
-参数:`{ "text": "a girl with lo", "where": "draft", "settings": { ... } }`。`where` 是 `draft`(成稿)或 `chat`(对话框)。
+参数:`{ "text": "a girl with lo", "where": "draft", "settings": { ... } }`。`where` 现在总是 `draft`(成稿)。
 
 返回:
 
@@ -324,7 +324,7 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 | `hook.afterImage` | 出图后改图 |
 | `comfy.generate` | 请 Penna 出图 |
 | `image.backend` | 替 Penna 出图(用户在右侧栏选用) |
-| `prompt.complete` | 成稿和对话框里打字时给出补全(`hook_complete`) |
+| `prompt.complete` | 成稿里打字时给出补全(`hook_complete`) |
 | `story.illustrate` | 请 Penna 的 Agent 给一段故事配图(对话、成稿留在 Penna 里) |
 | `draft.read` | 读工作台的成稿 |
 | `draft.write` | 提交待确认改动 |
