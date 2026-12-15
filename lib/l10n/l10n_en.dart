@@ -580,6 +580,7 @@ const en = <String, String>{
   '切换 Preset': 'Switch preset',
   '当前页没有分段': 'This page has no sections',
   '复制回复': 'Copy reply',
+  '修改上一条': 'Edit last message',
   '重新回复': 'Regenerate',
   '没写完:到了输出上限': 'Incomplete: output limit reached',
   '没写完:被接口拦下了': 'Incomplete: blocked by the API',

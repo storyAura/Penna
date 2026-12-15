@@ -185,8 +185,12 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
     widget.input.removeListener(_trackMention);
     widget.attach?.removeListener(_takeAttach);
     _scroll.dispose();
+    _editAsk.dispose();
     super.dispose();
   }
+
+  /// 回复下面点了「修改上一条」:最后那条用户消息换成输入框。
+  final _editAsk = ValueNotifier(0);
 
   void _trackMention() {
     final value = widget.input.value;
@@ -490,7 +494,6 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
         onGenerate: (prompt) =>
             widget.vm.generateReply(message, prompt: prompt),
         streaming: widget.vm.isStreaming && last,
-        holdThinking: !_follow,
         onRetry: !widget.vm.isStreaming && last && !message.fromUser
             ? _retry
             : null,
@@ -504,6 +507,14 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
         onEdit: widget.vm.isStreaming || !message.fromUser
             ? null
             : (text) => _edit(i, text),
+        editAsk: i == lastAskIndex(messages) ? _editAsk : null,
+        onEditAsk:
+            !widget.vm.isStreaming &&
+                last &&
+                !message.fromUser &&
+                lastAskIndex(messages) >= 0
+            ? () => _editAsk.value++
+            : null,
         // 只有最新那条回复的选项能点;点了就当成用户的回答发出去。
         onOption: !widget.vm.isStreaming && last ? _answer : null,
         draftSections: sections,

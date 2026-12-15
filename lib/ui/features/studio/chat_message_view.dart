@@ -73,6 +73,16 @@ enum DraftStatus {
   applied,
 }
 
+/// 用户自己打的最后一条(能就地改的那种);没有是 -1。
+/// 查标签那几条、看图意见、SillyTavern 发来的剧情卡片都不算。
+int lastAskIndex(List<ChatMessage> messages) => messages.lastIndexWhere(
+  (m) =>
+      m.fromUser &&
+      !m.tool &&
+      m.reviewer == null &&
+      parseStoryAsk(m.text) == null,
+);
+
 /// 对话时间线里的一条消息。
 class ChatMessageView extends StatelessWidget {
   const ChatMessageView({
@@ -81,12 +91,13 @@ class ChatMessageView extends StatelessWidget {
     required this.onAdoptDraft,
     required this.draftStatus,
     this.streaming = false,
-    this.holdThinking = false,
     this.onRetry,
     this.onContinue,
     this.pager,
     this.onShowReply,
     this.onEdit,
+    this.editAsk,
+    this.onEditAsk,
     this.isLast = true,
     this.skillNames = const [],
     this.agentAvatar = '',
@@ -171,9 +182,6 @@ class ChatMessageView extends StatelessWidget {
   /// 这条回复还在生成。
   final bool streaming;
 
-  /// 用户往上翻着:想完的思考先别收起来,免得内容变矮把聊天框夹到底。
-  final bool holdThinking;
-
   /// 非空时显示「重新回复」;只给最后一条回复。
   final VoidCallback? onRetry;
 
@@ -186,6 +194,12 @@ class ChatMessageView extends StatelessWidget {
 
   /// 改好用户消息再发一次,见 [_UserBubble.onEdit]。
   final bool Function(String text)? onEdit;
+
+  /// 给最后那条用户消息:数字一变就换成输入框(回复下面点了「修改上一条」)。
+  final ValueNotifier<int>? editAsk;
+
+  /// 非空时回复下面显示「修改上一条」;只给最后一条回复。
+  final VoidCallback? onEditAsk;
 
   /// 这是对话的最后一条。
   final bool isLast;
@@ -411,11 +425,7 @@ class ChatMessageView extends StatelessWidget {
         : const <String>[];
     return [
       if (thinking.isNotEmpty) ...[
-        _ThinkingBlock(
-          text: thinking,
-          live: streaming && think.rest.isEmpty,
-          hold: holdThinking,
-        ),
+        _ThinkingBlock(text: thinking, live: streaming && think.rest.isEmpty),
         const SizedBox(height: 10),
       ],
       if (loading.isNotEmpty) ...[
@@ -633,6 +643,14 @@ class ChatMessageView extends StatelessWidget {
                   foreground: PennaColors.primary,
                   onPressed: onContinue,
                 ),
+              if (onEditAsk != null)
+                PennaButton(
+                  label: tr('修改上一条'),
+                  icon: Icons.edit_outlined,
+                  background: Colors.transparent,
+                  foreground: PennaColors.slate500,
+                  onPressed: onEditAsk,
+                ),
               if (onRetry != null)
                 PennaButton(
                   label: tr('重新回复'),
@@ -755,7 +773,12 @@ class ChatMessageView extends StatelessWidget {
                 if (parseStoryAsk(m.text) case final s?)
                   _StoryCard(context: s.context, ask: s.ask, story: s.story)
                 else
-                  _UserBubble(text: m.text, isLast: isLast, onEdit: onEdit)
+                  _UserBubble(
+                    text: m.text,
+                    isLast: isLast,
+                    onEdit: onEdit,
+                    editAsk: editAsk,
+                  )
               else
                 ..._reply(context),
               if (skillNames.isNotEmpty || m.quote != null) ...[

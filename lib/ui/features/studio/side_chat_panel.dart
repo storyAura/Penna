@@ -10,6 +10,35 @@ const _sideWidth = 480.0;
 /// 浮窗里的快捷操作最多露出几个,多的用两头的箭头翻。
 const _maxSideQuickActions = 4;
 
+/// 倒着排的列表从底下量位置:往上翻着看时,最新那条变高(正在写、图贴上来)
+/// 会把眼前的内容往上顶走(2026-12-15 用户反馈)。排版时把长出来的高度补回位置上。
+// ponytail: 上面旧消息变高(图片晚到)也会补,看着的内容会跳一下;要分清得量最新那条的高度。
+class _KeepReading extends ScrollPhysics {
+  const _KeepReading({super.parent});
+
+  @override
+  _KeepReading applyTo(ScrollPhysics? ancestor) =>
+      _KeepReading(parent: buildParent(ancestor));
+
+  @override
+  double adjustPositionForNewDimensions({
+    required ScrollMetrics oldPosition,
+    required ScrollMetrics newPosition,
+    required bool isScrolling,
+    required double velocity,
+  }) {
+    final at = super.adjustPositionForNewDimensions(
+      oldPosition: oldPosition,
+      newPosition: newPosition,
+      isScrolling: isScrolling,
+      velocity: velocity,
+    );
+    // 贴着底(最新那条)时照常跟着长。
+    if (oldPosition.pixels <= 40) return at;
+    return at + newPosition.maxScrollExtent - oldPosition.maxScrollExtent;
+  }
+}
+
 /// 副聊天穿甲弹菜单的几项:空串是关。
 List<(String, String)> get _piercingModes => [
   ('', tr('关闭')),
@@ -126,6 +155,9 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
   final _input = TextEditingController();
   final _focus = FocusNode();
 
+  /// 回复下面点了「修改上一条」:最后那条用户消息换成输入框。
+  final _editAsk = ValueNotifier(0);
+
   @override
   ConfigService get _config => widget.config;
   @override
@@ -143,6 +175,7 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
   void dispose() {
     _input.dispose();
     _focus.dispose();
+    _editAsk.dispose();
     super.dispose();
   }
 
@@ -209,6 +242,7 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
                 // 倒着排:新消息贴在底下,生成时不用自己滚。
                 child: ListView.separated(
                   reverse: true,
+                  physics: const _KeepReading(),
                   // 同主聊天:整场都排好版,总高度是量出来的;只排看得见的几条时
                   // 估出的总高度偏差大,拖滚动条会乱跳(用户反馈)。
                   scrollCacheExtent: const ScrollCacheExtent.pixels(1e6),
@@ -445,6 +479,14 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
       onEdit: chat.isStreaming || !row.message.fromUser
           ? null
           : (text) => _edit(row.index, text),
+      editAsk: row.index == lastAskIndex(chat.messages) ? _editAsk : null,
+      onEditAsk:
+          !chat.isStreaming &&
+              last &&
+              !row.message.fromUser &&
+              lastAskIndex(chat.messages) >= 0
+          ? () => _editAsk.value++
+          : null,
       onOption: !chat.isStreaming && last ? _answer : null,
       draftSections: sections,
     );
