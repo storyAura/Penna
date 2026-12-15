@@ -448,7 +448,19 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
   }
 
   /// 和主聊天一样的气泡:成稿卡片、选项、工具记录都有;成稿放进工作区。
+  /// 回复写着时前面那几条建好的样子,同主聊天的 `_frozen`。
+  final _frozen = Map<ChatMessage, Widget>.identity();
+
   Widget _row(ChatRow row, List<PickItem> sections, {required bool last}) {
+    if (!widget.chat.isStreaming) {
+      _frozen.clear();
+    } else if (!last) {
+      return _frozen[row.message] ??= _rowView(row, sections, last: last);
+    }
+    return _rowView(row, sections, last: last);
+  }
+
+  Widget _rowView(ChatRow row, List<PickItem> sections, {required bool last}) {
     final chat = widget.chat;
     final pane = widget.pane;
     final vm = pane.widget.vm;

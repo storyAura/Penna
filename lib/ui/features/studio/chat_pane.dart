@@ -454,7 +454,24 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
       (label: s.label, detail: s.text.trim()),
   ];
 
+  /// 回复写着时前面那几条建好的样子(2026-12-16 用户反馈写提示词时卡):每来一段字
+  /// 整场都重建,每条都要重拆一遍标签;回复说完就清掉,照常重建。
+  final _frozen = Map<ChatMessage, Widget>.identity();
+
   Widget _row(
+    List<ChatMessage> messages,
+    ChatRow row,
+    List<PickItem> sections,
+  ) {
+    if (!widget.vm.isStreaming) {
+      _frozen.clear();
+    } else if (row.index != messages.length - 1) {
+      return _frozen[row.message] ??= _rowView(messages, row, sections);
+    }
+    return _rowView(messages, row, sections);
+  }
+
+  Widget _rowView(
     List<ChatMessage> messages,
     ChatRow row,
     List<PickItem> sections,

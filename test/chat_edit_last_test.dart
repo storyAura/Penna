@@ -6,6 +6,7 @@ import 'package:penna/core/harness/providers/openai_provider.dart';
 import 'package:penna/data/models/app_config.dart';
 import 'package:penna/ui/core/theme.dart';
 import 'package:penna/ui/core/widgets.dart';
+import 'package:penna/ui/features/studio/chat_message_view.dart';
 import 'package:penna/ui/features/studio/chat_pane.dart';
 import 'package:penna/ui/features/studio/side_chat.dart';
 import 'package:penna/ui/features/studio/studio_page.dart';
@@ -138,5 +139,58 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(reading).dy, closeTo(before, 1));
+  });
+
+  testWidgets('回复写着时前面的消息不重建,说完再照常重建', (tester) async {
+    final config = tempConfig()..update(const AppConfig(llms: [_llm]));
+    final live = StreamController<String>();
+    var asked = 0;
+    final vm = StudioViewModel(
+      config: config,
+      // 说完后还会来要点子,那时给空的。
+      streamChat: (_) => asked++ == 0 ? live.stream : const Stream.empty(),
+      messages: [
+        ChatMessage(fromUser: true, text: '画一只猫', time: DateTime(2026)),
+        ChatMessage(fromUser: false, text: '好的', time: DateTime(2026)),
+      ],
+    );
+    final input = TextEditingController();
+    final focus = FocusNode();
+    addTearDown(input.dispose);
+    addTearDown(focus.dispose);
+    addTearDown(vm.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: vm,
+            builder: (_, _) => ChatPane(
+              vm: vm,
+              config: config,
+              input: input,
+              inputFocus: focus,
+              onQuickAction: (_) {},
+              onOpenSettings: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    ChatMessageView first() =>
+        tester.widget<ChatMessageView>(find.byType(ChatMessageView).first);
+    expect(vm.send('再画一只'), isNull);
+    await tester.pump();
+    live.add('写');
+    await tester.pump();
+    final before = first();
+    live.add('着');
+    await tester.pump();
+    expect(identical(first(), before), isTrue);
+    unawaited(live.close());
+    await tester.runAsync(pumpEventQueue);
+    await tester.pumpAndSettle();
+    expect(vm.isStreaming, isFalse);
+    expect(identical(first(), before), isFalse);
   });
 }
