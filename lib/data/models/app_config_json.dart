@@ -123,6 +123,7 @@ AppConfig _configFromJson(Object? json) {
         ? List.unmodifiable((m['artSources'] as List).whereType<String>())
         : const ['moegirl', 'gelbooru', 'danbooru'],
     artVersions: ((m['artVersions'] as num?)?.toInt() ?? 1).clamp(1, 3),
+    characterNl: m['characterNl'] == true,
     imageCheckLlmId: m['imageCheckLlmId'] as String?,
     imageCheckModel: m['imageCheckModel'] as String?,
     imageCheckTries: switch (m['imageCheckTries']) {
@@ -263,6 +264,7 @@ extension on AppConfig {
     'flowWeb': flowWeb,
     'artSources': artSources,
     'artVersions': artVersions,
+    'characterNl': characterNl,
     'imageCheckLlmId': ?imageCheckLlmId,
     'imageCheckModel': ?imageCheckModel,
     'imageCheckTries': imageCheckTries,

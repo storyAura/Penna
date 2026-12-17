@@ -174,18 +174,55 @@ class _ShotsColumn extends StatelessWidget {
   }
 }
 
-/// 窗口右上:说一句,AI 帮写。
+/// 窗口右上:和 AI 聊着改(聊过的几轮在上面),右边挑特征和服装写成 Tag 还是 NL。
 class _AssistBar extends StatelessWidget {
   const _AssistBar(this.s);
 
   final _CharacterDialogState s;
 
+  Widget _bubble(String text, {required bool mine}) => Align(
+    alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+    child: Container(
+      constraints: const BoxConstraints(maxWidth: 520),
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: mine ? PennaColors.primaryBg : PennaColors.slate50,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: mine ? PennaColors.primaryBorder : PennaColors.border,
+        ),
+      ),
+      child: SelectableText(
+        text,
+        contextMenuBuilder: pennaTextMenu,
+        style: TextStyle(fontSize: 12.5, color: PennaColors.slate700),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final busy = s._busy;
+    final talk = s._talk;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (talk.isNotEmpty)
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 200),
+            // 倒着排:最新的一轮贴着输入框,往上翻看前面的。
+            child: ListView(
+              reverse: true,
+              shrinkWrap: true,
+              children: [
+                for (final t in talk.reversed) ...[
+                  _bubble(t.reply, mine: false),
+                  _bubble(t.ask, mine: true),
+                ],
+              ],
+            ),
+          ),
         Row(
           children: [
             Expanded(
@@ -197,7 +234,9 @@ class _AssistBar extends StatelessWidget {
                 style: const TextStyle(fontSize: 13),
                 decoration: InputDecoration(
                   isDense: true,
-                  hintText: tr('一句话设定,或说要怎么改'),
+                  hintText: s._talk.isEmpty
+                      ? tr('一句话设定,或说要怎么改')
+                      : tr('接着说要怎么改'),
                   prefixIcon: Icon(
                     Icons.auto_awesome_outlined,
                     size: 16,
@@ -207,6 +246,25 @@ class _AssistBar extends StatelessWidget {
                     borderRadius: BorderRadius.circular(6),
                   ),
                 ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Tooltip(
+              message: tr('特征和服装的写法'),
+              child: Row(
+                children: [
+                  PennaChip(
+                    label: 'Tag',
+                    selected: !s._nl,
+                    onTap: () => s._setNl(false),
+                  ),
+                  const SizedBox(width: 4),
+                  PennaChip(
+                    label: 'NL',
+                    selected: s._nl,
+                    onTap: () => s._setNl(true),
+                  ),
+                ],
               ),
             ),
             const SizedBox(width: 8),

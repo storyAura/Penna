@@ -105,13 +105,17 @@ void main() {
     final store = CharacterStore();
     addTearDown(store.dispose);
     String? asked;
+    ({bool nl, int history})? seen;
     Future<CharacterPatch> assist(
       Map<String, Object> current,
       String ask, {
       Uint8List? image,
       String mime = '',
+      bool nl = false,
+      List<AssistTurn> history = const [],
     }) async {
       asked = '${current['Name']}|$ask';
+      seen = (nl: nl, history: history.length);
       return (
         fields: {
           'traits': '1girl, silver hair, cat ears',
@@ -119,6 +123,7 @@ void main() {
         },
         outfits: [(name: '睡衣', prompt: 'pajamas')],
         original: true,
+        note: '',
       );
     }
 
@@ -152,6 +157,10 @@ void main() {
     await tester.tap(find.text('AI 帮写'));
     await tester.pumpAndSettle();
     expect(asked, '小白|银发猫耳女仆,冷淡');
+    expect(seen, (nl: false, history: 0));
+    // 聊过的一轮留在上面:用户说的、改了哪几项。
+    expect(find.text('银发猫耳女仆,冷淡'), findsOneWidget);
+    expect(find.textContaining('改了:'), findsOneWidget);
     // 特征空着:直接填;默认服装写过了:等挑。
     expect(text('特征'), '1girl, silver hair, cat ears');
     expect(text('默认服装'), 'school uniform');
@@ -163,6 +172,24 @@ void main() {
     await tester.tap(find.text('换上选中的'));
     await tester.pumpAndSettle();
     expect(text('默认服装'), 'maid dress');
+    // 换成 NL 接着说:带上前一轮。
+    await tester.tap(find.text('NL'));
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextField),
+          )
+          .first,
+      '短一点',
+    );
+    await tester.tap(find.text('AI 帮写'));
+    await tester.pumpAndSettle();
+    expect(seen, (nl: true, history: 1));
+    if (find.text('换上选中的').evaluate().isNotEmpty) {
+      await tester.tap(find.text('都不要'));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     final card = store.cards.single;
@@ -200,7 +227,7 @@ void main() {
     await tester.tap(find.text('修改'));
     await tester.pumpAndSettle();
     expect(find.text('NL'), findsOneWidget);
-    expect(find.text('Tag'), findsOneWidget);
+    expect(find.text('Tag'), findsNWidgets(2)); // 特征也标
     final brush = find
         .descendant(
           of: find.byType(AlertDialog),

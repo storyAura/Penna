@@ -19,17 +19,20 @@ extension StudioCharacterArt on StudioViewModel {
     mime: mime,
   );
 
-  /// 照用户的一句话 [ask] 改角色卡 [current](标准 JSON),[image] 是附上的角色图。
+  /// 照用户的一句话 [ask] 改角色卡 [current](标准 JSON),[image] 是附上的角色图,
+  /// [history] 是这个窗口里前几轮,[nl] 是特征和服装写成句子。
   /// 交回要改的几项;没写成抛 [LlmException]。
   Future<CharacterPatch> assistCharacter(
     Map<String, Object> current,
     String ask, {
     Uint8List? image,
     String mime = 'image/png',
+    bool nl = false,
+    List<AssistTurn> history = const [],
   }) async {
     final reply = await _askOnce(
       characterAssistPrompt,
-      '【角色卡】\n${jsonEncode(current)}\n\n【用户的话】\n$ask',
+      characterAssistMessage(current, ask, nl: nl, history: history),
       bytes: image,
       mime: mime,
     );

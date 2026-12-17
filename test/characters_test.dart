@@ -433,7 +433,28 @@ void main() {
       expect(parseCharacterPatch('{"Intro": "学生会长"}').fields, {
         'intro': '学生会长',
       });
-      expect(() => parseCharacterPatch('没有'), throwsFormatException);
+      expect(patch.note, '好的。');
+      // 只问一句、没交角色卡:整段话当回话。
+      final asked = parseCharacterPatch('要猫耳还是狐耳?');
+      expect(asked.fields, isEmpty);
+      expect(asked.note, '要猫耳还是狐耳?');
+      expect(
+        () => parseCharacterPatch('<character>坏了</character>'),
+        throwsFormatException,
+      );
+    });
+
+    test('交给模型的消息带着前几轮和写法', () {
+      final m = characterAssistMessage(
+        {'Name': '小白'},
+        '再短一点',
+        nl: true,
+        history: [(ask: '银发猫耳', reply: '改了:特征')],
+      );
+      expect(m, contains('【之前的对话】\n用户:银发猫耳\n你:改了:特征'));
+      expect(m, contains('【写法】NL'));
+      expect(m, endsWith('【用户的话】\n再短一点'));
+      expect(characterAssistMessage({}, 'x'), isNot(contains('之前的对话')));
     });
   });
 

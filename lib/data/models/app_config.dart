@@ -69,6 +69,7 @@ class AppConfig {
     this.flowWeb = false,
     this.artSources = const ['moegirl', 'gelbooru', 'danbooru'],
     this.artVersions = 1,
+    this.characterNl = false,
     this.imageCheckLlmId,
     this.imageCheckModel,
     this.imageCheckTries = 1,
@@ -351,6 +352,9 @@ class AppConfig {
   /// 「转成描述」一次写几版(1 到 3,2026-12-10 用户要求;默认 1,不用挑),每版换一个侧重。
   final int artVersions;
 
+  /// 角色窗口里 AI 写特征和服装用自然语言(true)还是标签(2026-12-17 用户要求)。
+  final bool characterNl;
+
   /// 看图用哪个接口的哪个模型;null 是和这场对话同一个模型。
   final String? imageCheckLlmId;
   final String? imageCheckModel;
@@ -538,6 +542,7 @@ class AppConfig {
     bool? flowWeb,
     List<String>? artSources,
     int? artVersions,
+    bool? characterNl,
     String? Function()? imageCheckLlmId,
     String? Function()? imageCheckModel,
     int? imageCheckTries,
@@ -629,6 +634,7 @@ class AppConfig {
     flowWeb: flowWeb ?? this.flowWeb,
     artSources: artSources ?? this.artSources,
     artVersions: artVersions ?? this.artVersions,
+    characterNl: characterNl ?? this.characterNl,
     imageCheckLlmId: imageCheckLlmId == null
         ? this.imageCheckLlmId
         : imageCheckLlmId(),

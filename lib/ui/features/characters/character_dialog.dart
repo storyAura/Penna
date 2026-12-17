@@ -68,6 +68,8 @@ class _CharacterDialog extends StatefulWidget {
     this.describe,
     this.draw,
     this.versions = 1,
+    this.nl = false,
+    this.onNl,
   });
 
   final CharacterStore store;
@@ -86,6 +88,10 @@ class _CharacterDialog extends StatefulWidget {
 
   /// 看图时「用户自定义」写几版(`AppConfig.artVersions`)。
   final int versions;
+
+  /// AI 写特征和服装用句子(否则写标签);[onNl] 把换了的记进设置。
+  final bool nl;
+  final ValueChanged<bool>? onNl;
 
   @override
   State<_CharacterDialog> createState() => _CharacterDialogState();
@@ -136,6 +142,17 @@ class _CharacterDialogState extends State<_CharacterDialog> {
   /// 每项挑了第几个(-1 是保留原来的)。
   final _picks = <String, int>{};
   final _ask = TextEditingController();
+
+  /// AI 写特征和服装用句子还是标签。
+  late var _nl = widget.nl;
+
+  /// 这个窗口里和 AI 聊过的几轮(2026-12-17 用户要求能慢慢改),关窗就没了。
+  final _talk = <AssistTurn>[];
+
+  void _setNl(bool v) {
+    setState(() => _nl = v);
+    widget.onNl?.call(v);
+  }
 
   @override
   void dispose() {
@@ -267,7 +284,7 @@ class _CharacterDialogState extends State<_CharacterDialog> {
       PennaField(
         label: tr('服装提示词'),
         badge: _styleBadge(o.prompt),
-        maxLines: 5,
+        maxLines: 6,
         value: o.prompt,
         onChanged: (v) => _editOutfit(o.key, prompt: v),
       ),
@@ -394,10 +411,21 @@ class _CharacterDialogState extends State<_CharacterDialog> {
     if (ask.isEmpty || _busy != null) return;
     setState(() => _busy = tr('AI 正在写'));
     try {
-      final patch = await widget.assist!(characterToJson(_entry), ask);
+      final patch = await widget.assist!(
+        characterToJson(_entry),
+        ask,
+        nl: _nl,
+        history: List.of(_talk),
+      );
       if (!mounted) return;
       _ask.clear();
-      _apply(patch);
+      final changed = _apply(patch, quiet: true);
+      final reply = patch.note.isNotEmpty
+          ? patch.note
+          : changed.isEmpty
+          ? tr('AI 没有改动')
+          : tr('改了:{0}', [changed.map(_fieldLabel).join('、')]);
+      setState(() => _talk.add((ask: ask, reply: reply)));
     } on Object catch (e) {
       if (!mounted) return;
       showToast(context, tr('没写成:{0}', [_why(e)]), warn: true);
@@ -426,7 +454,13 @@ class _CharacterDialogState extends State<_CharacterDialog> {
     setState(() => _busy = tr('正在看图'));
     String? why;
     final patch = widget
-        .assist!(characterToJson(_entry), lookAsk, image: bytes, mime: mime)
+        .assist!(
+          characterToJson(_entry),
+          lookAsk,
+          image: bytes,
+          mime: mime,
+          nl: _nl,
+        )
         .then<CharacterPatch?>(
           (p) => p,
           onError: (Object e) {
@@ -457,16 +491,20 @@ class _CharacterDialogState extends State<_CharacterDialog> {
       );
     }
     _apply(
-      got ?? (fields: const {}, outfits: null, original: null),
+      got ?? (fields: const {}, outfits: null, original: null, note: ''),
       customs: texts?.texts ?? const [],
     );
   }
 
   /// 收下 AI 交回的改动:空着的直接填,已经写了的放进对比里让用户挑;
-  /// [customs] 是看图写的几版「用户自定义」。
-  void _apply(CharacterPatch patch, {List<String> customs = const []}) {
+  /// [customs] 是看图写的几版「用户自定义」。交回动了哪几项;[quiet] 时没改动也不提示。
+  List<String> _apply(
+    CharacterPatch patch, {
+    List<String> customs = const [],
+    bool quiet = false,
+  }) {
     final changes = <_Change>[];
-    var filled = 0;
+    final filled = <String>[];
     void offer(String key, List<String> options) {
       final old = _f[key]!;
       final fresh = [
@@ -476,7 +514,7 @@ class _CharacterDialogState extends State<_CharacterDialog> {
       if (fresh.isEmpty) return;
       if (old.trim().isEmpty && fresh.length == 1) {
         _f[key] = fresh.single;
-        filled++;
+        filled.add(key);
       } else {
         changes.add((key: key, old: old, options: fresh, outfits: null));
       }
@@ -493,7 +531,7 @@ class _CharacterDialogState extends State<_CharacterDialog> {
       ];
       if (_outfits.every((o) => o.name.isEmpty && o.prompt.isEmpty)) {
         _outfits = next;
-        filled++;
+        filled.add('outfits');
       } else {
         changes.add((
           key: 'outfits',
@@ -508,7 +546,10 @@ class _CharacterDialogState extends State<_CharacterDialog> {
       _picks.clear();
       _review = changes.isEmpty ? null : changes;
     });
-    if (changes.isEmpty && filled == 0) showToast(context, tr('AI 没有改动'));
+    if (changes.isEmpty && filled.isEmpty && !quiet) {
+      showToast(context, tr('AI 没有改动'));
+    }
+    return [...filled, for (final c in changes) c.key];
   }
 
   static String _outfitText(List<_Outfit> outfits) => [
@@ -566,10 +607,10 @@ class _CharacterDialogState extends State<_CharacterDialog> {
       const SizedBox(height: 8),
       _field('alias', hint: tr('多个用逗号隔开')),
       const SizedBox(height: 8),
-      _field('intro', hint: tr('身份、经历'), maxLines: 2),
+      _field('intro', hint: tr('身份、经历'), maxLines: 3),
       if (_showPersona) ...[
         const SizedBox(height: 8),
-        _field('personality', maxLines: 2),
+        _field('personality', maxLines: 3),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -580,11 +621,11 @@ class _CharacterDialogState extends State<_CharacterDialog> {
         ),
       ],
       const SizedBox(height: 8),
-      _field('traits', hint: tr('发型、眼睛、体型'), maxLines: 5),
+      _field('traits', hint: tr('发型、眼睛、体型'), maxLines: 8, badge: true),
       const SizedBox(height: 8),
-      _field('clothing', maxLines: 3, badge: true),
+      _field('clothing', maxLines: 6, badge: true),
       const SizedBox(height: 8),
-      _field('custom', hint: tr('写提示词时优先于特征和默认服装'), maxLines: 6),
+      _field('custom', hint: tr('写提示词时优先于特征和默认服装'), maxLines: 8),
       for (final o in _outfits) _outfit(o),
       Align(
         alignment: Alignment.centerLeft,
@@ -601,10 +642,9 @@ class _CharacterDialogState extends State<_CharacterDialog> {
   Widget build(BuildContext context) {
     final ready =
         _f['name']!.trim().isNotEmpty && _f['traits']!.trim().isNotEmpty;
-    final height = (MediaQuery.sizeOf(context).height * 0.7).clamp(
-      420.0,
-      640.0,
-    );
+    final screen = MediaQuery.sizeOf(context);
+    final height = (screen.height * 0.85).clamp(420.0, 860.0);
+    final width = (screen.width * 0.8).clamp(820.0, 1080.0);
     final dialog = PennaDropTarget(
       onHover: (over) => setState(() => _over = over),
       onDrop: (d) => _addFiles(d.files.map((f) => f.path)),
@@ -614,7 +654,7 @@ class _CharacterDialogState extends State<_CharacterDialog> {
           style: const TextStyle(fontSize: 16),
         ),
         content: SizedBox(
-          width: 820,
+          width: width,
           height: height,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,

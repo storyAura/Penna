@@ -260,6 +260,11 @@ class _CharactersPageState extends State<CharactersPage> {
         describe: widget.describe,
         draw: widget.draw,
         versions: widget.config?.config.artVersions ?? 1,
+        nl: widget.config?.config.characterNl ?? false,
+        onNl: (v) {
+          final c = widget.config;
+          c?.update(c.config.copyWith(characterNl: v));
+        },
       ),
     );
     if (saved == true && mounted) showToast(context, tr('已存进角色库'));
