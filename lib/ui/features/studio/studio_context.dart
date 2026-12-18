@@ -358,7 +358,8 @@ extension StudioContext on StudioViewModel {
       _comfyPrompt,
       _posePrompt,
       // 「画面规划」是默认的第一步,不靠模型自己想起来用。
-      _planFirstPrompt,
+      // 刚交了问卷就别再要它先问一轮。
+      _answeredBrief(_messages) == null ? _planFirstPrompt : _planReadyPrompt,
       _characterPrompt,
       findArtGuide,
       // 有区域控制的 Agent 时,排布局交给它,这边只讲怎么转过去。

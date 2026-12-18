@@ -710,6 +710,76 @@ void main() {
       );
     });
 
+    test('交规划问卷时保留原题的角色资料,换题不带', () async {
+      const form = '<options form>\n# 光线\n暖光\n冷光\n# 构图\n近景\n远景\n</options>';
+      const answer = '光线:冷光\n构图:自己填写的角度';
+      final seen = <LlmRequest>[];
+      final store = CharacterStore()..put(name: '小绿', prompt: 'jade earrings');
+      final vm = _studio([form, form, '好了'], seen: seen, store: store);
+      addTearDown(vm.dispose);
+      vm.send('给小绿写三页');
+      await pumpEventQueue();
+      vm.send(answer);
+      await pumpEventQueue();
+      final request = seen.last.messages;
+      expect(request[1], seen.first.messages[1]);
+      expect(request.last['content'], answer);
+      expect(request.first['content'], contains('【画面规划已确认】'));
+      expect(request.first['content'], isNot(contains('【先规划再写】')));
+
+      vm.send('换一题,只画海');
+      await pumpEventQueue();
+      expect(seen.last.messages[1]['content'], '给小绿写三页');
+      expect(seen.last.messages.first['content'], contains('【先规划再写】'));
+    });
+
+    test('问卷前的显式查询只代替查到的角色,不漏掉另一位', () async {
+      final store = CharacterStore()
+        ..put(name: '小蓝', prompt: 'blue ribbon')
+        ..put(name: '小绿', prompt: 'jade earrings');
+      final seen = <LlmRequest>[];
+      final vm = _studio(
+        [
+          '<search-character>小蓝</search-character>',
+          '<options form>\n# 光线\n暖光\n冷光\n</options>',
+          '好了',
+        ],
+        seen: seen,
+        store: store,
+      );
+      addTearDown(vm.dispose);
+      vm.send('小蓝和小绿坐在窗前');
+      await pumpEventQueue();
+      expect(seen, hasLength(2));
+      vm.send('光线:暖光');
+      await pumpEventQueue();
+      final body = seen.last.messages.skip(1).map((m) => m['content']).join();
+      expect('blue ribbon'.allMatches(body), hasLength(1));
+      expect('jade earrings'.allMatches(body), hasLength(1));
+      expect(seen.last.messages.first['content'], contains('【画面规划已确认】'));
+    });
+
+    test('问卷改选了角色时只给新角色,没有标题的第一项也能确认', () async {
+      final store = CharacterStore()
+        ..put(name: '小蓝', prompt: 'blue ribbon')
+        ..put(name: '小绿', prompt: 'jade earrings');
+      final seen = <LlmRequest>[];
+      final vm = _studio(
+        ['<options form>\n窗边\n山上\n# 主角\n小绿\n小蓝\n</options>', '好了'],
+        seen: seen,
+        store: store,
+      );
+      addTearDown(vm.dispose);
+      vm.send('给小绿写三页');
+      await pumpEventQueue();
+      vm.send('窗边\n主角:小蓝');
+      await pumpEventQueue();
+      final request = seen.last.messages;
+      expect(request[1]['content'], '给小绿写三页');
+      expect(request.last['content'], contains('blue ribbon'));
+      expect(request.first['content'], contains('【画面规划已确认】'));
+    });
+
     test('自己存的角色用了内置角色的叫法:只算自己存的那个', () async {
       final store = CharacterStore()
         ..put(name: '小雨', alias: '甘雨', prompt: 'my girl');
