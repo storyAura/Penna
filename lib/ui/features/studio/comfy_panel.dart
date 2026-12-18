@@ -98,9 +98,7 @@ class ComfyPanel extends StatelessWidget {
         ),
         _heading(
           tr('工作流'),
-          runner.openEditor == null ||
-                  comfy.flows.isEmpty ||
-                  !config.config.flowEditor
+          runner.openEditor == null || comfy.flows.isEmpty
               ? null
               : _editButton(runner.openEditor!),
         ),

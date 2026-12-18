@@ -42,7 +42,6 @@ File _zip(Map<String, String> files) {
 PluginHost _host() {
   final root = Directory.systemTemp.createTempSync('penna_plugins');
   final config = tempConfig();
-  config.update(config.config.copyWith(pluginsOn: true));
   return PluginHost(
       root: Directory('${root.path}${Platform.pathSeparator}plugins'),
       dataRoot: Directory('${root.path}${Platform.pathSeparator}data'),
@@ -751,26 +750,6 @@ void main() {
     expect(after.comfy.flows.any((f) => f.name == 'flux'), isFalse);
   });
 
-  test('实验性功能里的「插件」关着时,装了带程序的插件也不启动、不开接口', () async {
-    final host = _host();
-    host.config.update(host.config.config.copyWith(pluginsOn: false));
-    await host.load();
-    final zip = _zip({
-      'plugin.json': _manifest({
-        'server': {
-          'command': 'dart',
-          'args': ['server/main.dart'],
-        },
-        'permissions': ['draft.read'],
-      }),
-      'server/main.dart': _server,
-    });
-    await host.install(await host.inspect(zip));
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    expect(host.plugins.single.run, PluginRun.off);
-    expect(host.apiPort, isNull);
-  });
-
   test('从文件夹装:复制一份进去,.git、缓存和日志不带;没有 plugin.json 不收', () async {
     final host = _host();
     await host.load();
@@ -796,7 +775,7 @@ void main() {
     );
   });
 
-  test('教 Penna 认节点的插件:装上、开着才认,工作流一起进列表;关掉插件功能就不认', () async {
+  test('教 Penna 认节点的插件:装上、开着才认,工作流一起进列表;停用这个插件就不认', () async {
     final host = _host();
     await host.load();
     final dir = Directory.systemTemp.createTempSync('penna-plugin-dir');
@@ -822,9 +801,9 @@ void main() {
       host.config.config.comfy.flows.map((f) => f.name),
       contains('SnapRef Moss'),
     );
-    await host.setOn(false);
+    await host.setEnabled(host.plugins.single, false);
     expect(host.nodeSupports, isEmpty);
-    await host.setOn(true);
+    await host.setEnabled(host.plugins.single, true);
     await host.uninstall(host.plugins.single);
     expect(host.nodeSupports, isEmpty);
     expect(host.config.config.comfy.flows, isEmpty);

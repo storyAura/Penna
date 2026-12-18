@@ -456,14 +456,11 @@ const darkThemes = ['system', 'on', 'off', 'schedule'];
 @immutable
 class InputPolish {
   const InputPolish({
-    this.on = false,
     this.llmId,
     this.model,
     this.piercing = false,
     this.prompt = '',
   });
-
-  final bool on;
 
   /// 用哪个接口的哪个模型;null(或那个接口删了、关了)是这场对话用的模型。
   final String? llmId;
@@ -481,7 +478,6 @@ class InputPolish {
   factory InputPolish.fromJson(Object? j) => j is! Map
       ? const InputPolish()
       : InputPolish(
-          on: j['on'] == true,
           llmId: j['llmId'] as String?,
           model: j['model'] as String?,
           piercing: j['piercing'] == true,
@@ -489,7 +485,6 @@ class InputPolish {
         );
 
   Map<String, Object?> toJson() => {
-    'on': on,
     'llmId': ?llmId,
     'model': ?model,
     'piercing': piercing,
@@ -497,13 +492,11 @@ class InputPolish {
   };
 
   InputPolish copyWith({
-    bool? on,
     String? Function()? llmId,
     String? Function()? model,
     bool? piercing,
     String? prompt,
   }) => InputPolish(
-    on: on ?? this.on,
     llmId: llmId == null ? this.llmId : llmId(),
     model: model == null ? this.model : model(),
     piercing: piercing ?? this.piercing,

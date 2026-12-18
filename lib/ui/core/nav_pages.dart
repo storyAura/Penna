@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../data/models/app_config.dart';
 import '../../l10n/l10n.dart';
 
 /// 左边图标栏的功能分组:相邻两页分组不同时中间画一道线。
@@ -40,12 +39,8 @@ String navName(String id) => switch (id) {
 };
 
 /// 按用户排的顺序([order] 里认得的 id);没排到的(以后新加的页)照默认顺序接在后面。
-/// [hide] 里的不列(没打开的实验性功能)。
-List<NavPage> orderedNav(List<String> order, {Set<String> hide = const {}}) {
-  final byId = {
-    for (final p in navPages)
-      if (!hide.contains(p.id)) p.id: p,
-  };
+List<NavPage> orderedNav(List<String> order) {
+  final byId = {for (final p in navPages) p.id: p};
   final picked = [
     for (final id in order.toSet())
       if (byId[id] != null) byId[id]!,
@@ -56,6 +51,3 @@ List<NavPage> orderedNav(List<String> order, {Set<String> hide = const {}}) {
       if (!picked.contains(p)) p,
   ];
 }
-
-/// 没打开的实验性功能占的页。
-Set<String> hiddenNav(AppConfig cfg) => {if (!cfg.flowEditor) 'flow'};

@@ -10,7 +10,7 @@ import 'plugin_manifest.dart';
 extension PluginAgentSet on PluginHost {
   InstalledPlugin? get _backend {
     final id = config.config.imageBackend;
-    if (id.isEmpty || !on) return null;
+    if (id.isEmpty) return null;
     return backends.where((p) => p.id == id).firstOrNull;
   }
 

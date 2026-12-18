@@ -154,30 +154,11 @@ class PluginHost extends ChangeNotifier {
 
   bool enabled(InstalledPlugin p) => !_cfg.disabledPlugins.contains(p.id);
 
-  /// 插件功能开没开(实验性功能里的总开关)。
-  bool get on => _cfg.pluginsOn;
-
-  /// 开着的插件教 Penna 认的节点;整个插件功能关着时没有。
+  /// 开着的插件教 Penna 认的节点。
   List<NodeSupport> get nodeSupports => [
-    if (on)
-      for (final p in _plugins)
-        if (enabled(p)) ...p.manifest.nodes,
+    for (final p in _plugins)
+      if (enabled(p)) ...p.manifest.nodes,
   ];
-
-  /// 打开 / 关掉整个插件功能:关掉时停掉全部插件程序和接口。
-  Future<void> setOn(bool value) async {
-    config.update(_cfg.copyWith(pluginsOn: value));
-    if (value) {
-      await refreshApi();
-      for (final p in _plugins) {
-        p._fails = 0;
-        if (enabled(p)) unawaited(_start(p));
-      }
-    } else {
-      await Future.wait([for (final p in _plugins) _stop(p)]);
-      await refreshApi();
-    }
-  }
 
   /// 读出装好的插件,启动开着的。
   Future<void> load() async {
@@ -207,7 +188,6 @@ class PluginHost extends ChangeNotifier {
     _broken = Map.unmodifiable(broken);
     notifyListeners();
     await refreshApi();
-    if (!on) return;
     for (final p in found) {
       if (enabled(p)) unawaited(_start(p));
     }
@@ -221,7 +201,7 @@ class PluginHost extends ChangeNotifier {
 
   Future<void> _start(InstalledPlugin p) async {
     final command = p.manifest.command;
-    if (command == null || p.run == PluginRun.starting || !on) return;
+    if (command == null || p.run == PluginRun.starting) return;
     p._restart?.cancel();
     p._stopping = false;
     p.run = PluginRun.starting;
@@ -547,7 +527,7 @@ class PluginHost extends ChangeNotifier {
   /// 选用中的出图插件的说明(清单 backend.prompt),接进 Agent 的系统提示;用 ComfyUI 时是空的。
   String get backendNote {
     final id = _cfg.imageBackend;
-    if (id.isEmpty || !on) return '';
+    if (id.isEmpty) return '';
     final p = backends.where((p) => p.id == id).firstOrNull;
     return p?.manifest.backend?.prompt ?? '';
   }
@@ -591,7 +571,7 @@ class PluginHost extends ChangeNotifier {
   /// null(Agent 出图)跟面板上的开关走(2026-12-11 用户要求出图按钮左边单独一个插件出图)。
   Object? backendSnapshot([String? via]) {
     final id = via ?? _cfg.imageBackend;
-    if (id.isEmpty || !on) return null;
+    if (id.isEmpty) return null;
     // 选着却没在跑的也记下:出图时报错,不悄悄换回 ComfyUI。卸载了的才当 ComfyUI。
     final p = _plugins.where((p) => p.id == id).firstOrNull;
     if (p == null) return null;
@@ -632,7 +612,7 @@ class PluginHost extends ChangeNotifier {
   /// 用 ComfyUI、或没带图时是空的。
   String get backendUsing {
     final id = _cfg.imageBackend;
-    if (id.isEmpty || !on) return '';
+    if (id.isEmpty) return '';
     final p = backends.where((p) => p.id == id).firstOrNull;
     return p == null ? '' : imagesInUse(p, _cfg.language).join(' · ');
   }
@@ -659,7 +639,7 @@ class PluginHost extends ChangeNotifier {
       (id: final String at, settings: final Map<String, Object?> s) => (at, s),
       _ => (lane, null),
     };
-    if (id.isEmpty || !on) return null;
+    if (id.isEmpty) return null;
     final p = _plugins.where((p) => p.id == id).firstOrNull;
     if (p == null) return null;
     if (!backends.contains(p)) {

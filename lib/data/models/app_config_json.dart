@@ -117,7 +117,6 @@ AppConfig _configFromJson(Object? json) {
     imageCheck: m['imageCheck'] as bool? ?? false,
     inputPolish: InputPolish.fromJson(m['inputPolish']),
     officialArt: m['officialArt'] as bool? ?? false,
-    flowEditor: m['flowEditor'] as bool? ?? false,
     flowWeb: m['flowWeb'] as bool? ?? false,
     artSources: m['artSources'] is List
         ? List.unmodifiable((m['artSources'] as List).whereType<String>())
@@ -178,7 +177,6 @@ AppConfig _configFromJson(Object? json) {
       for (final s in m['mcpServers'] as List? ?? const [])
         McpServer.fromJson(s as Map<String, dynamic>),
     ],
-    pluginsOn: m['pluginsOn'] == true,
     disabledPlugins: {
       ...(m['disabledPlugins'] as List? ?? const []).cast<String>(),
     },
@@ -260,7 +258,6 @@ extension on AppConfig {
     'imageCheck': imageCheck,
     'inputPolish': inputPolish.toJson(),
     'officialArt': officialArt,
-    'flowEditor': flowEditor,
     'flowWeb': flowWeb,
     'artSources': artSources,
     'artVersions': artVersions,
@@ -287,7 +284,6 @@ extension on AppConfig {
       for (final a in quickActions) {'label': a.label, 'prompt': a.prompt},
     ],
     'mcpServers': [for (final s in mcpServers) s.toJson()],
-    'pluginsOn': pluginsOn,
     'disabledPlugins': disabledPlugins.toList(),
     'pluginValues': pluginValues,
     'pluginApi': pluginApi,

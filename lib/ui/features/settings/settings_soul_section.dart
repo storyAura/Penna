@@ -1,7 +1,5 @@
-import '../plugins/plugin_api.dart';
-import 'settings_plugin_section.dart';
 import 'settings_art_card.dart';
-import 'settings_polish_card.dart';
+import 'settings_polish_card.dart' show LlmPicker;
 
 import 'dart:math' show max;
 
@@ -62,22 +60,6 @@ class ExperimentalSection extends StatelessWidget {
           gap,
           OfficialArtCard(service: service),
           gap,
-          InputPolishCard(service: service),
-          gap,
-          ExperimentCard(
-            title: tr('编辑工作流'),
-            about: tr('在 Penna 里修改 ComfyUI 工作流。'),
-            can: tr(
-              '图标栏多出一页画布,可增减节点、连线、调整参数;能在 Penna 的模拟画布和 ComfyUI 网页之间切换。对话里可以让 Agent 修改工作流,确认后生效,可以撤销。',
-            ),
-            risk: tr(
-              '改错连线或参数时,工作流可能无法出图;模拟画布不支持子图和部分节点的专用面板;ComfyUI 网页占用约 1 GB 内存。',
-            ),
-            value: service.config.flowEditor,
-            onChanged: (v) =>
-                service.update(service.config.copyWith(flowEditor: v)),
-          ),
-          gap,
           ExperimentCard(
             title: 'PennaSoul',
             about: tr('跨对话保存用户明确要求记住的约定和偏好,以及常提到的角色。'),
@@ -91,53 +73,13 @@ class ExperimentalSection extends StatelessWidget {
           ),
         ],
       );
-      // 插件(docs/plugin-spec.md;2026-12-03 用户要求放进实验性功能,默认关;
-      // 2026-12-11 用户要求挪到右边一栏)。
-      final plugins = activePlugins;
-      final right = plugins == null
-          ? null
-          : ExperimentCard(
-              title: tr('插件'),
-              about: tr('载入第三方插件,扩展 Penna 的功能。'),
-              can: tr(
-                '插件可附带 Skill、Preset 和工作流,也可运行自带的程序,为出图、成稿和界面添加功能,或通过对外接口与其他软件联动。',
-              ),
-              risk: tr(
-                '带程序的插件在本机运行,拥有与 Penna 相同的系统权限,请只安装可信来源的插件;插件出错可能影响出图和成稿。',
-              ),
-              value: plugins.on,
-              onChanged: plugins.setOn,
-              below: plugins.on ? PluginSection(service: service) : null,
-            );
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SectionHeading(tr('实验性功能'), tr('尚在试验')),
-          LayoutBuilder(
-            builder: (context, box) => right == null
-                ? left
-                : box.maxWidth < _twoColumnsAt
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [left, gap, right],
-                  )
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: left),
-                      const SizedBox(width: 20),
-                      Expanded(child: right),
-                    ],
-                  ),
-          ),
-        ],
+        children: [SectionHeading(tr('实验性功能'), tr('尚在试验')), left],
       );
     },
   );
 }
-
-/// 窗口够宽时插件放在右边一栏。
-const _twoColumnsAt = 1000.0;
 
 /// 实验性功能的一块(2026-12-11 用户要求能折叠、写清说明):标题和开关,点标题折起或展开;
 /// 展开时是三行说明(是什么、能做什么、可能的负面影响)、它的设置,和卡片下面跟着的 [below]。

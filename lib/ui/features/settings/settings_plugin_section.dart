@@ -36,7 +36,23 @@ const _zipTypes = [
   XTypeGroup(label: 'ZIP', extensions: ['zip']),
 ];
 
-/// 「设置 → 实验性功能」里插件开着时显示的一块:装好的插件、安装(docs/plugin-spec.md)。
+/// 「设置 → 插件」(2026-12-19 用户要求移出实验性功能、单独一页,一直开着)。
+class PluginsPage extends StatelessWidget {
+  const PluginsPage({super.key, required this.service});
+
+  final ConfigService service;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SectionHeading(tr('插件'), tr('扩展 Penna 的功能')),
+      PluginSection(service: service),
+    ],
+  );
+}
+
+/// 装好的插件、安装(docs/plugin-spec.md)。
 class PluginSection extends StatefulWidget {
   const PluginSection({super.key, required this.service});
 

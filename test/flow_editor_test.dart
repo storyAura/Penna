@@ -150,15 +150,14 @@ _Json _api() => {
 
 FlowDoc _doc() => FlowDoc.parse(jsonEncode(_api()), specs: _specs)!;
 
-/// 工作流列表里有 [_api]、本机存着节点资料、「编辑工作流」开着。
-ConfigService _config({bool on = true}) {
+/// 工作流列表里有 [_api]、本机存着节点资料。
+ConfigService _config() {
   final config = tempConfig();
   File('${config.dir.path}/comfy_nodes/local.json.gz')
     ..createSync(recursive: true)
     ..writeAsBytesSync(gzip.encode(utf8.encode(jsonEncode(_info))));
   config.update(
     config.config.copyWith(
-      flowEditor: on,
       comfy: const ComfySettings()
           .putFlow((id: 'f', name: '小工作流', text: jsonEncode(_doc().json)))
           .copyWith(flowId: 'f'),
@@ -562,16 +561,13 @@ void main() {
     expect(saved(), 11);
   });
 
-  test('实验性功能关着时图标栏没有这一页,开着才有', () {
-    bool shown(AppConfig c) =>
-        orderedNav(const [], hide: hiddenNav(c)).any((p) => p.id == 'flow');
-    expect(shown(const AppConfig()), isFalse);
-    expect(shown(const AppConfig(flowEditor: true)), isTrue);
+  test('图标栏一直有这一页;用网页改的选择存得住', () {
+    expect(orderedNav(const []).any((p) => p.id == 'flow'), isTrue);
     final again = AppConfig.fromJson(
-      jsonDecode(jsonEncode(const AppConfig(flowEditor: true, flowWeb: true)))
+      jsonDecode(jsonEncode(const AppConfig(flowWeb: true)))
           as Map<String, dynamic>,
     );
-    expect((again.flowEditor, again.flowWeb), (true, true));
+    expect(again.flowWeb, isTrue);
   });
 
   group('Agent 改工作流', () {
@@ -589,10 +585,9 @@ void main() {
         '{"op":"set","node":"6","inputs":{"images":["u",0]}}]</edit-workflow>';
 
     Future<(StudioViewModel, List<LlmRequest>)> ask(
-      List<String> replies, {
-      bool on = true,
-    }) async {
-      final config = _config(on: on);
+      List<String> replies,
+    ) async {
+      final config = _config();
       config.update(config.config.putLlm(llm));
       final seen = <LlmRequest>[];
       final vm = StudioViewModel(
@@ -655,15 +650,6 @@ void main() {
       vm.acceptFlowEdit(vm.messages.last);
       vm.comfy.edit((wf) => setInput(wf, '4', 'steps', 3));
       expect(vm.canUndoFlowEdit(vm.messages.last), isFalse);
-    });
-
-    test('实验性功能关着:不教、不理', () async {
-      final (vm, seen) = await ask([good], on: false);
-      expect(
-        '${seen.single.messages.first['content']}',
-        isNot(contains('edit-workflow')),
-      );
-      expect(vm.messages.last.flowEdit, isNull);
     });
 
     testWidgets('卡片列出改动,点「同意修改」就改', (tester) async {

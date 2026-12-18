@@ -7,7 +7,7 @@ import '../../core/motion.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'settings_agent_sections.dart' show hintStyle;
-import 'settings_soul_section.dart' show ExperimentCard;
+import 'settings_sections.dart' show titleStyle;
 
 /// 挑一个模型:第一项是「和对话同一个模型」(选它时 [onPick] 收到两个 null),
 /// 其余是启用的接口 × 各自的模型。图片自检测和提示词润色共用。
@@ -74,7 +74,8 @@ class LlmPicker extends StatelessWidget {
   }
 }
 
-/// 「提示词润色」(2026-12-11 用户要求,实验性功能):开关、用哪个模型、带不带穿甲弹、润色要求。
+/// 「提示词润色」(2026-12-11 用户要求;2026-12-19 移出实验性功能,一直开着,放在「软件设置 → 对话」):
+/// 用哪个模型、带不带穿甲弹、润色要求。
 class InputPolishCard extends StatelessWidget {
   const InputPolishCard({super.key, required this.service});
 
@@ -103,63 +104,64 @@ class InputPolishCard extends StatelessWidget {
     final cfg = service.config;
     final p = cfg.inputPolish;
     final custom = p.prompt.trim().isNotEmpty;
-    return ExperimentCard(
-      title: tr('提示词润色'),
-      about: tr('在主聊天和副聊天的输入框中增加润色按钮,发送前改写输入框里的内容。'),
-      can: tr('补全画面细节、理清指令,结果放回输入框供确认;可指定模型、开启穿甲弹、自定义润色要求。'),
-      risk: tr('每次润色额外消耗模型用量;改写可能偏离原意,发送前请核对;开启穿甲弹后改写结果更难预料。'),
-      value: p.on,
-      onChanged: (v) => _set(p.copyWith(on: v)),
-      children: [
-        LlmPicker(
-          label: tr('润色的模型'),
-          config: cfg,
-          llmId: p.llmId,
-          model: p.model,
-          onPick: (id, model) =>
-              _set(p.copyWith(llmId: () => id, model: () => model)),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(tr('穿甲弹'), style: hintStyle),
-            PennaChip(
-              label: tr('关闭'),
-              selected: !p.piercing,
-              onTap: () => _set(p.copyWith(piercing: false)),
-            ),
-            PennaChip(
-              label: tr('按模型设置'),
-              selected: p.piercing,
-              onTap: () => _set(p.copyWith(piercing: true)),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(tr('润色要求'), style: hintStyle),
-            PennaChip(
-              label: custom ? tr('自定义') : tr('内置'),
-              selected: custom,
-              onTap: () => _editPrompt(context, p),
-            ),
-            if (custom)
-              PennaButton(
-                label: tr('恢复内置'),
-                icon: Icons.restart_alt,
-                foreground: PennaColors.slate500,
-                onPressed: () => _set(p.copyWith(prompt: '')),
+    return PennaCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('提示词润色'), style: titleStyle),
+          Text(tr('发送前改写输入框里的内容'), style: hintStyle),
+          const SizedBox(height: 10),
+          LlmPicker(
+            label: tr('润色的模型'),
+            config: cfg,
+            llmId: p.llmId,
+            model: p.model,
+            onPick: (id, model) =>
+                _set(p.copyWith(llmId: () => id, model: () => model)),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(tr('穿甲弹'), style: hintStyle),
+              PennaChip(
+                label: tr('关闭'),
+                selected: !p.piercing,
+                onTap: () => _set(p.copyWith(piercing: false)),
               ),
-          ],
-        ),
-      ],
+              PennaChip(
+                label: tr('按模型设置'),
+                selected: p.piercing,
+                onTap: () => _set(p.copyWith(piercing: true)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(tr('润色要求'), style: hintStyle),
+              PennaChip(
+                label: custom ? tr('自定义') : tr('内置'),
+                selected: custom,
+                onTap: () => _editPrompt(context, p),
+              ),
+              if (custom)
+                PennaButton(
+                  label: tr('恢复内置'),
+                  icon: Icons.restart_alt,
+                  foreground: PennaColors.slate500,
+                  onPressed: () => _set(p.copyWith(prompt: '')),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

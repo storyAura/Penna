@@ -14,6 +14,7 @@ import '../../core/widgets.dart';
 import '../update/update_flow.dart';
 import 'settings_agent_sections.dart';
 import 'settings_nav_order.dart';
+import 'settings_polish_card.dart';
 import 'settings_sections.dart';
 
 part 'settings_app_look.dart';
@@ -434,6 +435,8 @@ class _ChatOptions extends StatelessWidget {
             ],
           ),
         ),
+        gap,
+        InputPolishCard(service: service),
         if (_characterPreviewsReady) ...[
           gap,
           _toggle(

@@ -21,10 +21,7 @@ class NavOrderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pages = orderedNav(
-      service.config.navOrder,
-      hide: hiddenNav(service.config),
-    );
+    final pages = orderedNav(service.config.navOrder);
     final custom = service.config.navOrder.isNotEmpty;
     return PennaCard(
       padding: const EdgeInsets.all(14),

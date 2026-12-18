@@ -18,10 +18,7 @@ const _maxNodeQueries = 4, _maxNodeHits = 6;
 // ponytail: 只有工作台的主对话能改;撤销只管这次运行里、改完没再动过的。
 extension StudioFlowEdit on StudioViewModel {
   bool get flowEditOn =>
-      config.config.flowEditor &&
-      !layoutOnly &&
-      !mangaOnly &&
-      config.config.comfy.flow != null;
+      !layoutOnly && !mangaOnly && config.config.comfy.flow != null;
 
   /// 教 Agent 怎么改;没开时是空串。
   String get flowEditGuide {

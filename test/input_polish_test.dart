@@ -65,7 +65,6 @@ void main() {
     service.update(
       service.config.copyWith(
         inputPolish: const InputPolish(
-          on: true,
           llmId: 'b',
           model: 'n',
           piercing: true,
@@ -80,8 +79,8 @@ void main() {
     // 设置存得住。
     final back = AppConfig.fromJson(service.config.toJson()).inputPolish;
     expect(
-      (back.on, back.llmId, back.model, back.piercing, back.prompt),
-      (true, 'b', 'n', true, '只改语气'),
+      (back.llmId, back.model, back.piercing, back.prompt),
+      ('b', 'n', true, '只改语气'),
     );
     expect(const InputPolish().promptText, defaultInputPolishPrompt);
   });

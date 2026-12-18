@@ -2102,6 +2102,8 @@ const en = <String, String>{
   '润色要求': 'Polish instructions',
   '留空使用内置要求': 'Leave empty to use the built-in instructions',
   '提示词润色': 'Prompt Polish',
+  '发送前改写输入框里的内容': 'Rewrite the message box before sending',
+  '扩展 Penna 的功能': 'Extend Penna',
   '在主聊天和副聊天的输入框中增加润色按钮,发送前改写输入框里的内容。': 'Adds a polish button to the main and side chat input boxes that rewrites the text before sending.',
   '补全画面细节、理清指令,结果放回输入框供确认;可指定模型、开启穿甲弹、自定义润色要求。': 'Fills in scene details and clarifies instructions, then puts the result back in the input box for review; the model, Armor-Piercing and polish instructions can be customized.',
   '每次润色额外消耗模型用量;改写可能偏离原意,发送前请核对;开启穿甲弹后改写结果更难预料。': 'Each polish uses extra model quota; rewrites may drift from the original meaning, so check before sending; with Armor-Piercing on, results are less predictable.',

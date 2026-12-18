@@ -277,7 +277,6 @@ class _AppShellState extends State<AppShell> {
                   child: _NavRail(
                     page: _page,
                     order: widget.config.config.navOrder,
-                    hide: hiddenNav(widget.config.config),
                     onSelect: _go,
                   ),
                 ),
@@ -480,7 +479,6 @@ class _NavRail extends StatelessWidget {
   const _NavRail({
     required this.page,
     required this.order,
-    required this.hide,
     required this.onSelect,
   });
 
@@ -488,14 +486,11 @@ class _NavRail extends StatelessWidget {
 
   /// 用户在「设置 → 软件设置」里排的顺序。
   final List<String> order;
-
-  /// 不列的页([hiddenNav])。
-  final Set<String> hide;
   final ValueChanged<int> onSelect;
 
   @override
   Widget build(BuildContext context) {
-    final pages = orderedNav(order, hide: hide);
+    final pages = orderedNav(order);
     return Container(
       width: 48,
       // 顶部留白让第一个按钮和右边 PennaBar 那一行垂直居中对齐。
