@@ -934,6 +934,17 @@ void main() {
         'thinkingLevel': 'high',
         'includeThoughts': true,
       });
+      // 极高只有 Gemini 4 的 Neon、Hydrogen 收;Carbon 按最高的算。
+      for (final name in ['gemini-4-hydrogen', 'gemini-4-neon']) {
+        expect(google(ask(name, 'xhigh'))['thinkingConfig'], {
+          'thinkingLevel': 'xhigh',
+          'includeThoughts': true,
+        });
+      }
+      expect(google(ask('gemini-4-carbon', 'xhigh'))['thinkingConfig'], {
+        'thinkingLevel': 'high',
+        'includeThoughts': true,
+      });
       expect(google(ask('gemini-2.5-flash', 'low'))['thinkingConfig'], {
         'thinkingBudget': 1024,
         'includeThoughts': true,

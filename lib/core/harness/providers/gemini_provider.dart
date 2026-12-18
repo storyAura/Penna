@@ -198,8 +198,12 @@ const geminiTierNames = {'standard', 'flex', 'priority'};
 const _flexRetries = 3;
 const _flexBackoff = Duration(seconds: 5);
 
+/// 收「极高」(xhigh)这一档的模型:官方的思考等级表里只有 Gemini 4 的 Neon 和 Hydrogen
+/// (2026-12 查的);Carbon 和 3.x 最高到 high。
+final _xhighModels = RegExp(r'^gemini-4-(?:neon|hydrogen)(?:-|$)');
+
 /// Gemini 2.x 按 token 数给思考预算,更新的模型按档位给;两个字段不能同时给。
-/// 没有「极高」这一档,按最高的算。
+/// 「极高」只有 [_xhighModels] 收,别的模型按最高的算。
 ///
 /// 带上 `includeThoughts`:不带时模型默默想完才回第一个字,想得久(看图、长文)时
 /// 一个字节都没有,用户的代理约 47 秒就把连接掐了(2026-11-07 实测);带上后
@@ -225,7 +229,9 @@ Map<String, Object>? _thinkingConfig(LlmRequest req) {
         _ => 24576,
       }
     else
-      'thinkingLevel': effort == 'xhigh' ? 'high' : effort,
+      'thinkingLevel': effort == 'xhigh' && !_xhighModels.hasMatch(req.model)
+          ? 'high'
+          : effort,
     'includeThoughts': true,
   };
 }
