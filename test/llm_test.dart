@@ -10,6 +10,7 @@ import 'package:image/image.dart' as img;
 import 'package:penna/core/harness/providers/gemini_provider.dart';
 import 'package:penna/core/harness/providers/llm_router.dart';
 import 'package:penna/core/harness/providers/openai_provider.dart';
+import 'package:penna/core/harness/providers/responses_provider.dart';
 import 'package:penna/data/models/app_config.dart';
 import 'package:penna/ui/features/settings/settings_llm_section.dart';
 import 'package:penna/ui/features/studio/studio_view_model.dart';
@@ -278,6 +279,84 @@ void main() {
   });
 
   group('模型按顺序切换', () {
+    test('接口明说是内容审查拦下的:报出原因,不当成参数不对去掉思考强度、工具再发', () async {
+      HttpOverrides.global = null;
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(server.close);
+      final request = LlmRequest(
+        baseUrl: 'http://127.0.0.1:${server.port}',
+        model: 'm',
+        apiKey: '',
+        messages: const [],
+        effort: 'low',
+        replyTool: true,
+      );
+      var hits = 0;
+      var status = 200;
+      var body = '';
+      server.listen((r) async {
+        hits++;
+        await r.drain<void>();
+        r.response.statusCode = status;
+        r.response.write(body);
+        await r.response.close();
+      });
+      Future<void> check(ChatStreamer send, String code) async {
+        hits = 0;
+        await expectLater(
+          streamWithFailover([('A', request)], send).join(),
+          throwsA(
+            isA<LlmException>().having(
+              (e) => e.message,
+              'message',
+              status == 200
+                  ? contains(code)
+                  : allOf(contains(code), contains('$status')),
+            ),
+          ),
+        );
+        expect(hits, 1);
+      }
+
+      body =
+          'data: {"choices":[{"delta":{},"finish_reason":"content_filter"}]}\n\n'
+          'data: [DONE]\n\n';
+      await check(streamOpenAiChat, 'content_filter');
+      body =
+          '{"choices":[{"message":{"content":null},'
+          '"finish_reason":"content_filter"}]}';
+      await check(streamOpenAiChat, 'content_filter');
+      body =
+          'data: {"type":"response.incomplete","response":'
+          '{"incomplete_details":{"reason":"content_filter"}}}\n\n';
+      await check(streamResponsesChat, 'content_filter');
+      body = 'data: {"promptFeedback":{"blockReason":"SAFETY"}}\n\n';
+      await check(streamGeminiChat, 'SAFETY');
+      body = 'data: {"candidates":[{"finishReason":"PROHIBITED_CONTENT"}]}\n\n';
+      await check(streamGeminiChat, 'PROHIBITED_CONTENT');
+      body =
+          'data: {"type":"response.failed","response":'
+          '{"error":{"code":"content_filter","message":"Filtered"}}}\n\n';
+      await check(streamResponsesChat, 'content_filter');
+      status = 400;
+      body =
+          '{"error":{"code":"content_policy_violation","message":"Filtered"}}';
+      await check(streamOpenAiChat, 'content_policy_violation');
+      await check(streamGeminiChat, 'content_policy_violation');
+
+      // 设了重试次数的照旧再试:同一份请求再发一遍,结果可能不一样。
+      hits = 0;
+      await expectLater(
+        streamWithFailover(
+          [('A', request)],
+          streamOpenAiChat,
+          retries: 1,
+        ).join(),
+        throwsA(isA<LlmException>()),
+      );
+      expect(hits, 2);
+    });
+
     test('前一个没出字就失败时换下一个,并报告是谁在回答', () async {
       final answering = <String>[];
       final trying = <String>[];

@@ -70,6 +70,7 @@ String parseResponsesCall(String line) => switch (sseJson(line)) {
   if (json is! Map) return none;
   switch (json['type']) {
     case 'response.output_text.delta':
+    case 'response.refusal.delta':
       final delta = json['delta'];
       return (delta: delta is String ? delta : null, sources: const {});
     case 'response.completed':
@@ -77,12 +78,14 @@ String parseResponsesCall(String line) => switch (sseJson(line)) {
     case 'response.failed':
       final response = json['response'];
       final error = response is Map ? response['error'] : null;
+      checkContentFilter(error, null);
       throw LlmException(
         tr('模型返回错误:{0}', [
           clipLlmError(error is Map ? error['message'] : error),
         ]),
       );
     case 'error':
+      checkContentFilter(json['error'] ?? json, null);
       throw LlmException(tr('模型返回错误:{0}', [clipLlmError(json['message'])]));
   }
   return none;
@@ -117,6 +120,31 @@ String sourcesText(Map<String, String> sources) => sources.isEmpty
 Stream<String> streamResponsesChat(LlmRequest req) =>
     runLlmStream((client) => effortFallback(req, (r) => _chat(client, r)));
 
+/// 有的接口不流式发拒答,只在收尾的事件里给一整段:取出来当回复。
+String? _finalRefusal(Object? event) {
+  if (event case {
+    'type': 'response.refusal.done',
+    'refusal': final String text,
+  }) {
+    return text;
+  }
+  if (event case {
+    'type': 'response.completed' || 'response.incomplete',
+    'response': {'output': final List items},
+  }) {
+    for (final item in items) {
+      if (item case {'content': final List parts}) {
+        for (final part in parts) {
+          if (part case {'type': 'refusal', 'refusal': final String text}) {
+            return text;
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
 Stream<String> _chat(HttpClient client, LlmRequest req) async* {
   final login = req.token != null;
   final key = login ? await req.token!() : req.apiKey.trim();
@@ -133,8 +161,8 @@ Stream<String> _chat(HttpClient client, LlmRequest req) async* {
   try {
     await for (final line in lines) {
       final event = parseResponsesLine(line);
-      reportUsage(req, sseJson(line));
       final json = sseJson(line);
+      reportUsage(req, json);
       cut = switch (json) {
         {'type': 'response.completed'} => null,
         {'type': 'response.incomplete', 'response': final Object? response} =>
@@ -142,9 +170,10 @@ Stream<String> _chat(HttpClient client, LlmRequest req) async* {
         _ => cut,
       };
       sources.addAll(event.sources);
+      final text = event.delta ?? (yielded ? null : _finalRefusal(json));
       final delta = req.tools.isEmpty
-          ? event.delta
-          : '${event.delta ?? ''}${parseResponsesCall(line)}';
+          ? text
+          : '${text ?? ''}${parseResponsesCall(line)}';
       if (delta != null && delta.isNotEmpty) {
         yielded = true;
         yield delta;
@@ -155,6 +184,7 @@ Stream<String> _chat(HttpClient client, LlmRequest req) async* {
       }
     }
   } on LlmException catch (e) {
+    if (e is LlmBlockedException) rethrow;
     if (login && e.status == HttpStatus.forbidden) {
       throw LlmException(grokNoAccess);
     }
@@ -163,6 +193,7 @@ Stream<String> _chat(HttpClient client, LlmRequest req) async* {
     }
     rethrow;
   }
+  if (!yielded && cut == LlmCut.blocked) throw LlmBlockedException.filtered();
   if (!yielded) throw LlmException(tr('模型没有返回内容'));
   if (cut != null) req.onCut?.call(cut);
   if (req.webSearch && sources.isNotEmpty) yield sourcesText(sources);

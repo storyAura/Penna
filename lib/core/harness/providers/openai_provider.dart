@@ -12,12 +12,22 @@ import '../../../l10n/l10n.dart';
 
 export 'llm_http.dart';
 
+/// 这一段里说的话。接口把拒答单独放在 `refusal` 里(正文是空的)时取它:
+/// 那是模型给用户的回复,不是「没返回内容」,不该重试或换模型。
+String? _messageText(Object? message) => switch (message) {
+  {'content': final String text} when text.isNotEmpty => text,
+  {'refusal': final String refusal} => refusal,
+  {'content': final String text} => text,
+  _ => null,
+};
+
 /// 取出一行 SSE 里的增量文本;不是内容行(注释、心跳、空行)返回 null。
 String? parseSseLine(String line) {
   final json = sseJson(line);
   if (json is! Map) return null;
   final error = json['error'];
   if (error != null) {
+    checkContentFilter(error, null);
     throw LlmException(
       tr('模型返回错误:{0}', [error is Map ? error['message'] : error]),
     );
@@ -26,8 +36,7 @@ String? parseSseLine(String line) {
   if (choices is! List || choices.isEmpty) return null;
   final first = choices.first;
   final delta = first is Map ? first['delta'] : null;
-  final content = delta is Map ? delta['content'] : null;
-  return content is String ? content : null;
+  return _messageText(delta);
 }
 
 /// 一段流式数据里的思考:各家叫 `reasoning_content` 或 `reasoning`;没有是空的。
@@ -144,9 +153,7 @@ Stream<String> _chat(
       yield delta;
     }
   } on LlmException catch (e) {
-    final rejected =
-        e.status == HttpStatus.badRequest ||
-        e.status == HttpStatus.unprocessableEntity;
+    final rejected = e.rejectsParameters;
     // 有的中转站不认这个字段、整条请求报错:不要用量也得能用。
     if (rejected && usage && e.message.contains('stream_options')) {
       yield* _chat(client, req, usage: false, sampling: sampling);
@@ -274,6 +281,7 @@ Stream<String> _send(
     if (cut != null) req.onCut?.call(cut);
     return;
   }
+  if (openAiCut(finish) == LlmCut.blocked) throw LlmBlockedException.filtered();
   // 有的接口无视 stream:true,直接回一整个 JSON。
   final whole = _wholeReply(plain.toString(), req);
   if (whole == null) throw LlmException(tr('模型没有返回可识别的内容'));
@@ -335,12 +343,13 @@ String? _wholeReply(String body, LlmRequest req) {
     return null;
   }
   if (json is! Map) return null;
+  checkContentFilter(json['error'], null);
   reportUsage(req, json);
   final choices = json['choices'];
   if (choices is! List || choices.isEmpty) return null;
   final first = choices.first;
   final message = first is Map ? first['message'] : null;
-  final said = message is Map ? message['content'] : null;
+  final said = _messageText(message);
   final calls = OpenAiToolCalls()
     ..add({
       'choices': [
@@ -352,11 +361,15 @@ String? _wholeReply(String body, LlmRequest req) {
       : '';
   final content = reply.isNotEmpty
       ? reply
-      : '${said is String ? said : ''}'
+      : '${said ?? ''}'
             '${calls.text(skip: req.replyTool ? replyToolName : null)}';
-  if (content.isEmpty) return null;
+  final cut = openAiCut(_finishReason(json));
+  if (content.isEmpty) {
+    if (cut == LlmCut.blocked) throw LlmBlockedException.filtered();
+    return null;
+  }
   if (req.replyTool) _logReplyTool(req, reply.isNotEmpty);
-  if (openAiCut(_finishReason(json)) case final cut?) req.onCut?.call(cut);
+  if (cut != null) req.onCut?.call(cut);
   return content;
 }
 
