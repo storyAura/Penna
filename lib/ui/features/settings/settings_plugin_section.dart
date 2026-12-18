@@ -29,7 +29,7 @@ Map<String, String> get _permissionText => {
   'hook.afterImage': tr('出图后修改图片'),
   'comfy.generate': tr('用 ComfyUI 出图'),
   'image.backend': tr('替 Penna 出图(在右侧栏选用)'),
-  'prompt.complete': tr('成稿和对话框里打字时给出补全'),
+  'prompt.complete': tr('成稿里打字时给出补全'),
   'story.illustrate': tr('让 Agent 给故事配图'),
   'draft.read': tr('读取成稿'),
   'draft.write': tr('提交成稿修改(要你采纳)'),

@@ -2156,8 +2156,7 @@ const en = <String, String>{
   '或把插件的 .zip 或文件夹拖到这里': 'or drop a plugin .zip or folder here',
   '这个文件夹里没有 plugin.json': 'This folder has no plugin.json',
   'Tab 写入 · ↑↓ 选择 · Esc 收起': 'Tab to insert · ↑↓ to choose · Esc to close',
-  '成稿和对话框里打字时给出补全':
-      'Suggest completions while typing in the draft and chat box',
+  '成稿里打字时给出补全': 'Offer completions while typing in the draft',
   '从文件夹安装': 'Install from folder',
   '出图存到本地': 'Save images locally',
   '原图存进 Penna_Image,文件夹名带「_{0}」':

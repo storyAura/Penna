@@ -90,52 +90,101 @@ String marketText(Map<String, String> words, String lang) =>
 /// 最新版:版本号、zip 从哪下、插件在 zip 里的哪个文件夹(空的是最外层或唯一的那个文件夹)。
 typedef GithubRelease = ({String version, Uri zip, String folder});
 
-/// 问 GitHub。三个地址测试时换成本机的假服务器。
+/// 查询次数用完(403 / 429)。
+class _Limited extends PluginException {
+  const _Limited(super.message);
+}
+
+/// 问 GitHub。四个地址测试时换成本机的假服务器。
 class GithubPlugins {
   GithubPlugins({
     this.api = 'https://api.github.com',
     this.raw = 'https://raw.githubusercontent.com',
     this.codeload = 'https://codeload.github.com',
+    this.web = 'https://github.com',
   });
 
-  final String api, raw, codeload;
+  final String api, raw, codeload, web;
 
   static const _maxZip = 50 << 20;
 
   /// [s] 眼下最新的版本。仓库没有 Release 时用默认分支里的代码。
+  /// 匿名查询每小时 60 次用完时(2026-12-19 实测装插件市场里的插件时碰上),改走网页。
   Future<GithubRelease> latest(GithubSource s) async {
     if (s.ref == null) {
-      final release = await _json(
-        '$api/repos/${s.owner}/${s.repo}/releases/latest',
+      try {
+        return await _apiLatest(s);
+      } on _Limited {
+        return _webLatest(s);
+      }
+    }
+    return _branch(s);
+  }
+
+  /// 不走查询接口:`releases/latest` 跳到的地址给版本号,`expanded_assets` 页面里找 zip;
+  /// 没有 Release 时用默认分支(`HEAD`)。
+  // ponytail: 读的是网页,GitHub 改了网页的写法就找不到 zip(那时退回默认分支)。
+  Future<GithubRelease> _webLatest(GithubSource s) async {
+    final repo = '${s.owner}/${s.repo}';
+    final at = await _redirect('$web/$repo/releases/latest');
+    final tag = at == null
+        ? null
+        : RegExp(r'/releases/tag/([^/?#]+)$').firstMatch(at)?[1];
+    if (tag != null) {
+      final html = await _text(
+        '$web/$repo/releases/expanded_assets/$tag',
         missing: true,
       );
-      if (release != null) {
-        final assets = release['assets'] is List
-            ? release['assets'] as List
-            : const [];
-        final zip = assets
-            .whereType<Map>()
-            .where((a) => '${a['name']}'.toLowerCase().endsWith('.zip'))
-            .firstOrNull;
-        if (zip != null) {
-          return (
-            version: '${release['tag_name'] ?? ''}'.replaceFirst(
-              RegExp('^v'),
-              '',
-            ),
-            zip: Uri.parse('${zip['browser_download_url']}'),
-            folder: '',
-          );
-        }
+      final zip = RegExp(
+        'href="(/${RegExp.escape(repo)}/releases/download/[^"]+\\.zip)"',
+        caseSensitive: false,
+      ).firstMatch(html)?[1];
+      if (zip != null) {
+        return (
+          version: Uri.decodeComponent(tag).replaceFirst(RegExp('^v'), ''),
+          zip: Uri.parse('$web$zip'),
+          folder: '',
+        );
       }
-      final repo = await _json('$api/repos/${s.owner}/${s.repo}');
-      return latest((
-        owner: s.owner,
-        repo: s.repo,
-        ref: '${repo?['default_branch'] ?? 'main'}',
-        path: '',
-      ));
     }
+    return _branch((owner: s.owner, repo: s.repo, ref: 'HEAD', path: ''));
+  }
+
+  Future<GithubRelease> _apiLatest(GithubSource s) async {
+    final release = await _json(
+      '$api/repos/${s.owner}/${s.repo}/releases/latest',
+      missing: true,
+    );
+    if (release != null) {
+      final assets = release['assets'] is List
+          ? release['assets'] as List
+          : const [];
+      final zip = assets
+          .whereType<Map>()
+          .where((a) => '${a['name']}'.toLowerCase().endsWith('.zip'))
+          .firstOrNull;
+      if (zip != null) {
+        return (
+          version: '${release['tag_name'] ?? ''}'.replaceFirst(
+            RegExp('^v'),
+            '',
+          ),
+          zip: Uri.parse('${zip['browser_download_url']}'),
+          folder: '',
+        );
+      }
+    }
+    final repo = await _json('$api/repos/${s.owner}/${s.repo}');
+    return _branch((
+      owner: s.owner,
+      repo: s.repo,
+      ref: '${repo?['default_branch'] ?? 'main'}',
+      path: '',
+    ));
+  }
+
+  /// 某个分支([GithubSource.ref])里的插件:版本看 raw 上的 plugin.json,zip 是 codeload 整个分支。
+  Future<GithubRelease> _branch(GithubSource s) async {
     final dir = s.path.isEmpty ? '' : '${s.path}/';
     final text = await _text(
       '$raw/${s.owner}/${s.repo}/${s.ref}/${dir}plugin.json',
@@ -191,15 +240,32 @@ class GithubPlugins {
     return out;
   }
 
+  /// [url] 跳转到哪(不跟过去);没跳转是 null。
+  Future<String?> _redirect(String url) async {
+    String? to;
+    await _get(
+      url,
+      (res) async {
+        if (res.isRedirect) to = res.headers.value(HttpHeaders.locationHeader);
+        await res.drain<void>();
+      },
+      missing: true,
+      follow: false,
+    );
+    return to;
+  }
+
   Future<void> _get(
     String url,
     Future<void> Function(HttpClientResponse) read, {
     bool missing = false,
+    bool follow = true,
   }) async {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 15);
     try {
       final req = await client.getUrl(Uri.parse(url));
+      req.followRedirects = follow;
       // GitHub 的接口要求带 User-Agent。
       req.headers.set(HttpHeaders.userAgentHeader, 'Penna');
       final res = await req.close().timeout(const Duration(seconds: 60));
@@ -213,7 +279,7 @@ class GithubPlugins {
       }
       if (res.statusCode == 403 || res.statusCode == 429) {
         await res.drain<void>();
-        throw PluginException(tr('GitHub 暂时不让查了,过一会儿再试'));
+        throw _Limited(tr('GitHub 暂时不让查了,过一会儿再试'));
       }
       if (res.statusCode >= 400) {
         await res.drain<void>();

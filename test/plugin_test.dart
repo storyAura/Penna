@@ -494,6 +494,31 @@ void main() {
                 'norel-main/plugin.json': manifest('no-release', '0.1.0'),
               }),
             );
+          // 查询次数用完:接口一律 403,改走网页。
+          case '/api/repos/o/lim/releases/latest' ||
+              '/api/repos/o/limnorel/releases/latest':
+            res.statusCode = 403;
+            return send('');
+          case '/web/o/lim/releases/latest':
+            res.statusCode = 302;
+            res.headers.set('location', '$base/web/o/lim/releases/tag/v3.0.0');
+            return send('');
+          case '/web/o/lim/releases/expanded_assets/v3.0.0':
+            return send('<a href="/o/lim/releases/download/v3.0.0/l.zip">');
+          case '/web/o/lim/releases/download/v3.0.0/l.zip':
+            return send(zipOf({'plugin.json': manifest('lim', '3.0.0')}));
+          case '/web/o/limnorel/releases/latest':
+            res.statusCode = 302;
+            res.headers.set('location', '$base/web/o/limnorel/releases');
+            return send('');
+          case '/raw/o/limnorel/HEAD/plugin.json':
+            return send(manifest('lim-norel', '0.2.0'));
+          case '/cl/o/limnorel/zip/HEAD':
+            return send(
+              zipOf({
+                'limnorel-HEAD/plugin.json': manifest('lim-norel', '0.2.0'),
+              }),
+            );
           case '/raw/o/mono/dev/plugins/x/plugin.json':
             return send(manifest('sub-plugin', '2.0.0'));
           case '/cl/o/mono/zip/dev':
@@ -515,8 +540,14 @@ void main() {
           api: '$base/api',
           raw: '$base/raw',
           codeload: '$base/cl',
+          web: '$base/web',
         );
       await host.load();
+
+      final lim = await host.fetchGithub('o/lim');
+      expect((lim.manifest.id, lim.manifest.version), ('lim', '3.0.0'));
+      final limNorel = await host.fetchGithub('o/limnorel');
+      expect(limNorel.manifest.id, 'lim-norel');
 
       final rel = await host.fetchGithub('https://github.com/o/rel');
       expect(rel.manifest.id, 'rel-plugin');
