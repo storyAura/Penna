@@ -616,6 +616,12 @@ void main() {
         ).delta,
         '你好',
       );
+      expect(
+        parseResponsesLine(
+          'data: {"type":"response.refusal.delta","delta":"无法提供"}',
+        ).delta,
+        '无法提供',
+      );
       final done = parseResponsesLine(
         'data: ${jsonEncode({
           'type': 'response.completed',
@@ -647,17 +653,28 @@ void main() {
       HttpOverrides.global = null;
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => server.close(force: true));
+      const delta =
+          'data: {"type":"response.refusal.delta","delta":"无法提供"}\n\n';
+      const done =
+          'data: {"type":"response.refusal.done","refusal":"无法提供"}\n\n';
+      const completed =
+          'data: {"type":"response.completed","response":{"output":'
+          '[{"type":"message","content":[{"type":"refusal","refusal":"无法提供"}]}]}}\n\n';
+      final replies = [
+        'data: {"type":"response.output_text.delta","delta":"查到了"}\n\n'
+            'data: {"type":"response.completed","response":{"citations":["https://b.example"]}}\n\n',
+        '$delta$done$completed',
+        '$done$completed',
+        completed,
+      ];
       late String path;
       server.listen((r) async {
         path = r.uri.path;
         await utf8.decodeStream(r);
-        r.response.write(
-          'data: {"type":"response.output_text.delta","delta":"查到了"}\n\n'
-          'data: {"type":"response.completed","response":{"citations":["https://b.example"]}}\n\n',
-        );
+        r.response.write(replies.removeAt(0));
         await r.response.close();
       });
-      final text = await streamResponsesChat(
+      Future<String> read() => streamResponsesChat(
         LlmRequest(
           baseUrl: 'http://127.0.0.1:${server.port}/v1',
           model: 'm',
@@ -668,9 +685,13 @@ void main() {
           ],
         ),
       ).join();
+      final text = await read();
       expect(path, '/v1/responses');
       expect(text, contains('查到了'));
       expect(text, contains('https://b.example'));
+      while (replies.isNotEmpty) {
+        expect(await read(), '无法提供');
+      }
     });
 
     test('说完了服务器不关连接:见到 completed 就收,不干等', () async {
@@ -766,7 +787,7 @@ void main() {
       expect(llmStallFor(ask('xhigh')), const Duration(minutes: 5));
     });
 
-    test('走本机假接口:到了上限、断流都记下;正常说完不记', () async {
+    test('记录上限和断流,正常回复和接口单独给的拒答都读出正文', () async {
       HttpOverrides.global = null;
       final replies = [
         ': keep-alive\n\n'
@@ -774,6 +795,9 @@ void main() {
             'data: [DONE]\n\n',
         'data: {"choices":[{"delta":{"content":"半"}}]}\n\n',
         'data: {"choices":[{"delta":{"content":"全"}}]}\n\ndata: [DONE]\n\n',
+        'data: {"choices":[{"delta":{"content":null,"refusal":"无法"}}]}\n\n'
+            'data: {"choices":[{"delta":{"refusal":"提供"}}]}\n\ndata: [DONE]\n\n',
+        '{"choices":[{"message":{"content":"","refusal":"请补充信息"}}]}',
       ];
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(server.close);
@@ -789,9 +813,9 @@ void main() {
         await request.response.close();
       });
 
-      Future<LlmCut?> run() async {
+      Future<(LlmCut?, String)> run() async {
         LlmCut? cut;
-        await streamOpenAiChat(
+        final text = await streamOpenAiChat(
           LlmRequest(
             baseUrl: 'http://127.0.0.1:${server.port}',
             model: 'm',
@@ -802,12 +826,14 @@ void main() {
             onCut: (c) => cut = c,
           ),
         ).join();
-        return cut;
+        return (cut, text);
       }
 
-      expect(await run(), LlmCut.length);
-      expect(await run(), LlmCut.broken);
-      expect(await run(), isNull);
+      expect(await run(), (LlmCut.length, '半'));
+      expect(await run(), (LlmCut.broken, '半'));
+      expect(await run(), (null, '全'));
+      expect(await run(), (null, '无法提供'));
+      expect(await run(), (null, '请补充信息'));
     });
 
     testWidgets('记在回复上并存盘,回复下面说明原因', (tester) async {
