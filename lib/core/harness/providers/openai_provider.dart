@@ -12,6 +12,15 @@ import '../../../l10n/l10n.dart';
 
 export 'llm_http.dart';
 
+/// 这一段里说的话。接口把拒答单独放在 `refusal` 里(正文是空的)时取它:
+/// 那是模型给用户的回复,不是「没返回内容」,不该重试或换模型。
+String? _messageText(Object? message) => switch (message) {
+  {'content': final String text} when text.isNotEmpty => text,
+  {'refusal': final String refusal} => refusal,
+  {'content': final String text} => text,
+  _ => null,
+};
+
 /// 取出一行 SSE 里的增量文本;不是内容行(注释、心跳、空行)返回 null。
 String? parseSseLine(String line) {
   final json = sseJson(line);
@@ -26,8 +35,7 @@ String? parseSseLine(String line) {
   if (choices is! List || choices.isEmpty) return null;
   final first = choices.first;
   final delta = first is Map ? first['delta'] : null;
-  final content = delta is Map ? delta['content'] : null;
-  return content is String ? content : null;
+  return _messageText(delta);
 }
 
 /// 一段流式数据里的思考:各家叫 `reasoning_content` 或 `reasoning`;没有是空的。
@@ -340,7 +348,7 @@ String? _wholeReply(String body, LlmRequest req) {
   if (choices is! List || choices.isEmpty) return null;
   final first = choices.first;
   final message = first is Map ? first['message'] : null;
-  final said = message is Map ? message['content'] : null;
+  final said = _messageText(message);
   final calls = OpenAiToolCalls()
     ..add({
       'choices': [
@@ -352,7 +360,7 @@ String? _wholeReply(String body, LlmRequest req) {
       : '';
   final content = reply.isNotEmpty
       ? reply
-      : '${said is String ? said : ''}'
+      : '${said ?? ''}'
             '${calls.text(skip: req.replyTool ? replyToolName : null)}';
   if (content.isEmpty) return null;
   if (req.replyTool) _logReplyTool(req, reply.isNotEmpty);
