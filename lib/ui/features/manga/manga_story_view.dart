@@ -609,7 +609,7 @@ class _Row extends StatelessWidget {
   final List<Widget> cells;
   final bool header;
 
-  static const _flex = [0, 3, 3, 2, 6, 3, 1];
+  static const _flex = [0, 6, 6, 4, 12, 5, 3];
 
   @override
   Widget build(BuildContext context) => Container(
