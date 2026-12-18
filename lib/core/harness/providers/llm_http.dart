@@ -277,8 +277,42 @@ class LlmException implements Exception {
   /// 接口回的状态码;不是接口回的错误时为 null。
   final int? status;
 
+  /// 是不是接口不收请求里的某个参数(400 / 422)。被内容审查拦下的不算:
+  /// 那不是参数的事,去掉思考强度、工具表再发一遍也一样。
+  bool get rejectsParameters =>
+      this is! LlmBlockedException &&
+      (status == HttpStatus.badRequest ||
+          status == HttpStatus.unprocessableEntity);
+
   @override
   String toString() => message;
+}
+
+/// 接口明说是内容审查拦下的(不是参数不对、也不是网络出错)。
+class LlmBlockedException extends LlmException {
+  const LlmBlockedException(super.message, {super.status});
+
+  LlmBlockedException.filtered()
+    : super('${tr('没写完:被接口拦下了')} (content_filter)');
+}
+
+/// 错误里的 code / type 写明是内容审查时抛 [LlmBlockedException]。
+/// 只认这两个字段:错误的文字说明里可能引用了用户的原话,不能拿来判断。
+void checkContentFilter(Object? error, int? status) {
+  if (error is! Map) return;
+  for (final code in [error['code'], error['type']]) {
+    if (code == 'content_filter' || code == 'content_policy_violation') {
+      final message = error['message'];
+      final detail = message is String && message.isNotEmpty
+          ? ' ${clipLlmError(message)}'
+          : '';
+      final reason = '${tr('没写完:被接口拦下了')} ($code)$detail';
+      throw LlmBlockedException(
+        status == null ? reason : tr('模型接口返回 {0}:{1}', [status, reason]),
+        status: status,
+      );
+    }
+  }
 }
 
 typedef ChatStreamer = Stream<String> Function(LlmRequest request);
@@ -296,10 +330,7 @@ Stream<String> effortFallback(
       yield delta;
     }
   } on LlmException catch (e) {
-    final rejected =
-        e.status == HttpStatus.badRequest ||
-        e.status == HttpStatus.unprocessableEntity;
-    if (req.effort == null || !rejected) rethrow;
+    if (req.effort == null || !e.rejectsParameters) rethrow;
     yield* effortFallback(
       req.withEffort(req.effort == 'xhigh' ? 'high' : null),
       send,
@@ -415,6 +446,7 @@ LlmException _statusError(int status, String body) {
         ? decoded.first
         : decoded;
     final error = json is Map ? json['error'] ?? json : null;
+    checkContentFilter(error, status);
     final message = error is Map ? error['message'] : error;
     if (message is String && message.trim().isNotEmpty) reason = message.trim();
   } on FormatException {

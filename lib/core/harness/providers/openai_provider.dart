@@ -27,6 +27,7 @@ String? parseSseLine(String line) {
   if (json is! Map) return null;
   final error = json['error'];
   if (error != null) {
+    checkContentFilter(error, null);
     throw LlmException(
       tr('模型返回错误:{0}', [error is Map ? error['message'] : error]),
     );
@@ -152,9 +153,7 @@ Stream<String> _chat(
       yield delta;
     }
   } on LlmException catch (e) {
-    final rejected =
-        e.status == HttpStatus.badRequest ||
-        e.status == HttpStatus.unprocessableEntity;
+    final rejected = e.rejectsParameters;
     // 有的中转站不认这个字段、整条请求报错:不要用量也得能用。
     if (rejected && usage && e.message.contains('stream_options')) {
       yield* _chat(client, req, usage: false, sampling: sampling);
@@ -282,6 +281,7 @@ Stream<String> _send(
     if (cut != null) req.onCut?.call(cut);
     return;
   }
+  if (openAiCut(finish) == LlmCut.blocked) throw LlmBlockedException.filtered();
   // 有的接口无视 stream:true,直接回一整个 JSON。
   final whole = _wholeReply(plain.toString(), req);
   if (whole == null) throw LlmException(tr('模型没有返回可识别的内容'));
@@ -343,6 +343,7 @@ String? _wholeReply(String body, LlmRequest req) {
     return null;
   }
   if (json is! Map) return null;
+  checkContentFilter(json['error'], null);
   reportUsage(req, json);
   final choices = json['choices'];
   if (choices is! List || choices.isEmpty) return null;
@@ -362,9 +363,13 @@ String? _wholeReply(String body, LlmRequest req) {
       ? reply
       : '${said ?? ''}'
             '${calls.text(skip: req.replyTool ? replyToolName : null)}';
-  if (content.isEmpty) return null;
+  final cut = openAiCut(_finishReason(json));
+  if (content.isEmpty) {
+    if (cut == LlmCut.blocked) throw LlmBlockedException.filtered();
+    return null;
+  }
   if (req.replyTool) _logReplyTool(req, reply.isNotEmpty);
-  if (openAiCut(_finishReason(json)) case final cut?) req.onCut?.call(cut);
+  if (cut != null) req.onCut?.call(cut);
   return content;
 }
 

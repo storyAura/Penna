@@ -11,6 +11,18 @@ import '../../../l10n/l10n.dart';
 
 const _normalFinish = {'STOP', 'MAX_TOKENS', 'FINISH_REASON_UNSPECIFIED'};
 
+/// 因为内容被中止的结束原因(别的,如 MALFORMED_FUNCTION_CALL、OTHER,是出了错)。
+const _blockedFinish = {
+  'SAFETY',
+  'BLOCKLIST',
+  'PROHIBITED_CONTENT',
+  'SPII',
+  'RECITATION',
+  'IMAGE_SAFETY',
+  'IMAGE_PROHIBITED_CONTENT',
+  'IMAGE_RECITATION',
+};
+
 /// 放宽安全筛选时关掉的五类。
 ///
 /// 阈值要用 `OFF`,不是 `BLOCK_NONE`:后者只是不按阈值拦,Google 仍会用
@@ -259,13 +271,16 @@ String? parseGeminiLine(String line) {
   if (json is! Map) return null;
   final error = json['error'];
   if (error != null) {
+    checkContentFilter(error, null);
     throw LlmException(
       tr('模型返回错误:{0}', [error is Map ? error['message'] : error]),
     );
   }
   final feedback = json['promptFeedback'];
   final blocked = feedback is Map ? feedback['blockReason'] : null;
-  if (blocked != null) throw LlmException(tr('请求被 Google 拦截:{0}', [blocked]));
+  if (blocked != null) {
+    throw LlmBlockedException(tr('请求被 Google 拦截:{0}', [blocked]));
+  }
   final candidates = json['candidates'];
   if (candidates is! List || candidates.isEmpty) return null;
   final first = candidates.first;
@@ -281,7 +296,10 @@ String? parseGeminiLine(String line) {
   // 被安全策略等原因中止时往往一个字都没有,把原因报出来而不是只说"没内容"。
   final reason = first is Map ? first['finishReason'] : null;
   if (text.isEmpty && reason is String && !_normalFinish.contains(reason)) {
-    throw LlmException(tr('Google 中止了回复:{0}', [reason]));
+    final message = tr('Google 中止了回复:{0}', [reason]);
+    throw _blockedFinish.contains(reason)
+        ? LlmBlockedException(message)
+        : LlmException(message);
   }
   return text;
 }
@@ -462,7 +480,7 @@ Stream<String> _chat(HttpClient client, LlmRequest req) async* {
       break;
     } on LlmException catch (e) {
       // 接口不收 toolConfig、或者不认放宽的安全设定:退回普通请求,别让整条回复失败。
-      if (!yielded && (e.status == 400 || e.status == 422) && req.replyTool) {
+      if (!yielded && e.rejectsParameters && req.replyTool) {
         llmLog.add(LlmEventKind.retry, req.model, tr('接口不支持工具调用,已改用普通回复'));
         yield* _chat(client, req.withReplyTool(false));
         return;

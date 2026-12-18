@@ -44,7 +44,9 @@ Stream<String> toolsFallback(LlmRequest req, ChatStreamer send) async* {
     }
     return;
   } on LlmException catch (e) {
-    final rejected = const {400, 422, 501}.contains(e.status);
+    final rejected =
+        e.rejectsParameters ||
+        (e.status == HttpStatus.notImplemented && e is! LlmBlockedException);
     if (started || !rejected) rethrow;
   }
   var answered = false;
