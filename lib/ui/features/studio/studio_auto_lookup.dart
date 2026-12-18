@@ -46,19 +46,54 @@ extension StudioAutoLookup on StudioViewModel {
     return out;
   }
 
-  /// [sent] 里最后一条用户消息([ask])提到的角色:查好的结果接在那条消息后面([text]),
+  /// 用户最后这句是不是在交上一条回复里的问卷(一行一项的「项目:选的」,和问卷的项目对得上);
+  /// 是的话返回问卷前他提要求的那一句,不是就返回 null(问了问卷却另说别的事不算)。
+  ChatMessage? _answeredBrief(List<ChatMessage> sent) {
+    final end = sent.lastIndexWhere((m) => m.fromUser && !m.tool);
+    if (end < 2 || sent[end - 1].fromUser || sent[end - 1].failed) return null;
+    final form = splitOptions(sent[end - 1].text);
+    if (!form.form || form.options.isEmpty) return null;
+    final fields = [
+      if (!form.headings.containsKey(0)) '',
+      for (final entry in form.headings.entries)
+        if (entry.key < form.options.length) entry.value,
+    ];
+    final lines = sent[end].text.split(RegExp(r'\r?\n'));
+    if (fields.length != lines.length) return null;
+    for (final (i, title) in fields.indexed) {
+      if (title.isEmpty &&
+          fields.length == 1 &&
+          !form.options.contains(lines[i]) &&
+          lines[i] != '你定') {
+        return null;
+      }
+      final prefix = title.isEmpty ? '' : '$title:';
+      if (!lines[i].startsWith(prefix) ||
+          lines[i].substring(prefix.length).trim().isEmpty) {
+        return null;
+      }
+    }
+    return sent.take(end - 1).where((m) => m.fromUser && !m.tool).lastOrNull;
+  }
+
+  /// [sent] 里最后一条用户消息提到的角色:查好的结果接在那条消息后面([ask]、[text]),
   /// 回复上记一笔([note],没查就是 null)。
+  ///
+  /// 最后一句是在交问卷时,要查的是问卷前那句要求里的角色(用户反馈:交完问卷角色的
+  /// 提示词就不在请求里了);问卷里改选了别的角色就查新的,模型自己已经查过的不重复给。
   ({ChatMessage? ask, String text, String? note}) autoLookupFor(
     List<ChatMessage> sent,
   ) {
-    final ask = sent.where((m) => m.fromUser && !m.tool).lastOrNull;
-    final found = ask == null
-        ? const <String, List<CharacterHit>>{}
-        : _mentioned(ask);
+    final current = sent.where((m) => m.fromUser && !m.tool).lastOrNull;
+    if (current == null) return (ask: null, text: '', note: null);
+    final direct = _mentioned(current);
+    final brief = direct.isEmpty ? _answeredBrief(sent) : null;
+    final ask = brief ?? current;
+    final found = brief == null ? direct : _missingCharacters(brief, sent);
     if (found.isEmpty) return (ask: ask, text: '', note: null);
     // 用户点了上一条回复里的选项:这句就是回答(用户反馈:选了「小葱(用户自存设定)」,
     // 又查出同名的两个,模型照着「先问是哪一个」又问了一遍)。
-    final last = sent.take(sent.indexOf(ask!)).where((m) => !m.tool).lastOrNull;
+    final last = sent.take(sent.indexOf(ask)).where((m) => !m.tool).lastOrNull;
     final answering =
         last != null && !last.fromUser && last.text.contains('<options');
     return (
@@ -70,6 +105,21 @@ extension StudioAutoLookup on StudioViewModel {
           '${formatCharacterResults(found, formOf: characterDict?.parentOf)}',
       note: tr('已按名字查了角色库:{0}', [found.keys.join(tr('、'))]),
     );
+  }
+
+  Map<String, List<CharacterHit>> _missingCharacters(
+    ChatMessage brief,
+    List<ChatMessage> sent,
+  ) {
+    final results = sent.skip(sent.indexOf(brief) + 1).where((m) => m.tool);
+    final missing = <String, List<CharacterHit>>{};
+    for (final entry in _mentioned(brief).entries) {
+      final hits = entry.value
+          .where((hit) => !results.any((m) => hasCharacterResult(m.text, hit)))
+          .toList();
+      if (hits.isNotEmpty) missing[entry.key] = hits;
+    }
+    return missing;
   }
 
   /// 系统提示最后那一条:先查再写。关掉的 Skill、没接上的工具不提。

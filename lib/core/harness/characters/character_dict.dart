@@ -301,9 +301,16 @@ String formatCharacterResults(
 bool _mixed(List<CharacterHit> hits) =>
     hits.any((h) => h.prompt.isNotEmpty) && hits.any((h) => h.prompt.isEmpty);
 
+String _characterLabel(CharacterHit c) =>
+    '- ${_plain(c.name, 80)}${c.prompt.isEmpty ? '' : '(用户自己存的)'}';
+
+/// [result](一段【角色库查询结果】)里有没有 [hit] 这个角色;用别名查到的也算。
+bool hasCharacterResult(String result, CharacterHit hit) =>
+    result.contains('<character-results>') &&
+    result.contains('\n${_characterLabel(hit)}\n');
+
 String _describe(CharacterHit c, String? Function(String)? formOf) => [
-  '- ${_plain(c.name, 80)}'
-      '${c.prompt.isEmpty ? '' : '(用户自己存的)'}',
+  _characterLabel(c),
   if (c.prompt.isNotEmpty) ...[
     if (c.series.isNotEmpty) '  作品:${_plain(c.series, 120)}',
     if (c.alias.isNotEmpty) '  别名:${_plain(c.alias, 200)}',
