@@ -5,8 +5,13 @@ part of 'studio_view_model.dart';
 extension StudioManga on StudioViewModel {
   bool get mangaOnly => manga != null;
 
+  /// 「故事」模式的写法:实验性功能「创意生成」开着时才教。
+  String get _storyGuide =>
+      mangaOnly && config.config.mangaStory ? mangaStoryGuide : '';
+
   String _mangaSystemPrompt(AppConfig cfg, AgentPreset preset) => [
     _mangaAgentPrompt,
+    _storyGuide,
     '【用户当前的 Preset】只参考其中的画风和用词:\n${preset.systemPrompt}',
     builtinSkillList.firstWhere((s) => s.id == 'character-lib').body,
     _characterPrompt,
@@ -46,8 +51,13 @@ extension StudioManga on StudioViewModel {
       '用户要出图时,告诉他点顶栏的「交给区域控制」(整页一张图,带格子的框)或「交给工作台」(整页写成一张多格漫画的提示词)。';
 
   /// 副聊天的系统提示里带的:分镜的写法和眼前的作品。
-  String get mangaGuide =>
-      mangaOnly ? '$_mangaAgentPrompt\n\n${manga!.agentView}' : '';
+  String get mangaGuide => mangaOnly
+      ? [
+          _mangaAgentPrompt,
+          _storyGuide,
+          manga!.agentView,
+        ].where((s) => s.isNotEmpty).join('\n\n')
+      : '';
 
   /// 一条回复里完整的 `<storyboard>` 放进分镜;返回要记在回复上的话(主聊天、副聊天共用)。
   String? placeStoryboard(String reply) =>

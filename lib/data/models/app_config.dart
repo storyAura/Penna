@@ -65,6 +65,7 @@ class AppConfig {
     this.imageCheck = false,
     this.inputPolish = const InputPolish(),
     this.officialArt = false,
+    this.mangaStory = false,
     this.flowWeb = false,
     this.artSources = const ['moegirl', 'gelbooru', 'danbooru'],
     this.artVersions = 1,
@@ -342,6 +343,10 @@ class AppConfig {
   /// 从 [artSources] 里开着的来源(`official_art.dart` 的 id,按萌百 → Gelbooru → Danbooru 查)找图。
   final bool officialArt;
 
+  /// 实验性功能「创意生成」(2026-12-19 用户要求,默认关):漫画分镜顶栏多一个「故事 / 分镜」切换,
+  /// 从一句话分三步写出故事设定、故事流程和分镜(`manga_story.dart`)。
+  final bool mangaStory;
+
   /// 「编辑工作流」用 ComfyUI 网页改,不是模拟画布。
   final bool flowWeb;
   final List<String> artSources;
@@ -532,6 +537,7 @@ class AppConfig {
     bool? imageCheck,
     InputPolish? inputPolish,
     bool? officialArt,
+    bool? mangaStory,
     bool? flowWeb,
     List<String>? artSources,
     int? artVersions,
@@ -622,6 +628,7 @@ class AppConfig {
     imageCheck: imageCheck ?? this.imageCheck,
     inputPolish: inputPolish ?? this.inputPolish,
     officialArt: officialArt ?? this.officialArt,
+    mangaStory: mangaStory ?? this.mangaStory,
     flowWeb: flowWeb ?? this.flowWeb,
     artSources: artSources ?? this.artSources,
     artVersions: artVersions ?? this.artVersions,

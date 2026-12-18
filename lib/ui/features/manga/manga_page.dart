@@ -28,6 +28,7 @@ import '../studio/studio_view_model.dart';
 import 'manga_board.dart';
 import 'manga_canvas.dart';
 import 'manga_inspector.dart';
+import 'manga_story_view.dart';
 
 part 'manga_gacha_bar.dart';
 part 'manga_series_strip.dart';
@@ -220,6 +221,27 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
     if (webp != null) archive.setImage(id, webp);
   }
 
+  /// 「故事」模式:系列条照旧在上面,下面整块是三步写故事。
+  Widget _story() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _SeriesStrip(
+        board: board,
+        onGenerate: (pages) => _toLayout(generate: pages),
+      ),
+      Expanded(
+        child: ListenableBuilder(
+          listenable: widget.chat,
+          builder: (context, _) => MangaStoryView(
+            board: board,
+            busy: widget.chat.isStreaming,
+            onAsk: (text) => widget.chat.send(text),
+          ),
+        ),
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final side = BorderSide(color: PennaColors.border);
@@ -238,9 +260,10 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
       child: Column(
         children: [
           ListenableBuilder(
-            listenable: board,
+            listenable: Listenable.merge([board, widget.config]),
             builder: (context, _) => _TopBar(
               board: board,
+              story: widget.config.config.mangaStory,
               onSave: _save,
               onExport: _export,
               onToLayout: _toLayout,
@@ -255,43 +278,64 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Container(
-                        width: _inspectorWidth,
-                        decoration: BoxDecoration(
-                          color: PennaColors.bg,
-                          border: Border(right: side),
-                        ),
-                        child: TourSpot(
-                          'manga.inspector',
-                          child: MangaInspector(board: board),
-                        ),
-                      ),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: TourSpot(
-                                'manga.canvas',
-                                child: Column(
+                        child: ListenableBuilder(
+                          listenable: Listenable.merge([board, widget.config]),
+                          builder: (context, _) =>
+                              widget.config.config.mangaStory && board.storyMode
+                              ? _story()
+                              : Row(
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    _SeriesStrip(
-                                      board: board,
-                                      onGenerate: (pages) =>
-                                          _toLayout(generate: pages),
+                                    Container(
+                                      width: _inspectorWidth,
+                                      decoration: BoxDecoration(
+                                        color: PennaColors.bg,
+                                        border: Border(right: side),
+                                      ),
+                                      child: TourSpot(
+                                        'manga.inspector',
+                                        child: MangaInspector(board: board),
+                                      ),
                                     ),
-                                    Expanded(child: MangaCanvas(board: board)),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          Expanded(
+                                            child: TourSpot(
+                                              'manga.canvas',
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.stretch,
+                                                children: [
+                                                  _SeriesStrip(
+                                                    board: board,
+                                                    onGenerate: (pages) =>
+                                                        _toLayout(
+                                                          generate: pages,
+                                                        ),
+                                                  ),
+                                                  Expanded(
+                                                    child: MangaCanvas(
+                                                      board: board,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                          TourSpot(
+                                            'manga.gacha',
+                                            child: _GachaBar(board: board),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ],
                                 ),
-                              ),
-                            ),
-                            TourSpot(
-                              'manga.gacha',
-                              child: _GachaBar(board: board),
-                            ),
-                          ],
                         ),
                       ),
                       PaneSplitter(
@@ -354,6 +398,7 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
 class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.board,
+    required this.story,
     required this.onSave,
     required this.onExport,
     required this.onToLayout,
@@ -362,6 +407,9 @@ class _TopBar extends StatelessWidget {
   });
 
   final MangaBoard board;
+
+  /// 「创意生成」开着:标题旁有「故事 / 分镜」切换。
+  final bool story;
   final VoidCallback onSave, onExport, onToLayout, onToStudio;
 
   /// 这几页交给区域控制排好就出图。
@@ -387,6 +435,20 @@ class _TopBar extends StatelessWidget {
           tr('漫画分镜工作台'),
           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
         ),
+        if (story) ...[
+          const SizedBox(width: 14),
+          PennaChip(
+            label: tr('故事'),
+            selected: board.storyMode,
+            onTap: () => board.setStoryMode(true),
+          ),
+          const SizedBox(width: 4),
+          PennaChip(
+            label: tr('分镜'),
+            selected: !board.storyMode,
+            onTap: () => board.setStoryMode(false),
+          ),
+        ],
         const SizedBox(width: 14),
         PopupMenuButton<String>(
           popUpAnimationStyle: Motion.menu(context),

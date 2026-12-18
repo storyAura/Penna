@@ -114,6 +114,7 @@ void main() {
     expect(system, contains('漫画分镜工作台'));
     expect(system, contains('【作品】门口'));
     expect(system, isNot(contains('〔译〕')));
+    expect(system, isNot(contains('【故事创作】')));
     expect(readingOrder(board.page), hasLength(3));
     expect(board.project.characters.single.name, '阿禾');
     expect(vm.messages.last.toolSummary, contains('第 1 页 · 3 格'));
@@ -262,5 +263,102 @@ void main() {
     expect([board.page.width, board.page.height], [mmToUm(182), mmToUm(257)]);
     board.showPage(0);
     expect(board.page.width, mmToUm(210));
+  });
+
+  test('故事:设定、流程放进作品,存盘读回;写好分镜就切回分镜', () {
+    final board = MangaBoard()..setStoryMode(true);
+    board.setStory(board.story.copyWith(idea: '天台的信', length: 4));
+    expect(board.storyView, 0);
+    expect(
+      board.applyReply(
+        '<manga-story>{"step": 1, "title": "无名信", "theme": "勇气", '
+        '"characters": "阿禾 · 高中生", "conflict": "不敢回信", "ending": "回信"}'
+        '</manga-story>',
+      ),
+      '写好了故事设定',
+    );
+    expect(board.project.title, '无名信');
+    expect(board.story.step, 1);
+    expect(board.storyView, 1);
+    expect(board.agentView, contains('勇气'));
+    // 读不了的不放,作品不变。
+    expect(board.applyReply('<manga-story>{坏的</manga-story>'), '故事读不了,没放上');
+    expect(board.story.step, 1);
+    board.applyReply(
+      '<manga-story>{"step": 2, "structure": "起承转合", "scenes": ['
+      '{"beat": "起", "title": "捡到信", "from": 1, "to": 1},'
+      '{"beat": "转", "title": "对质", "from": 2, "to": 3, "climax": true}]}'
+      '</manga-story>',
+    );
+    expect(board.story.scenes, hasLength(2));
+    expect(board.story.scenes.last.climax, isTrue);
+    expect(board.story.pageCount, 3);
+    final back = MangaProject.fromJson(board.project.toJson())!;
+    expect(back.story.scenes.last.title, '对质');
+    expect(back.story.idea, '天台的信');
+    // 第 3 步:写进分镜,切回分镜看。
+    board.applyReply(_storyboard);
+    expect(board.storyMode, isFalse);
+    expect(board.story.step, 3);
+    expect(board.page.panels, hasLength(3));
+    board.undo();
+    expect(board.story.step, 2);
+  });
+
+  testWidgets('创意生成开着:顶栏切到「故事」,写个想法点开始就发进对话', (tester) async {
+    tester.view.physicalSize = const Size(1900, 1100);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 0.8;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final service = tempConfig();
+    service.update(
+      service.config.putLlm(
+        const LlmProfile(id: 'a', name: 'A', baseUrl: 'http://a', model: 'm'),
+      ),
+    );
+    final board = MangaBoard();
+    final seen = <LlmRequest>[];
+    final chat = StudioViewModel(
+      config: service,
+      streamChat: (req) {
+        seen.add(req);
+        return const Stream.empty();
+      },
+      manga: board,
+    );
+    Widget app() => MaterialApp(
+      home: Scaffold(
+        body: MangaWorkbench(
+          board: board,
+          chat: chat,
+          config: chat.config,
+          archive: ArchiveStore(),
+          onToLayout: (_, _, _, _) => null,
+          onToStudio: (_, _) => null,
+          onOpenSettings: () {},
+        ),
+      ),
+    );
+    await tester.pumpWidget(app());
+    expect(find.text('故事'), findsNothing);
+    chat.config.update(chat.config.config.copyWith(mangaStory: true));
+    await tester.pump();
+    await tester.tap(find.text('故事'));
+    await tester.pump();
+    expect(find.text('从一个想法开始'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, '天台的信');
+    await tester.pump();
+    expect(board.story.idea, '天台的信');
+    await tester.tap(find.widgetWithText(PennaButton, '开始'));
+    await tester.pump();
+    expect(chat.messages.first.text, contains('第 1 步'));
+    expect(chat.messages.first.text, contains('天台的信'));
+    // 开着才教 Agent 写 <manga-story>。
+    final system = seen.single.messages.first['content'] as String;
+    expect(system, contains('【故事创作】'));
+    await tester.tap(find.text('分镜'));
+    await tester.pump();
+    expect(find.text('从一个想法开始'), findsNothing);
   });
 }

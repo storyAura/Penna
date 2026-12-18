@@ -190,6 +190,7 @@ class MangaBoard extends ChangeNotifier {
     _series = i;
     _page = 0;
     _selected = null;
+    _storyView = null;
     _clearDraw();
     _revision++;
     _afterChange();
@@ -488,21 +489,80 @@ class MangaBoard extends ChangeNotifier {
   void drawShot() =>
       _setPage(drawShots(page, seed: _seed, attempt: _shotRolls++));
 
+  // ── 故事(实验性功能「创意生成」,见 manga_story.dart) ──
+
+  /// 顶栏切到了「故事」(不存盘)。
+  bool storyMode = false;
+
+  /// 正在看第几步;null 是写到的那一步。
+  int? _storyView;
+
+  MangaStory get story => project.story;
+
+  /// 正在看第几步(0 是还没开始)。
+  int get storyView => _storyView ?? story.step.clamp(0, 3);
+
+  void setStoryMode(bool on) {
+    storyMode = on;
+    notifyListeners();
+  }
+
+  void viewStoryStep(int? step) {
+    _storyView = step;
+    notifyListeners();
+  }
+
+  /// 用户在「故事」里改;[typing] 是改的哪一格,连着打字合成一步撤销。
+  void setStory(MangaStory s, {String? typing}) =>
+      _commit(project.copyWith(story: s), typing: typing);
+
   // ── Agent ──
 
-  /// 给 Agent 看的作品(眼前这个系列)。
-  String get agentView => mangaAgentView(project, _page);
+  /// 给 Agent 看的作品(眼前这个系列),带着【故事】。
+  String get agentView => [
+    mangaAgentView(project, _page),
+    mangaStoryView(story),
+  ].where((s) => s.isNotEmpty).join('\n\n');
 
-  /// 回复里完整的 `<storyboard>` 放进作品,返回记在回复上的一句;没写是 null。
+  /// 回复里完整的 `<manga-story>`、`<storyboard>` 放进作品,返回记在回复上的一句;都没写是 null。
+  /// 「故事」模式里写好分镜就切回分镜看(第 3 步)。
   String? applyReply(String reply) {
-    final specs = splitToolTag(reply, storyboardTag).queries;
-    if (specs.isEmpty) return null;
-    final board = parseStoryboard(specs.last);
-    if (board == null) return tr('分镜读不了,没放上');
-    final r = applyStoryboard(project, board, current: _page, seed: _seed);
+    final boards = splitToolTag(reply, storyboardTag);
+    final stories = splitToolTag(boards.prose, mangaStoryTag).queries;
+    if (boards.queries.isEmpty && stories.isEmpty) return null;
+    var next = project;
+    final notes = <String>[];
+    if (stories.isNotEmpty) {
+      final r = applyStoryReply(next.story, stories.last);
+      if (r == null) {
+        notes.add(tr('故事读不了,没放上'));
+      } else {
+        next = next.copyWith(
+          story: r.story,
+          title: next.title.isEmpty && r.title.isNotEmpty ? r.title : null,
+        );
+        notes.add(r.note);
+        _storyView = null;
+      }
+    }
+    if (boards.queries.isNotEmpty) {
+      final board = parseStoryboard(boards.queries.last);
+      if (board == null) {
+        notes.add(tr('分镜读不了,没放上'));
+      } else {
+        final r = applyStoryboard(next, board, current: _page, seed: _seed);
+        next = r.project;
+        notes.addAll([...r.done, ...r.problems]);
+        if (storyMode && next.story.step >= 2) {
+          next = next.copyWith(story: next.story.copyWith(step: 3));
+          storyMode = false;
+          _storyView = null;
+        }
+      }
+    }
     _clearDraw();
-    _commit(r.project);
-    return [...r.done, ...r.problems].join(' · ');
+    _commit(next);
+    return notes.join(' · ');
   }
 
   // ── 存盘 ──

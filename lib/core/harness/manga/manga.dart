@@ -6,8 +6,10 @@
 // 各格的矩形由树算出来(manga_geometry.dart),不另存一份。
 
 import 'manga_figure.dart';
+import 'manga_story.dart';
 
 export 'manga_figure.dart';
+export 'manga_story.dart';
 
 /// 文件结构版本;读到更高的版本只读、不覆写。
 const mangaSchema = 1;
@@ -404,6 +406,7 @@ class MangaProject {
     this.setting = '',
     this.characters = const [],
     this.nextId = 1,
+    this.story = const MangaStory(),
   });
 
   /// 一张空白页、一格。
@@ -415,18 +418,23 @@ class MangaProject {
   final List<MangaPage> pages;
   final int nextId;
 
+  /// 「故事」模式写的设定和流程(可选字段,旧文件没有)。
+  final MangaStory story;
+
   MangaProject copyWith({
     String? title,
     String? setting,
     List<MangaCharacter>? characters,
     List<MangaPage>? pages,
     int? nextId,
+    MangaStory? story,
   }) => MangaProject(
     title: title ?? this.title,
     setting: setting ?? this.setting,
     characters: List.unmodifiable(characters ?? this.characters),
     pages: List.unmodifiable(pages ?? this.pages),
     nextId: nextId ?? this.nextId,
+    story: story ?? this.story,
   );
 
   /// 换掉第 [i] 页。
@@ -446,6 +454,7 @@ class MangaProject {
     'characters': [for (final c in characters) c.toJson()],
     'nextId': nextId,
     'pages': [for (final p in pages) p.toJson()],
+    if (!story.isEmpty) 'story': story.toJson(),
   };
 
   /// 读不了(结构不对、哪一页坏了、版本比现在新)返回 null;不悄悄丢掉坏的页。
@@ -476,6 +485,7 @@ class MangaProject {
             ),
       ]),
       nextId: j['nextId'] is int ? j['nextId'] as int : 1,
+      story: MangaStory.fromJson(j['story']),
     );
   }
 }

@@ -12,6 +12,7 @@ import '../../../core/harness/draft_block.dart';
 import '../../../core/harness/layout.dart';
 import '../../../core/harness/local/local_tools.dart';
 import '../../../core/harness/manga/manga_script.dart' show storyboardTag;
+import '../../../core/harness/manga/manga_story.dart' show mangaStoryTag;
 import '../../../core/harness/mcp/mcp_tools.dart';
 import '../../../core/harness/notebook_tags.dart';
 import '../../../core/harness/soul_tags.dart';
@@ -322,7 +323,11 @@ class ChatMessageView extends StatelessWidget {
     // 换工作流的标签也由程序做,结果记在回复的记录上。
     final model = splitToolTag(
       splitToolTag(
-        splitToolTag(generate.prose, storyboardTag).prose,
+        // 先拆 storyboard 再拆 manga-story(故事模式的设定、流程,放进「故事」那一栏)。
+        splitToolTag(
+          splitToolTag(generate.prose, storyboardTag).prose,
+          mangaStoryTag,
+        ).prose,
         comfyWorkflowTag,
       ).prose,
       comfySetTag,

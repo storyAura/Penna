@@ -61,6 +61,16 @@ class ExperimentalSection extends StatelessWidget {
           OfficialArtCard(service: service),
           gap,
           ExperimentCard(
+            title: tr('创意生成'),
+            about: tr('漫画分镜工作台顶栏多出「故事 / 分镜」切换,从一句想法写出整部漫画。'),
+            can: tr('分三步:故事设定、故事流程(场景分到各页,标出高潮和翻页)、分页分格;每步写好可改、可重写,第三步直接写进分镜。'),
+            risk: tr('每一步都要请求模型;第三步会按流程重写分镜的各页,已有的分格内容可能被替换。'),
+            value: service.config.mangaStory,
+            onChanged: (v) =>
+                service.update(service.config.copyWith(mangaStory: v)),
+          ),
+          gap,
+          ExperimentCard(
             title: 'PennaSoul',
             about: tr('跨对话保存用户明确要求记住的约定和偏好,以及常提到的角色。'),
             can: tr('约定自动带入之后的每次对话;偏好和常用角色用于生成对话点子。'),
