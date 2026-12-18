@@ -451,27 +451,28 @@ images = penna("comfy_generate", {"prompt": "1girl, solo, smile", "count": 2})["
 - **更新**:装同一个 `id` 的 zip(`version` 写新的),覆盖程序和内容,保留设置和 `plugins-data`。
 - **导出**:把装着的插件重新打成 zip,方便发给别人。
 
-## 11. 分发(第二版)
+## 11. 插件市场
 
-- 插件作者把插件放在自己的 GitHub 仓库,用 Release 发 zip。
-- 向插件目录仓库(暂定 `storyAura/Penna-plugins`)提 PR,加一个 `plugins/<id>.json`:
+- 「设置 → 插件」的「插件市场」页签读插件目录仓库 [storyAura/Penna-Plugin](https://github.com/storyAura/Penna-Plugin) 的 `index.json`,列出每个插件的名字、作者、介绍和原仓库链接;点「安装」照「从 GitHub 安装」那条路装(同样核对、同样弹安全提醒),已装的显示版本,查到新版时显示「更新到 x.y.z」。
+- 插件作者把插件放在自己的 GitHub 仓库,用 Release 发 zip(也可以不发 Release,装默认分支)。
+- 登记:Fork 目录仓库,在 `index.json` 的 `plugins` 末尾加一项,两份 README 的插件表各加一行,提 PR:
 
 ```json
 {
   "id": "watermark",
-  "name": "出图加水印",
-  "description": "出图后在右下角加一行文字水印",
+  "name": { "zh": "出图加水印", "en": "Watermark" },
   "author": "your-github-name",
   "repo": "https://github.com/your-github-name/penna-watermark",
-  "version": "1.0.0",
-  "download": "https://github.com/your-github-name/penna-watermark/releases/download/v1.0.0/watermark.zip",
-  "sha256": "…",
-  "permissions": ["hook.afterImage"]
+  "description": {
+    "zh": "出图后在右下角加一行文字水印",
+    "en": "Adds a text watermark to the bottom-right corner"
+  },
+  "program": true
 }
 ```
 
-- PR 上有自动检查:字段齐不齐、`id` 撞没撞、下载下来的 zip 和 `sha256` 对不对、zip 里的清单和登记的一不一致。
-- Penna 的插件页读这个目录,可以浏览、一键安装、提示更新。下载时核对 `sha256`。
+- `id` 和插件 `plugin.json` 里的相同;`program` 是插件带不带程序。目录里不记版本号,更新只要在原仓库发新的 Release。
+- PR 上有自动检查(`tools/check_index.py`):字段齐不齐、`id` 撞没撞、仓库地址是不是 GitHub、README 的表里有没有它。
 
 ## 12. 完整例子:出图加水印
 

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/harness/plugins/plugin_github.dart';
 import '../../../core/harness/plugins/plugin_host.dart';
 import '../../../core/harness/plugins/plugin_manifest.dart';
 import '../../../data/services/comfy_images.dart' show cloudImageDir;
@@ -18,6 +19,8 @@ import '../plugins/plugin_backend_panel.dart' show PluginStatusChip;
 import '../plugins/plugin_buttons.dart';
 import 'settings_agent_sections.dart' show hintStyle;
 import 'settings_sections.dart';
+
+part 'settings_plugin_market.dart';
 
 /// 安全提醒里每个权限的说法(规范第 6 节)。
 Map<String, String> get _permissionText => {
@@ -64,6 +67,9 @@ class PluginSection extends StatefulWidget {
 
 class _PluginSectionState extends State<PluginSection> {
   var _over = false;
+
+  /// 眼下是「插件市场」页签(不然是「已安装」)。
+  var _market = false;
   var _busy = false;
 
   Future<void> _pick() async {
@@ -231,104 +237,132 @@ class _PluginSectionState extends State<PluginSection> {
         builder: (context, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final p in host.plugins) ...[
-              _PluginCard(
-                key: ValueKey(p.id),
-                host: host,
-                plugin: p,
-                onUpdate: _busy ? null : () => _update(p),
-              ),
-              gap,
-            ],
-            for (final MapEntry(:key, :value) in host.broken.entries) ...[
-              PennaCard(
-                borderColor: PennaColors.diffDelText,
-                padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(key, style: titleStyle),
-                          Text(
-                            value,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: PennaColors.diffDelText,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: tr('删除'),
-                      iconSize: 18,
-                      icon: const Icon(Icons.delete_outline),
-                      color: PennaColors.slate500,
-                      onPressed: () => host.removeBroken(key),
-                    ),
-                  ],
+            Wrap(
+              spacing: 8,
+              children: [
+                PennaChip(
+                  label: tr('已安装 · {0}', [host.plugins.length]),
+                  selected: !_market,
+                  onTap: () => setState(() => _market = false),
                 ),
-              ),
-              gap,
-            ],
-            AnimatedContainer(
-              duration: Motion.snap,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: _over ? PennaColors.primaryBg : null,
-                border: Border.all(
-                  color: _over ? PennaColors.primary : PennaColors.border,
+                PennaChip(
+                  label: tr('插件市场'),
+                  selected: _market,
+                  onTap: () => setState(() => _market = true),
                 ),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              // 按钮放不下时换行(日文的按钮更长,2026-12-11 用户反馈挤出卡片),
-              // 拖放的提示单独一行。
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      PennaButton(
-                        label: _busy ? tr('安装中…') : tr('安装插件'),
-                        icon: Icons.add,
-                        background: PennaColors.primary,
-                        foreground: Colors.white,
-                        onPressed: _busy ? null : _pick,
-                      ),
-                      PennaButton(
-                        label: tr('从文件夹安装'),
-                        icon: Icons.folder_open_outlined,
-                        background: PennaColors.slate100,
-                        onPressed: _busy ? null : _pickFolder,
-                      ),
-                      PennaButton(
-                        label: tr('从 GitHub 安装'),
-                        icon: Icons.cloud_download_outlined,
-                        background: PennaColors.slate100,
-                        onPressed: _busy ? null : _fromGithub,
-                      ),
-                      PennaButton(
-                        label: _checking ? tr('检查中…') : tr('检查全部更新'),
-                        icon: Icons.update,
-                        background: PennaColors.slate100,
-                        onPressed: _busy || _checking ? null : _checkAll,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(tr('或把插件的 .zip 或文件夹拖到这里'), style: hintStyle),
-                ],
-              ),
+              ],
             ),
+            gap,
+            if (_market)
+              _MarketList(
+                host: host,
+                busy: _busy,
+                onInstall: (repo) =>
+                    unawaited(_run((host) => host.fetchGithub(repo))),
+              )
+            else
+              ..._installed(host),
           ],
         ),
       ),
     );
   }
+
+  List<Widget> _installed(PluginHost host) => [
+    for (final p in host.plugins) ...[
+      _PluginCard(
+        key: ValueKey(p.id),
+        host: host,
+        plugin: p,
+        onUpdate: _busy ? null : () => _update(p),
+      ),
+      gap,
+    ],
+    for (final MapEntry(:key, :value) in host.broken.entries) ...[
+      PennaCard(
+        borderColor: PennaColors.diffDelText,
+        padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(key, style: titleStyle),
+                  Text(
+                    value,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: PennaColors.diffDelText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: tr('删除'),
+              iconSize: 18,
+              icon: const Icon(Icons.delete_outline),
+              color: PennaColors.slate500,
+              onPressed: () => host.removeBroken(key),
+            ),
+          ],
+        ),
+      ),
+      gap,
+    ],
+    AnimatedContainer(
+      duration: Motion.snap,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _over ? PennaColors.primaryBg : null,
+        border: Border.all(
+          color: _over ? PennaColors.primary : PennaColors.border,
+        ),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      // 按钮放不下时换行(日文的按钮更长,2026-12-11 用户反馈挤出卡片),
+      // 拖放的提示单独一行。
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              PennaButton(
+                label: _busy ? tr('安装中…') : tr('安装插件'),
+                icon: Icons.add,
+                background: PennaColors.primary,
+                foreground: Colors.white,
+                onPressed: _busy ? null : _pick,
+              ),
+              PennaButton(
+                label: tr('从文件夹安装'),
+                icon: Icons.folder_open_outlined,
+                background: PennaColors.slate100,
+                onPressed: _busy ? null : _pickFolder,
+              ),
+              PennaButton(
+                label: tr('从 GitHub 安装'),
+                icon: Icons.cloud_download_outlined,
+                background: PennaColors.slate100,
+                onPressed: _busy ? null : _fromGithub,
+              ),
+              PennaButton(
+                label: _checking ? tr('检查中…') : tr('检查全部更新'),
+                icon: Icons.update,
+                background: PennaColors.slate100,
+                onPressed: _busy || _checking ? null : _checkAll,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(tr('或把插件的 .zip 或文件夹拖到这里'), style: hintStyle),
+        ],
+      ),
+    ),
+  ];
 }
 
 /// 一个装好的插件:状态、开关、重启、导出、日志、卸载,下面是它的设置项。

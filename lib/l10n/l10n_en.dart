@@ -2242,4 +2242,11 @@ const en = <String, String>{
   '清空「{0}」?': 'Clear "{0}"?',
   '现在一条 LoRA 都没有,保存后这套配置里的 {0} 条会去掉。':
       'There are no LoRAs right now. Saving removes the {0} in this preset.',
+  '已安装 · {0}': 'Installed · {0}',
+  '插件市场': 'Plugin market',
+  '原链接': 'Source',
+  '带程序': 'Program',
+  '已安装 {0}': 'Installed {0}',
+  '登记插件': 'List a plugin',
+  '插件市场的目录读不出来': "Couldn't read the plugin market index",
 };

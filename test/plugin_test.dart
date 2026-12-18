@@ -422,6 +422,35 @@ void main() {
       expect(parseGithubSource('https://github.com/a/b/issues/1'), isNull);
     });
 
+    test('插件市场的目录:缺名字、地址不对的跳过;按语言取字,没有的退回英文', () {
+      final list = parseMarket(
+        jsonEncode({
+          'version': 1,
+          'plugins': [
+            {
+              'id': 'snapref',
+              'name': {'zh': 'SnapRef 角色参考', 'en': 'SnapRef'},
+              'description': {'en': 'Reference'},
+              'author': 'storyAura',
+              'repo': 'https://github.com/storyAura/Penna-SnapRef',
+              'program': false,
+            },
+            {
+              'id': 'bad',
+              'name': {'en': 'x'},
+              'repo': 'https://example.com',
+            },
+            {'id': 'noname', 'repo': 'https://github.com/a/b'},
+          ],
+        }),
+      );
+      expect(list.map((m) => m.id), ['snapref']);
+      expect(marketText(list.single.name, 'zh'), 'SnapRef 角色参考');
+      expect(marketText(list.single.description, 'zh'), 'Reference');
+      expect(list.single.program, isFalse);
+      expect(() => parseMarket('<html>'), throwsA(isA<PluginException>()));
+    });
+
     test('从 Release、默认分支、子文件夹装;记住来源,检查更新查得到新版', () async {
       List<int> zipOf(Map<String, String> files) =>
           _zip(files).readAsBytesSync();

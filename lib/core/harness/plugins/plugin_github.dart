@@ -40,6 +40,53 @@ String githubSourceText(GithubSource s) => [
   if (s.ref != null) ...['tree', s.ref!, if (s.path.isNotEmpty) s.path],
 ].join('/');
 
+/// 插件市场里的一个插件(storyAura/Penna-Plugin 的 index.json,2026-12-19 用户要求)。
+/// [name]、[description] 按语言键(zh、en)写。
+typedef MarketPlugin = ({
+  String id,
+  Map<String, String> name,
+  Map<String, String> description,
+  String author,
+  String repo,
+  bool program,
+});
+
+/// 读 index.json;缺字段或认不出仓库地址的那项跳过。
+List<MarketPlugin> parseMarket(String text) {
+  final Object? json;
+  try {
+    json = jsonDecode(text);
+  } on FormatException {
+    throw PluginException(tr('插件市场的目录读不出来'));
+  }
+  Map<String, String> words(Object? v) => {
+    if (v is Map)
+      for (final e in v.entries)
+        if (e.value is String) '${e.key}': e.value as String,
+  };
+  final list = json is Map && json['plugins'] is List
+      ? json['plugins'] as List
+      : const [];
+  return [
+    for (final p in list.whereType<Map>())
+      if (p['id'] is String &&
+          words(p['name']).isNotEmpty &&
+          parseGithubSource('${p['repo']}') != null)
+        (
+          id: p['id'] as String,
+          name: words(p['name']),
+          description: words(p['description']),
+          author: '${p['author'] ?? ''}',
+          repo: '${p['repo']}',
+          program: p['program'] == true,
+        ),
+  ];
+}
+
+/// 按语言取一段字:没有这种语言用英文,再没有用随便哪种。
+String marketText(Map<String, String> words, String lang) =>
+    words[lang] ?? words['en'] ?? words.values.firstOrNull ?? '';
+
 /// 最新版:版本号、zip 从哪下、插件在 zip 里的哪个文件夹(空的是最外层或唯一的那个文件夹)。
 typedef GithubRelease = ({String version, Uri zip, String folder});
 
@@ -106,6 +153,10 @@ class GithubPlugins {
       folder: s.path,
     );
   }
+
+  /// 插件市场的目录。
+  Future<List<MarketPlugin>> market() async =>
+      parseMarket(await _text('$raw/storyAura/Penna-Plugin/main/index.json'));
 
   /// 下载 zip(最多 50 MB)。
   Future<List<int>> download(Uri zip) async {
