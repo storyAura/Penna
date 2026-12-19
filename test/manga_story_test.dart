@@ -10,6 +10,7 @@ import 'package:penna/ui/core/widgets.dart';
 import 'package:penna/ui/features/manga/manga_board.dart';
 import 'package:penna/ui/features/manga/manga_page.dart';
 import 'package:penna/ui/features/manga/manga_story_library.dart';
+import 'package:penna/ui/features/manga/manga_story_view.dart';
 import 'package:penna/ui/features/studio/studio_view_model.dart';
 
 import 'fixtures.dart';
@@ -250,8 +251,12 @@ void main() {
       await tester.pump();
     }
 
-    PennaButton button(WidgetTester tester, String label) =>
-        tester.widget(find.widgetWithText(PennaButton, label).first);
+    Finder chip(String label) => find.widgetWithText(PennaChip, label);
+
+    // PennaButton 和故事里的大按钮都是 TextButton。
+    Finder named(String label) => find.widgetWithText(TextButton, label);
+    TextButton button(WidgetTester tester, String label) =>
+        tester.widget(named(label).first);
 
     setUp(() {
       board = MangaBoard();
@@ -275,7 +280,7 @@ void main() {
       await tester.pump();
       reply = '傍晚,阿禾在天台捡到一封信。';
       await tester.runAsync(() async {
-        await tester.tap(find.widgetWithText(PennaButton, '润色'));
+        await tester.tap(named('润色'));
         await pumpEventQueue();
       });
       await tester.pump();
@@ -285,7 +290,7 @@ void main() {
       await tester.pump();
       expect(find.text('天台的信'), findsOneWidget);
       reply = '';
-      await tester.tap(find.widgetWithText(PennaButton, '写故事设定'));
+      await tester.tap(named('写故事设定'));
       await tester.pump();
       expect(
         chat.messages.first.text,
@@ -322,7 +327,7 @@ void main() {
       expect(header('B'), findsOneWidget);
       reply = '傍晚的信';
       await tester.runAsync(() async {
-        await tester.tap(find.widgetWithText(PennaButton, '润色'));
+        await tester.tap(named('润色'));
         await pumpEventQueue();
       });
       await tester.pump();
@@ -330,7 +335,7 @@ void main() {
       seen.clear();
       reply = '写好了';
       await tester.runAsync(() async {
-        await tester.tap(find.widgetWithText(PennaButton, '写故事设定'));
+        await tester.tap(named('写故事设定'));
         await pumpEventQueue();
       });
       await tester.pump();
@@ -369,7 +374,7 @@ void main() {
       // 开始页上下居中。
       expect(tester.getCenter(find.text('想画一个什么故事?')).dy, greaterThan(300));
       String system() => seen.last.messages.first['content']!;
-      final polish = find.widgetWithText(PennaButton, '润色');
+      final polish = named('润色');
       Future<void> run(Finder button) async {
         await tester.runAsync(() async {
           await tester.tap(button);
@@ -381,29 +386,29 @@ void main() {
       reply = '傍晚的信';
       await run(polish);
       expect(system(), isNot(contains('【穿甲段】')));
-      await tester.tap(find.widgetWithText(PennaChip, '穿甲弹'));
+      await tester.tap(named('穿甲弹'));
       await tester.pumpAndSettle();
       expect(service.config.piercing, isTrue);
       await run(polish);
       expect(system(), startsWith('【穿甲段】'));
       reply = _setting;
-      await run(find.widgetWithText(PennaButton, '写故事设定'));
+      await run(named('写故事设定'));
       expect(system(), startsWith('【穿甲段】'));
       expect(seen.last.baseUrl, 'http://a');
       // 写好第一步:模型和穿甲弹挪到顶栏,只有一份;换了模型,后面的用新的。
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       expect(board.storyView, 1);
-      expect(find.widgetWithText(PennaChip, '穿甲弹'), findsOneWidget);
+      expect(named('穿甲弹'), findsOneWidget);
       await tester.tap(find.text('和对话同一个模型'), warnIfMissed: false);
       await tester.pumpAndSettle();
       await tester.tap(find.textContaining('some-very-long').last);
       await tester.pumpAndSettle();
       reply = _full;
-      await run(find.widgetWithText(PennaButton, '下一步:大故事'));
+      await run(named('下一步:大故事'));
       expect(seen.last.baseUrl, 'http://b');
       expect(board.storyView, 2);
-      await tester.tap(find.widgetWithText(PennaChip, '穿甲弹'));
+      await tester.tap(named('穿甲弹'));
       await tester.pump();
       expect(service.config.piercing, isFalse);
       await tester.pump(const Duration(seconds: 5));
@@ -431,7 +436,7 @@ void main() {
       board = _written();
       board.viewStoryStep(1);
       await open(tester);
-      await tester.tap(find.widgetWithText(PennaButton, '世界观'));
+      await tester.tap(named('世界观'));
       await tester.pump();
       expect(board.story.blocks.last.name, '世界观');
       await tester.tap(
@@ -445,17 +450,38 @@ void main() {
       // 固定的三块没有叉:能拿掉的只剩基调、时代与地点、节奏。
       expect(find.byTooltip('拿掉这一块'), findsNWidgets(3));
 
+      // 词收进菜单:点开加减,菜单不关。
+      await tester.tap(find.text('温暖'));
+      await tester.pumpAndSettle();
+      await tester.tap(chip('遗憾'));
+      await tester.pump();
+      await tester.tap(chip('温暖'));
+      await tester.pump();
+      expect(_block(board.story, '结局').tags, ['遗憾']);
+      await tester.tapAt(const Offset(5, 900));
+      await tester.pumpAndSettle();
+
       // 流程已经写过:「下一步」只是翻过去,不重写。
       board.viewStoryStep(2);
       await tester.pump();
-      await tester.tap(find.widgetWithText(PennaButton, '下一步:故事流程'));
+      await tester.tap(named('下一步:故事流程'));
       await tester.pump();
       expect(board.storyView, 3);
       expect(chat.messages, isEmpty);
-      await tester.tap(find.widgetWithText(PennaButton, '加一页'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(MangaStoryView),
+          matching: find.byTooltip('加一页'),
+        ),
+      );
       await tester.pump();
       expect(board.story.scenes.first.pages, ['天台', '']);
-      await tester.tap(find.widgetWithText(PennaButton, '加一场'));
+      // 大故事平时一行,展开才是全文。
+      expect(find.text('2. 转'), findsNothing);
+      await tester.tap(find.text('展开'));
+      await tester.pumpAndSettle();
+      expect(find.text('2. 转'), findsOneWidget);
+      await tester.tap(named('加一场'));
       await tester.pump();
       expect(board.story.scenes, hasLength(3));
       expect(board.story.scenes[1].part, 2);
@@ -471,7 +497,7 @@ void main() {
       await tester.tap(find.text('P1'));
       await tester.pump();
       expect(find.text('第 1 格 · 全景'), findsOneWidget);
-      await tester.tap(find.widgetWithText(PennaButton, '去分镜改'));
+      await tester.tap(named('去分镜改'));
       await tester.pump();
       expect(board.storyMode, isFalse);
       expect(tester.takeException(), isNull);
@@ -480,15 +506,15 @@ void main() {
     testWidgets('保存故事进故事库,从故事库续写', (tester) async {
       board = _written();
       await open(tester);
-      await tester.tap(find.widgetWithText(PennaButton, '保存故事'));
+      await tester.tap(named('保存故事'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, '保存'));
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       expect(savedStories(archive).single.project.story.hasFull, isTrue);
-      await tester.tap(find.widgetWithText(PennaButton, '故事库'));
+      await tester.tap(named('故事库'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(PennaButton, '续写'));
+      await tester.tap(named('续写'));
       await tester.pumpAndSettle();
       expect(board.shelf, hasLength(2));
       expect(find.text('续写 · 无名信'), findsOneWidget);

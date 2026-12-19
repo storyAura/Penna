@@ -4,9 +4,16 @@ part of 'manga_page.dart';
 /// 后面「+」加一页、「新系列」另起一部。右键系列名改名、删除;右键页码删这一页。
 /// 一排放不下时左右滑。
 class _SeriesStrip extends StatelessWidget {
-  const _SeriesStrip({required this.board, required this.onGenerate});
+  const _SeriesStrip({
+    required this.board,
+    required this.onGenerate,
+    this.quiet = false,
+  });
 
   final MangaBoard board;
+
+  /// 「故事」里退成一行小字,不抢下面的步骤。
+  final bool quiet;
 
   /// 这几页交给区域控制排好就出图(右键页码的「出图」)。
   final void Function(List<int> pages) onGenerate;
@@ -52,7 +59,7 @@ class _SeriesStrip extends StatelessWidget {
     builder: (context, _) => Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: ScrollStrip(
-        gap: 8,
+        gap: quiet ? 2 : 8,
         children: [
           for (var s = 0; s < board.shelf.length; s++)
             s == board.seriesIndex
@@ -60,11 +67,18 @@ class _SeriesStrip extends StatelessWidget {
                 : GestureDetector(
                     onSecondaryTapUp: (d) =>
                         _seriesMenu(context, s, d.globalPosition),
-                    child: PennaChip(
-                      label: board.seriesName(s),
-                      selected: false,
-                      onTap: () => board.showSeries(s),
-                    ),
+                    child: quiet
+                        ? PennaButton(
+                            label: board.seriesName(s),
+                            background: Colors.transparent,
+                            foreground: PennaColors.slate500,
+                            onPressed: () => board.showSeries(s),
+                          )
+                        : PennaChip(
+                            label: board.seriesName(s),
+                            selected: false,
+                            onTap: () => board.showSeries(s),
+                          ),
                   ),
           Tooltip(
             message: board.seriesFull
@@ -73,7 +87,9 @@ class _SeriesStrip extends StatelessWidget {
             child: PennaButton(
               label: tr('新系列'),
               icon: Icons.add,
-              borderColor: PennaColors.border,
+              background: quiet ? Colors.transparent : null,
+              foreground: quiet ? PennaColors.slate500 : null,
+              borderColor: quiet ? null : PennaColors.border,
               onPressed: board.seriesFull ? null : () => board.addSeries(),
             ),
           ),
@@ -85,11 +101,13 @@ class _SeriesStrip extends StatelessWidget {
   /// 眼前的系列:名字后面跟着各页的页码和「+」。
   Widget _current(BuildContext context, int s) => Container(
     padding: const EdgeInsets.fromLTRB(10, 2, 2, 2),
-    decoration: BoxDecoration(
-      color: PennaColors.primaryBg,
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: PennaColors.primaryBorder),
-    ),
+    decoration: quiet
+        ? null
+        : BoxDecoration(
+            color: PennaColors.primaryBg,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: PennaColors.primaryBorder),
+          ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -104,7 +122,7 @@ class _SeriesStrip extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
-                color: PennaColors.primary,
+                color: quiet ? PennaColors.slate700 : PennaColors.primary,
               ),
             ),
           ),
@@ -118,6 +136,7 @@ class _SeriesStrip extends StatelessWidget {
               child: _PageNumber(
                 n: i + 1,
                 selected: i == board.pageIndex,
+                quiet: quiet,
                 onTap: () => board.showPage(i),
               ),
             ),
@@ -126,7 +145,7 @@ class _SeriesStrip extends StatelessWidget {
           tooltip: tr('加一页'),
           iconSize: 16,
           visualDensity: VisualDensity.compact,
-          color: PennaColors.primary,
+          color: quiet ? PennaColors.slate500 : PennaColors.primary,
           icon: const Icon(Icons.add),
           onPressed: board.addPage,
         ),
@@ -135,16 +154,17 @@ class _SeriesStrip extends StatelessWidget {
   );
 }
 
-/// 一个页码:眼前这页实心。
+/// 一个页码:眼前这页实心;[quiet] 时只是蓝字。
 class _PageNumber extends StatelessWidget {
   const _PageNumber({
     required this.n,
     required this.selected,
     required this.onTap,
+    required this.quiet,
   });
 
   final int n;
-  final bool selected;
+  final bool selected, quiet;
   final VoidCallback onTap;
 
   @override
@@ -155,12 +175,12 @@ class _PageNumber extends StatelessWidget {
       borderRadius: BorderRadius.circular(6),
       onTap: onTap,
       child: Container(
-        constraints: const BoxConstraints(minWidth: 26),
+        constraints: BoxConstraints(minWidth: quiet ? 20 : 26),
         height: 26,
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 6),
         decoration: BoxDecoration(
-          color: selected ? PennaColors.primary : null,
+          color: selected && !quiet ? PennaColors.primary : null,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
@@ -168,7 +188,9 @@ class _PageNumber extends StatelessWidget {
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
-            color: selected ? Colors.white : PennaColors.primary,
+            color: quiet
+                ? (selected ? PennaColors.primary : PennaColors.slate500)
+                : (selected ? Colors.white : PennaColors.primary),
           ),
         ),
       ),

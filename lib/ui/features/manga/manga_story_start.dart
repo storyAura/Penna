@@ -22,112 +22,180 @@ extension _StartPage on _MangaStoryViewState {
                     tr('想画一个什么故事?'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      fontSize: 20,
+                      fontSize: 26,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 16),
-                  PennaCard(
-                    radius: 14,
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (base != null) ...[
-                          _baseBar(base),
-                          const SizedBox(height: 8),
+                  _ideaBox(base),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    runSpacing: 10,
+                    children: [
+                      _lengthBar(),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _quiet(
+                            tr('自己拼设定'),
+                            null,
+                            () => board.viewStoryStep(1),
+                          ),
+                          const SizedBox(width: 8),
+                          _GoButton(
+                            label: tr('写故事设定'),
+                            tip: story.hasSeed ? null : tr('先写一句想法'),
+                            onPressed: story.hasSeed && !widget.busy
+                                ? () => _ask(mangaStoryRequest(story, 1))
+                                : null,
+                          ),
                         ],
-                        _Field(
-                          key: const ValueKey('story.idea'),
-                          value: story.idea,
-                          boxed: false,
-                          minLines: 5,
-                          hint: base == null
-                              ? tr('一个女孩在天台捡到一封没署名的信……')
-                              : tr('这次想讲什么?可以留空'),
-                          style: const TextStyle(fontSize: 14),
-                          onChanged: (v) =>
-                              _set(story.copyWith(idea: v), 'idea'),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 5,
-                          runSpacing: 5,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            for (final n in mangaStoryLengths)
-                              PennaChip(
-                                label: _lengthName(n),
-                                selected: story.length == n,
-                                onTap: () => _set(story.copyWith(length: n)),
-                              ),
-                            const SizedBox(width: 4),
-                            _length(),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            _polishIdea(),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: widget.tools,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            PennaButton(
-                              label: tr('自己拼设定'),
-                              icon: Icons.extension_outlined,
-                              borderColor: PennaColors.border,
-                              onPressed: () => board.viewStoryStep(1),
-                            ),
-                            const SizedBox(width: 6),
-                            PennaButton(
-                              label: tr('写故事设定'),
-                              icon: Icons.arrow_forward,
-                              background: PennaColors.primary,
-                              foreground: Colors.white,
-                              tooltip: story.hasSeed ? null : tr('先写一句想法'),
-                              onPressed: story.hasSeed && !widget.busy
-                                  ? () => _ask(mangaStoryRequest(story, 1))
-                                  : null,
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                   if (saved.isNotEmpty) ...[
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 30),
                     Row(
                       children: [
                         Expanded(child: _label(tr('从存过的故事开始'))),
-                        PennaButton(
-                          label: tr('故事库'),
-                          icon: Icons.local_library_outlined,
-                          borderColor: PennaColors.border,
-                          onPressed: () =>
+                        _quiet(
+                          tr('故事库'),
+                          null,
+                          () =>
                               showStoryLibrary(context, board, widget.archive),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    for (final s in saved.take(3))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: StoryTile(
-                          saved: s,
-                          onUse: (mode) => useStory(context, board, s, mode),
-                        ),
+                    const SizedBox(height: 4),
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 10,
+                        children: [
+                          for (final s in saved.take(2))
+                            Expanded(
+                              child: StoryTile(
+                                saved: s,
+                                onUse: (mode) =>
+                                    useStory(context, board, s, mode),
+                              ),
+                            ),
+                        ],
                       ),
+                    ),
                   ],
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// 写想法的大框:这一页最显眼的一块;底下一条是润色、模型、穿甲弹。
+  Widget _ideaBox(MangaStoryBase? base) => Container(
+    decoration: BoxDecoration(
+      color: PennaColors.card,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: PennaColors.primaryBorder, width: 2),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (base != null) ...[_baseBar(base), const SizedBox(height: 8)],
+              _Field(
+                key: const ValueKey('story.idea'),
+                value: story.idea,
+                boxed: false,
+                minLines: 4,
+                hint: base == null
+                    ? tr('一个女孩在天台捡到一封没署名的信……')
+                    : tr('这次想讲什么?可以留空'),
+                style: const TextStyle(fontSize: 16, height: 1.7),
+                onChanged: (v) => _set(story.copyWith(idea: v), 'idea'),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+          decoration: BoxDecoration(
+            color: PennaColors.slate100,
+            // 外框 16 减去描边 2,不盖住描边的圆角。
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(14),
+            ),
+          ),
+          child: Row(
+            children: [
+              _polishIdea(),
+              const SizedBox(width: 4),
+              Flexible(child: widget.tools),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// 篇幅:几个现成的页数连成一条,两头减、加一页。
+  Widget _lengthBar() {
+    final n = story.length;
+    final lengths = {...mangaStoryLengths, n}.toList()
+      // 0 是「由 Agent 定」,排在最后。
+      ..sort((a, b) => (a == 0 ? 100 : a) - (b == 0 ? 100 : b));
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: PennaColors.slate100,
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _smallIcon(
+            Icons.remove,
+            tr('少一页'),
+            n > 1 ? () => _set(story.copyWith(length: n - 1)) : null,
+          ),
+          for (final v in lengths)
+            InkWell(
+              borderRadius: BorderRadius.circular(7),
+              onTap: () => _set(story.copyWith(length: v)),
+              child: AnimatedContainer(
+                duration: Motion.base,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: v == n ? PennaColors.card : null,
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: Text(
+                  _lengthName(v),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: v == n ? FontWeight.w700 : FontWeight.w600,
+                    color: v == n ? PennaColors.primary : PennaColors.slate500,
+                  ),
+                ),
+              ),
+            ),
+          _smallIcon(
+            Icons.add,
+            tr('多一页'),
+            n < 99 ? () => _set(story.copyWith(length: n + 1)) : null,
+          ),
+        ],
       ),
     );
   }

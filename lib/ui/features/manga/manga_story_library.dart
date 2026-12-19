@@ -70,15 +70,18 @@ class StoryTile extends StatelessWidget {
         .join(' ')
         .replaceAll(RegExp(r'\s+'), ' ');
     final names = [for (final c in story.cast) c.name].join('、');
-    Widget button(String label, IconData icon, String mode) => PennaButton(
+    Widget button(String label, String mode) => PennaButton(
       label: label,
-      icon: icon,
-      borderColor: PennaColors.border,
+      background: Colors.transparent,
+      foreground: PennaColors.slate500,
       onPressed: () => onUse(mode),
     );
-    return PennaCard(
-      radius: 11,
-      padding: const EdgeInsets.fromLTRB(13, 10, 10, 10),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 10, 6),
+      decoration: BoxDecoration(
+        color: PennaColors.slate100,
+        borderRadius: BorderRadius.circular(11),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -89,7 +92,7 @@ class StoryTile extends StatelessWidget {
                   title.isEmpty ? tr('没起名的故事') : title,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 14.5,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -123,16 +126,18 @@ class StoryTile extends StatelessWidget {
               color: PennaColors.slate500,
             ),
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              button(tr('续写'), Icons.east, '续写'),
-              button(tr('改编'), Icons.shuffle, '改编'),
-              button(tr('同世界新故事'), Icons.public, '同世界新故事'),
-              button(tr('打开'), Icons.folder_open, ''),
-            ],
+          const SizedBox(height: 4),
+          // 按钮自己带 10 的内边距:往左挪,字和正文对齐。
+          Transform.translate(
+            offset: const Offset(-10, 0),
+            child: Wrap(
+              children: [
+                button(tr('续写'), '续写'),
+                button(tr('改编'), '改编'),
+                button(tr('同世界新故事'), '同世界新故事'),
+                button(tr('打开'), ''),
+              ],
+            ),
           ),
         ],
       ),

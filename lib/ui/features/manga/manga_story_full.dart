@@ -30,7 +30,8 @@ extension _FullPage on _MangaStoryViewState {
                         boxed: false,
                         hint: tr('故事的名字'),
                         style: const TextStyle(
-                          fontSize: 17,
+                          fontSize: 22,
+                          height: 1.35,
                           fontWeight: FontWeight.w700,
                         ),
                         onChanged: board.setTitle,
@@ -43,16 +44,15 @@ extension _FullPage on _MangaStoryViewState {
                         color: PennaColors.slate500,
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    PennaButton(
-                      label: tr('存进故事库'),
-                      icon: Icons.save_outlined,
-                      borderColor: PennaColors.border,
-                      onPressed: story.hasFull ? widget.onSave : null,
+                    const SizedBox(width: 4),
+                    _quiet(
+                      tr('存进故事库'),
+                      Icons.save_outlined,
+                      story.hasFull ? widget.onSave : null,
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 14),
                 if (parts.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 40),
@@ -81,77 +81,71 @@ extension _FullPage on _MangaStoryViewState {
     );
   }
 
+  /// 一段:小标题和正文;润色、让 Agent 改、删除鼠标移上来才出现。
   Widget _part(int i, MangaPart p) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            _Dot(i),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _Field(
-                value: p.title,
-                boxed: false,
-                hint: tr('小标题'),
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-                onChanged: (v) =>
-                    _setPart(i, (title: v, text: p.text), 'part.$i.title'),
-              ),
-            ),
-            _polishButton(
-              p.text,
-              mangaPartPolish,
-              () => i < story.parts.length ? story.parts[i].text : '',
-              (v) => _setPart(i, (title: story.parts[i].title, text: v)),
-            ),
-            const SizedBox(width: 4),
-            _smallIcon(
-              Icons.edit_outlined,
-              tr('让 Agent 改这一段'),
-              widget.busy ? null : () => _change(tr('大故事第 {0} 段', [i + 1])),
-            ),
-            _smallIcon(
-              Icons.close,
-              tr('删除'),
-              () => _set(
-                story.copyWith(
-                  parts: [...story.parts.take(i), ...story.parts.skip(i + 1)],
-                ),
-              ),
-            ),
-          ],
+    padding: const EdgeInsets.only(bottom: 18),
+    child: _Hover(
+      inset: 0,
+      always: p.text.isNotEmpty && _polishing == p.text,
+      tools: [
+        _polishButton(
+          p.text,
+          mangaPartPolish,
+          () => i < story.parts.length ? story.parts[i].text : '',
+          (v) => _setPart(i, (title: story.parts[i].title, text: v)),
         ),
-        Padding(
-          padding: const EdgeInsets.only(left: 17, right: 8),
-          child: _Field(
-            value: p.text,
-            boxed: false,
-            hint: tr('这一段发生了什么'),
-            style: const TextStyle(fontSize: 13.5, height: 1.85),
-            onChanged: (v) =>
-                _setPart(i, (title: p.title, text: v), 'part.$i.text'),
+        _smallIcon(
+          Icons.edit_outlined,
+          tr('让 Agent 改这一段'),
+          widget.busy ? null : () => _change(tr('大故事第 {0} 段', [i + 1])),
+        ),
+        _smallIcon(
+          Icons.close,
+          tr('删除'),
+          () => _set(
+            story.copyWith(
+              parts: [...story.parts.take(i), ...story.parts.skip(i + 1)],
+            ),
           ),
         ),
       ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              _Dot(i),
+              const SizedBox(width: 9),
+              Expanded(
+                child: _Field(
+                  value: p.title,
+                  boxed: false,
+                  hint: tr('小标题'),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  onChanged: (v) =>
+                      _setPart(i, (title: v, text: p.text), 'part.$i.title'),
+                ),
+              ),
+              // 给移上来才出现的按钮留位置。
+              const SizedBox(width: 140),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 18, right: 8),
+            child: _Field(
+              value: p.text,
+              boxed: false,
+              hint: tr('这一段发生了什么'),
+              style: const TextStyle(fontSize: 14, height: 1.9),
+              onChanged: (v) =>
+                  _setPart(i, (title: p.title, text: v), 'part.$i.text'),
+            ),
+          ),
+        ],
+      ),
     ),
-  );
-}
-
-/// 第 [i] 段、第 [i] 场的颜色点。
-class _Dot extends StatelessWidget {
-  const _Dot(this.i);
-
-  final int i;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 9,
-    height: 9,
-    decoration: BoxDecoration(color: _tintOf(i), shape: BoxShape.circle),
   );
 }

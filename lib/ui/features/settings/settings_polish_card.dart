@@ -19,12 +19,16 @@ class LlmPicker extends StatelessWidget {
     required this.llmId,
     required this.model,
     required this.onPick,
+    this.quiet = false,
   });
 
   final String label;
   final AppConfig config;
   final String? llmId, model;
   final void Function(String? llmId, String? model) onPick;
+
+  /// 只有一行小字带个箭头,不带标题和边框。
+  final bool quiet;
 
   @override
   Widget build(BuildContext context) {
@@ -43,8 +47,10 @@ class LlmPicker extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: hintStyle),
-        const SizedBox(width: 8),
+        if (!quiet) ...[
+          Text(label, style: hintStyle),
+          const SizedBox(width: 8),
+        ],
         Flexible(
           child: PopupMenuButton<String>(
             popUpAnimationStyle: Motion.menu(context),
@@ -63,11 +69,38 @@ class LlmPicker extends StatelessWidget {
                   child: Text(c.$2, style: const TextStyle(fontSize: 12.5)),
                 ),
             ],
-            child: PennaChip(
-              label: now.$2,
-              selected: now.$3 != null,
-              onTap: null,
-            ),
+            child: quiet
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            now.$2,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: pennaButtonText.copyWith(
+                              color: PennaColors.slate500,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          Icons.expand_more,
+                          size: 15,
+                          color: PennaColors.slate500,
+                        ),
+                      ],
+                    ),
+                  )
+                : PennaChip(
+                    label: now.$2,
+                    selected: now.$3 != null,
+                    onTap: null,
+                  ),
           ),
         ),
       ],

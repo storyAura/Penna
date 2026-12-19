@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/harness/manga/manga.dart';
@@ -16,6 +18,7 @@ import 'manga_story_library.dart';
 part 'manga_story_flow.dart';
 part 'manga_story_full.dart';
 part 'manga_story_pages.dart';
+part 'manga_story_parts.dart';
 part 'manga_story_setting.dart';
 part 'manga_story_start.dart';
 
@@ -37,7 +40,8 @@ typedef StoryPolish = Future<({String? text, String? error})> Function(
   String prompt,
 );
 
-/// 漫画分镜的「故事」模式(样稿 A「积木卡片」,2026-12-19 用户挑的):上面一排四步和篇幅,
+/// 漫画分镜的「故事」模式(样稿 A「积木卡片」,再照样稿 B「大小格」分出主次,都是 2026-12-19
+/// 用户挑的):上面一排四步和篇幅,
 /// 中间是正在看的那一步,改了直接存进作品;写、补、改都是把话发进右边的对话,Agent 写好放回来。
 class MangaStoryView extends StatefulWidget {
   const MangaStoryView({
@@ -78,8 +82,11 @@ class _MangaStoryViewState extends State<MangaStoryView> {
   int _scene = 0;
   int? _page;
 
-  /// 流程左边对照着大故事。
-  bool _compare = true;
+  /// 流程底下的大故事展开着。
+  bool _compare = false;
+
+  /// 设定里还没加的积木全露出来。
+  bool _moreBlocks = false;
 
   /// 正在润色的那段字。
   String? _polishing;
@@ -136,14 +143,13 @@ class _MangaStoryViewState extends State<MangaStoryView> {
     String prompt,
     String Function() now,
     ValueChanged<String> put,
-  ) => PennaButton(
-    label: _polishing == text ? tr('正在润色') : tr('润色'),
-    icon: Icons.auto_awesome_outlined,
-    foreground: PennaColors.primary,
-    borderColor: PennaColors.primaryBorder,
-    onPressed: text.trim().isEmpty || _polishing != null
+  ) => _quiet(
+    _polishing == text ? tr('正在润色') : tr('润色'),
+    Icons.auto_awesome_outlined,
+    text.trim().isEmpty || _polishing != null
         ? null
         : () => _polish(text, prompt, now, put),
+    strong: true,
   );
 
   @override
@@ -153,12 +159,12 @@ class _MangaStoryViewState extends State<MangaStoryView> {
       final view = board.storyView;
       if (view == 0) return _start();
       return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+        padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _steps(view),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Expanded(
               child: switch (view) {
                 1 => _setting(),
@@ -177,60 +183,49 @@ class _MangaStoryViewState extends State<MangaStoryView> {
 
   // ── 上面一排:四步和篇幅 ──
 
-  Widget _steps(int view) => PennaCard(
-    radius: 11,
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-    child: SizedBox(
-      height: 32,
-      child: ScrollStrip(
-        spaceBetween: true,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var n = 1; n <= 4; n++) ...[
-                if (n > 1)
-                  Container(
-                    width: 24,
-                    height: 1.5,
-                    margin: const EdgeInsets.symmetric(horizontal: 6),
-                    color: PennaColors.border,
+  Widget _steps(int view) => SizedBox(
+    height: 34,
+    child: ScrollStrip(
+      spaceBetween: true,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
+          children: [
+            for (var n = 1; n <= 4; n++)
+              _StepTile(
+                number: n,
+                name: mangaStepName(n),
+                done: story.done(n),
+                current: view == n,
+                // 前一步有东西了就能去下一步自己写。
+                onTap: n == 1 || story.done(n) || story.done(n - 1)
+                    ? () => board.viewStoryStep(n)
+                    : null,
+              ),
+          ],
+        ),
+        if (view <= 2)
+          _length()
+        else
+          Text(
+            [
+              if (view == 3) ...[
+                tr('{0} 场', [story.scenes.length]),
+                tr('{0} 页', [story.pageCount]),
+              ] else ...[
+                tr('{0} 页', [board.project.pages.length]),
+                tr('{0} 格', [
+                  board.project.pages.fold<int>(
+                    0,
+                    (sum, p) => sum + p.panels.length,
                   ),
-                _StepTile(
-                  number: n,
-                  name: mangaStepName(n),
-                  done: story.done(n),
-                  current: view == n,
-                  // 前一步有东西了就能去下一步自己写。
-                  onTap: n == 1 || story.done(n) || story.done(n - 1)
-                      ? () => board.viewStoryStep(n)
-                      : null,
-                ),
+                ]),
               ],
-            ],
+            ].join(' · '),
+            style: TextStyle(fontSize: 12, color: PennaColors.slate500),
           ),
-          if (view <= 2)
-            _length()
-          else
-            Text(
-              [
-                if (view == 3) ...[
-                  tr('{0} 场', [story.scenes.length]),
-                  tr('{0} 页', [story.pageCount]),
-                ] else ...[
-                  tr('{0} 页', [board.project.pages.length]),
-                  tr('{0} 格', [
-                    board.project.pages.fold<int>(
-                      0,
-                      (sum, p) => sum + p.panels.length,
-                    ),
-                  ]),
-                ],
-              ].join(' · '),
-              style: TextStyle(fontSize: 12, color: PennaColors.slate500),
-            ),
-        ],
-      ),
+      ],
     ),
   );
 
@@ -266,9 +261,15 @@ class _MangaStoryViewState extends State<MangaStoryView> {
                 ),
               ),
           ],
-          child: Text(
-            _lengthName(n),
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              _lengthName(n),
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ),
         _smallIcon(
@@ -287,81 +288,72 @@ class _MangaStoryViewState extends State<MangaStoryView> {
   Widget _footer(int view) {
     final can = !widget.busy, next = view + 1;
     final blanks = story.blanks, written = story.done(view);
-    Widget plain(String label, IconData icon, VoidCallback? onPressed) =>
-        PennaButton(
-          label: label,
-          icon: icon,
-          borderColor: PennaColors.border,
-          onPressed: onPressed,
-        );
-    Widget solid(String label, VoidCallback? onPressed) => PennaButton(
-      label: label,
-      icon: Icons.arrow_forward,
-      background: PennaColors.primary,
-      foreground: Colors.white,
-      onPressed: onPressed,
-    );
-    return ScrollStrip(
-      spaceBetween: true,
+    return Row(
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            plain(
-              tr('上一步'),
-              Icons.arrow_back,
-              () => board.viewStoryStep(view - 1),
-            ),
-            if (view == 1 && written && blanks.isNotEmpty)
-              plain(
-                tr('补上空着的 {0} 块', [blanks.length]),
-                Icons.playlist_add,
-                can ? () => _ask(mangaBlocksRequest(blanks)) : null,
+        Expanded(
+          child: ScrollStrip(
+            gap: 2,
+            children: [
+              _quiet(
+                tr('上一步'),
+                Icons.arrow_back,
+                () => board.viewStoryStep(view - 1),
               ),
-            plain(
-              written ? tr('重写这一步') : tr('让 Agent 写'),
-              written ? Icons.refresh : Icons.auto_awesome_outlined,
-              can && story.canWrite(view)
-                  ? () => _ask(mangaStoryRequest(story, view, again: written))
-                  : null,
-            ),
-            if (written)
-              plain(
-                tr('让 Agent 改…'),
-                Icons.edit_outlined,
-                can ? () => _change(tr('「{0}」', [mangaStepName(view)])) : null,
-              ),
-          ],
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 10,
-          children: [
-            if (widget.busy)
-              Text(
-                tr('Agent 正在写…'),
-                style: TextStyle(fontSize: 12, color: PennaColors.primary),
-              ),
-            if (view == 4)
-              solid(tr('去分镜看'), () => board.setStoryMode(false))
-            else
-              // 下一步已经写过就只是翻过去,不把用户改好的盖掉;要重写在那一步里点。
-              solid(
-                tr('下一步:{0}', [mangaStepName(next)]),
-                story.done(next)
-                    ? () => board.viewStoryStep(next)
-                    : can && story.canWrite(next)
-                    ? () => _ask(mangaStoryRequest(story, next))
+              if (view == 1 && written && blanks.isNotEmpty)
+                _quiet(
+                  tr('补上空着的 {0} 块', [blanks.length]),
+                  Icons.playlist_add,
+                  can ? () => _ask(mangaBlocksRequest(blanks)) : null,
+                ),
+              _quiet(
+                written ? tr('重写这一步') : tr('让 Agent 写'),
+                written ? Icons.refresh : Icons.auto_awesome_outlined,
+                can && story.canWrite(view)
+                    ? () => _ask(mangaStoryRequest(story, view, again: written))
                     : null,
               ),
-          ],
+              if (written)
+                _quiet(
+                  tr('让 Agent 改…'),
+                  Icons.edit_outlined,
+                  can
+                      ? () => _change(tr('「{0}」', [mangaStepName(view)]))
+                      : null,
+                  strong: true,
+                ),
+            ],
+          ),
         ),
+        if (widget.busy)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              tr('Agent 正在写…'),
+              style: TextStyle(fontSize: 12, color: PennaColors.primary),
+            ),
+          ),
+        const SizedBox(width: 6),
+        if (view == 4)
+          _GoButton(
+            label: tr('去分镜看'),
+            onPressed: () => board.setStoryMode(false),
+          )
+        else
+          // 下一步已经写过就只是翻过去,不把用户改好的盖掉;要重写在那一步里点。
+          _GoButton(
+            label: tr('下一步:{0}', [mangaStepName(next)]),
+            onPressed: story.done(next)
+                ? () => board.viewStoryStep(next)
+                : can && story.canWrite(next)
+                ? () => _ask(mangaStoryRequest(story, next))
+                : null,
+          ),
       ],
     );
   }
 }
 
+/// 一步的名字:眼前那步字最大,写好的带勾,别的是灰的小字。
 class _StepTile extends StatelessWidget {
   const _StepTile({
     required this.number,
@@ -377,61 +369,31 @@ class _StepTile extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final on = current
-        ? PennaColors.primary
-        : done
-        ? PennaColors.accent
-        : null;
-    return InkWell(
-      borderRadius: BorderRadius.circular(8),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 20,
-              height: 20,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: on,
-                shape: BoxShape.circle,
-                border: on == null
-                    ? Border.all(color: PennaColors.border, width: 1.5)
-                    : null,
-              ),
-              child: done && !current
-                  ? const Icon(Icons.check, size: 13, color: Colors.white)
-                  : Text(
-                      '$number',
-                      style: TextStyle(
-                        fontSize: 11,
-                        height: 1,
-                        fontWeight: FontWeight.w800,
-                        color: on == null ? PennaColors.slate500 : Colors.white,
-                      ),
-                    ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              name,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: current
-                    ? PennaColors.primary
-                    : done
-                    ? PennaColors.text
-                    : PennaColors.slate500,
-              ),
-            ),
+  Widget build(BuildContext context) => InkWell(
+    borderRadius: BorderRadius.circular(8),
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (done && !current) ...[
+            Icon(Icons.check, size: 13, color: PennaColors.accent),
+            const SizedBox(width: 3),
           ],
-        ),
+          Text(
+            done || current ? name : '$number $name',
+            style: TextStyle(
+              fontSize: current ? 18 : 12.5,
+              height: 1.3,
+              fontWeight: current ? FontWeight.w700 : FontWeight.w600,
+              color: current ? PennaColors.text : PennaColors.slate500,
+            ),
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// 小标题(卡片上的、表单里的)。
@@ -439,16 +401,9 @@ Widget _label(String text) => Text(
   text,
   style: TextStyle(
     fontSize: 11.5,
-    fontWeight: FontWeight.w700,
+    fontWeight: FontWeight.w600,
     color: PennaColors.slate500,
   ),
-);
-
-/// 表单里的一项:小标题和下面的部件。
-Widget _labeled(String name, Widget child) => Column(
-  crossAxisAlignment: CrossAxisAlignment.start,
-  mainAxisSize: MainAxisSize.min,
-  children: [_label(name), const SizedBox(height: 4), child],
 );
 
 Widget _smallIcon(IconData icon, String tip, VoidCallback? onPressed) =>
@@ -458,6 +413,9 @@ Widget _smallIcon(IconData icon, String tip, VoidCallback? onPressed) =>
       visualDensity: VisualDensity.compact,
       constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
       padding: EdgeInsets.zero,
+      style: IconButton.styleFrom(
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
       color: PennaColors.slate500,
       icon: Icon(icon),
       onPressed: onPressed,

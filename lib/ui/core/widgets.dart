@@ -271,7 +271,10 @@ class PennaButton extends StatelessWidget {
         style: TextButton.styleFrom(
           backgroundColor: background ?? PennaColors.card,
           foregroundColor: foreground ?? PennaColors.slate700,
-          disabledBackgroundColor: PennaColors.slate100,
+          // 退成文字的(透明底)禁用时也不铺灰块。
+          disabledBackgroundColor: background == Colors.transparent
+              ? Colors.transparent
+              : PennaColors.slate100,
           minimumSize: Size.zero,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           // 桌面上默认是紧凑密度,会把上下内边距各减 8,字就贴着边框了。

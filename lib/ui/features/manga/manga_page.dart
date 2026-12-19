@@ -247,6 +247,7 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
         Flexible(
           child: LlmPicker(
             label: tr('模型'),
+            quiet: true,
             config: cfg,
             llmId: cfg.storyLlmId,
             model: cfg.storyModel,
@@ -258,7 +259,7 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
             ),
           ),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 2),
         PiercingChip(config: service),
       ],
     );
@@ -270,6 +271,7 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
     children: [
       _SeriesStrip(
         board: board,
+        quiet: true,
         onGenerate: (pages) => _toLayout(generate: pages),
       ),
       Expanded(

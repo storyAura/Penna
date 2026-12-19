@@ -75,14 +75,15 @@ class _TopBar extends StatelessWidget {
           PennaButton(
             label: tr('故事库'),
             icon: Icons.local_library_outlined,
-            borderColor: PennaColors.border,
+            background: Colors.transparent,
+            foreground: PennaColors.slate500,
             onPressed: onLibrary,
           ),
-          const SizedBox(width: 6),
           PennaButton(
             label: tr('保存故事'),
             icon: Icons.save_outlined,
-            borderColor: PennaColors.border,
+            background: Colors.transparent,
+            foreground: PennaColors.slate500,
             onPressed: board.story.hasSeed || board.story.hasFull
                 ? onSaveStory
                 : null,

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../data/models/app_config.dart';
 import '../../../data/services/config_service.dart';
 import '../../../l10n/l10n.dart';
+import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../settings/settings_piercing.dart' show withPiercing;
 
@@ -80,10 +81,14 @@ class PiercingChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Tooltip(
     message: piercingTip(config.config),
-    child: PennaChip(
+    child: PennaButton(
       label: tr('穿甲弹'),
-      selected: config.config.piercing,
-      onTap: () => pickPiercing(context, config),
+      icon: config.config.piercing ? Icons.bolt : Icons.flash_off_outlined,
+      background: Colors.transparent,
+      foreground: config.config.piercing
+          ? PennaColors.primary
+          : PennaColors.slate500,
+      onPressed: () => pickPiercing(context, config),
     ),
   );
 }

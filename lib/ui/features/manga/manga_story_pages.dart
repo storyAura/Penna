@@ -20,7 +20,7 @@ extension _PagesPage on _MangaStoryViewState {
                   crossAxisSpacing: 10,
                   // 图按 A5 的比例,下面留两行字。
                   mainAxisExtent:
-                      ((wall - (columns - 1) * 10) / columns - 18) * 1.42 + 78,
+                      ((wall - (columns - 1) * 10) / columns - 18) * 1.42 + 84,
                 ),
                 itemCount: pages.length,
                 itemBuilder: (_, i) => _pageCard(i, pages[i], i == open),
@@ -49,7 +49,7 @@ extension _PagesPage on _MangaStoryViewState {
         if (scene != null) ...[_Dot(scene), const SizedBox(width: 6)],
         Text(
           'P${i + 1}',
-          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         const SizedBox(width: 6),
         Expanded(
@@ -105,7 +105,7 @@ extension _PagesPage on _MangaStoryViewState {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 12,
                   height: 1.4,
                   color: page.note.isEmpty ? PennaColors.slate400 : null,
                 ),
@@ -118,8 +118,8 @@ extension _PagesPage on _MangaStoryViewState {
   );
 
   Widget _pageDetail(int i, MangaPage page) => PennaCard(
-    radius: 11,
-    padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+    radius: 12,
+    padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -138,6 +138,8 @@ extension _PagesPage on _MangaStoryViewState {
                 _Field(
                   key: ValueKey('note.$i'),
                   value: page.note,
+                  boxed: false,
+                  style: const TextStyle(fontSize: 15),
                   hint: tr('这一页画什么'),
                   onChanged: (v) => board.setPageNote(i, v),
                 ),
@@ -153,24 +155,16 @@ extension _PagesPage on _MangaStoryViewState {
           spacing: 6,
           runSpacing: 6,
           children: [
-            PennaButton(
-              label: tr('让 Agent 改这页'),
-              icon: Icons.edit_outlined,
-              foreground: PennaColors.primary,
-              borderColor: PennaColors.primaryBorder,
-              onPressed: widget.busy
-                  ? null
-                  : () => _change(tr('第 {0} 页的分镜', [i + 1])),
+            _quiet(
+              tr('让 Agent 改这页'),
+              Icons.edit_outlined,
+              widget.busy ? null : () => _change(tr('第 {0} 页的分镜', [i + 1])),
+              strong: true,
             ),
-            PennaButton(
-              label: tr('去分镜改'),
-              icon: Icons.auto_stories_outlined,
-              borderColor: PennaColors.border,
-              onPressed: () {
-                board.showPage(i);
-                board.setStoryMode(false);
-              },
-            ),
+            _quiet(tr('去分镜改'), Icons.auto_stories_outlined, () {
+              board.showPage(i);
+              board.setStoryMode(false);
+            }),
           ],
         ),
       ],
