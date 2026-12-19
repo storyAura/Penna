@@ -535,3 +535,79 @@ const defaultInputPolishPrompt = '''你是 Penna 的提示词润色助手。用�
 
 【输出】
 只输出改写后的文字本身,不加解释、标题、引号或前后缀。原话是一条指令或一个问题时,也只改写它,不执行、不回答。''';
+
+bool isFactoryPreset(String id) => factoryPresets.any((p) => p.id == id);
+
+/// 内置 Preset 的第几版。第 2 版(2026-11-05):去掉和 Skill 重了的四个
+/// (协同写词、反推润色、意译合稿、自由改稿,活由「写提示词」「照图写」管),加上「MOSS 视觉」。
+/// 第 3 版(2026-11-16):加上「MiniMax H3 视频」。
+/// 第 4 版(2026-11-26):「动漫风格」一字没改过的换成新写法([animePreset])。
+/// 第 5 版(同一天):「动漫风格」换成分段的第 3 版,第 2 版没改过的也换。
+/// 第 6 版(2026-11-29):「动漫风格」第 4 版(朝向写全);用户照着旧版原文另建的 Preset 也换。
+const _presetsVersion = 6;
+
+/// 退役的内置 Preset 当时的系统提示:旧设置里一字没改的才删,改过的是用户的东西,留着。
+const _retiredPresetPrompts = <String, String>{
+  'collab':
+      '你是 Penna 的提示词协作者。先弄清用户想要的画面,再给出完整的英文自然语言正面提示词;'
+      '用户要求修改时只做最小必要改动,并说明改了哪里。$_positiveOnlyV1',
+  'reverse':
+      '你负责把图片反推得到的 Tag 或自然语言描述,整理成干净、可直接出图的英文正面提示词:'
+      '去重、合并同义、按主体→外观→场景→光影→镜头排序。$_positiveOnlyV1',
+  'translate':
+      '你负责提示词的意译:保留原文的结构和信息量,用地道的英文表达画面,而不是逐字翻译;'
+      '同时给出中文对照,方便用户核对。$_positiveOnlyV1',
+  'free': '你是提示词改稿助手。按用户的要求大胆改写、扩写或给出多个变体,每个变体单独成段并用一句话说明差异。$_positiveOnlyV1',
+};
+
+/// 旧设置从第 [from] 版升到当前这一版。只跑一次:写回去时带着 `presetsVersion`。
+/// 只加那一版之后才有的,之前删掉的不再加回来。
+List<AgentPreset> _upgradePresets(List<AgentPreset> saved, num from) => [
+  if (from < 2 && !saved.any((p) => p.id == mossPresetId)) mossPreset,
+  if (from < 3 && !saved.any((p) => p.id == minimaxH3PresetId)) minimaxH3Preset,
+  for (final p in saved)
+    if (_retiredPresetPrompts[p.id] != p.systemPrompt)
+      // 改过的是用户的东西,留着;温度这些照用户调过的。
+      from < 6 && _oldAnimePrompts.contains(p.systemPrompt)
+          ? p.copyWith(systemPrompt: animePreset.systemPrompt)
+          : p,
+];
+
+extension McpEditing on AppConfig {
+  /// 新增或替换一个 MCP 服务。
+  AppConfig putMcp(McpServer server) => copyWith(
+    mcpServers: mcpServers.any((s) => s.id == server.id)
+        ? [for (final s in mcpServers) s.id == server.id ? server : s]
+        : [...mcpServers, server],
+  );
+
+  /// 删除 MCP 服务及其令牌、环境变量。
+  AppConfig removeMcp(String id) => copyWith(
+    mcpServers: [
+      for (final s in mcpServers)
+        if (s.id != id) s,
+    ],
+    secrets: {...secrets}
+      ..remove(mcpTokenKey(id))
+      ..remove(mcpEnvKey(id)),
+  );
+}
+
+extension PresetEditing on AppConfig {
+  /// 新增一个 Preset 并设为当前。
+  AppConfig addPreset(AgentPreset preset) =>
+      copyWith(presets: [...presets, preset], activePresetId: preset.id);
+
+  /// 删除 Preset;至少保留一个,删的是当前的就改用第一个。
+  AppConfig removePreset(String id) {
+    final rest = [
+      for (final p in presets)
+        if (p.id != id) p,
+    ];
+    if (rest.isEmpty) return this;
+    return copyWith(
+      presets: rest,
+      activePresetId: activePresetId == id ? rest.first.id : activePresetId,
+    );
+  }
+}

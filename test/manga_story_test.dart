@@ -296,6 +296,58 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
 
+    testWidgets('写故事能单独挑模型:润色、写故事用它,回到分镜还是对话的', (tester) async {
+      board.setStory(board.story.copyWith(idea: '天台的信'));
+      await open(tester);
+      final service = chat.config;
+      service.update(
+        service.config.putLlm(
+          const LlmProfile(id: 'b', name: 'B', baseUrl: 'http://b', model: 'n'),
+        ),
+      );
+      await tester.tap(find.text('故事'));
+      await tester.pump();
+      // 默认和对话同一个。
+      await tester.tap(find.text('和对话同一个模型'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('B · n').last);
+      await tester.pumpAndSettle();
+      expect(service.config.storyLlmId, 'b');
+      expect(service.config.activeLlmId, isNull);
+      // 右边对话顶栏跟着显示 B。
+      Finder header(String name) => find.descendant(
+        of: find.byTooltip('Agent 使用的模型'),
+        matching: find.text(name),
+      );
+      expect(header('B'), findsOneWidget);
+      reply = '傍晚的信';
+      await tester.runAsync(() async {
+        await tester.tap(find.widgetWithText(PennaButton, '润色'));
+        await pumpEventQueue();
+      });
+      await tester.pump();
+      expect(seen.last.baseUrl, 'http://b');
+      seen.clear();
+      reply = '写好了';
+      await tester.runAsync(() async {
+        await tester.tap(find.widgetWithText(PennaButton, '写故事设定'));
+        await pumpEventQueue();
+      });
+      await tester.pump();
+      expect(seen.map((r) => r.baseUrl), ['http://b']);
+      await tester.tap(find.text('分镜'));
+      await tester.pump();
+      expect(header('A'), findsOneWidget);
+      expect(chat.chatChain.first.id, 'a');
+      // 存盘读回;那个接口删了就回到和对话同一个。
+      final back = AppConfig.fromJson(service.config.toJson());
+      expect([back.storyLlmId, back.storyModel], ['b', 'n']);
+      expect(back.storyLlmOn, isTrue);
+      expect(back.removeLlm('b').storyLlmOn, isFalse);
+      await tester.pump(const Duration(seconds: 5));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('关着没有「故事」;分镜的顶栏收成菜单', (tester) async {
       await open(tester, on: false);
       expect(find.text('故事'), findsNothing);

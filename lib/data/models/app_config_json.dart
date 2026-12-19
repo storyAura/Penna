@@ -17,6 +17,8 @@ AppConfig _configFromJson(Object? json) {
     sideLlmId: m['sideLlmId'] as String?,
     activeModel: m['activeModel'] as String?,
     sideModel: m['sideModel'] as String?,
+    storyLlmId: m['storyLlmId'] as String?,
+    storyModel: m['storyModel'] as String?,
     sidePresetId: m['sidePresetId'] as String? ?? '',
     sidePiercing: m['sidePiercing'] as bool? ?? false,
     // 旧设置没有:照主聊天当时的模式。
@@ -211,6 +213,8 @@ extension on AppConfig {
     'sideLlmId': sideLlmId,
     'activeModel': activeModel,
     'sideModel': sideModel,
+    'storyLlmId': storyLlmId,
+    'storyModel': storyModel,
     if (sidePresetId.isNotEmpty) 'sidePresetId': sidePresetId,
     'sidePiercing': sidePiercing,
     'sidePiercingMode': sidePiercingMode,

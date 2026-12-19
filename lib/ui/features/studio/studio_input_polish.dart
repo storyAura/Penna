@@ -4,7 +4,8 @@ part of 'studio_view_model.dart';
 /// 交给模型润色,改好的文字交回界面放进输入框。设置见 [InputPolish]。
 extension StudioInputPolish on StudioViewModel {
   /// 润色 [text]。[side] 为真时按副聊天的模型和 Preset,否则按这场对话的。
-  /// [prompt] 是另外的润色要求(漫画的想法、大故事),不给就用设置里的那份。
+  /// [prompt] 是另外的润色要求(漫画的想法、大故事),不给就用设置里的那份;
+  /// 写故事单独选了模型时,带 [prompt] 的用那个模型。
   /// 返回改好的文字,或给用户看的失败原因。
   Future<({String? text, String? error})> polishInput(
     String text, {
@@ -14,7 +15,9 @@ extension StudioInputPolish on StudioViewModel {
     final cfg = config.config;
     final polish = cfg.inputPolish;
     final chain = _usable(
-      cfg.inputPolishChain(side ? cfg.sideChain : cfg.agentChain),
+      prompt != null && onStoryLlm
+          ? cfg.storyChain
+          : cfg.inputPolishChain(side ? cfg.sideChain : cfg.agentChain),
     );
     if (chain.isEmpty) {
       return (text: null, error: tr('请先在设置里添加模型并填写模型名称'));

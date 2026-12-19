@@ -33,19 +33,21 @@ class _Header extends StatelessWidget {
   /// 菜单里选中一项:换 Agent 用的接口和模型。读最新的设置,菜单开着时可能已经换过一次。
   void _pick(String v) {
     final (id, model) = _llmPick(v);
+    final cfg = config.config;
     config.update(
-      config.config.copyWith(activeLlmId: () => id, activeModel: () => model),
+      vm.onStoryLlm
+          ? cfg.copyWith(storyLlmId: () => id, storyModel: () => model)
+          : cfg.copyWith(activeLlmId: () => id, activeModel: () => model),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final cfg = config.config;
-    final chain = cfg.agentChain;
+    final chain = vm.chatChain;
     // 指定的模型被删了或关了,就当作按顺序。
-    final pinned = chain.any((l) => l.id == cfg.activeLlmId)
-        ? cfg.activeLlmId
-        : null;
+    final wanted = vm.onStoryLlm ? cfg.storyLlmId : cfg.activeLlmId;
+    final pinned = chain.any((l) => l.id == wanted) ? wanted : null;
     return PennaBar(
       color: PennaColors.card,
       leading: [

@@ -323,7 +323,7 @@ extension StudioChat on StudioViewModel {
     bool resume = false,
   }) {
     final cfg = config.config;
-    final chain = _usable(cfg.agentChain);
+    final chain = _usable(chatChain);
     if (chain.isEmpty) return tr('请先在设置里添加模型并填写模型名称');
     // 在这个系列里说话就算用过它(自动归档看的是多久没用)。
     _touchSeries();

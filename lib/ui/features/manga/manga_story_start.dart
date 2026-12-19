@@ -63,7 +63,9 @@ extension _StartPage on _MangaStoryViewState {
                     Row(
                       children: [
                         _polishIdea(),
-                        const Spacer(),
+                        const SizedBox(width: 12),
+                        Expanded(child: widget.modelPicker),
+                        const SizedBox(width: 6),
                         PennaButton(
                           label: tr('自己拼设定'),
                           icon: Icons.extension_outlined,

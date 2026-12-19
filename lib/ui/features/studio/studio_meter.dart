@@ -32,7 +32,7 @@ extension StudioMeter on StudioViewModel {
   /// 没有可用的模型时为 null。
   ContextMeter? get contextMeter {
     final cfg = config.config;
-    final chain = _usable(cfg.agentChain);
+    final chain = _usable(chatChain);
     if (chain.isEmpty) return null;
     final reply = _messages.reversed.where((m) => m.usage != null).firstOrNull;
     final live = reply != null && reply.time == _liveUsageAt;

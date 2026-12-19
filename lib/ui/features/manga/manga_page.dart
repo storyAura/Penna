@@ -21,6 +21,7 @@ import '../../core/theme.dart';
 import '../../core/tour_spot.dart';
 import '../../core/widgets.dart';
 import '../archive/archive_page.dart';
+import '../settings/settings_polish_card.dart' show LlmPicker;
 import '../settings/settings_sections.dart';
 import '../studio/chat_pane.dart';
 import '../studio/right_bar.dart';
@@ -255,6 +256,18 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
             onPolish: (text, prompt) =>
                 widget.chat.polishInput(text, prompt: prompt),
             onSave: _saveStory,
+            modelPicker: LlmPicker(
+              label: tr('模型'),
+              config: widget.config.config,
+              llmId: widget.config.config.storyLlmId,
+              model: widget.config.config.storyModel,
+              onPick: (id, model) => widget.config.update(
+                widget.config.config.copyWith(
+                  storyLlmId: () => id,
+                  storyModel: () => model,
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -378,6 +391,8 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
                           listenable: Listenable.merge([
                             widget.chat,
                             widget.config,
+                            // 「故事」里能用另一个模型,顶栏跟着换。
+                            board,
                           ]),
                           builder: (context, _) => TourSpot(
                             'manga.chat',

@@ -5,6 +5,16 @@ part of 'studio_view_model.dart';
 extension StudioManga on StudioViewModel {
   bool get mangaOnly => manga != null;
 
+  /// 正在「故事」里,而且写故事单独选了模型:这场对话这时用它。
+  bool get onStoryLlm {
+    final cfg = config.config;
+    return mangaOnly && cfg.mangaStory && manga!.storyMode && cfg.storyLlmOn;
+  }
+
+  /// 这场对话眼前依次尝试的模型。
+  List<LlmProfile> get chatChain =>
+      onStoryLlm ? config.config.storyChain : config.config.agentChain;
+
   /// 「故事」模式的写法:实验性功能「创意生成」开着时才教。
   String get _storyGuide =>
       mangaOnly && config.config.mangaStory ? mangaStoryGuide : '';
