@@ -12,8 +12,13 @@ typedef _Actions = ({
 /// 提示词用干净的(放回成稿时才带分段标注);布局复制的是交出去的 MOSS JSON,
 /// 预览是尺寸、框数和整体描述。
 ({String clean, String preview}) _texts(ArchiveEntry entry, _Actions actions) {
+  if (entry.kind == archiveStory) {
+    final p = readMangaEntry(entry);
+    final text = p == null ? '' : p.story.fullText;
+    return (clean: text, preview: text.isEmpty ? p?.story.idea ?? '' : text);
+  }
   if (entry.kind == archiveManga) {
-    final p = _mangaOf(entry);
+    final p = readMangaEntry(entry);
     if (p == null) return (clean: '', preview: '');
     final outline = mangaOutline(p);
     return (
@@ -46,18 +51,9 @@ typedef _Actions = ({
 /// 「放回成稿」「放到区域控制工作台」或「放到漫画分镜工作台」。
 String _restoreLabel(ArchiveEntry entry) => switch (entry.kind) {
   archiveLayout => tr('放到区域控制工作台'),
-  archiveManga => tr('放到漫画分镜工作台'),
+  archiveManga || archiveStory => tr('放到漫画分镜工作台'),
   _ => tr('放回成稿'),
 };
-
-/// 漫画存档里的作品;读不了是 null。
-MangaProject? _mangaOf(ArchiveEntry entry) {
-  try {
-    return MangaProject.fromJson(jsonDecode(entry.text));
-  } on FormatException {
-    return null;
-  }
-}
 
 /// 分类的小药丸。
 class _CategoryPill extends StatelessWidget {

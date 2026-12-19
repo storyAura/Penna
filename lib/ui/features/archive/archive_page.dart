@@ -17,6 +17,7 @@ import '../../core/widgets.dart';
 import '../layout/layout_board.dart';
 import '../settings/settings_sections.dart';
 import '../studio/studio_view_model.dart';
+import '../manga/manga_story_library.dart';
 import 'comfy_gallery.dart';
 import '../../../l10n/l10n.dart';
 
@@ -164,8 +165,9 @@ class ArchivePage extends StatefulWidget {
   /// 布局放回之后去区域控制工作台。
   final VoidCallback onOpenLayout;
 
-  /// 漫画作品放回漫画分镜工作台(另起一个系列);放不了返回原因。
-  final String? Function(MangaProject project)? onOpenManga;
+  /// 漫画作品放回漫画分镜工作台(另起一个系列),[story] 是故事、打开在「故事」里;放不了返回原因。
+  final String? Function(MangaProject project, {required bool story})?
+  onOpenManga;
 
   @override
   State<ArchivePage> createState() => _ArchivePageState();
@@ -185,10 +187,13 @@ class _ArchivePageState extends State<ArchivePage> {
   var _all = false;
 
   void _restore(ArchiveEntry entry) {
-    if (entry.kind == archiveManga) {
-      final project = _mangaOf(entry);
+    if (entry.kind == archiveManga || entry.kind == archiveStory) {
+      final project = readMangaEntry(entry);
       if (project == null) return showToast(context, tr('分镜读不了'), warn: true);
-      final problem = widget.onOpenManga?.call(project);
+      final problem = widget.onOpenManga?.call(
+        project,
+        story: entry.kind == archiveStory,
+      );
       if (problem != null) showToast(context, problem, warn: true);
       return;
     }
@@ -638,6 +643,12 @@ class _ArchivePageState extends State<ArchivePage> {
                     (archivePrompt, tr('提示词')),
                     (archiveLayout, tr('区域控制')),
                     (archiveManga, tr('漫画')),
+                    // 实验性功能「创意生成」没开、也没存过故事时不露出来。
+                    if (widget.vm.config.config.mangaStory ||
+                        widget.archive.entries.any(
+                          (e) => e.kind == archiveStory,
+                        ))
+                      (archiveStory, tr('故事')),
                     (_imagesKind, tr('图片')),
                   ]) ...[
                     PennaChip(
@@ -679,6 +690,7 @@ class _ArchivePageState extends State<ArchivePage> {
                       switch (_kind) {
                         archiveLayout => tr('还没有存档 · 在区域控制工作台点「保存」'),
                         archiveManga => tr('还没有存档 · 在漫画分镜工作台点「保存」'),
+                        archiveStory => tr('还没有存档 · 在漫画分镜的「故事」里点「保存故事」'),
                         _ => tr('还没有存档 · 在工作区点「保存」'),
                       },
                       style: TextStyle(

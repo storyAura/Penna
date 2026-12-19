@@ -19,10 +19,12 @@ typedef ArchiveEntry = ({
   String image,
 });
 
-/// 档案库的分区:成稿、区域控制的布局、漫画分镜(一整部作品,`MangaProject.toJson` 的 JSON)。
+/// 档案库的分区:成稿、区域控制的布局、漫画分镜(一整部作品,`MangaProject.toJson` 的 JSON)、
+/// 故事(漫画「故事」里存的,同一种 JSON,只有设定、角色和故事)。
 const archivePrompt = 'prompt',
     archiveLayout = 'layout',
-    archiveManga = 'manga';
+    archiveManga = 'manga',
+    archiveStory = 'story';
 
 /// 没填分类时归到这里。
 const uncategorized = '未分类';

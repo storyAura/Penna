@@ -311,10 +311,14 @@ class _AppShellState extends State<AppShell> {
                           board: _layout,
                           onOpenStudio: () => _go(_studio),
                           onOpenLayout: () => _go(_layoutPage),
-                          onOpenManga: (project) {
-                            final problem = _mangaChat.manga!.addSeries(
-                              project,
-                            );
+                          onOpenManga: (project, {required story}) {
+                            final manga = _mangaChat.manga!;
+                            if (story && !widget.config.config.mangaStory) {
+                              return tr('先在「设置 → 实验性功能」里打开「创意生成」');
+                            }
+                            final problem = story
+                                ? manga.openStory(project)
+                                : manga.addSeries(project);
                             if (problem == null) _go(_mangaPage);
                             return problem;
                           },

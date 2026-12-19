@@ -13,6 +13,8 @@ import '../../../core/harness/manga/manga_script.dart';
 import '../../../core/harness/manga/manga_styles.dart';
 import '../../../l10n/l10n.dart';
 
+part 'manga_board_story.dart';
+
 /// 撤销最多记几步。
 const _maxUndo = 100;
 
@@ -489,7 +491,7 @@ class MangaBoard extends ChangeNotifier {
   void drawShot() =>
       _setPage(drawShots(page, seed: _seed, attempt: _shotRolls++));
 
-  // ── 故事(实验性功能「创意生成」,见 manga_story.dart) ──
+  // ── 故事(实验性功能「创意生成」,改故事的几种动作在 manga_board_story.dart) ──
 
   /// 顶栏切到了「故事」(不存盘)。
   bool storyMode = false;
@@ -500,7 +502,7 @@ class MangaBoard extends ChangeNotifier {
   MangaStory get story => project.story;
 
   /// 正在看第几步(0 是还没开始)。
-  int get storyView => _storyView ?? story.step.clamp(0, 3);
+  int get storyView => _storyView ?? story.step.clamp(0, 4);
 
   void setStoryMode(bool on) {
     storyMode = on;
@@ -512,10 +514,6 @@ class MangaBoard extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 用户在「故事」里改;[typing] 是改的哪一格,连着打字合成一步撤销。
-  void setStory(MangaStory s, {String? typing}) =>
-      _commit(project.copyWith(story: s), typing: typing);
-
   // ── Agent ──
 
   /// 给 Agent 看的作品(眼前这个系列),带着【故事】。
@@ -525,7 +523,7 @@ class MangaBoard extends ChangeNotifier {
   ].where((s) => s.isNotEmpty).join('\n\n');
 
   /// 回复里完整的 `<manga-story>`、`<storyboard>` 放进作品,返回记在回复上的一句;都没写是 null。
-  /// 「故事」模式里写好分镜就切回分镜看(第 3 步)。
+  /// 「故事」模式里第一次写好分镜就切回分镜看(第 4 步);之后再改哪一页,留在故事里。
   String? applyReply(String reply) {
     final boards = splitToolTag(reply, storyboardTag);
     final stories = splitToolTag(boards.prose, mangaStoryTag).queries;
@@ -542,7 +540,7 @@ class MangaBoard extends ChangeNotifier {
           title: next.title.isEmpty && r.title.isNotEmpty ? r.title : null,
         );
         notes.add(r.note);
-        _storyView = null;
+        _storyView = r.step;
       }
     }
     if (boards.queries.isNotEmpty) {
@@ -553,8 +551,8 @@ class MangaBoard extends ChangeNotifier {
         final r = applyStoryboard(next, board, current: _page, seed: _seed);
         next = r.project;
         notes.addAll([...r.done, ...r.problems]);
-        if (storyMode && next.story.step >= 2) {
-          next = next.copyWith(story: next.story.copyWith(step: 3));
+        if (storyMode && next.story.step == 3) {
+          next = next.copyWith(story: next.story.copyWith(step: 4));
           storyMode = false;
           _storyView = null;
         }

@@ -247,7 +247,7 @@ void main() {
             board: LayoutBoard(),
             onOpenStudio: () {},
             onOpenLayout: () {},
-            onOpenManga: (p) {
+            onOpenManga: (p, {required story}) {
               opened = p;
               return null;
             },

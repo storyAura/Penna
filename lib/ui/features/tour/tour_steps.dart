@@ -146,7 +146,7 @@ List<TourStep> get tourSteps => [
     spot: 'manga.chat',
     face: MascotLook.write,
     title: tr('分镜 Agent'),
-    body: tr('把故事拆成一页页、一格格的分镜。写好后在顶栏「交给区域控制」或「交给工作台」去出图。'),
+    body: tr('把故事拆成一页页、一格格的分镜。写好后点顶栏「出图」,或在「交出去」里交给区域控制、工作台。'),
   ),
   // —— 其他页 ——
   (

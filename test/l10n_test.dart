@@ -82,6 +82,13 @@ void main() {
       for (final p in mangaPoses) p.name,
       ...mangaPoseGroups,
       ...MangaFigure.views,
+      ...mangaStoryModes,
+      for (final k in mangaBlockKinds) ...[
+        k.name,
+        k.hint,
+        ...k.options,
+        ...k.ends,
+      ],
       '女',
       '男',
     ].where(_han.hasMatch);

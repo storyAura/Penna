@@ -21,7 +21,7 @@ import '../../../core/harness/local/local_tools.dart';
 import '../../../core/harness/manga/manga_gacha.dart';
 import '../../../core/harness/manga/manga_poses.dart';
 import '../../../core/harness/manga/manga_script.dart';
-import '../../../core/harness/manga/manga_story.dart' show mangaStoryGuide;
+import '../../../core/harness/manga/manga_story_guide.dart' show mangaStoryGuide;
 import '../../../core/harness/mcp/mcp_hub.dart';
 import '../../../core/harness/mcp/mcp_tools.dart';
 import '../../../core/harness/notebook_tags.dart';

@@ -28,10 +28,12 @@ import '../studio/studio_view_model.dart';
 import 'manga_board.dart';
 import 'manga_canvas.dart';
 import 'manga_inspector.dart';
+import 'manga_story_library.dart';
 import 'manga_story_view.dart';
 
 part 'manga_gacha_bar.dart';
 part 'manga_series_strip.dart';
+part 'manga_top_bar.dart';
 
 const _inspectorWidth = 320.0;
 
@@ -221,7 +223,20 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
     if (webp != null) archive.setImage(id, webp);
   }
 
-  /// 「故事」模式:系列条照旧在上面,下面整块是三步写故事。
+  /// 把眼前的大故事(连设定、角色、流程,不带分镜)存进故事库:档案库的「故事」分区。
+  Future<void> _saveStory() async {
+    final p = board.storyOnly;
+    final id = await saveToArchive(
+      context,
+      widget.archive,
+      text: jsonEncode(p.toJson()),
+      title: p.title,
+      kind: archiveStory,
+    );
+    if (id != null && mounted) showToast(context, tr('已存进故事库'));
+  }
+
+  /// 「故事」模式:系列条照旧在上面,下面整块是四步写故事。
   Widget _story() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -234,8 +249,12 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
           listenable: widget.chat,
           builder: (context, _) => MangaStoryView(
             board: board,
+            archive: widget.archive,
             busy: widget.chat.isStreaming,
             onAsk: (text) => widget.chat.send(text),
+            onPolish: (text, prompt) =>
+                widget.chat.polishInput(text, prompt: prompt),
+            onSave: _saveStory,
           ),
         ),
       ),
@@ -269,6 +288,8 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
               onToLayout: _toLayout,
               onToStudio: _toStudio,
               onGenerate: (pages) => _toLayout(generate: pages),
+              onSaveStory: _saveStory,
+              onLibrary: () => showStoryLibrary(context, board, widget.archive),
             ),
           ),
           Expanded(
@@ -391,197 +412,6 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _TopBar extends StatelessWidget {
-  const _TopBar({
-    required this.board,
-    required this.story,
-    required this.onSave,
-    required this.onExport,
-    required this.onToLayout,
-    required this.onToStudio,
-    required this.onGenerate,
-  });
-
-  final MangaBoard board;
-
-  /// 「创意生成」开着:标题旁有「故事 / 分镜」切换。
-  final bool story;
-  final VoidCallback onSave, onExport, onToLayout, onToStudio;
-
-  /// 这几页交给区域控制排好就出图。
-  final void Function(List<int> pages) onGenerate;
-
-  @override
-  Widget build(BuildContext context) {
-    final page = board.page;
-    final paper = mangaPapers.entries
-        .where(
-          (e) =>
-              mmToUm(e.value.$1) == page.width &&
-              mmToUm(e.value.$2) == page.height,
-        )
-        .firstOrNull
-        ?.key;
-    return PennaBar(
-      color: PennaColors.card,
-      leading: [
-        Icon(Icons.auto_stories_outlined, size: 15, color: PennaColors.primary),
-        const SizedBox(width: 6),
-        Text(
-          tr('漫画分镜工作台'),
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-        ),
-        if (story) ...[
-          const SizedBox(width: 14),
-          PennaChip(
-            label: tr('故事'),
-            selected: board.storyMode,
-            onTap: () => board.setStoryMode(true),
-          ),
-          const SizedBox(width: 4),
-          PennaChip(
-            label: tr('分镜'),
-            selected: !board.storyMode,
-            onTap: () => board.setStoryMode(false),
-          ),
-        ],
-        const SizedBox(width: 14),
-        PopupMenuButton<String>(
-          popUpAnimationStyle: Motion.menu(context),
-          tooltip: tr('纸张'),
-          position: PopupMenuPosition.under,
-          onSelected: (k) {
-            if (k.isEmpty) return board.setDefaultPaper();
-            final (w, h) = mangaPapers[k]!;
-            board.setPaper(mmToUm(w), mmToUm(h));
-          },
-          itemBuilder: (_) => [
-            for (final MapEntry(key: k, value: (w, h)) in mangaPapers.entries)
-              CheckedPopupMenuItem(
-                value: k,
-                checked: k == paper,
-                height: 34,
-                child: Text(
-                  '$k  $w×$h mm'
-                  '${board.defaultPaper == (width: mmToUm(w), height: mmToUm(h)) ? ' · ${tr('默认')}' : ''}',
-                  style: const TextStyle(fontSize: 12.5),
-                ),
-              ),
-            const PopupMenuDivider(),
-            PopupMenuItem(
-              value: '',
-              height: 34,
-              enabled:
-                  board.defaultPaper !=
-                  (width: page.width, height: page.height),
-              child: Text(tr('设为新页默认'), style: const TextStyle(fontSize: 12.5)),
-            ),
-          ],
-          child: PennaChip(
-            label: paper ?? '${page.width ~/ 1000}×${page.height ~/ 1000} mm',
-            selected: false,
-            onTap: null,
-          ),
-        ),
-        const SizedBox(width: 6),
-        Tooltip(
-          message: tr('阅读方向'),
-          child: PennaChip(
-            label: page.rtl ? tr('日式 · 从右往左') : tr('从左往右'),
-            selected: false,
-            onTap: () => board.setRtl(!page.rtl),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Tooltip(
-          message: tr('格里画人偶草图;关掉只写字'),
-          child: PennaChip(
-            label: tr('人偶'),
-            selected: board.showFigures,
-            onTap: () => board.setView(figures: !board.showFigures),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Tooltip(
-          message: tr('按阅读顺序连起各格'),
-          child: PennaChip(
-            label: tr('动线'),
-            selected: board.showFlow,
-            onTap: () => board.setView(flow: !board.showFlow),
-          ),
-        ),
-      ],
-      children: [
-        IconButton(
-          tooltip: tr('撤销'),
-          iconSize: 17,
-          icon: const Icon(Icons.undo),
-          onPressed: board.canUndo ? board.undo : null,
-        ),
-        IconButton(
-          tooltip: tr('重做'),
-          iconSize: 17,
-          icon: const Icon(Icons.redo),
-          onPressed: board.canRedo ? board.redo : null,
-        ),
-        IconButton(
-          tooltip: tr('导出 PNG'),
-          iconSize: 17,
-          icon: const Icon(Icons.image_outlined),
-          onPressed: onExport,
-        ),
-        const SizedBox(width: 4),
-        PennaButton(
-          label: tr('保存'),
-          icon: Icons.save_outlined,
-          tooltip: tr('整部作品存进档案库'),
-          borderColor: PennaColors.border,
-          onPressed: onSave,
-        ),
-        const SizedBox(width: 6),
-        PennaButton(
-          label: tr('交给区域控制'),
-          icon: Icons.crop_free,
-          tooltip: tr('整页一张图:摆好格框交给区域控制的 Agent 写完'),
-          borderColor: PennaColors.border,
-          onPressed: onToLayout,
-        ),
-        const SizedBox(width: 6),
-        PennaButton(
-          label: tr('交给工作台'),
-          icon: Icons.space_dashboard_outlined,
-          tooltip: tr('整页一张多格漫画:让工作台的 Agent 写提示词'),
-          borderColor: PennaColors.border,
-          onPressed: onToStudio,
-        ),
-        // 同工作台、区域控制的那一排:每页先交给区域控制的 Agent 排成布局,排好就出图。
-        if (board.project.pages.length > 1) ...[
-          const SizedBox(width: 6),
-          PennaButton(
-            label: tr('系列出图'),
-            icon: Icons.burst_mode_outlined,
-            tooltip: tr('每页交给区域控制排好后出图'),
-            borderColor: PennaColors.primaryBorder,
-            foreground: PennaColors.primary,
-            onPressed: () => onGenerate([
-              for (var i = 0; i < board.project.pages.length; i++) i,
-            ]),
-          ),
-        ],
-        const SizedBox(width: 6),
-        PennaButton(
-          label: tr('出图'),
-          icon: Icons.brush_outlined,
-          tooltip: tr('交给区域控制排好后出图'),
-          background: PennaColors.primary,
-          foreground: Colors.white,
-          onPressed: () => onGenerate([board.pageIndex]),
-        ),
-      ],
     );
   }
 }

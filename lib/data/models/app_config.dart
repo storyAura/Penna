@@ -344,7 +344,7 @@ class AppConfig {
   final bool officialArt;
 
   /// 实验性功能「创意生成」(2026-12-19 用户要求,默认关):漫画分镜顶栏多一个「故事 / 分镜」切换,
-  /// 从一句话分三步写出故事设定、故事流程和分镜(`manga_story.dart`)。
+  /// 从一句话分四步写出故事设定、大故事、故事流程和分镜(`manga_story.dart`)。
   final bool mangaStory;
 
   /// 「编辑工作流」用 ComfyUI 网页改,不是模拟画布。
