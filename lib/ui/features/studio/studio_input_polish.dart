@@ -5,7 +5,8 @@ part of 'studio_view_model.dart';
 extension StudioInputPolish on StudioViewModel {
   /// 润色 [text]。[side] 为真时按副聊天的模型和 Preset,否则按这场对话的。
   /// [prompt] 是另外的润色要求(漫画的想法、大故事),不给就用设置里的那份;
-  /// 写故事单独选了模型时,带 [prompt] 的用那个模型。
+  /// 带 [prompt] 的是在写故事:
+  /// 单独选了模型就用那个,穿甲弹照这场对话的开关。
   /// 返回改好的文字,或给用户看的失败原因。
   Future<({String? text, String? error})> polishInput(
     String text, {
@@ -22,6 +23,7 @@ extension StudioInputPolish on StudioViewModel {
     if (chain.isEmpty) {
       return (text: null, error: tr('请先在设置里添加模型并填写模型名称'));
     }
+    final piercing = polish.piercing || prompt != null && cfg.piercing;
     try {
       final raw = await streamWithFailover(
         sameVendor: cfg.failover == failoverProvider,
@@ -42,10 +44,8 @@ extension StudioInputPolish on StudioViewModel {
             {'role': 'user', 'content': '<input>\n$text\n</input>'},
           ],
           // 关着时一个字不带;开着时不看全局开关,用眼前那段,各模型再照「按模型」换。
-          piercing: polish.piercing
-              ? cfg.copyWith(piercing: true).piercingText
-              : '',
-          rules: polish.piercing,
+          piercing: piercing ? cfg.copyWith(piercing: true).piercingText : '',
+          rules: piercing,
         ),
         this.streamChat,
       ).join();

@@ -3,7 +3,6 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
-import '../../../data/models/app_config.dart';
 import '../../../data/services/config_service.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';
@@ -11,9 +10,9 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../plugins/plugin_api.dart' show activePlugins;
 import '../plugins/plugin_backend_panel.dart';
-import '../settings/settings_piercing.dart' show withPiercing;
 import 'backend_generate_bar.dart';
 import 'comfy_panel.dart';
+import 'piercing_button.dart';
 import 'studio_view_model.dart';
 
 const _stripWidth = 34.0;
@@ -318,59 +317,6 @@ class _RightBarState extends State<RightBar> {
     );
   }
 
-  /// 闪电:眼前这个模式存了不止一段时弹菜单挑一段(2026-11-25 用户要求快速切换),
-  /// 否则直接开关。提示词和工具调用各挑各的表(工具调用多一个「不用预设」)。
-  Future<void> _piercing(BuildContext context) async {
-    final cfg = widget.config.config;
-    final tool = cfg.piercingMode == piercingModeTool;
-    final list = switch (cfg.piercingMode) {
-      piercingModePrompt => cfg.piercingSaved,
-      piercingModeTool => cfg.piercingToolSaved,
-      _ => const <PiercingPrompt>[],
-    };
-    if (list.length < (tool ? 1 : 2)) {
-      widget.config.update(cfg.copyWith(piercing: !cfg.piercing));
-      // 文档、工具调用模式不填内容也能用。
-      if (!cfg.piercing &&
-          !cfg.piercingDocument &&
-          !cfg.piercingTool &&
-          cfg.piercingPrompt.trim().isEmpty) {
-        showToast(context, tr('穿甲弹内容为空,在设置 → Preset 里填写'), warn: true);
-      }
-      return;
-    }
-    final box = context.findRenderObject()! as RenderBox;
-    final off = tr('关闭穿甲弹');
-    final none = tr('不用预设');
-    final current = tool ? cfg.piercingToolName : cfg.piercingName;
-    String label(String name, [String? shown]) =>
-        cfg.piercing && name == current ? '✓ ${shown ?? name}' : shown ?? name;
-    final picked = await popMenu(
-      context,
-      box.localToGlobal(Offset(0, box.size.height)),
-      [
-        if (tool) label('', none),
-        for (final p in list) label(p.name),
-        if (cfg.piercing) off,
-      ],
-    );
-    if (picked == null || !mounted) return;
-    final now = widget.config.config;
-    if (picked == off) {
-      widget.config.update(now.copyWith(piercing: false));
-      return;
-    }
-    final name = picked.startsWith('✓ ') ? picked.substring(2) : picked;
-    widget.config.update(
-      tool
-          ? now.copyWith(
-              piercing: true,
-              piercingToolName: name == none ? '' : name,
-            )
-          : withPiercing(now, name).copyWith(piercing: true),
-    );
-  }
-
   /// 一列图标,贴在最右边。
   Widget _strip(Object? open) {
     final cfg = widget.config.config;
@@ -457,19 +403,9 @@ class _RightBarState extends State<RightBar> {
           ),
           Builder(
             builder: (context) => _StripButton(
-              tooltip: piercing
-                  ? tr('穿甲弹:{0}', [
-                      switch (cfg.piercingMode) {
-                        piercingModeTool when cfg.piercingToolName.isEmpty =>
-                          tr('不用预设'),
-                        piercingModeTool => cfg.piercingToolName,
-                        _ when cfg.piercingName.isEmpty => tr('开'),
-                        _ => cfg.piercingName,
-                      },
-                    ])
-                  : tr('穿甲弹:关'),
+              tooltip: piercingTip(cfg),
               selected: piercing,
-              onTap: () => _piercing(context),
+              onTap: () => pickPiercing(context, widget.config),
               child: Icon(
                 Icons.bolt,
                 size: 16,

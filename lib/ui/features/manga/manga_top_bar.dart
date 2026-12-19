@@ -1,6 +1,6 @@
 part of 'manga_page.dart';
 
-/// 顶栏(2026-12-19 用户反馈「上方太多按钮」后收成几个菜单):故事里只有撤销、故事库、保存故事;
+/// 顶栏(2026-12-19 用户反馈「上方太多按钮」后收成几个菜单):故事里是模型和穿甲弹、撤销、故事库、保存故事;
 /// 分镜里「纸张 · 方向」「显示」两个菜单在左,保存、「交出去」「出图」在右。
 class _TopBar extends StatelessWidget {
   const _TopBar({
@@ -13,6 +13,7 @@ class _TopBar extends StatelessWidget {
     required this.onGenerate,
     required this.onSaveStory,
     required this.onLibrary,
+    required this.tools,
   });
 
   final MangaBoard board;
@@ -21,6 +22,9 @@ class _TopBar extends StatelessWidget {
   final bool story;
   final VoidCallback onSave, onExport, onToLayout, onToStudio;
   final VoidCallback onSaveStory, onLibrary;
+
+  /// 写故事用的模型和穿甲弹;开始页上已经有了,从第一步起才放在这里。
+  final Widget tools;
 
   /// 这几页交给区域控制排好就出图。
   final void Function(List<int> pages) onGenerate;
@@ -39,6 +43,13 @@ class _TopBar extends StatelessWidget {
         ),
         const SizedBox(width: 14),
         if (story) _ModeSwitch(board: board),
+        if (writing && board.storyView > 0) ...[
+          const SizedBox(width: 14),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: tools,
+          ),
+        ],
         if (!writing) ...[
           if (story) const SizedBox(width: 10),
           _pageMenu(context),

@@ -348,6 +348,68 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('穿甲弹在故事里能开关,写故事和润色都带;写到后面的步骤在顶栏换模型', (tester) async {
+      board.setStory(board.story.copyWith(idea: '天台的信'));
+      await open(tester);
+      final service = chat.config;
+      service.update(
+        service.config
+            .putLlm(
+              const LlmProfile(
+                id: 'b',
+                name: '一个名字特别特别长的中转站接口',
+                baseUrl: 'http://b',
+                model: 'some-very-long-model-name-preview-2026-12-19',
+              ),
+            )
+            .copyWith(piercingPrompt: '【穿甲段】'),
+      );
+      await tester.tap(find.text('故事'));
+      await tester.pumpAndSettle();
+      // 开始页上下居中。
+      expect(tester.getCenter(find.text('想画一个什么故事?')).dy, greaterThan(300));
+      String system() => seen.last.messages.first['content']!;
+      final polish = find.widgetWithText(PennaButton, '润色');
+      Future<void> run(Finder button) async {
+        await tester.runAsync(() async {
+          await tester.tap(button);
+          await pumpEventQueue();
+        });
+        await tester.pump();
+      }
+
+      reply = '傍晚的信';
+      await run(polish);
+      expect(system(), isNot(contains('【穿甲段】')));
+      await tester.tap(find.widgetWithText(PennaChip, '穿甲弹'));
+      await tester.pumpAndSettle();
+      expect(service.config.piercing, isTrue);
+      await run(polish);
+      expect(system(), startsWith('【穿甲段】'));
+      reply = _setting;
+      await run(find.widgetWithText(PennaButton, '写故事设定'));
+      expect(system(), startsWith('【穿甲段】'));
+      expect(seen.last.baseUrl, 'http://a');
+      // 写好第一步:模型和穿甲弹挪到顶栏,只有一份;换了模型,后面的用新的。
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(board.storyView, 1);
+      expect(find.widgetWithText(PennaChip, '穿甲弹'), findsOneWidget);
+      await tester.tap(find.text('和对话同一个模型'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('some-very-long').last);
+      await tester.pumpAndSettle();
+      reply = _full;
+      await run(find.widgetWithText(PennaButton, '下一步:大故事'));
+      expect(seen.last.baseUrl, 'http://b');
+      expect(board.storyView, 2);
+      await tester.tap(find.widgetWithText(PennaChip, '穿甲弹'));
+      await tester.pump();
+      expect(service.config.piercing, isFalse);
+      await tester.pump(const Duration(seconds: 5));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('关着没有「故事」;分镜的顶栏收成菜单', (tester) async {
       await open(tester, on: false);
       expect(find.text('故事'), findsNothing);

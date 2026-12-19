@@ -24,6 +24,7 @@ import '../archive/archive_page.dart';
 import '../settings/settings_polish_card.dart' show LlmPicker;
 import '../settings/settings_sections.dart';
 import '../studio/chat_pane.dart';
+import '../studio/piercing_button.dart';
 import '../studio/right_bar.dart';
 import '../studio/studio_view_model.dart';
 import 'manga_board.dart';
@@ -237,6 +238,32 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
     if (id != null && mounted) showToast(context, tr('已存进故事库'));
   }
 
+  /// 写故事用的模型和穿甲弹:开始页在「润色」旁边,之后在顶栏,每一步都能换。
+  Widget _storyTools() {
+    final service = widget.config, cfg = service.config;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: LlmPicker(
+            label: tr('模型'),
+            config: cfg,
+            llmId: cfg.storyLlmId,
+            model: cfg.storyModel,
+            onPick: (id, model) => service.update(
+              service.config.copyWith(
+                storyLlmId: () => id,
+                storyModel: () => model,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        PiercingChip(config: service),
+      ],
+    );
+  }
+
   /// 「故事」模式:系列条照旧在上面,下面整块是四步写故事。
   Widget _story() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -256,18 +283,7 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
             onPolish: (text, prompt) =>
                 widget.chat.polishInput(text, prompt: prompt),
             onSave: _saveStory,
-            modelPicker: LlmPicker(
-              label: tr('模型'),
-              config: widget.config.config,
-              llmId: widget.config.config.storyLlmId,
-              model: widget.config.config.storyModel,
-              onPick: (id, model) => widget.config.update(
-                widget.config.config.copyWith(
-                  storyLlmId: () => id,
-                  storyModel: () => model,
-                ),
-              ),
-            ),
+            tools: _storyTools(),
           ),
         ),
       ),
@@ -302,6 +318,7 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
               onToStudio: _toStudio,
               onGenerate: (pages) => _toLayout(generate: pages),
               onSaveStory: _saveStory,
+              tools: _storyTools(),
               onLibrary: () => showStoryLibrary(context, board, widget.archive),
             ),
           ),

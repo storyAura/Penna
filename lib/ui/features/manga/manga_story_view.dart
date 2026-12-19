@@ -48,7 +48,7 @@ class MangaStoryView extends StatefulWidget {
     required this.onAsk,
     required this.onPolish,
     required this.onSave,
-    required this.modelPicker,
+    required this.tools,
   });
 
   final MangaBoard board;
@@ -66,8 +66,8 @@ class MangaStoryView extends StatefulWidget {
   /// 存进故事库。
   final VoidCallback onSave;
 
-  /// 开始页上挑写故事的模型。
-  final Widget modelPicker;
+  /// 开始页上挑写故事的模型、开穿甲弹。
+  final Widget tools;
 
   @override
   State<MangaStoryView> createState() => _MangaStoryViewState();

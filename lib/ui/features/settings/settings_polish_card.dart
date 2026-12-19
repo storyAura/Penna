@@ -41,6 +41,7 @@ class LlmPicker extends StatelessWidget {
         ? choices.first
         : mine.where((c) => c.$4 == model).firstOrNull ?? mine.first;
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(label, style: hintStyle),
         const SizedBox(width: 8),
