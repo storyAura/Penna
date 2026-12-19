@@ -97,7 +97,7 @@ extension _FullPage on _MangaStoryViewState {
         _smallIcon(
           Icons.edit_outlined,
           tr('让 Agent 改这一段'),
-          widget.busy ? null : () => _change(tr('大故事第 {0} 段', [i + 1])),
+          () => _change(tr('大故事第 {0} 段', [i + 1])),
         ),
         _smallIcon(
           Icons.close,

@@ -64,7 +64,11 @@ class ChatPane extends StatefulWidget {
     this.onImage,
     this.attach,
     this.tour,
+    this.hint,
   });
+
+  /// 输入框空着时的提示;不给就是按键说明。
+  final String? hint;
 
   /// 教程里顶栏、输入框的 id 前缀(`<tour>.header`、`<tour>.composer`);三个工作台各给一个。
   final String? tour;
@@ -713,6 +717,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
                     onTap: () => setState(() => _sideOpen = !_sideOpen),
                   ),
             input: widget.input,
+            hint: widget.hint,
             inputFocus: widget.inputFocus,
             quickActions: widget.config.config.quickActions,
             onQuickAction: widget.onQuickAction,

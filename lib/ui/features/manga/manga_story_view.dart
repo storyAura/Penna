@@ -6,9 +6,11 @@ import '../../../core/harness/manga/manga.dart';
 import '../../../core/harness/manga/manga_geometry.dart';
 import '../../../core/harness/manga/manga_story_guide.dart';
 import '../../../data/services/archive_store.dart';
+import '../../../data/services/character_store.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';
 import '../../core/scroll_strip.dart';
+import '../../core/standing_art.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'manga_board.dart';
@@ -48,8 +50,10 @@ class MangaStoryView extends StatefulWidget {
     super.key,
     required this.board,
     required this.archive,
+    this.characters,
     required this.busy,
     required this.onAsk,
+    required this.onTalk,
     required this.onPolish,
     required this.onSave,
     required this.tools,
@@ -60,11 +64,17 @@ class MangaStoryView extends StatefulWidget {
   /// 故事库(档案库的「故事」分区)。
   final ArchiveStore archive;
 
+  /// 角色库:设定里的角色在「我的」里有图就放上。
+  final CharacterStore? characters;
+
   /// 对话正在回复(请 Agent 的按钮先不让点)。
   final bool busy;
 
   /// 把话发进分镜 Agent 的对话;发不出返回原因。
   final String? Function(String request) onAsk;
+
+  /// 去右边输入框接着说,开头先写上这一句。
+  final ValueChanged<String> onTalk;
   final StoryPolish onPolish;
 
   /// 存进故事库。
@@ -78,10 +88,6 @@ class MangaStoryView extends StatefulWidget {
 }
 
 class _MangaStoryViewState extends State<MangaStoryView> {
-  /// 流程里展开的那一场、分页里点开的那一页。
-  int _scene = 0;
-  int? _page;
-
   /// 流程底下的大故事展开着。
   bool _compare = false;
 
@@ -100,23 +106,13 @@ class _MangaStoryViewState extends State<MangaStoryView> {
       board.setStory(s, typing: typing);
 
   void _ask(String request) {
+    board.request = request;
     final problem = widget.onAsk(request);
     if (problem != null) showToast(context, problem, warn: true);
   }
 
-  /// 问用户想怎么改 [what],发进对话。
-  Future<void> _change(String what) async {
-    final how = await askName(
-      context,
-      tr('让 Agent 改{0}', [what]),
-      '',
-      label: tr('想怎么改'),
-      hint: tr('比如:节奏快一点,让配角先开口'),
-      maxLines: 4,
-    );
-    if (how == null || how.trim().isEmpty || !mounted) return;
-    _ask(mangaChangeRequest(what, how));
-  }
+  /// 让 Agent 改 [what]:不弹窗,到右边输入框里接着说(2026-12-19 用户要求)。
+  void _change(String what) => widget.onTalk(tr('改{0}:', [what]));
 
   /// 润色 [text],好了交给 [put];等的时候换了系列、改了这段字就不放。
   Future<void> _polish(
@@ -154,7 +150,7 @@ class _MangaStoryViewState extends State<MangaStoryView> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([board, widget.archive]),
+    listenable: Listenable.merge([board, widget.archive, widget.characters]),
     builder: (context, _) {
       final view = board.storyView;
       if (view == 0) return _start();
@@ -288,6 +284,8 @@ class _MangaStoryViewState extends State<MangaStoryView> {
   Widget _footer(int view) {
     final can = !widget.busy, next = view + 1;
     final blanks = story.blanks, written = story.done(view);
+    // 流程是照旧的大故事排的:翻过去看没有用,重排一遍。
+    final redo = view == 2 && story.flowOld && story.canWrite(3);
     return Row(
       children: [
         Expanded(
@@ -316,9 +314,7 @@ class _MangaStoryViewState extends State<MangaStoryView> {
                 _quiet(
                   tr('让 Agent 改…'),
                   Icons.edit_outlined,
-                  can
-                      ? () => _change(tr('「{0}」', [mangaStepName(view)]))
-                      : null,
+                  () => _change(tr('「{0}」', [mangaStepName(view)])),
                   strong: true,
                 ),
             ],
@@ -341,8 +337,14 @@ class _MangaStoryViewState extends State<MangaStoryView> {
         else
           // 下一步已经写过就只是翻过去,不把用户改好的盖掉;要重写在那一步里点。
           _GoButton(
-            label: tr('下一步:{0}', [mangaStepName(next)]),
-            onPressed: story.done(next)
+            label: redo
+                ? tr('照改过的大故事重排')
+                : tr('下一步:{0}', [mangaStepName(next)]),
+            onPressed: redo
+                ? can
+                      ? () => _ask(mangaStoryRequest(story, 3, again: true))
+                      : null
+                : story.done(next)
                 ? () => board.viewStoryStep(next)
                 : can && story.canWrite(next)
                 ? () => _ask(mangaStoryRequest(story, next))

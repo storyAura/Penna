@@ -264,7 +264,7 @@ extension _SettingPage on _MangaStoryViewState {
         for (final (i, c) in cast.indexed)
           _RoleCard(
             role: c,
-            tint: _tintOf(i),
+            art: widget.characters?.pictured(c.name)?.image ?? '',
             onChanged: (r, what) => _set(
               story.copyWith(cast: [...cast.take(i), r, ...cast.skip(i + 1)]),
               'cast.$i.$what',
@@ -375,17 +375,19 @@ class _LevelSliderState extends State<_LevelSlider> {
   }
 }
 
-/// 一个角色:名字最大,下面是身份、性格和想要什么。
+/// 一个角色:名字最大,下面是身份、性格和想要什么;角色库「我的」里有图的左边站着它,没有就只有字。
 class _RoleCard extends StatelessWidget {
   const _RoleCard({
     required this.role,
-    required this.tint,
+    required this.art,
     required this.onChanged,
     required this.onRemove,
   });
 
   final MangaRole role;
-  final Color tint;
+
+  /// 图的路径,没有是空串。
+  final String art;
 
   /// 第二个是改的哪一项(连着打字合成一步撤销)。
   final void Function(MangaRole role, String what) onChanged;
@@ -399,24 +401,13 @@ class _RoleCard extends StatelessWidget {
       child: PennaCard(
         radius: 12,
         padding: const EdgeInsets.fromLTRB(13, 9, 12, 10),
-        child: Row(
+        // 图放在 Positioned 里:卡片多高由字定,不被原图撑大。
+        child: Stack(
+          fit: StackFit.passthrough,
           children: [
             Container(
-              width: 44,
-              height: 44,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-              child: Text(
-                name.trim().isEmpty ? '?' : name.trim().characters.first,
-                style: const TextStyle(
-                  fontSize: 18,
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
+              constraints: BoxConstraints(minHeight: art.isEmpty ? 0 : 112),
+              padding: EdgeInsets.only(left: art.isEmpty ? 0 : 92),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -455,6 +446,14 @@ class _RoleCard extends StatelessWidget {
                 ],
               ),
             ),
+            if (art.isNotEmpty)
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 80,
+                child: StandingArt(art),
+              ),
           ],
         ),
       ),

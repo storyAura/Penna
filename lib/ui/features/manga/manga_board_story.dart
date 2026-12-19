@@ -6,6 +6,19 @@ extension MangaBoardStory on MangaBoard {
   void setStory(MangaStory s, {String? typing}) =>
       _commit(project.copyWith(story: s), typing: typing);
 
+  /// 流程里打开的那一场、分页里点开的那一页;没有就是 null(整步)。
+  String? get storySpot {
+    if (storyView == 3 && story.scenes.isNotEmpty) {
+      final i = storyScene.clamp(0, story.scenes.length - 1);
+      return tr('第 {0} 场「{1}」', [i + 1, story.scenes[i].title]);
+    }
+    final page = storyPage;
+    if (storyView == 4 && page != null && page < project.pages.length) {
+      return tr('第 {0} 页的分镜', [page + 1]);
+    }
+    return null;
+  }
+
   /// 改第 [i] 页讲什么。
   void setPageNote(int i, String note) => _commit(
     project.withPage(i, project.pages[i].copyWith(note: note)),

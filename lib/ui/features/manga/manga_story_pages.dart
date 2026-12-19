@@ -4,7 +4,8 @@ part of 'manga_story_view.dart';
 extension _PagesPage on _MangaStoryViewState {
   Widget _pages() {
     final pages = board.project.pages;
-    final open = _page == null || _page! >= pages.length ? null : _page;
+    final at = board.storyPage;
+    final open = at == null || at >= pages.length ? null : at;
     return LayoutBuilder(
       builder: (context, box) {
         final wall = open == null ? box.maxWidth : box.maxWidth - 330;
@@ -79,7 +80,7 @@ extension _PagesPage on _MangaStoryViewState {
     ),
     child: InkWell(
       borderRadius: BorderRadius.circular(10),
-      onTap: () => _look(() => _page = open ? null : i),
+      onTap: () => board.openStoryPage(open ? null : i),
       child: Padding(
         padding: const EdgeInsets.all(9),
         child: Column(
@@ -126,7 +127,7 @@ extension _PagesPage on _MangaStoryViewState {
         Row(
           children: [
             Expanded(child: _pageHead(i)),
-            _smallIcon(Icons.close, tr('关闭'), () => _look(() => _page = null)),
+            _smallIcon(Icons.close, tr('关闭'), () => board.openStoryPage(null)),
           ],
         ),
         const SizedBox(height: 6),
@@ -158,7 +159,7 @@ extension _PagesPage on _MangaStoryViewState {
             _quiet(
               tr('让 Agent 改这页'),
               Icons.edit_outlined,
-              widget.busy ? null : () => _change(tr('第 {0} 页的分镜', [i + 1])),
+              () => _change(tr('第 {0} 页的分镜', [i + 1])),
               strong: true,
             ),
             _quiet(tr('去分镜改'), Icons.auto_stories_outlined, () {

@@ -9,7 +9,7 @@ String mangaStepName(int step) => switch (step) {
   _ => tr('分页分格'),
 };
 
-/// 请 Agent 写第 [step] 步的话。[again] 是重写一版。
+/// 请 Agent 写第 [step] 步的话,带上用户在这之前说过的修改要求。[again] 是重写一版。
 String mangaStoryRequest(MangaStory s, int step, {bool again = false}) {
   final length = s.length == 0 ? tr('由你定') : tr('{0} 页', [s.length]);
   final base = s.base;
@@ -25,7 +25,18 @@ String mangaStoryRequest(MangaStory s, int step, {bool again = false}) {
     3 => tr('故事创作 · 第 3 步「故事流程」:照大故事排成几场戏,写清每一页画什么。\n篇幅:{0}', [length]),
     _ => tr('故事创作 · 第 4 步「分页分格」:照故事流程一页页写出分镜。'),
   };
-  return again ? '$ask\n${tr('重写一版,不照抄现在的。')}' : ask;
+  final wishes = s.wishes.where((w) => w.step <= step);
+  return [
+    ask,
+    if (again && step == 3 && s.flowOld)
+      tr('大故事改过了,照现在的重排;没受影响的场照旧。')
+    else if (again)
+      tr('重写一版,不照抄现在的。'),
+    if (wishes.isNotEmpty) ...[
+      tr('我提过的要求(有冲突时以后面的为准):'),
+      for (final w in wishes) '- ${mangaStepName(w.step)} · ${w.text}',
+    ],
+  ].join('\n');
 }
 
 /// 只补、只重写设定里的这几块。
@@ -35,10 +46,6 @@ String mangaBlocksRequest(List<String> names, {bool again = false}) {
       ? tr('故事创作 · 第 1 步「故事设定」:只重写「{0}」,别的不动。', [list])
       : tr('故事创作 · 第 1 步「故事设定」:只补上空着的「{0}」,别的不动。', [list]);
 }
-
-/// 用户说了怎么改。[what] 是改哪里(「第 3 场」「大故事第 2 段」)。
-String mangaChangeRequest(String what, String how) =>
-    tr('故事创作 · 修改{0}:{1}', [what, how.trim()]);
 
 /// 润色想法、润色大故事一段时给模型的要求(不用聊天框那份:那是写提示词的)。
 const mangaIdeaPolish =
@@ -54,6 +61,7 @@ const mangaPartPolish =
 final mangaStoryGuide =
     '【故事创作】用户可以在「故事」里分四步创作漫画:故事设定 → 大故事 → 故事流程 → 分页分格。'
     '用户的消息以「故事创作 · 第 N 步」开头时只写那一步,写完用一两句话说写了什么,停下等用户看、改;'
+    '消息里列着「我提过的要求」时,每一条都要在这一步里体现。'
     '不要接着写下一步,也不要先问问题(缺的自己补)。【故事】里是用户改过的样子,以它为准。'
     '前三步都在回复最后写一个 <$mangaStoryTag>,里面是 JSON;字里要用引号时用「」,不用英文双引号。\n'
     '第 1 步 故事设定:\n'
@@ -87,7 +95,9 @@ final mangaStoryGuide =
     '平稳的段落一页五六格;情绪最高的一格画大(emphasis 80 以上),高潮那页格数少一些;'
     '相邻的格多用同一场景里换个看点(人 → 手 → 窗外)接上,换时间地点时先用全景交代;'
     '台词只留推进剧情的,一格最多两个气泡。\n'
-    '用户的消息以「故事创作 · 修改」开头,或直接说想改故事的哪里时,只改说到的地方,没说到的照旧:'
+    '修改:【眼前】写着用户正开着哪一步、哪一场、哪一页。用户直接说想怎么改(「主角冷一点」「这里节奏快些」「加个反转」)'
+    '就是改眼前打开的那里,点了别处的名字才改别处;直接改好写出来,不反问,不只在正文里给建议。'
+    '只是提问、闲聊时照常回答,不写标签。只改说到的地方,没说到的照旧:'
     '改一块设定写 step 1 里的那一块;只改大故事一段写 {"step": 2, "at": 2, "parts": [改好的这一段]};'
     '只改一场写 {"step": 3, "at": 3, "scenes": [改好的这一场,每项写全]};'
     '改动牵涉好几段、好几场时不写 at,把全部写全;改某一页的分镜写那一页的 <storyboard>。';

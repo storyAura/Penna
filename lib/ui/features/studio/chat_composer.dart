@@ -24,7 +24,10 @@ class _Composer extends StatelessWidget {
     this.trailing,
     this.meter,
     this.polish,
+    this.hint,
   });
+
+  final String? hint;
 
   /// 附件右边的「提示词润色」按钮(实验性功能开着才有)。
   final Widget? polish;
@@ -140,7 +143,8 @@ class _Composer extends StatelessWidget {
                     maxLines: 10,
                     style: const TextStyle(fontSize: 14, height: 1.5),
                     decoration: InputDecoration(
-                      hintText: tr('Enter 发送 · Shift+Enter 换行 · @ 引用 Skill'),
+                      hintText:
+                          hint ?? tr('Enter 发送 · Shift+Enter 换行 · @ 引用 Skill'),
                       hintStyle: TextStyle(color: PennaColors.slate400),
                       border: InputBorder.none,
                       isDense: true,

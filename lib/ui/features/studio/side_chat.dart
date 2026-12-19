@@ -464,7 +464,7 @@ class SideChat extends ChangeNotifier {
 
   /// 漫画分镜那边:写完的 `<storyboard>` 放进分镜,记一笔在这条回复上。
   void _deliverManga() {
-    final note = main.placeStoryboard(_messages.last.text);
+    final note = main.placeStoryboard(_messages.last.text, _messages);
     if (note != null && note.isNotEmpty) {
       _update(
         (m) => m.copyWith(toolSummary: [?m.toolSummary, note].join(' · ')),

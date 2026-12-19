@@ -70,13 +70,19 @@ extension StudioManga on StudioViewModel {
       : '';
 
   /// 一条回复里完整的 `<storyboard>` 放进分镜;返回要记在回复上的话(主聊天、副聊天共用)。
-  String? placeStoryboard(String reply) =>
-      manga?.applyReply(splitNewSkill(reply).prose);
+  /// [chat] 是那场对话,从里面找这条回复答的是用户的哪句话。
+  String? placeStoryboard(String reply, List<ChatMessage> chat) =>
+      manga?.applyReply(
+        splitNewSkill(reply).prose,
+        said:
+            chat.where((m) => m.fromUser && !m.tool).lastOrNull?.text.trim() ??
+            '',
+      );
 
   /// 回复正常结束时:完整的 `<storyboard>` 放进分镜,记一句在回复上。
   void _deliverManga() {
     if (manga == null || _messages.isEmpty) return;
-    final note = placeStoryboard(_messages.last.text);
+    final note = placeStoryboard(_messages.last.text, _messages);
     if (note != null && note.isNotEmpty) _note(note);
   }
 }

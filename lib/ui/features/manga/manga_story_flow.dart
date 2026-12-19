@@ -2,8 +2,9 @@ part of 'manga_story_view.dart';
 
 /// 第 3 步:上面一条各场的长短,中间是眼前那场(每页一张大卡),底下一行大故事能展开对照。
 extension _FlowPage on _MangaStoryViewState {
-  int get _openScene =>
-      story.scenes.isEmpty ? 0 : _scene.clamp(0, story.scenes.length - 1);
+  int get _openScene => story.scenes.isEmpty
+      ? 0
+      : board.storyScene.clamp(0, story.scenes.length - 1);
 
   /// 在眼前这场后面加一场,对应大故事的下一段。
   void _addScene() {
@@ -17,7 +18,7 @@ extension _FlowPage on _MangaStoryViewState {
         ...scenes.skip(at),
       ]),
     );
-    _look(() => _scene = at);
+    board.openStoryScene(at);
   }
 
   /// 把第 [i] 场和隔壁换个位置。
@@ -26,7 +27,7 @@ extension _FlowPage on _MangaStoryViewState {
     if (to < 0 || to >= scenes.length) return;
     scenes.insert(to, scenes.removeAt(i));
     _set(story.withScenes(scenes));
-    _look(() => _scene = to);
+    board.openStoryScene(to);
   }
 
   Widget _flow() => LayoutBuilder(
@@ -65,7 +66,7 @@ extension _FlowPage on _MangaStoryViewState {
             waitDuration: const Duration(milliseconds: 600),
             child: InkWell(
               borderRadius: BorderRadius.circular(6),
-              onTap: () => _look(() => _scene = i),
+              onTap: () => board.openStoryScene(i),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(2, 2, 4, 2),
                 child: Column(
@@ -186,7 +187,7 @@ extension _FlowPage on _MangaStoryViewState {
                       GestureDetector(
                         onTap: () {
                           final at = scenes.indexWhere((s) => s.part == i + 1);
-                          if (at >= 0) _look(() => _scene = at);
+                          if (at >= 0) board.openStoryScene(at);
                         },
                         child: Container(
                           padding: const EdgeInsets.fromLTRB(9, 6, 9, 7),
@@ -268,9 +269,7 @@ extension _FlowPage on _MangaStoryViewState {
                     _quiet(
                       tr('让 Agent 改这场'),
                       Icons.edit_outlined,
-                      widget.busy
-                          ? null
-                          : () => _change(tr('第 {0} 场「{1}」', [i + 1, s.title])),
+                      () => _change(tr('第 {0} 场「{1}」', [i + 1, s.title])),
                       strong: true,
                     ),
                   ],

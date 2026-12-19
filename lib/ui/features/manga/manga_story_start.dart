@@ -48,7 +48,13 @@ extension _StartPage on _MangaStoryViewState {
                             label: tr('写故事设定'),
                             tip: story.hasSeed ? null : tr('先写一句想法'),
                             onPressed: story.hasSeed && !widget.busy
-                                ? () => _ask(mangaStoryRequest(story, 1))
+                                ? () {
+                                    // 从头写:以前那个故事的要求不算了。
+                                    if (story.wishes.isNotEmpty) {
+                                      _set(story.copyWith(wishes: const []));
+                                    }
+                                    _ask(mangaStoryRequest(story, 1));
+                                  }
                                 : null,
                           ),
                         ],

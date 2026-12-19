@@ -136,6 +136,20 @@ class CharacterStore extends ChangeNotifier {
     ];
   }
 
+  /// 名字或别名就是 [name]、又有图的那个;括号里的不算(「维尔汀(司辰)」就是「维尔汀」)。
+  CharacterCard? pictured(String name) {
+    String bare(String n) => _key(n.split(RegExp('[((]')).first);
+    final q = bare(name);
+    if (q.isEmpty) return null;
+    return _cards
+        .where(
+          (c) =>
+              c.image.isNotEmpty &&
+              [c.name, ...aliasesOf(c)].any((n) => bare(n) == q),
+        )
+        .firstOrNull;
+  }
+
   /// [c] 的几个别名(中英文逗号、顿号都算分隔)。
   static List<String> aliasesOf(CharacterCard c) => [
     for (final a in c.alias.split(RegExp('[,，、]')))

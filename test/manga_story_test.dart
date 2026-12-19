@@ -5,12 +5,15 @@ import 'package:penna/core/harness/manga/manga_story_guide.dart';
 import 'package:penna/core/harness/providers/llm_http.dart';
 import 'package:penna/data/models/app_config.dart';
 import 'package:penna/data/services/archive_store.dart';
+import 'package:penna/data/services/character_store.dart';
+import 'package:penna/ui/core/standing_art.dart';
 import 'package:penna/ui/core/theme.dart';
 import 'package:penna/ui/core/widgets.dart';
 import 'package:penna/ui/features/manga/manga_board.dart';
 import 'package:penna/ui/features/manga/manga_page.dart';
 import 'package:penna/ui/features/manga/manga_story_library.dart';
 import 'package:penna/ui/features/manga/manga_story_view.dart';
+import 'package:penna/ui/features/studio/chat_pane.dart';
 import 'package:penna/ui/features/studio/studio_view_model.dart';
 
 import 'fixtures.dart';
@@ -199,6 +202,7 @@ void main() {
     late MangaBoard board;
     late StudioViewModel chat;
     late ArchiveStore archive;
+    late CharacterStore characters;
     late List<LlmRequest> seen;
     var reply = '';
 
@@ -224,7 +228,9 @@ void main() {
       );
       seen = [];
       archive = ArchiveStore();
+      characters = CharacterStore();
       chat = StudioViewModel(
+        characters: characters,
         config: service,
         streamChat: (req) {
           seen.add(req);
@@ -501,6 +507,131 @@ void main() {
       await tester.pump();
       expect(board.storyMode, isFalse);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('让 Agent 改不弹窗:到右边输入框接着说;Agent 知道眼前打开的是哪里', (tester) async {
+      board = _written()..viewStoryStep(1);
+      await open(tester);
+      final input = find.descendant(
+        of: find.byType(ChatPane),
+        matching: find.byType(TextField),
+      );
+      String typed() => tester.widget<TextField>(input).controller!.text;
+      expect(find.text('想怎么改「故事设定」?直接说'), findsOneWidget);
+      expect(board.agentView, contains('第 1 步「故事设定」'));
+      await tester.tap(named('让 Agent 改…'));
+      await tester.pump();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(typed(), '改「故事设定」:');
+      expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+      await tester.enterText(input, '改「故事设定」:冷一点');
+      // 换到流程的第二场:开头跟着换,打好的字留着。
+      board.viewStoryStep(3);
+      await tester.pump();
+      await tester.tap(find.text('转 · 对质'));
+      await tester.pump();
+      expect(board.agentView, contains('打开的是第 2 场「对质」'));
+      await tester.tap(named('让 Agent 改这场'));
+      await tester.pump();
+      expect(typed(), '改第 2 场「对质」:冷一点');
+      // 不点按钮,直接打字也带着眼前这一场。
+      await tester.enterText(input, '节奏快些');
+      await tester.runAsync(() async {
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        chat.send(typed());
+        await pumpEventQueue();
+      });
+      expect(
+        seen.last.messages.first['content'],
+        contains('【眼前】用户正在「故事」里看着第 3 步「故事流程」,打开的是第 2 场「对质」'),
+      );
+      // 回到分镜就不提故事的哪一步。
+      board.setStoryMode(false);
+      expect(board.agentView, isNot(contains('【眼前】')));
+      await tester.pump(const Duration(seconds: 5));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('改大故事时说的话,写故事流程时一起交给 Agent;流程写过就照新的重排', (tester) async {
+      board
+        ..setStoryMode(true)
+        ..applyReply(_setting)
+        ..applyReply(_full);
+      await open(tester);
+      Future<void> say(String text) async {
+        await tester.runAsync(() async {
+          chat.send(text);
+          await pumpEventQueue();
+        });
+        await tester.pump();
+      }
+
+      Future<String> press(String label) async {
+        await tester.runAsync(() async {
+          await tester.tap(named(label));
+          await pumpEventQueue();
+        });
+        await tester.pump();
+        return chat.messages.lastWhere((m) => m.fromUser).text;
+      }
+
+      // 只是提问、没改故事的话不算。
+      reply = '四段刚好。';
+      await say('段数够吗');
+      expect(board.story.wishes, isEmpty);
+      reply =
+          '<manga-story>{"step": 2, "at": 2, "parts": [{"title": "转", "text": "和好。"}]}'
+          '</manga-story>';
+      await say('结尾改成两个人和好');
+      expect(board.story.wishes.single, (step: 2, text: '结尾改成两个人和好'));
+      reply = _flow;
+      expect(
+        await press('下一步:故事流程'),
+        allOf(contains('第 3 步「故事流程」'), contains('- 大故事 · 结尾改成两个人和好')),
+      );
+      // 按钮发的话不算要求。
+      expect(board.story.wishes, hasLength(1));
+      expect([board.storyView, board.story.flowOld], [3, false]);
+      // 存盘读回还在。
+      expect(
+        MangaProject.fromJson(board.project.toJson())!.story.wishes,
+        board.story.wishes,
+      );
+      // 流程写过之后又改大故事:不是翻过去看旧的,照新的重排。
+      board.viewStoryStep(2);
+      await tester.pump();
+      expect(named('下一步:故事流程'), findsOneWidget);
+      reply =
+          '<manga-story>{"step": 2, "at": 1, "parts": [{"title": "起", "text": "雨天。"}]}'
+          '</manga-story>';
+      await say('开头改成雨天');
+      reply = _flow;
+      expect(
+        await press('照改过的大故事重排'),
+        allOf(contains('大故事改过了'), contains('和好'), contains('- 大故事 · 开头改成雨天')),
+      );
+      expect([board.storyView, board.story.flowOld], [3, false]);
+      await tester.pump(const Duration(seconds: 5));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('角色库「我的」里有图的角色放上图,没有的只有字', (tester) async {
+      board = _written()..viewStoryStep(1);
+      await open(tester);
+      expect(find.byType(StandingArt), findsNothing);
+      expect(find.text('阿'), findsNothing);
+      characters.put(name: '小满', prompt: 'x');
+      characters.put(
+        name: '阿禾(夏服)',
+        prompt: 'x',
+        shots: [(path: 'a.png', fresh: null)],
+      );
+      expect(characters.pictured('阿禾')?.image, 'a.png');
+      expect(characters.pictured('小满'), isNull);
+      expect(characters.pictured('阿'), isNull);
+      await tester.pump();
+      expect(find.byType(StandingArt), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
     });
 
     testWidgets('保存故事进故事库,从故事库续写', (tester) async {

@@ -10,6 +10,7 @@ import '../../../core/harness/manga/manga.dart';
 import '../../../core/harness/manga/manga_gacha.dart';
 import '../../../core/harness/manga/manga_geometry.dart';
 import '../../../core/harness/manga/manga_script.dart';
+import '../../../core/harness/manga/manga_story_guide.dart';
 import '../../../core/harness/manga/manga_styles.dart';
 import '../../../l10n/l10n.dart';
 
@@ -193,6 +194,8 @@ class MangaBoard extends ChangeNotifier {
     _page = 0;
     _selected = null;
     _storyView = null;
+    storyScene = 0;
+    storyPage = null;
     _clearDraw();
     _revision++;
     _afterChange();
@@ -499,6 +502,23 @@ class MangaBoard extends ChangeNotifier {
   /// 正在看第几步;null 是写到的那一步。
   int? _storyView;
 
+  /// 流程里打开的是第几场、分页里点开的是第几页(不存盘);Agent 也看得到。
+  int storyScene = 0;
+  int? storyPage;
+
+  /// 故事里的按钮最近发给 Agent 的话。
+  String request = '';
+
+  void openStoryScene(int i) {
+    storyScene = i;
+    notifyListeners();
+  }
+
+  void openStoryPage(int? i) {
+    storyPage = i;
+    notifyListeners();
+  }
+
   MangaStory get story => project.story;
 
   /// 正在看第几步(0 是还没开始)。
@@ -520,11 +540,15 @@ class MangaBoard extends ChangeNotifier {
   String get agentView => [
     mangaAgentView(project, _page),
     mangaStoryView(story),
+    if (storyMode && storyView > 0)
+      '【眼前】用户正在「故事」里看着第 $storyView 步「${mangaStepName(storyView)}」'
+          '${storySpot == null ? '' : ',打开的是$storySpot'}。',
   ].where((s) => s.isNotEmpty).join('\n\n');
 
   /// 回复里完整的 `<manga-story>`、`<storyboard>` 放进作品,返回记在回复上的一句;都没写是 null。
   /// 「故事」模式里第一次写好分镜就切回分镜看(第 4 步);之后再改哪一页,留在故事里。
-  String? applyReply(String reply) {
+  /// [said] 是这条回复答的那句话:用户自己说的(不是按钮发的 [request])记进故事。
+  String? applyReply(String reply, {String said = ''}) {
     final boards = splitToolTag(reply, storyboardTag);
     final stories = splitToolTag(boards.prose, mangaStoryTag).queries;
     if (boards.queries.isEmpty && stories.isEmpty) return null;
@@ -536,7 +560,9 @@ class MangaBoard extends ChangeNotifier {
         notes.add(tr('故事读不了,没放上'));
       } else {
         next = next.copyWith(
-          story: r.story,
+          story: said.trim().isEmpty || said == request
+              ? r.story
+              : r.story.withWish(r.step, said),
           title: next.title.isEmpty && r.title.isNotEmpty ? r.title : null,
         );
         notes.add(r.note);

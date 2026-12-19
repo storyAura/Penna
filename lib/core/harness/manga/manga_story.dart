@@ -122,6 +122,9 @@ class MangaScene {
   }
 }
 
+/// 用户说过的一句修改要求:改的是第几步、原话。
+typedef MangaWish = ({int step, String text});
+
 /// 一部作品的故事。[step] 是写到了第几步(0 还没开始,1 设定,2 大故事,3 流程,4 分镜)。
 class MangaStory {
   const MangaStory({
@@ -133,6 +136,8 @@ class MangaStory {
     this.parts = const [],
     this.scenes = const [],
     this.step = 0,
+    this.wishes = const [],
+    this.flowOld = false,
   });
 
   /// 用户的一句话或故事;[length] 篇幅(页,0 是由 Agent 定);[base] 是拿哪个旧故事写的。
@@ -150,6 +155,13 @@ class MangaStory {
   /// 第 3 步:几场戏。
   final List<MangaScene> scenes;
   final int step;
+
+  /// 用户说过的修改要求和改的是第几步,先说的在前;写后面的步骤时一起交给 Agent
+  /// (2026-12-19 用户要求)。
+  final List<MangaWish> wishes;
+
+  /// 流程排好之后大故事又改过:流程还是照旧的那版排的。
+  final bool flowOld;
 
   /// 流程排了几页(没有场景时是篇幅)。
   int get pageCount => scenes.isEmpty
@@ -226,6 +238,8 @@ class MangaStory {
     List<MangaPart>? parts,
     List<MangaScene>? scenes,
     int? step,
+    List<MangaWish>? wishes,
+    bool? flowOld,
   }) => MangaStory(
     idea: idea ?? this.idea,
     length: length ?? this.length,
@@ -235,7 +249,17 @@ class MangaStory {
     parts: List.unmodifiable(parts ?? this.parts),
     scenes: List.unmodifiable(scenes ?? this.scenes),
     step: step ?? this.step,
+    wishes: List.unmodifiable(wishes ?? this.wishes),
+    flowOld: flowOld ?? this.flowOld || parts != null && this.scenes.isNotEmpty,
   );
+
+  /// 记下用户改第 [n] 步时说的话。太长的截断,只留最近的 20 条。
+  MangaStory withWish(int n, String text) {
+    final next = [...wishes, (step: n, text: _text(text, 500))];
+    return copyWith(
+      wishes: next.length > 20 ? next.sublist(next.length - 20) : next,
+    );
+  }
 
   /// 换掉同名的一块,没有就接在后面。
   MangaStory withBlock(MangaBlock b) => copyWith(
@@ -293,6 +317,11 @@ class MangaStory {
     ],
     'scenes': [for (final s in scenes) s.toJson()],
     'step': step,
+    if (wishes.isNotEmpty)
+      'wishes': [
+        for (final w in wishes) {'step': w.step, 'text': w.text},
+      ],
+    if (flowOld) 'flowOld': true,
   };
 
   static MangaStory fromJson(Object? j) {
@@ -333,6 +362,13 @@ class MangaStory {
           ?MangaScene.fromJson(x),
       ]),
       step: (old && step >= 2 ? step + 1 : step).clamp(0, 4),
+      wishes: List.unmodifiable([
+        if (j['wishes'] case final List list)
+          for (final w in list.take(20))
+            if (w is Map && w['step'] is int && _text(w['text'], 500) != '')
+              (step: w['step'] as int, text: _text(w['text'], 500)),
+      ]),
+      flowOld: j['flowOld'] == true,
     );
   }
 }
@@ -470,7 +506,7 @@ Object? _decode(String raw) {
       final scenes = splice(story.scenes, fresh);
       if (scenes == null) return null;
       final next = j['at'] == null
-          ? story.copyWith(scenes: scenes)
+          ? story.copyWith(scenes: scenes, flowOld: false)
           : story.withScenes(scenes);
       return out(
         next,

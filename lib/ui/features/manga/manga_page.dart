@@ -10,6 +10,7 @@ import '../../../core/harness/layout.dart';
 import '../../../core/harness/manga/manga.dart';
 import '../../../core/harness/manga/manga_gacha.dart';
 import '../../../core/harness/manga/manga_script.dart';
+import '../../../core/harness/manga/manga_story_guide.dart';
 import '../../../core/harness/manga/manga_styles.dart';
 import '../../../data/services/archive_store.dart';
 import '../../../data/services/config_service.dart';
@@ -92,6 +93,9 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
   final _input = TextEditingController();
   final _inputFocus = FocusNode();
 
+  /// 上次点「让 Agent 改」写在输入框开头的话。
+  String _opening = '';
+
   /// 对话栏宽多少(拖分割线改,不存盘)。
   double _chatWidth = _minChatWidth;
 
@@ -112,6 +116,32 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
       selection: TextSelection.collapsed(offset: next.length),
     );
     _inputFocus.requestFocus();
+  }
+
+  /// 故事里点「让 Agent 改」:输入框开头写上改哪里,光标停在后面;
+  /// 换了一处就换掉开头,已经打的字留着。
+  void _talk(String opening) {
+    final had = _input.text;
+    final typed = had.startsWith(_opening)
+        ? had.substring(_opening.length)
+        : had;
+    _opening = opening;
+    final next = '$opening$typed';
+    _input.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+    _inputFocus.requestFocus();
+  }
+
+  /// 故事里输入框空着时的提示:现在说的话改的是哪里。
+  String? get _talkHint {
+    if (!widget.config.config.mangaStory || !board.storyMode) return null;
+    final step = board.storyView;
+    if (step == 0) return null;
+    return tr('想怎么改{0}?直接说', [
+      board.storySpot ?? tr('「{0}」', [mangaStepName(step)]),
+    ]);
   }
 
   String get _pageName => mangaPageName(board.project, board.pageIndex);
@@ -280,8 +310,10 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
           builder: (context, _) => MangaStoryView(
             board: board,
             archive: widget.archive,
+            characters: widget.chat.characters,
             busy: widget.chat.isStreaming,
             onAsk: (text) => widget.chat.send(text),
+            onTalk: _talk,
             onPolish: (text, prompt) =>
                 widget.chat.polishInput(text, prompt: prompt),
             onSave: _saveStory,
@@ -420,6 +452,7 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
                               config: widget.config,
                               input: _input,
                               inputFocus: _inputFocus,
+                              hint: _talkHint,
                               onQuickAction: _appendInput,
                               onOpenSettings: widget.onOpenSettings,
                             ),
