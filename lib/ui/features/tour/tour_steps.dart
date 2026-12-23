@@ -154,7 +154,7 @@ List<TourStep> get tourSteps => [
     spot: 'maker.figure',
     face: MascotLook.gasp,
     title: tr('角色创作工作台'),
-    body: tr('从头搭一个角色。每个方块是身上的一处,点开就能换:发色、瞳色、外套、鞋……'),
+    body: tr('从头搭一个角色。点小人身上哪一处,就换哪一处:发色、瞳色、外套、鞋……'),
   ),
   (
     page: 'maker',

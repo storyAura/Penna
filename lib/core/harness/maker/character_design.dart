@@ -167,7 +167,11 @@ List<MakerChunk> tagChunks(CharacterDesign design) {
     }
     final kind = word('${part.id}.kind');
     if (kind.isEmpty) continue;
-    final item = color.isEmpty || kind.contains(color) ? kind : '$color $kind';
+    final item = color.isEmpty || kind.contains(color)
+        ? kind
+        : kind.startsWith('holding ')
+        ? 'holding $color ${kind.substring(8)}'
+        : '$color $kind';
     final how = word('${part.id}.wear');
     add(part.id, how.contains('{o}') ? how.replaceAll('{o}', item) : item);
     if (!how.contains('{o}')) add(part.id, how);

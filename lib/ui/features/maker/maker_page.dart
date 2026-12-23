@@ -25,7 +25,7 @@ import 'maker_setting.dart';
 const _minChatWidth = 420.0, _listWidth = 176.0, _pickerWidth = 312.0;
 
 /// 角色创作工作台(2026-12-23 用户要求,样稿 A 和 B 合起来):左边部位清单和一格格的词,
-/// 中间是方块人形和提词器,右边和设计 Agent 对话。搭好了请 Agent 写提示词出图、
+/// 中间是方块人和提词器,右边和设计 Agent 对话。搭好了请 Agent 写提示词出图、
 /// 写设定和背景,再连图存进角色库。
 class MakerWorkbench extends StatefulWidget {
   const MakerWorkbench({
@@ -250,7 +250,7 @@ class _MakerWorkbenchState extends State<MakerWorkbench> {
     ),
   );
 
-  /// 清单 + 选词 + 方块人形和提词器;地方窄时收起清单(人形上每一格都点得到)。
+  /// 清单 + 选词 + 方块人和提词器;地方窄时收起清单(人身上和两边的名牌每一格都点得到)。
   Widget _bench() => LayoutBuilder(
     builder: (context, box) {
       final side = BorderSide(color: PennaColors.border);
@@ -288,7 +288,7 @@ class _MakerWorkbenchState extends State<MakerWorkbench> {
                       'maker.figure',
                       child: Center(
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 620),
+                          constraints: const BoxConstraints(maxWidth: 860),
                           child: MakerFigure(board: board),
                         ),
                       ),

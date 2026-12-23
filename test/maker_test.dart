@@ -10,6 +10,7 @@ import 'package:penna/data/services/character_store.dart';
 import 'package:penna/data/services/config_service.dart';
 import 'package:penna/ui/core/theme.dart';
 import 'package:penna/ui/features/maker/maker_board.dart';
+import 'package:penna/ui/features/maker/maker_doll.dart';
 import 'package:penna/ui/features/maker/maker_figure.dart';
 import 'package:penna/ui/features/maker/maker_page.dart';
 import 'package:penna/ui/features/maker/maker_picker.dart';
@@ -99,6 +100,16 @@ void main() {
     });
     expect(makerTags(d, wear: true), 'khaki trench coat draped over shoulders');
     expect(makerTags(d, wear: false), 'silver hair, teal streaks, green eyes');
+    // 手里拿的,颜色写在 holding 后面。
+    expect(
+      makerTags(
+        const CharacterDesign(id: '1').withPicks({
+          'hold.kind': own('holding lantern'),
+          'hold.color': own('gold'),
+        }),
+      ),
+      'holding gold lantern',
+    );
     // 自己打的中文还没翻:先原样写着。
     expect(
       makerTags(
@@ -107,6 +118,42 @@ void main() {
       ),
       '木屐',
     );
+  });
+
+  test('方块人:词库里每个款式都搭得出来;点头发、鞋、手里的东西找得到那一格', () {
+    const size = Size(740, 620);
+    for (final part in makerParts) {
+      for (final d in part.dims) {
+        for (final w in _words[d.words]!) {
+          final doll = Doll(
+            const CharacterDesign(id: '1')
+                .withPicks({d.id: (zh: w.zh, en: w.en, hex: w.hex)}),
+          );
+          for (final s in doll.shapes) {
+            final b = s.path.getBounds();
+            expect(b.isEmpty, isFalse, reason: '${d.id} ${w.zh}');
+            // 不画出框:左右 32 格,上面 5 格、下面 74 格。
+            expect(b.left >= -32 && b.right <= 32, isTrue, reason: w.zh);
+            expect(b.top >= -5 && b.bottom <= 74, isTrue, reason: w.zh);
+          }
+        }
+      }
+    }
+    final view = DollView(
+      Doll(
+        const CharacterDesign(
+          id: '1',
+        ).withPicks({'hold.kind': (zh: '提灯', en: 'holding lantern', hex: '')}),
+      ),
+      size,
+    );
+    Offset at(double x, double y) =>
+        Offset(size.width / 2 + x * view.unit, view.y(y));
+    expect(view.hit(at(0, 10)), 'hair');
+    expect(view.hit(at(-6, 28)), 'eyes');
+    expect(view.hit(at(-4, 69)), 'shoes');
+    expect(view.hit(at(26, 52)), 'hold');
+    expect(view.hit(at(-26, 60)), isNull);
   });
 
   test('Agent 的回复:换了的放上、null 清掉、不认的跳过;读不了时原样', () {
