@@ -612,6 +612,28 @@ class ComfySettings {
     );
   }
 
+  /// [name] 那套改叫 [to],位置和「正用着」不变。
+  ComfySettings renameLoraPreset(
+    String server,
+    String flow,
+    String name,
+    String to,
+  ) {
+    final key = loraPresetKey(server, flow);
+    return copyWith(
+      loraPresets: [
+        for (final p in loraPresets)
+          if (p.server == server && p.flow == flow && p.name == name)
+            (server: server, flow: flow, name: to, loras: p.loras)
+          else
+            p,
+      ],
+      loraPresetOf: loraPresetOf[key] == name
+          ? {...loraPresetOf, key: to}
+          : null,
+    );
+  }
+
   /// 拖动 [server] 那台 [flow] 那个工作流的 LoRA 配置换顺序
   /// ([from]、[to] 是它自己那几套里的位置)。
   ComfySettings moveLoraPreset(String server, String flow, int from, int to) {

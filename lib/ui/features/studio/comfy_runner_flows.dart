@@ -430,9 +430,14 @@ extension ComfyFlows on ComfyRunner {
         !listEquals(_lorasOf(wf), preset.loras);
   }
 
+  /// 工作流里的,加上写 `{{lora}}` 时存在设置里的那段语法,和文本语法里关掉、只记着的那几条。
   List<LoraSetting> _lorasOf(ComfyWorkflow wf) => [
     for (final l in loraSlots(wf))
       (name: l.name, strength: l.strength, on: l.on),
+    if (usesLoraMark(wf))
+      for (final l in parseLoraTags(loraText))
+        (name: l.name, strength: l.strength, on: true),
+    if (usesLoraMark(wf) || loraTextSlot(wf) != null) ...loraOff,
   ];
 
   /// 眼前工作流里有 LoRA。
@@ -452,6 +457,27 @@ extension ComfyFlows on ComfyRunner {
       )),
     );
     _useLoraPreset(name.trim());
+    _changed();
+    return null;
+  }
+
+  /// 眼前这个工作流一套配置都没存过时,把刚选的 LoRA 先存成「新配置」占着,
+  /// 名字用户自己改(2026-12-23 用户要求)。
+  void claimLoraPreset() {
+    final wf = workflow;
+    if (wf == null || loraPresets.isNotEmpty) return;
+    if (_lorasOf(wf).any((l) => l.on)) saveLoraPreset(tr('新配置'));
+  }
+
+  /// 给配置 [name] 改名;改不了返回原因。
+  String? renameLoraPreset(String name, String to) {
+    final next = to.trim();
+    if (next == name) return null;
+    if (next.isEmpty) return tr('名字不能为空');
+    if (loraPresets.any((p) => p.name == next)) {
+      return tr('已经有「{0}」了', [next]);
+    }
+    _put(_settings.renameLoraPreset(_settings.serverId, flowId, name, next));
     _changed();
     return null;
   }

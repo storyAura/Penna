@@ -192,6 +192,7 @@ class _RightBarState extends State<RightBar> {
           _Panel.comfy => ComfyPanel(
             runner: runner,
             config: widget.config,
+            characters: vm.characters,
             batch: vm.batch,
             onBatch: vm.setBatch,
           ),

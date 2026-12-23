@@ -9,10 +9,12 @@ import '../../../core/harness/comfy_workflow.dart';
 import '../../../core/harness/comfyui.dart';
 import '../../../core/harness/lora_library.dart';
 import '../../../data/models/app_config.dart';
+import '../../../data/services/character_store.dart';
 import '../../../data/services/config_service.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';
 import '../../core/size_panel.dart';
+import '../../core/standing_art.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../plugins/plugin_buttons.dart';
@@ -27,8 +29,10 @@ import 'image_viewer.dart';
 
 part 'comfy_panel_link.dart';
 part 'comfy_panel_lists.dart';
+part 'comfy_panel_models.dart';
 part 'comfy_panel_nodes.dart';
 part 'comfy_panel_params.dart';
+part 'comfy_panel_pickers.dart';
 
 /// 状态圆点的颜色:连上绿、连不上红、还没测灰。
 Color comfyDot(ComfyStatus? status) => switch (status) {
@@ -53,9 +57,13 @@ class ComfyPanel extends StatelessWidget {
     super.key,
     required this.runner,
     required this.config,
+    this.characters,
     this.batch = 1,
     this.onBatch,
   });
+
+  /// 角色库:里面有图的角色能选来当参考图。
+  final CharacterStore? characters;
 
   /// 每次出图出几张,和改它([onBatch] 不给就不显示)。
   final int batch;
@@ -139,7 +147,7 @@ class ComfyPanel extends StatelessWidget {
         if (onBatch case final change?)
           _BatchRow(count: batch, onChanged: change),
         if (wf != null) ..._params(context, runner, wf, report),
-        if (wf != null) ..._uploads(context, runner, wf, report),
+        if (wf != null) ..._uploads(context, runner, characters, wf, report),
         if (wf != null) ..._loras(context, wf, report),
         // 插件放在侧栏的按钮(规范第 8 节 comfy.panel)。
         PluginPanelButtons(
@@ -304,6 +312,7 @@ class ComfyPanel extends StatelessWidget {
           toggleLora(entry.stem, false);
         } else {
           writeSyntax(loraSyntaxAdd(syntax, entry.stem, 1));
+          runner.claimLoraPreset();
         }
         return;
       }
@@ -319,6 +328,7 @@ class ComfyPanel extends StatelessWidget {
       // 文本标签里写文件名(和 Lora Manager 自己写的一致);节点式加载器要完整相对路径。
       final name = usesLoraTags(wf) ? entry.stem : entry.file;
       report(runner.edit((wf) => addLora(wf, name, 1)));
+      runner.claimLoraPreset();
     }
 
     // 整个 LoRA 区能折起来(2026-11-25 用户要求),默认展开。
@@ -343,6 +353,7 @@ class ComfyPanel extends StatelessWidget {
                   );
                   if (picked != null) {
                     report(runner.edit((wf) => addLora(wf, picked, 1)));
+                    runner.claimLoraPreset();
                   }
                 },
               ),
@@ -372,6 +383,10 @@ class ComfyPanel extends StatelessWidget {
                     }
                   },
                   onRemove: runner.removeLoraPreset,
+                  onRename: (name) async {
+                    final to = await _askText(context, tr('改名'), initial: name);
+                    if (to != null) report(runner.renameLoraPreset(name, to));
+                  },
                   onReorder: runner.moveLoraPreset,
                 ),
               ),
@@ -394,7 +409,10 @@ class ComfyPanel extends StatelessWidget {
             LoraSyntaxEditor(
               text: syntax,
               rows: rows,
-              onChanged: writeSyntax,
+              onChanged: (text) {
+                writeSyntax(text);
+                runner.claimLoraPreset();
+              },
               onToggle: toggleLora,
               onOffStrength: offStrength,
               onForget: forgetOff,
@@ -663,128 +681,6 @@ class _LoraRow extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// 问一行字(权重、配置名);取消返回 null。
-Future<String?> _askText(
-  BuildContext context,
-  String title, {
-  String initial = '',
-}) {
-  final input = TextEditingController(text: initial);
-  return showDialog<String>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title, style: const TextStyle(fontSize: 16)),
-      content: SizedBox(
-        width: 260,
-        child: TextField(
-          controller: input,
-          autofocus: true,
-          contextMenuBuilder: pennaTextMenu,
-          onSubmitted: (v) => Navigator.pop(context, v),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(tr('取消')),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, input.text),
-          child: Text(tr('确定')),
-        ),
-      ],
-    ),
-  ).whenComplete(input.dispose);
-}
-
-/// 从一长串文件名里挑一个,上面能搜。
-Future<String?> _pickName(
-  BuildContext context,
-  String title,
-  List<String> names,
-) {
-  if (names.isEmpty) {
-    showToast(context, tr('还没读到 ComfyUI 里的名单,先点刷新'), warn: true);
-    return Future.value();
-  }
-  return showDialog<String>(
-    context: context,
-    builder: (context) => _NamePicker(title: title, names: names),
-  );
-}
-
-class _NamePicker extends StatefulWidget {
-  const _NamePicker({required this.title, required this.names});
-
-  final String title;
-  final List<String> names;
-
-  @override
-  State<_NamePicker> createState() => _NamePickerState();
-}
-
-class _NamePickerState extends State<_NamePicker> {
-  String _query = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final words = _query.toLowerCase().split(RegExp(r'\s+'))
-      ..removeWhere((w) => w.isEmpty);
-    final shown = [
-      for (final n in widget.names)
-        if (words.every(n.toLowerCase().contains)) n,
-    ];
-    return AlertDialog(
-      title: Text(widget.title, style: const TextStyle(fontSize: 16)),
-      contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      content: SizedBox(
-        width: 460,
-        height: 420,
-        child: Column(
-          children: [
-            TextField(
-              autofocus: true,
-              contextMenuBuilder: pennaTextMenu,
-              decoration: InputDecoration(
-                isDense: true,
-                prefixIcon: const Icon(Icons.search, size: 18),
-                hintText: tr('搜索'),
-              ),
-              onChanged: (v) => setState(() => _query = v),
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: ListView.builder(
-                itemCount: shown.length,
-                itemBuilder: (context, i) {
-                  final n = shown[i];
-                  return ListTile(
-                    dense: true,
-                    title: Text(
-                      _short(n),
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                    subtitle: n == _short(n)
-                        ? null
-                        : Text(n, style: const TextStyle(fontSize: 11)),
-                    onTap: () => Navigator.pop(context, n),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(tr('取消')),
-        ),
-      ],
     );
   }
 }

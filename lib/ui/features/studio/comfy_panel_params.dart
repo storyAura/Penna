@@ -43,27 +43,10 @@ List<Widget> _params(
   final duration = durationSlot(wf);
   final samplers = samplerSlots(wf);
   return [
-    if (models.isNotEmpty) _heading(tr('模型')),
-    for (final m in models)
-      if (_missing(m.value, runner.knownOptions(m.type, m.key)) case final gone)
-        _ParamRow(
-          label: _fileLabel(m),
-          value: _short(m.value),
-          warn: gone,
-          tooltip: [
-            m.value,
-            m.type,
-            if (gone) tr('这台 ComfyUI 里没有这个文件'),
-          ].join('\n'),
-          onTap: () async {
-            final names = await runner.optionsFor(m.type, m.key);
-            if (!context.mounted) return;
-            final picked = await _pickName(context, _fileLabel(m), names);
-            if (picked != null) {
-              report(runner.edit((wf) => setInput(wf, m.node, m.key, picked)));
-            }
-          },
-        ),
+    if (models.isNotEmpty) ...[
+      _heading(tr('模型')),
+      _ModelCard(runner: runner, models: models, report: report),
+    ],
     if (size != null) ...[
       _heading(tr('画面大小')),
       _SizeMenu(runner: runner, size: size, report: report),
@@ -142,18 +125,8 @@ class _SizeMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MenuAnchor(
-    style: MenuStyle(
-      padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-      backgroundColor: WidgetStatePropertyAll(PennaColors.card),
-      shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-          side: BorderSide(color: PennaColors.border),
-        ),
-      ),
-      // 面板很高,往下弹会被挪上来盖住这个框,再点就收不回去:弹到侧栏左边,和框顶对齐。
-      alignment: AlignmentDirectional.topStart,
-    ),
+    // 面板很高,往下弹会被挪上来盖住这个框,再点就收不回去:弹到侧栏左边,和框顶对齐。
+    style: _besideStyle(),
     alignmentOffset: const Offset(-sizePanelWidth - 12, 0),
     menuChildren: [
       // MenuAnchor 自己不带动画:打开时从右往左轻轻浮出。
@@ -272,15 +245,9 @@ class _ParamRow extends StatelessWidget {
     required this.value,
     this.onTap,
     this.onPick,
-    this.tooltip,
-    this.warn = false,
   });
 
   final String label, value;
-  final String? tooltip;
-
-  /// 值标成红的(这台 ComfyUI 里没有)。
-  final bool warn;
 
   /// 点了改;null 是只看(没有笔的图标)。
   final VoidCallback? onTap;
@@ -305,17 +272,11 @@ class _ParamRow extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Tooltip(
-              message: tooltip ?? '',
-              child: Text(
-                value,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
-                style: monoStyle.copyWith(
-                  fontSize: 11.5,
-                  color: warn ? PennaColors.diffDelText : null,
-                ),
-              ),
+            child: Text(
+              value,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: monoStyle.copyWith(fontSize: 11.5),
             ),
           ),
           if (onTap != null || onPick != null) ...[

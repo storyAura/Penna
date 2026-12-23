@@ -28,6 +28,7 @@ Future<ComfySize?> _imageSize(String path) async {
 List<Widget> _uploads(
   BuildContext context,
   ComfyRunner runner,
+  CharacterStore? characters,
   ComfyWorkflow wf,
   void Function(String?) report,
 ) {
@@ -57,7 +58,31 @@ List<Widget> _uploads(
         slot: slot,
         number: i + 1,
         file: files[slot.id],
-        onPick: () async {
+        name: characters?.cards
+            .where((c) => shotsOf(c).contains(files[slot.id]))
+            .firstOrNull
+            ?.name,
+        onPick: (row) async {
+          // 角色库里有带图的角色时先问从哪选(2026-12-23 用户要求),没有就直接选文件。
+          final arts = slot.kind == 'image'
+              ? _characterArts(characters)
+              : const <({String name, String path})>[];
+          if (arts.isNotEmpty) {
+            final library = tr('从角色库选');
+            final box = row.findRenderObject()! as RenderBox;
+            final from = await popMenu(
+              row,
+              box.localToGlobal(box.size.bottomLeft(Offset.zero)),
+              [library, tr('从本机选')],
+              above: box.localToGlobal(Offset.zero).dy,
+            );
+            if (from == null || !context.mounted) return;
+            if (from == library) {
+              final art = await _pickCharacterArt(context, arts);
+              if (art != null) runner.setUpload(slot.id, art);
+              return;
+            }
+          }
           final picked = await openFile(
             acceptedTypeGroups: [
               XTypeGroup(
@@ -85,7 +110,7 @@ List<Widget> _uploads(
 }
 
 /// 一个要上传的素材:图标、名字(节点标题,没有时是「图片 1」)、选的文件;
-/// 没选时灰字显示工作流里原来写的。点了选文件,叉掉回到原来的;
+/// 没选时灰字显示工作流里原来写的。点了选(本机的文件,或角色库里的图),叉掉回到原来的;
 /// 选好的图点缩略图看大图,[onUseSize] 把画面大小改成这张图的。
 class _UploadRow extends StatelessWidget {
   const _UploadRow({
@@ -93,6 +118,7 @@ class _UploadRow extends StatelessWidget {
     required this.slot,
     required this.number,
     required this.file,
+    required this.name,
     required this.onPick,
     required this.onClear,
     required this.onUseSize,
@@ -101,7 +127,13 @@ class _UploadRow extends StatelessWidget {
   final UploadSlot slot;
   final int number;
   final String? file;
-  final VoidCallback onPick, onClear;
+
+  /// 选的是角色库里的图时,那个角色的名字(代替文件名)。
+  final String? name;
+
+  /// 给的是这一行的 context,菜单按它摆位置。
+  final ValueChanged<BuildContext> onPick;
+  final VoidCallback onClear;
   final ValueChanged<String>? onUseSize;
 
   @override
@@ -114,7 +146,7 @@ class _UploadRow extends StatelessWidget {
     final picture = chosen != null && slot.kind == 'image';
     return InkWell(
       borderRadius: BorderRadius.circular(4),
-      onTap: onPick,
+      onTap: () => onPick(context),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
         child: Row(
@@ -141,7 +173,7 @@ class _UploadRow extends StatelessWidget {
                     Text(
                       chosen == null && slot.value.trim() == slot.empty
                           ? tr('可选')
-                          : _short(chosen ?? slot.value),
+                          : name ?? _short(chosen ?? slot.value),
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 11,
@@ -182,7 +214,7 @@ class _UploadRow extends StatelessWidget {
 }
 
 /// 能拖着排的下拉(LoRA 配置、工作流):点一项就用它,按住把手拖着换顺序;
-/// 给了 [onRemove] 每项后面有叉,给了 [onCreate] 最后一项是「新建」。
+/// 给了 [onRename]、[onRemove] 每项后面有笔、有叉,给了 [onCreate] 最后一项是「新建」。
 class _PresetMenu extends StatelessWidget {
   const _PresetMenu({
     required this.label,
@@ -193,6 +225,7 @@ class _PresetMenu extends StatelessWidget {
     this.onCreate,
     this.createLabel,
     this.onRemove,
+    this.onRename,
     this.icon,
     this.warnings = const {},
   });
@@ -204,7 +237,7 @@ class _PresetMenu extends StatelessWidget {
   final Map<String, String> warnings;
   final String? selected;
   final ValueChanged<String> onSelected;
-  final ValueChanged<String>? onRemove;
+  final ValueChanged<String>? onRemove, onRename;
   final VoidCallback? onCreate;
 
   /// 最后那一项写什么;不给是「新建」。
@@ -233,6 +266,7 @@ class _PresetMenu extends StatelessWidget {
           warnings: warnings,
           selected: selected,
           onRemove: onRemove,
+          onRename: onRename,
           onReorder: onReorder,
         ),
         if (onCreate != null)
@@ -275,6 +309,7 @@ class _ReorderEntry extends PopupMenuEntry<String> {
     required this.items,
     required this.selected,
     required this.onRemove,
+    required this.onRename,
     required this.onReorder,
     this.warnings = const {},
   });
@@ -282,7 +317,7 @@ class _ReorderEntry extends PopupMenuEntry<String> {
   final List<({String value, String label})> items;
   final Map<String, String> warnings;
   final String? selected;
-  final ValueChanged<String>? onRemove;
+  final ValueChanged<String>? onRemove, onRename;
   final void Function(int from, int to) onReorder;
 
   @override
@@ -368,6 +403,18 @@ class _ReorderEntryState extends State<_ReorderEntry> {
                   ),
                 ),
               ),
+              if (widget.onRename case final rename?)
+                IconButton(
+                  tooltip: tr('改名'),
+                  iconSize: 14,
+                  visualDensity: VisualDensity.compact,
+                  color: PennaColors.slate400,
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: () {
+                    Navigator.pop(context);
+                    rename(value);
+                  },
+                ),
               if (widget.onRemove case final remove?)
                 IconButton(
                   tooltip: tr('删除'),

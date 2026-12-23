@@ -18,6 +18,10 @@ import 'fixtures.dart';
 
 void main() {
   testWidgets('模型能改;采样默认收起;有几个加载图片的节点就有几行上传;LoRA 配置的下拉能打开', (tester) async {
+    tester.view
+      ..physicalSize = const Size(900, 1200)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final wf = addLora(
       {
         ...defaultWorkflow('m.safetensors'),
@@ -71,18 +75,9 @@ void main() {
       ),
     );
 
-    // 模型那一行能改(2026-11-23 起):行尾有笔。
-    expect(find.text('m.safetensors'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.ancestor(
-          of: find.text('m.safetensors'),
-          matching: find.byType(InkWell),
-        ),
-        matching: find.byIcon(Icons.edit_outlined),
-      ),
-      findsOneWidget,
-    );
+    // 模型那一行能点开改(2026-11-23 起),不写后缀(2026-12-23 起)。
+    expect(find.text('Checkpoint'), findsOneWidget);
+    expect(find.text('m'), findsOneWidget);
 
     // 采样默认收起,点标题展开。
     expect(find.text('步数'), findsNothing);
