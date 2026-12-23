@@ -504,7 +504,7 @@ class ComfyClient {
     } else {
       base = parseApiWorkflow(workflow);
     }
-    base = adaptToServer(await _withUploads(base, uploads), info);
+    base = adaptToServer(settleNodes(await _withUploads(base, uploads)), info);
     final filled = prepareWorkflow(
       base,
       prompt,

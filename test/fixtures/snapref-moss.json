@@ -864,6 +864,146 @@
           "link": null
         },
         {
+          "label": "mode",
+          "name": "mode",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "mode"
+          },
+          "link": null
+        },
+        {
+          "label": "style_share",
+          "name": "style_share",
+          "shape": 7,
+          "type": "FLOAT",
+          "widget": {
+            "name": "style_share"
+          },
+          "link": null
+        },
+        {
+          "label": "mix_roles",
+          "name": "mix_roles",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "mix_roles"
+          },
+          "link": null
+        },
+        {
+          "label": "reference_5",
+          "name": "reference_5",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "reference_5"
+          },
+          "link": null
+        },
+        {
+          "label": "weight_5",
+          "name": "weight_5",
+          "shape": 7,
+          "type": "FLOAT",
+          "widget": {
+            "name": "weight_5"
+          },
+          "link": null
+        },
+        {
+          "label": "reference_6",
+          "name": "reference_6",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "reference_6"
+          },
+          "link": null
+        },
+        {
+          "label": "weight_6",
+          "name": "weight_6",
+          "shape": 7,
+          "type": "FLOAT",
+          "widget": {
+            "name": "weight_6"
+          },
+          "link": null
+        },
+        {
+          "label": "reference_7",
+          "name": "reference_7",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "reference_7"
+          },
+          "link": null
+        },
+        {
+          "label": "weight_7",
+          "name": "weight_7",
+          "shape": 7,
+          "type": "FLOAT",
+          "widget": {
+            "name": "weight_7"
+          },
+          "link": null
+        },
+        {
+          "label": "reference_8",
+          "name": "reference_8",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "reference_8"
+          },
+          "link": null
+        },
+        {
+          "label": "weight_8",
+          "name": "weight_8",
+          "shape": 7,
+          "type": "FLOAT",
+          "widget": {
+            "name": "weight_8"
+          },
+          "link": null
+        },
+        {
+          "label": "multi_character",
+          "name": "multi_character",
+          "shape": 7,
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "multi_character"
+          },
+          "link": null
+        },
+        {
+          "label": "character_strength",
+          "name": "character_strength",
+          "shape": 7,
+          "type": "FLOAT",
+          "widget": {
+            "name": "character_strength"
+          },
+          "link": null
+        },
+        {
+          "label": "style_strength",
+          "name": "style_strength",
+          "shape": 7,
+          "type": "FLOAT",
+          "widget": {
+            "name": "style_strength"
+          },
+          "link": null
+        },
+        {
           "label": "upload",
           "name": "upload",
           "type": "IMAGEUPLOAD",
@@ -896,7 +1036,7 @@
         }
       },
       "widgets_values": [
-        "snapref_moss_v1_pre1.safetensors",
+        "snapref_moss_v4.safetensors",
         "none",
         1,
         1,
@@ -906,12 +1046,26 @@
         "none",
         1,
         "none",
+        1,
+        "Character",
+        -1,
+        "char,style,style,style,style,style,style,style",
+        "none",
+        1,
+        "none",
+        1,
+        "none",
+        1,
+        "none",
+        1,
+        false,
+        1,
         1,
         "image",
         ""
       ],
       "widgets_values_named": {
-        "adapter": "snapref_moss_v1_pre1.safetensors",
+        "adapter": "snapref_moss_v4.safetensors",
         "reference_1": "none",
         "strength": 1,
         "fidelity": 1,
@@ -922,6 +1076,20 @@
         "weight_3": 1,
         "reference_4": "none",
         "weight_4": 1,
+        "mode": "Character",
+        "style_share": -1,
+        "mix_roles": "char,style,style,style,style,style,style,style",
+        "reference_5": "none",
+        "weight_5": 1,
+        "reference_6": "none",
+        "weight_6": 1,
+        "reference_7": "none",
+        "weight_7": 1,
+        "reference_8": "none",
+        "weight_8": 1,
+        "multi_character": false,
+        "character_strength": 1,
+        "style_strength": 1,
         "upload": "image",
         "snapref_moss_panel": ""
       }
@@ -942,7 +1110,7 @@
       "mode": 0,
       "inputs": [],
       "outputs": [],
-      "title": "SnapRef Moss 角色参考",
+      "title": "SnapRef Moss 参考图",
       "properties": {
         "Node name for S&R": "MarkdownNote",
         "ue_properties": {
@@ -952,10 +1120,10 @@
         }
       },
       "widgets_values": [
-        "## SnapRef Moss 角色参考\n\n给 1～4 张**同一个角色**的图,提示词只写场景、姿势和镜头;一张图都不放时就是普通文生图。\n\n1. 节点:把 [comfyui_nodes/snapref_moss](https://github.com/ArcAnima/SnapRef/tree/main/comfyui_nodes/snapref_moss) 放进 `ComfyUI/custom_nodes`,需要 ComfyUI 0.43.0 以上。LoRA 节点来自 rgthree-comfy。\n2. 适配器:[snapref_moss_v1_pre1.safetensors](https://huggingface.co/0ppxnhximxr/SnapRef-Moss-PRE1) 放进 `ComfyUI/models/snapref_moss`。\n3. 底模、文本编码器、VAE:[Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image)。\n\n- **strength**:参考强度,1 是训练时的强度,0 是不参考。\n- **fidelity**:1 保留参考图的全部细节;0.5～0.75 时提示词能换掉衣服。CFG 为 1 时不起作用。\n- **weight**:几张图之间各占多少。\n- 参考图带透明背景最好;ComfyUI 的 Python 装了 `onnxruntime` 时自动去背景。\n- 采样:28 步、CFG 4、euler / simple;加了 8 步加速 LoRA 时改成 8 步、CFG 1。\n\n---\n\nGive one to four pictures of **one character** and write only the scene, pose and camera in the prompt. With no picture it is plain text-to-image. Sampler: 28 steps, CFG 4, euler / simple; with an 8-step turbo LoRA use 8 steps, CFG 1 (fidelity has no effect at CFG 1)."
+        "## SnapRef Moss 参考图\n\n给 1～8 张参考图,在节点上选参考模式;一张图都不放时就是普通文生图。\n\n1. 节点:把 [comfyui_nodes/snapref_moss](https://github.com/ArcAnima/SnapRef/tree/main/comfyui_nodes/snapref_moss) 4.1.0 以上放进 `ComfyUI/custom_nodes`,需要 ComfyUI 0.43.0 以上。LoRA 节点来自 rgthree-comfy。\n2. 适配器放进 `ComfyUI/models/snapref_moss`:[v4](https://huggingface.co/0ppxnhximxr/SnapRef-Moss-v4)(FP32 2.91 GB,或 FP8 740 MB),也可以用 [v1](https://huggingface.co/0ppxnhximxr/SnapRef-Moss-PRE1)。\n3. 底模、文本编码器、VAE:[Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image)。\n\n| 参考模式 | 图定什么 | 提示词写什么 | 适配器 |\n|---|---|---|---|\n| Character | 角色 | 场景、姿势、画风 | v1 / v4 |\n| Style | 画风 | 人物和场景 | v4 |\n| Character & Style | 角色和画风 | 场景、姿势 | v4 |\n| Mix | 每张图单独定 | 场景、姿势 | v4 |\n\n- **multi_character**:几张图是同一个人,还是一张图一个人(2～4 人,v4)。\n- **Strength**:每张图占多少;**Character / Style strength**:角色、画风各有多强。\n- **Fidelity**:1 保留参考图的全部细节;0.5～0.75 时提示词能换掉衣服。CFG 为 1 时不起作用。\n- 角色图带透明背景最好;ComfyUI 的 Python 装了 `onnxruntime` 时自动去背景。\n- 采样:28 步、CFG 4、euler / simple;加了 8 步加速 LoRA 时改成 8 步、CFG 1。\n\n---\n\nGive one to eight pictures and choose a mode: Character (v1 / v4), Style, Character & Style or Mix (v4). With no picture it is plain text-to-image. Sampler: 28 steps, CFG 4, euler / simple; with an 8-step turbo LoRA use 8 steps, CFG 1 (fidelity has no effect at CFG 1)."
       ],
       "widgets_values_named": {
-        "text": "## SnapRef Moss 角色参考\n\n给 1～4 张**同一个角色**的图,提示词只写场景、姿势和镜头;一张图都不放时就是普通文生图。\n\n1. 节点:把 [comfyui_nodes/snapref_moss](https://github.com/ArcAnima/SnapRef/tree/main/comfyui_nodes/snapref_moss) 放进 `ComfyUI/custom_nodes`,需要 ComfyUI 0.43.0 以上。LoRA 节点来自 rgthree-comfy。\n2. 适配器:[snapref_moss_v1_pre1.safetensors](https://huggingface.co/0ppxnhximxr/SnapRef-Moss-PRE1) 放进 `ComfyUI/models/snapref_moss`。\n3. 底模、文本编码器、VAE:[Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image)。\n\n- **strength**:参考强度,1 是训练时的强度,0 是不参考。\n- **fidelity**:1 保留参考图的全部细节;0.5～0.75 时提示词能换掉衣服。CFG 为 1 时不起作用。\n- **weight**:几张图之间各占多少。\n- 参考图带透明背景最好;ComfyUI 的 Python 装了 `onnxruntime` 时自动去背景。\n- 采样:28 步、CFG 4、euler / simple;加了 8 步加速 LoRA 时改成 8 步、CFG 1。\n\n---\n\nGive one to four pictures of **one character** and write only the scene, pose and camera in the prompt. With no picture it is plain text-to-image. Sampler: 28 steps, CFG 4, euler / simple; with an 8-step turbo LoRA use 8 steps, CFG 1 (fidelity has no effect at CFG 1)."
+        "text": "## SnapRef Moss 参考图\n\n给 1～8 张参考图,在节点上选参考模式;一张图都不放时就是普通文生图。\n\n1. 节点:把 [comfyui_nodes/snapref_moss](https://github.com/ArcAnima/SnapRef/tree/main/comfyui_nodes/snapref_moss) 4.1.0 以上放进 `ComfyUI/custom_nodes`,需要 ComfyUI 0.43.0 以上。LoRA 节点来自 rgthree-comfy。\n2. 适配器放进 `ComfyUI/models/snapref_moss`:[v4](https://huggingface.co/0ppxnhximxr/SnapRef-Moss-v4)(FP32 2.91 GB,或 FP8 740 MB),也可以用 [v1](https://huggingface.co/0ppxnhximxr/SnapRef-Moss-PRE1)。\n3. 底模、文本编码器、VAE:[Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image)。\n\n| 参考模式 | 图定什么 | 提示词写什么 | 适配器 |\n|---|---|---|---|\n| Character | 角色 | 场景、姿势、画风 | v1 / v4 |\n| Style | 画风 | 人物和场景 | v4 |\n| Character & Style | 角色和画风 | 场景、姿势 | v4 |\n| Mix | 每张图单独定 | 场景、姿势 | v4 |\n\n- **multi_character**:几张图是同一个人,还是一张图一个人(2～4 人,v4)。\n- **Strength**:每张图占多少;**Character / Style strength**:角色、画风各有多强。\n- **Fidelity**:1 保留参考图的全部细节;0.5～0.75 时提示词能换掉衣服。CFG 为 1 时不起作用。\n- 角色图带透明背景最好;ComfyUI 的 Python 装了 `onnxruntime` 时自动去背景。\n- 采样:28 步、CFG 4、euler / simple;加了 8 步加速 LoRA 时改成 8 步、CFG 1。\n\n---\n\nGive one to eight pictures and choose a mode: Character (v1 / v4), Style, Character & Style or Mix (v4). With no picture it is plain text-to-image. Sampler: 28 steps, CFG 4, euler / simple; with an 8-step turbo LoRA use 8 steps, CFG 1 (fidelity has no effect at CFG 1)."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -1186,7 +1354,7 @@
     },
     {
       "id": 3,
-      "title": "角色参考",
+      "title": "参考图",
       "bounding": [
         380,
         -20,

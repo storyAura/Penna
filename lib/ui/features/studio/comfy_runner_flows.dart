@@ -92,25 +92,40 @@ extension ComfyFlows on ComfyRunner {
       if (sampler != null)
         for (final MapEntry(:key, :value) in sampler.values.entries)
           '$key=$value',
-      for (final n in supportedNodes(wf))
+      for (final n in supportedNodes(wf)) ...[
+        for (final MapEntry(key: c, value: o) in n.picks.entries)
+          if (c.key.isNotEmpty && showsFor(n.node, c.image))
+            '${c.key}=${o.key}',
         for (final MapEntry(key: p, :value) in n.values.entries)
           if (p.key.isNotEmpty) '${p.key}=$value',
+      ],
     ].join(' ');
   }
 
   /// 眼前工作流里插件教过的节点要提醒 Agent 的话,连上放图的格子有几个、放了几张。
   String get nodeNotes => [
     for (final n in supportedNodes(workflow ?? const {}))
-      if (n.support.prompt.isNotEmpty)
+      if (n.prompt.isNotEmpty)
         if ([
               for (final s in uploads)
                 if (s.node == n.node) s,
             ]
             case final slots)
-          n.support.prompt
+          n.prompt
               .replaceAll('{slots}', '${slots.length}')
               .replaceAll('{filled}', '${slots.where(hasImage).length}'),
   ].join('\n');
+
+  /// 跟着某张图的参数(各张的权重、用途)要不要列:至少放了两张、而且 [node] 的 [image]
+  /// 那一格放了图。不跟着图的([image] 是空的)一直列。
+  bool showsFor(String node, String image) {
+    if (image.isEmpty) return true;
+    final filled = {
+      for (final s in uploads)
+        if (s.id != s.node && hasImage(s)) s.id,
+    };
+    return filled.length > 1 && filled.contains('$node/$image');
+  }
 
   /// 格子 [s] 里放着图(选了文件,或工作流里原来就写着)。
   bool hasImage(UploadSlot s) =>

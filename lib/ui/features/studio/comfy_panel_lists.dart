@@ -35,9 +35,23 @@ List<Widget> _uploads(
   if (slots.isEmpty) return const [];
   final files = runner.uploadFiles;
   final sized = latentSize(wf) != null;
+  // 插件教过的节点格子多(SnapRef 有 8 个):列到放了图的下一格,至少两格,放一张多出一格。
+  bool shown(UploadSlot slot) {
+    if (slot.id == slot.node) return true;
+    final own = [
+      for (final s in slots)
+        if (s.node == slot.node) s,
+    ];
+    return own.indexOf(slot) <=
+        math.max(1, own.lastIndexWhere(runner.hasImage) + 1);
+  }
+
+  final count = slots.every(shown)
+      ? '${slots.length}'
+      : '${slots.where(runner.hasImage).length}/${slots.length}';
   return [
-    _heading('${tr('上传素材')} · ${slots.length}'),
-    for (final (i, slot) in slots.indexed)
+    _heading('${tr('上传素材')} · $count'),
+    for (final (i, slot) in slots.indexed.where((s) => shown(s.$2)))
       _UploadRow(
         key: ValueKey(slot.id),
         slot: slot,
@@ -55,8 +69,6 @@ List<Widget> _uploads(
           if (picked != null) runner.setUpload(slot.id, picked.path);
         },
         onClear: () => runner.setUpload(slot.id, null),
-        onPreview: (path) =>
-            showImageViewer(context, comfyImageAttachment(path), shown: true),
         // ponytail: 照图片原尺寸(取 8 的倍数),大图出图也大;要按面积缩时再加。
         onUseSize: !sized
             ? null
@@ -83,7 +95,6 @@ class _UploadRow extends StatelessWidget {
     required this.file,
     required this.onPick,
     required this.onClear,
-    required this.onPreview,
     required this.onUseSize,
   });
 
@@ -91,7 +102,6 @@ class _UploadRow extends StatelessWidget {
   final int number;
   final String? file;
   final VoidCallback onPick, onClear;
-  final ValueChanged<String> onPreview;
   final ValueChanged<String>? onUseSize;
 
   @override
@@ -110,25 +120,7 @@ class _UploadRow extends StatelessWidget {
         child: Row(
           children: [
             if (picture)
-              Tooltip(
-                message: tr('查看大图'),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(3),
-                  onTap: () => onPreview(chosen),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
-                    child: Image.file(
-                      File(chosen),
-                      width: 24,
-                      height: 24,
-                      cacheWidth: 48,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) =>
-                          Icon(icon, size: 16, color: PennaColors.slate500),
-                    ),
-                  ),
-                ),
-              )
+              _Thumb(path: chosen)
             else
               SizedBox.square(
                 dimension: 24,

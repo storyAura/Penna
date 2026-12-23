@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:file_selector/file_selector.dart';
@@ -26,6 +27,7 @@ import 'image_viewer.dart';
 
 part 'comfy_panel_link.dart';
 part 'comfy_panel_lists.dart';
+part 'comfy_panel_nodes.dart';
 part 'comfy_panel_params.dart';
 
 /// 状态圆点的颜色:连上绿、连不上红、还没测灰。

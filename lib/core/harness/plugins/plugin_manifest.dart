@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import '../../../l10n/l10n.dart';
-import '../comfyui.dart' show NodeParam, NodeSupport;
+import '../comfyui.dart' show NodeChoice, NodeOption, NodeParam, NodeSupport;
 import '../update/updater.dart' show compareVersions;
 
 /// 这版 Penna 认得的插件规范版本(docs/plugin-spec.md)。
@@ -586,22 +586,41 @@ NodeSupport _node(Map<String, Object?> n, Never Function(String) bad) {
     return Map.unmodifiable(out);
   }
 
-  final images = named('images');
-  final params = <NodeParam>[];
-  for (final p in _list(n['params'], 'nodes.params', bad)) {
-    final input = p['input'], min = p['min'], max = p['max'];
-    final key = p['key'] ?? '', image = p['image'] ?? '';
-    if (input is! String || input.isEmpty) bad('nodes.params.input');
-    if (min is! num || max is! num || min > max) bad('nodes.params.min');
-    // Agent 写 `键=值`,键只认小写字母和下划线;不能占用 Penna 自己的。
+  final images = named('images'), files = named('files');
+  final rawParams = _list(n['params'], 'nodes.params', bad);
+  final rawChoices = _list(n['choices'], 'nodes.choices', bad);
+  final inputs = {
+    ...images.keys,
+    ...files.keys,
+    for (final p in [...rawParams, ...rawChoices]) p['input'],
+  };
+  Map<String, List<String>> when(Object? v, String field) {
+    final out = _when(v, field, bad);
+    if (out.keys.any((k) => !inputs.contains(k))) bad(field);
+    return out;
+  }
+
+  // 参数和选项都有的三样:输入名、给 Agent 的键、跟着哪张图。
+  (String, String, String) common(Map<String, Object?> p, String field) {
+    final input = p['input'], key = p['key'] ?? '', image = p['image'] ?? '';
+    if (input is! String || input.isEmpty) bad('$field.input');
+    // Agent 写 `键=值`,键只认小写字母、数字和下划线;不能占用 Penna 自己的。
     if (key is! String ||
-        key.isNotEmpty && !RegExp(r'^[a-z_]+$').hasMatch(key) ||
+        key.isNotEmpty && !RegExp(r'^[a-z_][a-z0-9_]*$').hasMatch(key) ||
         _ownSetKeys.contains(key)) {
-      bad('nodes.params.key');
+      bad('$field.key');
     }
     if (image is! String || image.isNotEmpty && !images.containsKey(image)) {
-      bad('nodes.params.image');
+      bad('$field.image');
     }
+    return (input, key, image);
+  }
+
+  final params = <NodeParam>[];
+  for (final p in rawParams) {
+    final (input, key, image) = common(p, 'nodes.params');
+    final min = p['min'], max = p['max'];
+    if (min is! num || max is! num || min > max) bad('nodes.params.min');
     params.add((
       input: input,
       label: _label(p['label'], 'nodes.params.label', bad),
@@ -609,19 +628,66 @@ NodeSupport _node(Map<String, Object?> n, Never Function(String) bad) {
       max: max,
       key: key,
       image: image,
+      when: when(p['when'], 'nodes.params.when'),
     ));
+  }
+  final choices = <NodeChoice>[];
+  for (final c in rawChoices) {
+    final (input, key, image) = common(c, 'nodes.choices');
+    final options = <NodeOption>[];
+    for (final o in _list(c['options'], 'nodes.choices.options', bad)) {
+      final value = o['value'], word = o['key'] ?? '';
+      if (value is! String && value is! num && value is! bool ||
+          word is! String ||
+          !RegExp(r'^[a-z0-9_]*$').hasMatch(word) ||
+          key.isNotEmpty && word.isEmpty) {
+        bad('nodes.choices.options');
+      }
+      options.add((
+        value: value!,
+        label: _label(o['label'], 'nodes.choices.options.label', bad),
+        key: word,
+      ));
+    }
+    final fallback = options.where((o) => o.value == c['default']).firstOrNull;
+    if (fallback == null) bad('nodes.choices.default');
+    final item = c['item'] ?? 0;
+    if (item is! int || item < 0) bad('nodes.choices.item');
+    choices.add(
+      NodeChoice(
+        input: input,
+        label: _label(c['label'], 'nodes.choices.label', bad),
+        options: List.unmodifiable(options),
+        fallback: fallback,
+        key: key,
+        image: image,
+        item: item,
+        when: when(c['when'], 'nodes.choices.when'),
+      ),
+    );
   }
   final prompt = n['prompt'] ?? '', empty = n['empty'] ?? '';
   if (prompt is! String || prompt.length > 2000) bad('nodes.prompt');
   if (empty is! String) bad('nodes.empty');
+  final prompts = <({Map<String, List<String>> when, String text})>[];
+  for (final p in _list(n['prompts'], 'nodes.prompts', bad)) {
+    final text = p['text'];
+    if (text is! String || text.length > 2000) bad('nodes.prompts.text');
+    prompts.add((
+      when: when(p['when'], 'nodes.prompts.when'),
+      text: text.trim(),
+    ));
+  }
   return NodeSupport(
     type: type,
     label: _label(n['label'], 'nodes.label', bad),
     images: images,
     empty: empty,
-    files: named('files'),
+    files: files,
     params: List.unmodifiable(params),
+    choices: List.unmodifiable(choices),
     prompt: prompt.trim(),
+    prompts: List.unmodifiable(prompts),
   );
 }
 

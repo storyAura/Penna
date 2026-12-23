@@ -2,9 +2,9 @@
   "apiVersion": 1,
   "id": "snapref",
   "name": "SnapRef 角色参考",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "storyAura",
-  "description": "照参考图画角色:带 SnapRef Moss 工作流,侧栏放参考图、调参考强度和保真度,Agent 按参考图的写法写提示词",
+  "description": "照参考图画角色和画风:带 SnapRef Moss 工作流,最多 8 张参考图,侧栏选参考模式、调强度和保真度,v1、v4 适配器自动换成各自能用的选项,Agent 按参考图的写法写提示词",
   "homepage": "https://github.com/storyAura/Penna-SnapRef",
   "minPenna": "1.0.5",
   "contents": {
@@ -16,47 +16,83 @@
     {
       "type": "SnapRefMoss",
       "label": {
-        "zh": "角色参考",
-        "zh-Hant": "角色參考",
-        "en": "Character reference",
-        "ja": "キャラ参照"
+        "zh": "角色 / 画风参考",
+        "zh-Hant": "角色 / 畫風參考",
+        "en": "Character & style reference",
+        "ja": "キャラ・画風参照"
       },
       "empty": "none",
       "images": [
         {
           "input": "reference_1",
           "label": {
-            "zh": "角色参考图 1",
-            "zh-Hant": "角色參考圖 1",
-            "en": "Character image 1",
-            "ja": "キャラ参照画像 1"
+            "zh": "参考图 1",
+            "zh-Hant": "參考圖 1",
+            "en": "Reference 1",
+            "ja": "参照画像 1"
           }
         },
         {
           "input": "reference_2",
           "label": {
-            "zh": "角色参考图 2",
-            "zh-Hant": "角色參考圖 2",
-            "en": "Character image 2",
-            "ja": "キャラ参照画像 2"
+            "zh": "参考图 2",
+            "zh-Hant": "參考圖 2",
+            "en": "Reference 2",
+            "ja": "参照画像 2"
           }
         },
         {
           "input": "reference_3",
           "label": {
-            "zh": "角色参考图 3",
-            "zh-Hant": "角色參考圖 3",
-            "en": "Character image 3",
-            "ja": "キャラ参照画像 3"
+            "zh": "参考图 3",
+            "zh-Hant": "參考圖 3",
+            "en": "Reference 3",
+            "ja": "参照画像 3"
           }
         },
         {
           "input": "reference_4",
           "label": {
-            "zh": "角色参考图 4",
-            "zh-Hant": "角色參考圖 4",
-            "en": "Character image 4",
-            "ja": "キャラ参照画像 4"
+            "zh": "参考图 4",
+            "zh-Hant": "參考圖 4",
+            "en": "Reference 4",
+            "ja": "参照画像 4"
+          }
+        },
+        {
+          "input": "reference_5",
+          "label": {
+            "zh": "参考图 5",
+            "zh-Hant": "參考圖 5",
+            "en": "Reference 5",
+            "ja": "参照画像 5"
+          }
+        },
+        {
+          "input": "reference_6",
+          "label": {
+            "zh": "参考图 6",
+            "zh-Hant": "參考圖 6",
+            "en": "Reference 6",
+            "ja": "参照画像 6"
+          }
+        },
+        {
+          "input": "reference_7",
+          "label": {
+            "zh": "参考图 7",
+            "zh-Hant": "參考圖 7",
+            "en": "Reference 7",
+            "ja": "参照画像 7"
+          }
+        },
+        {
+          "input": "reference_8",
+          "label": {
+            "zh": "参考图 8",
+            "zh-Hant": "參考圖 8",
+            "en": "Reference 8",
+            "ja": "参照画像 8"
           }
         }
       ],
@@ -64,6 +100,489 @@
         {
           "input": "adapter",
           "label": "SnapRef"
+        }
+      ],
+      "choices": [
+        {
+          "input": "mode",
+          "label": {
+            "zh": "参考模式",
+            "zh-Hant": "參考模式",
+            "en": "Mode",
+            "ja": "参照モード"
+          },
+          "options": [
+            {
+              "value": "Character",
+              "key": "character",
+              "label": {
+                "zh": "角色",
+                "zh-Hant": "角色",
+                "en": "Character",
+                "ja": "キャラ"
+              }
+            },
+            {
+              "value": "Style",
+              "key": "style",
+              "label": {
+                "zh": "画风",
+                "zh-Hant": "畫風",
+                "en": "Style",
+                "ja": "画風"
+              }
+            },
+            {
+              "value": "Character & Style",
+              "key": "both",
+              "label": {
+                "zh": "角色+画风",
+                "zh-Hant": "角色 + 畫風",
+                "en": "Character & Style",
+                "ja": "キャラ + 画風"
+              }
+            },
+            {
+              "value": "Mix",
+              "key": "mix",
+              "label": {
+                "zh": "每张图单独定",
+                "zh-Hant": "每張圖單獨定",
+                "en": "Mix (per image)",
+                "ja": "画像ごとに指定"
+              }
+            }
+          ],
+          "default": "Character",
+          "key": "ref_mode",
+          "when": {
+            "adapter": "!*v1_*"
+          }
+        },
+        {
+          "input": "multi_character",
+          "label": {
+            "zh": "人物",
+            "zh-Hant": "人物",
+            "en": "People",
+            "ja": "人物"
+          },
+          "options": [
+            {
+              "value": false,
+              "key": "same",
+              "label": {
+                "zh": "同一个角色",
+                "zh-Hant": "同一個角色",
+                "en": "Same character",
+                "ja": "同じキャラ"
+              }
+            },
+            {
+              "value": true,
+              "key": "separate",
+              "label": {
+                "zh": "一张图一个人",
+                "zh-Hant": "一張圖一個人",
+                "en": "One per image",
+                "ja": "1 枚に 1 人"
+              }
+            }
+          ],
+          "default": false,
+          "key": "people",
+          "when": {
+            "adapter": "!*v1_*",
+            "mode": [
+              "Character",
+              "Character & Style",
+              "Mix"
+            ]
+          }
+        },
+        {
+          "input": "mix_roles",
+          "item": 1,
+          "label": {
+            "zh": "图 1 用途",
+            "zh-Hant": "圖 1 用途",
+            "en": "Image 1 role",
+            "ja": "画像 1 の役割"
+          },
+          "options": [
+            {
+              "value": "char",
+              "key": "character",
+              "label": {
+                "zh": "角色",
+                "zh-Hant": "角色",
+                "en": "Character",
+                "ja": "キャラ"
+              }
+            },
+            {
+              "value": "style",
+              "key": "style",
+              "label": {
+                "zh": "画风",
+                "zh-Hant": "畫風",
+                "en": "Style",
+                "ja": "画風"
+              }
+            },
+            {
+              "value": "cs",
+              "key": "both",
+              "label": {
+                "zh": "角色+画风",
+                "zh-Hant": "角色 + 畫風",
+                "en": "Character & Style",
+                "ja": "キャラ + 画風"
+              }
+            }
+          ],
+          "default": "char",
+          "key": "role_1",
+          "image": "reference_1",
+          "when": {
+            "mode": "Mix"
+          }
+        },
+        {
+          "input": "mix_roles",
+          "item": 2,
+          "label": {
+            "zh": "图 2 用途",
+            "zh-Hant": "圖 2 用途",
+            "en": "Image 2 role",
+            "ja": "画像 2 の役割"
+          },
+          "options": [
+            {
+              "value": "char",
+              "key": "character",
+              "label": {
+                "zh": "角色",
+                "zh-Hant": "角色",
+                "en": "Character",
+                "ja": "キャラ"
+              }
+            },
+            {
+              "value": "style",
+              "key": "style",
+              "label": {
+                "zh": "画风",
+                "zh-Hant": "畫風",
+                "en": "Style",
+                "ja": "画風"
+              }
+            },
+            {
+              "value": "cs",
+              "key": "both",
+              "label": {
+                "zh": "角色+画风",
+                "zh-Hant": "角色 + 畫風",
+                "en": "Character & Style",
+                "ja": "キャラ + 画風"
+              }
+            }
+          ],
+          "default": "style",
+          "key": "role_2",
+          "image": "reference_2",
+          "when": {
+            "mode": "Mix"
+          }
+        },
+        {
+          "input": "mix_roles",
+          "item": 3,
+          "label": {
+            "zh": "图 3 用途",
+            "zh-Hant": "圖 3 用途",
+            "en": "Image 3 role",
+            "ja": "画像 3 の役割"
+          },
+          "options": [
+            {
+              "value": "char",
+              "key": "character",
+              "label": {
+                "zh": "角色",
+                "zh-Hant": "角色",
+                "en": "Character",
+                "ja": "キャラ"
+              }
+            },
+            {
+              "value": "style",
+              "key": "style",
+              "label": {
+                "zh": "画风",
+                "zh-Hant": "畫風",
+                "en": "Style",
+                "ja": "画風"
+              }
+            },
+            {
+              "value": "cs",
+              "key": "both",
+              "label": {
+                "zh": "角色+画风",
+                "zh-Hant": "角色 + 畫風",
+                "en": "Character & Style",
+                "ja": "キャラ + 画風"
+              }
+            }
+          ],
+          "default": "style",
+          "key": "role_3",
+          "image": "reference_3",
+          "when": {
+            "mode": "Mix"
+          }
+        },
+        {
+          "input": "mix_roles",
+          "item": 4,
+          "label": {
+            "zh": "图 4 用途",
+            "zh-Hant": "圖 4 用途",
+            "en": "Image 4 role",
+            "ja": "画像 4 の役割"
+          },
+          "options": [
+            {
+              "value": "char",
+              "key": "character",
+              "label": {
+                "zh": "角色",
+                "zh-Hant": "角色",
+                "en": "Character",
+                "ja": "キャラ"
+              }
+            },
+            {
+              "value": "style",
+              "key": "style",
+              "label": {
+                "zh": "画风",
+                "zh-Hant": "畫風",
+                "en": "Style",
+                "ja": "画風"
+              }
+            },
+            {
+              "value": "cs",
+              "key": "both",
+              "label": {
+                "zh": "角色+画风",
+                "zh-Hant": "角色 + 畫風",
+                "en": "Character & Style",
+                "ja": "キャラ + 画風"
+              }
+            }
+          ],
+          "default": "style",
+          "key": "role_4",
+          "image": "reference_4",
+          "when": {
+            "mode": "Mix"
+          }
+        },
+        {
+          "input": "mix_roles",
+          "item": 5,
+          "label": {
+            "zh": "图 5 用途",
+            "zh-Hant": "圖 5 用途",
+            "en": "Image 5 role",
+            "ja": "画像 5 の役割"
+          },
+          "options": [
+            {
+              "value": "char",
+              "key": "character",
+              "label": {
+                "zh": "角色",
+                "zh-Hant": "角色",
+                "en": "Character",
+                "ja": "キャラ"
+              }
+            },
+            {
+              "value": "style",
+              "key": "style",
+              "label": {
+                "zh": "画风",
+                "zh-Hant": "畫風",
+                "en": "Style",
+                "ja": "画風"
+              }
+            },
+            {
+              "value": "cs",
+              "key": "both",
+              "label": {
+                "zh": "角色+画风",
+                "zh-Hant": "角色 + 畫風",
+                "en": "Character & Style",
+                "ja": "キャラ + 画風"
+              }
+            }
+          ],
+          "default": "style",
+          "key": "role_5",
+          "image": "reference_5",
+          "when": {
+            "mode": "Mix"
+          }
+        },
+        {
+          "input": "mix_roles",
+          "item": 6,
+          "label": {
+            "zh": "图 6 用途",
+            "zh-Hant": "圖 6 用途",
+            "en": "Image 6 role",
+            "ja": "画像 6 の役割"
+          },
+          "options": [
+            {
+              "value": "char",
+              "key": "character",
+              "label": {
+                "zh": "角色",
+                "zh-Hant": "角色",
+                "en": "Character",
+                "ja": "キャラ"
+              }
+            },
+            {
+              "value": "style",
+              "key": "style",
+              "label": {
+                "zh": "画风",
+                "zh-Hant": "畫風",
+                "en": "Style",
+                "ja": "画風"
+              }
+            },
+            {
+              "value": "cs",
+              "key": "both",
+              "label": {
+                "zh": "角色+画风",
+                "zh-Hant": "角色 + 畫風",
+                "en": "Character & Style",
+                "ja": "キャラ + 画風"
+              }
+            }
+          ],
+          "default": "style",
+          "key": "role_6",
+          "image": "reference_6",
+          "when": {
+            "mode": "Mix"
+          }
+        },
+        {
+          "input": "mix_roles",
+          "item": 7,
+          "label": {
+            "zh": "图 7 用途",
+            "zh-Hant": "圖 7 用途",
+            "en": "Image 7 role",
+            "ja": "画像 7 の役割"
+          },
+          "options": [
+            {
+              "value": "char",
+              "key": "character",
+              "label": {
+                "zh": "角色",
+                "zh-Hant": "角色",
+                "en": "Character",
+                "ja": "キャラ"
+              }
+            },
+            {
+              "value": "style",
+              "key": "style",
+              "label": {
+                "zh": "画风",
+                "zh-Hant": "畫風",
+                "en": "Style",
+                "ja": "画風"
+              }
+            },
+            {
+              "value": "cs",
+              "key": "both",
+              "label": {
+                "zh": "角色+画风",
+                "zh-Hant": "角色 + 畫風",
+                "en": "Character & Style",
+                "ja": "キャラ + 画風"
+              }
+            }
+          ],
+          "default": "style",
+          "key": "role_7",
+          "image": "reference_7",
+          "when": {
+            "mode": "Mix"
+          }
+        },
+        {
+          "input": "mix_roles",
+          "item": 8,
+          "label": {
+            "zh": "图 8 用途",
+            "zh-Hant": "圖 8 用途",
+            "en": "Image 8 role",
+            "ja": "画像 8 の役割"
+          },
+          "options": [
+            {
+              "value": "char",
+              "key": "character",
+              "label": {
+                "zh": "角色",
+                "zh-Hant": "角色",
+                "en": "Character",
+                "ja": "キャラ"
+              }
+            },
+            {
+              "value": "style",
+              "key": "style",
+              "label": {
+                "zh": "画风",
+                "zh-Hant": "畫風",
+                "en": "Style",
+                "ja": "画風"
+              }
+            },
+            {
+              "value": "cs",
+              "key": "both",
+              "label": {
+                "zh": "角色+画风",
+                "zh-Hant": "角色 + 畫風",
+                "en": "Character & Style",
+                "ja": "キャラ + 画風"
+              }
+            }
+          ],
+          "default": "style",
+          "key": "role_8",
+          "image": "reference_8",
+          "when": {
+            "mode": "Mix"
+          }
         }
       ],
       "params": [
@@ -90,6 +609,42 @@
           "min": 0,
           "max": 1,
           "key": "fidelity"
+        },
+        {
+          "input": "character_strength",
+          "label": {
+            "zh": "角色强度",
+            "zh-Hant": "角色強度",
+            "en": "Character strength",
+            "ja": "キャラの強さ"
+          },
+          "min": 0,
+          "max": 2,
+          "key": "char_strength",
+          "when": {
+            "mode": [
+              "Character & Style",
+              "Mix"
+            ]
+          }
+        },
+        {
+          "input": "style_strength",
+          "label": {
+            "zh": "画风强度",
+            "zh-Hant": "畫風強度",
+            "en": "Style strength",
+            "ja": "画風の強さ"
+          },
+          "min": 0,
+          "max": 2,
+          "key": "style_strength",
+          "when": {
+            "mode": [
+              "Character & Style",
+              "Mix"
+            ]
+          }
         },
         {
           "input": "weight_1",
@@ -138,9 +693,65 @@
           "min": 0,
           "max": 2,
           "image": "reference_4"
+        },
+        {
+          "input": "weight_5",
+          "label": {
+            "zh": "图 5 权重",
+            "zh-Hant": "圖 5 權重",
+            "en": "Image 5 weight",
+            "ja": "画像 5 の重み"
+          },
+          "min": 0,
+          "max": 2,
+          "image": "reference_5"
+        },
+        {
+          "input": "weight_6",
+          "label": {
+            "zh": "图 6 权重",
+            "zh-Hant": "圖 6 權重",
+            "en": "Image 6 weight",
+            "ja": "画像 6 の重み"
+          },
+          "min": 0,
+          "max": 2,
+          "image": "reference_6"
+        },
+        {
+          "input": "weight_7",
+          "label": {
+            "zh": "图 7 权重",
+            "zh-Hant": "圖 7 權重",
+            "en": "Image 7 weight",
+            "ja": "画像 7 の重み"
+          },
+          "min": 0,
+          "max": 2,
+          "image": "reference_7"
+        },
+        {
+          "input": "weight_8",
+          "label": {
+            "zh": "图 8 权重",
+            "zh-Hant": "圖 8 權重",
+            "en": "Image 8 weight",
+            "ja": "画像 8 の重み"
+          },
+          "min": 0,
+          "max": 2,
+          "image": "reference_8"
         }
       ],
-      "prompt": "【角色参考】眼前的工作流能照参考图画角色(SnapRef,最多 {slots} 张,都要是同一个角色),现在放着 {filled} 张;用户附在对话里的图,出图时会自动放进去。有参考图时,长相和衣服由图来定:提示词只写场景、姿势、表情、镜头和光线,不写角色的名字、发型、发色、瞳色和原来的衣服。用户要换衣服时才写新衣服,同时写 <comfy-set>fidelity=0.6</comfy-set>(保真度 0 到 1,1 是照图不变,0.5 到 0.75 能换衣服;cfg 是 1 时不起作用),换回原来的衣服再调回 1。角色不够像或太死板时调 ref_strength(参考强度 0 到 2,1 是标准)。两个不同的角色会混成一个人,用户要画两个人时告诉他分开出。一张参考图都没有时照常写角色的外貌。"
+      "prompt": "【角色参考】眼前的工作流能照参考图画角色(SnapRef,最多 {slots} 张,都要是同一个角色),现在放着 {filled} 张;用户附在对话里的图,出图时会自动放进去。有参考图时,长相和衣服由图来定:提示词只写场景、姿势、表情、镜头和光线,不写角色的名字、发型、发色、瞳色和原来的衣服。用户要换衣服时才写新衣服,同时写 <comfy-set>fidelity=0.6</comfy-set>(保真度 0 到 1,1 是照图不变,0.5 到 0.75 能换衣服;cfg 是 1 时不起作用),换回原来的衣服再调回 1。角色不够像或太死板时调 ref_strength(参考强度 0 到 2,1 是标准)。几个不同的角色会混成一个人,也不能只参考画风:用户要这些时,告诉他在侧栏「模型」里把 SnapRef 换成 v4 适配器。一张参考图都没有时照常写角色的外貌。",
+      "prompts": [
+        {
+          "when": {
+            "adapter": "!*v1_*"
+          },
+          "text": "【参考图】眼前的工作流能照参考图画角色和画风(SnapRef v4,最多 {slots} 张),现在放着 {filled} 张;用户附在对话里的图,出图时会按先后自动放进去。按用户的意思用 <comfy-set>ref_mode=…</comfy-set> 选参考模式,提示词照选好的模式写:\n- character:只参考角色。长相和衣服由图来定,提示词写场景、姿势、表情、镜头、光线和画风,不写角色的名字、发型、发色、瞳色和原来的衣服。\n- style:只参考画风。提示词不写画风、画师和上色方式;人物的长相、衣服、动作和场景照常写全。\n- both:同一批图既定角色又定画风。只写场景、姿势、表情、镜头和光线。\n- mix:每张图单独定用途,有的图是角色、有的图是画风时用它。先写 ref_mode=mix,再用 role_1=character role_2=style 这样写明第几张图是什么(character、style、both)。有画风图时不写画风;只有画风图、没有角色图时照常写人物的长相。\n用户说「画这个角色」用 character,说「照这个画风」用 style,没说清就保持现在的模式。几张角色图默认当成同一个人(people=same);是 2 到 4 个不同的人时写 people=separate,每人只放一张图,提示词写明一共几个人,再分别写每个人的位置和动作。\n用户要换衣服时才写新衣服,同时写 fidelity=0.6(保真度 0 到 1,1 是照图不变,0.5 到 0.75 能换衣服;cfg 是 1 时不起作用),换回原来的衣服再调回 1。不够像或太死板时调 ref_strength(0 到 2,1 是标准);both 和 mix 里还能分开调 char_strength 和 style_strength(0 到 2,1 是标准,画风想轻一点写 style_strength=0.6)。一张参考图都没有时照常写角色的外貌和画风。"
+        }
+      ]
     },
     {
       "type": "SnapRefSimple",

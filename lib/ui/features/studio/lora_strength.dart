@@ -20,12 +20,15 @@ double loraPosOf(double weight) {
 /// LoRA 权重:左边滑条拖(-10 到 10,刻度见 [loraWeightAt],拖出来的取到 0.05,松手才写回
 /// 工作流),右边的数字直接改(回车或点别处生效)。2026-11-24 用户反馈 − + 加减不顺手;
 /// 2026-11-25 又要 0 在正中、往左是负权重(滑块类 LoRA 常用负数)。条从中间的 0 画到眼前的值。
+/// 给了 [range] 就是这个范围里均匀的一条(插件教过的节点的强度、权重)。
 class LoraStrength extends StatefulWidget {
   const LoraStrength({
     super.key,
     required this.value,
     required this.onChanged,
     this.muted = false,
+    this.range,
+    this.tip,
   });
 
   final double value;
@@ -33,6 +36,12 @@ class LoraStrength extends StatefulWidget {
 
   /// 关着的 LoRA:颜色淡一点,照样能调。
   final bool muted;
+
+  /// 最小、最大;不给是 LoRA 的 -10 到 10。
+  final (double, double)? range;
+
+  /// 数字框的悬停提示;不给是「权重」。
+  final String? tip;
 
   @override
   State<LoraStrength> createState() => _LoraStrengthState();
@@ -46,8 +55,16 @@ class _LoraStrengthState extends State<LoraStrength> {
 
   static String _show(double v) => v.toStringAsFixed(2);
   static double _round(double v) => (v * 100).round() / 100;
-  static double _fromSlider(double pos) =>
-      (loraWeightAt(pos) * 20).round() / 20;
+
+  (double, double) get _range => widget.range ?? (-10, 10);
+
+  double _clamp(double v) => v.clamp(_range.$1, _range.$2).toDouble();
+
+  double _pos(double v) => widget.range == null ? loraPosOf(v) : _clamp(v);
+
+  double _fromSlider(double pos) => _clamp(
+    ((widget.range == null ? loraWeightAt(pos) : pos) * 20).round() / 20,
+  );
 
   @override
   void initState() {
@@ -76,13 +93,20 @@ class _LoraStrengthState extends State<LoraStrength> {
       _input.text = _show(widget.value);
       return;
     }
-    widget.onChanged(_round(n.clamp(-10, 10).toDouble()));
+    // 收回范围里之后可能就是原来的值,外面不会重建,数字框自己改回来。
+    final v = _round(_clamp(n));
+    _input.text = _show(v);
+    if (v != widget.value) widget.onChanged(v);
   }
 
   @override
   Widget build(BuildContext context) {
     final shown = _drag ?? widget.value;
     final color = widget.muted ? PennaColors.slate400 : PennaColors.primary;
+    final (lo, hi) = widget.range ?? (-1.0, 1.0);
+    // 滑块位置在整条上的几分之几。
+    double part(double pos) =>
+        hi > lo ? ((pos - lo) / (hi - lo)).clamp(0, 1).toDouble() : 0;
     return Row(
       children: [
         Expanded(
@@ -102,14 +126,15 @@ class _LoraStrengthState extends State<LoraStrength> {
               height: 24,
               child: CustomPaint(
                 painter: _CenterTrack(
-                  at: (loraPosOf(shown) + 1) / 2,
+                  at: part(_pos(shown)),
+                  zero: part(0),
                   fill: color,
                   rail: PennaColors.border,
                 ),
                 child: Slider(
-                  value: loraPosOf(shown),
-                  min: -1,
-                  max: 1,
+                  value: _pos(shown),
+                  min: lo,
+                  max: hi,
                   onChanged: (p) => setState(() {
                     _drag = _fromSlider(p);
                     _input.text = _show(_drag!);
@@ -128,7 +153,7 @@ class _LoraStrengthState extends State<LoraStrength> {
           width: 44,
           height: 24,
           child: Tooltip(
-            message: tr('权重'),
+            message: widget.tip ?? tr('权重'),
             child: TextField(
               controller: _input,
               focusNode: _focus,
@@ -159,16 +184,17 @@ class _LoraStrengthState extends State<LoraStrength> {
   }
 }
 
-/// 滑条的轨道:灰底、正中一道刻度(0),主题色从正中画到 [at](0 到 1 的位置)。
+/// 滑条的轨道:灰底,主题色从 [zero] 画到 [at](都是 0 到 1 的位置);0 不在两头时画一道刻度。
 /// 左右各让出 12,和滑块能走到的范围对齐(Slider 的 overlay 半径)。
 class _CenterTrack extends CustomPainter {
   const _CenterTrack({
     required this.at,
+    required this.zero,
     required this.fill,
     required this.rail,
   });
 
-  final double at;
+  final double at, zero;
   final Color fill;
   final Color rail;
 
@@ -179,7 +205,7 @@ class _CenterTrack extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final y = size.height / 2;
     final width = size.width - _pad * 2;
-    final mid = _pad + width / 2;
+    final mid = _pad + width * zero;
     final x = _pad + width * at;
     final r = const Radius.circular(_height / 2);
     canvas.drawRRect(
@@ -202,6 +228,7 @@ class _CenterTrack extends CustomPainter {
       ),
       Paint()..color = fill,
     );
+    if (zero <= 0 || zero >= 1) return;
     canvas.drawRect(
       Rect.fromLTWH(mid - 0.75, y - 5, 1.5, 10),
       Paint()..color = fill.withValues(alpha: 0.5),
@@ -210,5 +237,5 @@ class _CenterTrack extends CustomPainter {
 
   @override
   bool shouldRepaint(_CenterTrack old) =>
-      old.at != at || old.fill != fill || old.rail != rail;
+      old.at != at || old.zero != zero || old.fill != fill || old.rail != rail;
 }

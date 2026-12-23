@@ -698,3 +698,65 @@ Future<String?> popMenu(
     ],
   );
 }
+
+/// 几段连在一起的切换,选着的那段是白底主题色。[dense] 用在侧栏这类窄的地方;还放不下就整个缩小。
+class SegmentSwitch<T> extends StatelessWidget {
+  const SegmentSwitch({
+    super.key,
+    required this.items,
+    required this.selected,
+    required this.onChanged,
+    this.dense = false,
+  });
+
+  final List<(T, String)> items;
+  final T selected;
+  final ValueChanged<T> onChanged;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: PennaColors.slate100,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (value, label) in items)
+            Semantics(
+              selected: value == selected,
+              inMutuallyExclusiveGroup: true,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(6),
+                onTap: () => onChanged(value),
+                child: AnimatedContainer(
+                  duration: Motion.of(context, Motion.base),
+                  padding: dense
+                      ? const EdgeInsets.symmetric(horizontal: 8, vertical: 4)
+                      : const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: value == selected ? PennaColors.card : null,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: dense ? 11.5 : 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: value == selected
+                          ? PennaColors.primary
+                          : PennaColors.slate500,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}

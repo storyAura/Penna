@@ -42,7 +42,12 @@ class _TopBar extends StatelessWidget {
           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
         ),
         const SizedBox(width: 14),
-        if (story) _ModeSwitch(board: board),
+        if (story)
+          SegmentSwitch(
+            items: [(true, tr('故事')), (false, tr('分镜'))],
+            selected: board.storyMode,
+            onChanged: board.setStoryMode,
+          ),
         if (writing && board.storyView > 0) ...[
           const SizedBox(width: 14),
           ConstrainedBox(
@@ -256,49 +261,5 @@ class _TopBar extends StatelessWidget {
     checked: on,
     height: hint == null ? 34 : 46,
     child: _text(label, hint),
-  );
-}
-
-/// 「故事 / 分镜」:两段连在一起的切换。
-class _ModeSwitch extends StatelessWidget {
-  const _ModeSwitch({required this.board});
-
-  final MangaBoard board;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(2),
-    decoration: BoxDecoration(
-      color: PennaColors.slate100,
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final (story, label) in [(true, tr('故事')), (false, tr('分镜'))])
-          InkWell(
-            borderRadius: BorderRadius.circular(6),
-            onTap: () => board.setStoryMode(story),
-            child: AnimatedContainer(
-              duration: Motion.base,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-              decoration: BoxDecoration(
-                color: board.storyMode == story ? PennaColors.card : null,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: board.storyMode == story
-                      ? PennaColors.primary
-                      : PennaColors.slate500,
-                ),
-              ),
-            ),
-          ),
-      ],
-    ),
   );
 }

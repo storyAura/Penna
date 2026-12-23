@@ -264,6 +264,15 @@ ComfyWorkflow setInput(
   return out;
 }
 
+/// [node](插件教过的)的 [choice] 选成 [option]。
+ComfyWorkflow setChoice(
+  ComfyWorkflow wf,
+  String node,
+  NodeChoice choice,
+  NodeOption option,
+) =>
+    setInput(wf, node, choice.input, choice.write(_inputsOf(wf, node), option));
+
 /// 画面大小(Latent):第一个空白画布节点的宽高;没有是 null。
 ComfySize? latentSize(ComfyWorkflow wf) {
   final id = latentNodeIds(wf).firstOrNull;
@@ -328,7 +337,7 @@ const _setKeys = {
 ) {
   var out = wf;
   final changed = <String>[];
-  final pairs = RegExp(r'([A-Za-z_]+)\s*[=:]\s*([^\s,，;；]+)');
+  final pairs = RegExp(r'([A-Za-z_][A-Za-z0-9_]*)\s*[=:]\s*([^\s,，;；]+)');
   for (final m in pairs.allMatches(spec)) {
     final key = m[1]!.toLowerCase(), value = m[2]!;
     if (key == 'size' || key == 'ratio') {
@@ -359,6 +368,20 @@ const _setKeys = {
       final v = n.clamp(own.$2.min, own.$2.max);
       out = setInput(out, own.$1, own.$2.input, v);
       changed.add('$key=$v');
+      continue;
+    }
+    final pick = [
+      for (final s in supportedNodes(out))
+        for (final c in s.picks.keys)
+          if (c.key == key) (s.node, c),
+    ].firstOrNull;
+    if (pick != null) {
+      final option = pick.$2.options
+          .where((o) => o.key == value.toLowerCase())
+          .firstOrNull;
+      if (option == null) continue;
+      out = setChoice(out, pick.$1, pick.$2, option);
+      changed.add('$key=${option.key}');
       continue;
     }
     final input = _setKeys[key];

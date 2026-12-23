@@ -42,10 +42,6 @@ List<Widget> _params(
   final size = latentSize(wf);
   final duration = durationSlot(wf);
   final samplers = samplerSlots(wf);
-  final filled = {
-    for (final s in runner.uploads)
-      if (s.id != s.node && runner.hasImage(s)) s.id,
-  };
   return [
     if (models.isNotEmpty) _heading(tr('模型')),
     for (final m in models)
@@ -98,33 +94,7 @@ List<Widget> _params(
         },
       ),
     ],
-    // 插件教过的节点(角色参考这类);带着图的参数只在放了几张图时、那一张放了才有。
-    for (final n in supportedNodes(wf))
-      if (n.values.isNotEmpty) ...[
-        _heading(nodeLabel(n.support.label)),
-        for (final MapEntry(key: p, :value) in n.values.entries)
-          if (p.image.isEmpty ||
-              filled.length > 1 && filled.contains('${n.node}/${p.image}'))
-            _ParamRow(
-              label: nodeLabel(p.label),
-              value: '$value',
-              onTap: () async {
-                final asked = await _askText(
-                  context,
-                  '${nodeLabel(p.label)} (${p.min}–${p.max})',
-                  initial: '$value',
-                );
-                final v = num.tryParse(asked?.trim() ?? '');
-                if (v == null) return;
-                report(
-                  runner.edit(
-                    (wf) =>
-                        setInput(wf, n.node, p.input, v.clamp(p.min, p.max)),
-                  ),
-                );
-              },
-            ),
-      ],
+    ..._nodeParams(context, runner, wf, report),
     for (final s in samplers)
       _Fold(
         key: ValueKey('sampler/${s.node}'),
@@ -301,6 +271,7 @@ class _ParamRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.onTap,
+    this.onPick,
     this.tooltip,
     this.warn = false,
   });
@@ -314,10 +285,14 @@ class _ParamRow extends StatelessWidget {
   /// 点了改;null 是只看(没有笔的图标)。
   final VoidCallback? onTap;
 
+  /// 点了在这个位置(窗口坐标)弹几个选项;有它时不用 [onTap]。
+  final ValueChanged<Offset>? onPick;
+
   @override
   Widget build(BuildContext context) => InkWell(
     borderRadius: BorderRadius.circular(4),
-    onTap: onTap,
+    onTap: onPick == null ? onTap : () {},
+    onTapUp: onPick == null ? null : (d) => onPick!(d.globalPosition),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
       child: Row(
@@ -343,9 +318,13 @@ class _ParamRow extends StatelessWidget {
               ),
             ),
           ),
-          if (onTap != null) ...[
+          if (onTap != null || onPick != null) ...[
             const SizedBox(width: 4),
-            Icon(Icons.edit_outlined, size: 12, color: PennaColors.slate400),
+            Icon(
+              onPick == null ? Icons.edit_outlined : Icons.expand_more,
+              size: 12,
+              color: PennaColors.slate400,
+            ),
           ],
         ],
       ),

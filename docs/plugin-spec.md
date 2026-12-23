@@ -101,9 +101,21 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
     "files": [ { "input": "adapter", "label": "SnapRef" } ],
     "params": [
       { "input": "strength", "label": { "zh": "参考强度", "en": "Strength" }, "min": 0, "max": 2, "key": "ref_strength" },
-      { "input": "weight_1", "label": { "zh": "图 1 权重", "en": "Image 1 weight" }, "min": 0, "max": 2, "image": "reference_1" }
+      { "input": "weight_1", "label": { "zh": "图 1 权重", "en": "Image 1 weight" }, "min": 0, "max": 2, "image": "reference_1" },
+      { "input": "style_strength", "label": { "zh": "画风强度", "en": "Style strength" }, "min": 0, "max": 2, "when": { "mode": "Mix" } }
     ],
-    "prompt": "眼前的工作流能照参考图画角色,最多 {slots} 张,现在放着 {filled} 张。有参考图时只写场景,不写长相。"
+    "choices": [
+      { "input": "mode", "label": { "zh": "参考模式", "en": "Mode" }, "key": "ref_mode", "default": "Character",
+        "options": [
+          { "value": "Character", "key": "character", "label": { "zh": "角色", "en": "Character" } },
+          { "value": "Mix", "key": "mix", "label": { "zh": "每张图单独定", "en": "Mix" } }
+        ],
+        "when": { "adapter": "!*v1_*" } }
+    ],
+    "prompt": "眼前的工作流能照参考图画角色,最多 {slots} 张,现在放着 {filled} 张。有参考图时只写场景,不写长相。",
+    "prompts": [
+      { "when": { "adapter": "!*v1_*" }, "text": "……ref_mode=mix 时每张图单独定用途……" }
+    ]
   }
 ]
 ```
@@ -115,8 +127,15 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 | `images` | 否 | 放图的格子:`input` 是节点的输入名,`label` 是显示的名字。出图前 Penna 把图传到 ComfyUI,再填进这个输入 |
 | `empty` | 否 | 没放图时格子里写的值,默认空串。节点要能接受它 |
 | `files` | 否 | 能换的模型文件,列在侧栏「模型」里,选项读 ComfyUI 的下拉名单 |
-| `params` | 否 | 能调的数字参数,`min`、`max` 必填。`key` 是 Agent 改它时用的名字(小写字母和 `_`,不能和 Penna 自己的 `steps`、`cfg`、`size` 等重名),不写就只有用户能改;`image` 写着某个放图的格子时,至少放了两张图、而且那一格放了图才显示(各张图的权重用) |
+| `params` | 否 | 能调的数字参数,侧栏里是滑块加数字框,`min`、`max` 必填。`key` 是 Agent 改它时用的名字(小写字母、数字和 `_`,不以数字开头,不能和 Penna 自己的 `steps`、`cfg`、`size` 等重名),不写就只有用户能改;`image` 写着某个放图的格子时,至少放了两张图、而且那一格放了图才显示(各张图的权重用) |
+| `choices` | 否 | 能选的参数(模式、开关)。侧栏里四个以内的选项排成一排直接点,更多的点开选,所以 `label` 写短一点。`options` 每项是 `value`(写进节点的值:文字、数字或 `true` / `false`)、`label` 和 `key`(Agent 用的词,小写字母、数字和 `_`;这一项写了 `key` 时必填);`default` 必填,是其中一个 `value`。`key`、`image` 同 `params`。`item` 是可选的:输入里放着逗号隔开的一串(每张图各一个用途)时,写第几项,从 1 数。1.0.5-261223-1-dev 起支持,更早的版本忽略它 |
 | `prompt` | 否 | 接进 Agent 系统提示的话,最多 2000 字。`{slots}` 换成格子数,`{filled}` 换成放了几张 |
+| `prompts` | 否 | 按眼前的参数换一段话:一组 `{ "when": …, "text": "…" }`,用第一条对上的,都对不上用 `prompt`。1.0.5-261223-1-dev 起支持 |
+
+**几个版本的模型能用的功能不同时**,在 `params`、`choices`、`prompts` 的各项里写 `when`:键是这个节点的另一个输入(`files`、`params`、`choices`、`images` 里列出的),值是一种或一组写法,对上一种就算,写了几个键要都符合。`*` 代表任意一段,`!` 开头的是不能是它,不分大小写。`"when": { "adapter": "!*v1_*" }` 是文件名里带 `v1_` 的适配器不显示这一项。
+
+- 用不上的 `choices` 出图时按 `default` 交给 ComfyUI,工作流里存着的不变,换回来时原来选的还在。工作流里没写、或写的不在 `options` 里的,同样按 `default`;接了线的不动。
+- `choices` 按先后一项项定:一项的 `when` 看别的选项时,把被看的那项写在前面。
 
 ## 3. 插件程序
 
