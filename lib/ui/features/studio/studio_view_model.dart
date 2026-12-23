@@ -18,6 +18,8 @@ import '../../../core/harness/characters/character_mentions.dart';
 import '../../../core/harness/draft_block.dart';
 import '../../../core/harness/layout.dart';
 import '../../../core/harness/local/local_tools.dart';
+import '../../../core/harness/maker/character_design.dart';
+import '../../../core/harness/maker/maker_parts.dart';
 import '../../../core/harness/manga/manga_gacha.dart';
 import '../../../core/harness/manga/manga_poses.dart';
 import '../../../core/harness/manga/manga_script.dart';
@@ -44,12 +46,14 @@ import '../../../data/services/archive_store.dart';
 import '../../../data/services/character_store.dart';
 import '../../../data/services/config_service.dart';
 import '../../../data/services/notebook_store.dart';
+import '../../../core/harness/skills/character_design_skill.dart';
 import '../../../data/services/skill_store.dart';
 import '../../../data/services/soul_store.dart';
 import '../../../data/services/translate_chain.dart';
 import '../../../data/services/translate_engines.dart';
 import '../layout/layout_board.dart';
 import '../local/local_model.dart';
+import '../maker/maker_board.dart';
 import '../manga/manga_board.dart';
 import '../poses/pose_library.dart';
 import 'chat_message.dart';
@@ -73,6 +77,7 @@ part 'studio_image_check.dart';
 part 'studio_input_polish.dart';
 part 'studio_ideas.dart';
 part 'studio_layout_pages.dart';
+part 'studio_maker.dart';
 part 'studio_manga.dart';
 part 'studio_mcp.dart';
 part 'studio_meter.dart';
@@ -205,6 +210,7 @@ class StudioViewModel extends ChangeNotifier {
     this.layoutOnly = false,
     ComfyRunner? comfy,
     this.manga,
+    this.maker,
     this.ideas = false,
   }) : comfy = comfy ?? ComfyRunner(config),
        _blocks = List.unmodifiable(blocks),
@@ -284,6 +290,9 @@ class StudioViewModel extends ChangeNotifier {
 
   /// 漫画分镜工作台那场对话的分镜作品;有它时这场对话只写分镜(见 [StudioManga])。
   final MangaBoard? manga;
+
+  /// 角色创作工作台那场对话搭着的角色;有它时这场对话只设计角色(见 [StudioMaker])。
+  final MakerBoard? maker;
 
   /// 新对话的空白处要不要摆创作点子([StudioIdeas]);测试里不给,免得占掉假模型的回复。
   final bool ideas;
@@ -493,6 +502,9 @@ class StudioViewModel extends ChangeNotifier {
 
   /// 上一次局部改布局时没做成的几处和原因(发给模型看的话,见 [_expandEdits])。
   List<String> _editProblems = const [];
+
+  /// 角色创作:这轮对话说的是哪个角色(见 [StudioMaker])。
+  String? _designId;
 
   /// 用户这一条消息之后程序自己叫醒了 Agent 几次(接着写、自检返工,见 `studio_triggers.dart`)。
   int _wakes = 0;

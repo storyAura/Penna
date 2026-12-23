@@ -18,6 +18,8 @@ import 'features/layout/layout_board.dart';
 import 'features/layout/layout_page.dart';
 import 'features/local/local_model.dart';
 import 'features/local/local_page.dart';
+import 'features/maker/maker_board.dart';
+import 'features/maker/maker_page.dart';
 import 'features/manga/manga_board.dart';
 import 'features/manga/manga_page.dart';
 import 'features/notebook/notebook_page.dart';
@@ -48,7 +50,8 @@ const _studio = 0,
     _notebookPage = 6,
     _posesPage = 7,
     _mangaPage = 8,
-    _flowPage = 9;
+    _flowPage = 9,
+    _makerPage = 10;
 
 /// 图标栏上的页 id → 在 [Stack] 里排第几。
 const _pageOf = {
@@ -61,6 +64,7 @@ const _pageOf = {
   'poses': _posesPage,
   'manga': _mangaPage,
   'flow': _flowPage,
+  'maker': _makerPage,
 };
 
 /// 应用外壳:最左图标栏,右边在「工作台」「档案库」「角色库」「姿势图库」「本地反推」「布局」「记事本」「设置」之间切换。
@@ -72,6 +76,7 @@ class AppShell extends StatefulWidget {
     required this.skills,
     this.layoutChat,
     this.mangaChat,
+    this.makerChat,
     this.archive,
     this.notebooks,
     this.local,
@@ -94,6 +99,9 @@ class AppShell extends StatefulWidget {
 
   /// 漫画分镜那场对话(`manga` 是分镜作品);不给就用一个只在内存里的(测试用)。
   final StudioViewModel? mangaChat;
+
+  /// 角色创作那场对话(`maker` 是搭着的角色);不给就用一个只在内存里的(测试用)。
+  final StudioViewModel? makerChat;
 
   final StudioViewModel vm;
   final ConfigService config;
@@ -125,14 +133,18 @@ class _AppShellState extends State<AppShell> {
     widget.vm.soul ??= SoulStore();
     _layoutChat.soul ??= widget.vm.soul;
     _mangaChat.soul ??= widget.vm.soul;
+    _makerChat.soul ??= widget.vm.soul;
     _layoutChat.local ??= _local;
     _layoutChat.poses ??= _poses;
     _mangaChat.local ??= _local;
     _mangaChat.poses ??= _poses;
+    _makerChat.local ??= _local;
+    _makerChat.poses ??= _poses;
     widget.vm.layoutAgent ??= _layoutChat;
     widget.vm.side ??= SideChat(widget.vm);
     _layoutChat.side ??= SideChat(_layoutChat);
     _mangaChat.side ??= SideChat(_mangaChat);
+    _makerChat.side ??= SideChat(_makerChat);
     // SillyTavern 扩展这类来配对时在这里问用户。
     activePlugins?.askPair = (origin, name) =>
         askPairDialog(context, origin, name);
@@ -200,6 +212,18 @@ class _AppShellState extends State<AppShell> {
         characters: _characters,
         characterDict: widget.vm.characterDict,
         manga: MangaBoard(),
+        comfy: widget.vm.comfy,
+      );
+
+  late final _makerChat =
+      widget.makerChat ??
+      StudioViewModel(
+        config: widget.config,
+        streamChat: widget.vm.streamChat,
+        skills: widget.skills,
+        characters: _characters,
+        characterDict: widget.vm.characterDict,
+        maker: MakerBoard(),
         comfy: widget.vm.comfy,
       );
 
@@ -387,6 +411,14 @@ class _AppShellState extends State<AppShell> {
                           archive: _archive,
                           onToLayout: _mangaToLayout,
                           onToStudio: _mangaToStudio,
+                        ),
+                      ),
+                      _Page(
+                        active: _page == _makerPage,
+                        child: MakerWorkbench(
+                          chat: _makerChat,
+                          config: widget.config,
+                          onOpenSettings: () => _go(_settings),
                         ),
                       ),
                       _Page(

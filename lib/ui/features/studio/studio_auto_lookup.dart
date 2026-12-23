@@ -224,7 +224,7 @@ extension StudioAutoLookup on StudioViewModel {
     final calls = local == null
         ? const <LocalToolCall>[]
         : splitLocalTools(prose).calls.take(_maxLocalCalls).toList();
-    final reads = layoutOnly || mangaOnly ? null : _readSeries(prose);
+    final reads = layoutOnly || benchOnly ? null : _readSeries(prose);
     if (queries.isEmpty &&
         names.isEmpty &&
         webs.isEmpty &&

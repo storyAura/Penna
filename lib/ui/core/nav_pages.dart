@@ -13,6 +13,7 @@ const navPages = <NavPage>[
   (id: 'studio', icon: Icons.space_dashboard_outlined, group: NavGroup.create),
   (id: 'layout', icon: Icons.crop_free, group: NavGroup.create),
   (id: 'manga', icon: Icons.auto_stories_outlined, group: NavGroup.create),
+  (id: 'maker', icon: Icons.checkroom_outlined, group: NavGroup.create),
   (id: 'flow', icon: Icons.account_tree_outlined, group: NavGroup.create),
   (
     id: 'characters',
@@ -29,6 +30,7 @@ String navName(String id) => switch (id) {
   'studio' => tr('工作台'),
   'layout' => tr('区域控制工作台'),
   'manga' => tr('漫画分镜工作台'),
+  'maker' => tr('角色创作工作台'),
   'flow' => tr('编辑工作流'),
   'characters' => tr('角色库'),
   'poses' => tr('姿势图库'),

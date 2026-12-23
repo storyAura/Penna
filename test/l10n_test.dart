@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:penna/core/harness/maker/character_design.dart';
+import 'package:penna/core/harness/maker/maker_parts.dart';
 import 'package:penna/core/harness/manga/manga.dart';
 import 'package:penna/core/harness/manga/manga_gacha.dart';
 import 'package:penna/core/harness/manga/manga_poses.dart';
@@ -83,6 +85,14 @@ void main() {
       ...mangaPoseGroups,
       ...MangaFigure.views,
       ...mangaStoryModes,
+      ...makerTexts.values,
+      ...makerShots,
+      for (final p in makerParts) ...[p.name, for (final d in p.dims) d.name],
+      for (final list in parseMakerWords(
+        File('assets/maker/words.tsv').readAsStringSync(),
+      ).values)
+        if ({for (final w in list) w.group} case final g when g.length > 1)
+          ...g,
       for (final k in mangaBlockKinds) ...[
         k.name,
         k.hint,

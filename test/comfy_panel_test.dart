@@ -218,7 +218,7 @@ void main() {
         comfy: const ComfySettings()
             .putFlow((id: 'a', name: 'A', text: '{}'))
             .putFlow((id: 'f', name: 'Edit', text: jsonEncode(wf)))
-            .copyWith(flowId: 'f')
+            .copyWith(flowId: 'f'),
       ),
     );
     final runner = ComfyRunner(config);

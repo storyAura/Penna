@@ -7,6 +7,8 @@ import '../../../core/harness/attachment.dart';
 import '../../../core/harness/chat_peek.dart';
 import '../../../core/harness/draft_block.dart';
 import '../../../core/harness/layout.dart';
+import '../../../core/harness/maker/character_design.dart'
+    show characterDesignTag;
 import '../../../core/harness/manga/manga_script.dart' show storyboardTag;
 import '../../../core/harness/providers/llm_router.dart';
 import '../../../core/harness/thinking.dart';
@@ -96,6 +98,9 @@ class SideChat extends ChangeNotifier {
   );
   StreamSubscription<String>? _reply;
   int _rounds = 0;
+
+  /// 角色创作:这轮说的是哪个角色(发话时眼前的那个)。
+  String? _designId;
 
   /// 正在等区域控制排布局;[_run] 在停止时加一,作废等回来的结果。
   bool _waiting = false;
@@ -230,6 +235,8 @@ class SideChat extends ChangeNotifier {
 
   String get _systemPrompt => main.mangaOnly
       ? _mangaPrompt
+      : main.makerOnly
+      ? _makerPrompt
       : main.layoutOnly
       ? _layoutPrompt
       : _draftPrompt;
@@ -243,6 +250,23 @@ class SideChat extends ChangeNotifier {
     '用户要你参考主聊天里说过的话、或问主聊天的 Agent 说了什么时,只输出 <$readMainChat></$readMainChat>,'
         '程序把主聊天最近的记录交给你,你再接着回答。',
     main.mangaGuide,
+    '【用户给副聊天选的 Preset】只参考其中的画风和用词:\n${main.config.config.sidePreset.systemPrompt}',
+    main.soulGuide,
+    main.findArtGuide,
+    main.webSearchGuide,
+    main.localGuide,
+    main.lookupGuide,
+  ].where((s) => s.isNotEmpty).join('\n\n');
+
+  /// 角色创作那边:看搭着的角色、帮着改,交的是 `<character-design>`。
+  String get _makerPrompt => [
+    '你是 Penna 角色创作工作台的副聊天助手:用户在主聊天里和设计 Agent 搭一个角色,'
+        '在这里和你另开一场对话,让你帮着看、帮着改:回答问题、点评、出主意;'
+        '要改时照下面的写法在回复最后写 <$characterDesignTag>,程序会放进眼前的角色。'
+        '不写 <draft>、<layout>。',
+    '用户要你参考主聊天里说过的话、或问主聊天的 Agent 说了什么时,只输出 <$readMainChat></$readMainChat>,'
+        '程序把主聊天最近的记录交给你,你再接着回答。',
+    main.makerGuide(_designId),
     '【用户给副聊天选的 Preset】只参考其中的画风和用词:\n${main.config.config.sidePreset.systemPrompt}',
     main.soulGuide,
     main.findArtGuide,
@@ -290,6 +314,7 @@ class SideChat extends ChangeNotifier {
   /// 回复里的成稿放进工作区,和主聊天的一样;放不上的记在这条回复上。
   void _deliver() {
     if (main.mangaOnly) return _deliverManga();
+    if (main.makerOnly) return _deliverMaker();
     if (main.layoutOnly) return _deliverLayout();
     final ask = _messages.where((m) => m.fromUser && !m.tool).lastOrNull;
     // 用户说了只要看、别写进成稿(同主聊天 _deliverDraft):卡片留着,出图照常。
@@ -472,8 +497,24 @@ class SideChat extends ChangeNotifier {
     }
   }
 
+  void _deliverMaker() {
+    final at = _messages.last.time;
+    final note = main.placeDesign(
+      _messages.last.text,
+      at,
+      _updateAt(at),
+      _designId,
+    );
+    if (note != null && note.isNotEmpty) {
+      _update(
+        (m) => m.copyWith(toolSummary: [?m.toolSummary, note].join(' · ')),
+      );
+    }
+  }
+
   /// 以 [history](最后一条是用户消息)为上文开始一条回复。
   String? _start(List<ChatMessage> history, DateTime time) {
+    if (_rounds == 0) _designId = main.maker?.design.id;
     final sent = [
       for (final m in history)
         if (m.fromUser && m.reviewer == null || !m.failed && m.text.isNotEmpty)

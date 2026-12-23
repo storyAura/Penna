@@ -30,6 +30,8 @@ import 'data/services/error_log.dart';
 import 'data/services/skill_store.dart';
 import 'ui/core/look_switcher.dart';
 import 'ui/core/theme.dart';
+import 'core/harness/maker/maker_parts.dart';
+import 'ui/features/maker/maker_board.dart';
 import 'ui/features/manga/manga_board.dart';
 import 'ui/features/local/local_model.dart';
 import 'ui/features/plugins/plugin_api.dart';
@@ -146,6 +148,28 @@ Future<void> main() async {
     saveFile: File('${home.path}${sep}manga_chat.json'),
   );
   await mangaChat.load();
+  // 角色创作工作台:搭着的角色存在 maker.json,它那场对话存在 maker_chat.json。
+  final maker = MakerBoard(
+    dir: home,
+    words: parseMakerWords(
+      await rootBundle.loadString('assets/maker/words.tsv'),
+    ),
+  );
+  await maker.load();
+  final makerChat = StudioViewModel(
+    config: config,
+    streamChat: streamChat,
+    ideas: true,
+    skills: skills,
+    tagDictionary: tagDictionary,
+    tagSearch: tagSearcher(() => config.config, tagDictionary),
+    characters: characters,
+    characterDict: characterDict,
+    maker: maker,
+    comfy: vm.comfy,
+    saveFile: File('${home.path}${sep}maker_chat.json'),
+  );
+  await makerChat.load();
   final archive = ArchiveStore(File('${home.path}${sep}archive.json'));
   await archive.load();
   final notebooks = NotebookStore(File('${home.path}${sep}notebooks.json'));
@@ -173,6 +197,7 @@ Future<void> main() async {
   vm.mcp = mcp;
   layoutChat.mcp = mcp;
   mangaChat.mcp = mcp;
+  makerChat.mcp = mcp;
   // 插件(docs/plugin-spec.md):出图前后的钩子、Agent 的工具、Penna 接口。
   PluginHost.pennaVersion = appVersion;
   final plugins = PluginHost(
@@ -209,11 +234,14 @@ Future<void> main() async {
   vm.soul = soul;
   layoutChat.soul = soul;
   mangaChat.soul = soul;
+  makerChat.soul = soul;
   // 区域控制那场对话同样能本地反推、附姿势参考(两个工作台本是同一类)。
   layoutChat.local = local;
   layoutChat.poses = poses;
   mangaChat.local = local;
   mangaChat.poses = poses;
+  makerChat.local = local;
+  makerChat.poses = poses;
   // 主工作区要排布局时,交给区域控制工作台的 Agent。
   vm.layoutAgent = layoutChat;
   // 关窗前先停掉本地反推起的 llama-server:Windows 不会跟着把它关掉。
@@ -225,6 +253,7 @@ Future<void> main() async {
       vm: vm,
       layoutChat: layoutChat,
       mangaChat: mangaChat,
+      makerChat: makerChat,
       archive: archive,
       notebooks: notebooks,
       local: local,
@@ -323,6 +352,7 @@ class PennaApp extends StatefulWidget {
     required this.vm,
     required this.layoutChat,
     this.mangaChat,
+    this.makerChat,
     required this.archive,
     required this.notebooks,
     required this.local,
@@ -340,6 +370,7 @@ class PennaApp extends StatefulWidget {
 
   /// 漫画分镜那场对话(带着分镜作品);测试里不给就由 [AppShell] 建一个只在内存里的。
   final StudioViewModel? mangaChat;
+  final StudioViewModel? makerChat;
 
   final ArchiveStore archive;
   final NotebookStore notebooks;
@@ -377,10 +408,13 @@ class _PennaAppState extends State<PennaApp> with WindowListener {
       widget.vm.stop();
       widget.layoutChat.stop();
       widget.mangaChat?.stop();
+      widget.makerChat?.stop();
       widget.vm.flush();
       widget.layoutChat.flush();
       widget.mangaChat?.flush();
       widget.mangaChat?.manga?.flush();
+      widget.makerChat?.flush();
+      widget.makerChat?.maker?.flush();
       widget.vm.layout?.flush();
       await widget.config.flushed();
       await widget.vm.comfy.flushed();
@@ -461,6 +495,7 @@ class _PennaAppState extends State<PennaApp> with WindowListener {
             vm: _vm,
             layoutChat: widget.layoutChat,
             mangaChat: widget.mangaChat,
+            makerChat: widget.makerChat,
             config: widget.config,
             skills: widget.skills,
             archive: widget.archive,

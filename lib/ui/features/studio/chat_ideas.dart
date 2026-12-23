@@ -29,7 +29,7 @@ class _ChatIdeas extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                tr('描述画面,或贴上要改的提示词'),
+                vm.makerOnly ? tr('说一句想要的样子') : tr('描述画面,或贴上要改的提示词'),
                 textAlign: TextAlign.center,
                 style: muted,
               ),

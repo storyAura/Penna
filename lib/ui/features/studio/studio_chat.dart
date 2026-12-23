@@ -325,6 +325,7 @@ extension StudioChat on StudioViewModel {
     final cfg = config.config;
     final chain = _usable(chatChain);
     if (chain.isEmpty) return tr('请先在设置里添加模型并填写模型名称');
+    _aimDesign();
     // 在这个系列里说话就算用过它(自动归档看的是多久没用)。
     _touchSeries();
 
@@ -414,7 +415,7 @@ extension StudioChat on StudioViewModel {
           (delta) {
             _updateReply((m) => m.copyWith(text: m.text + delta));
             // 一份成稿的结束标签到了:写完一页就放一页,不等整条回复说完。
-            if (delta.contains('>') && !layoutOnly && !mangaOnly) {
+            if (delta.contains('>') && !layoutOnly && !benchOnly) {
               _deliverEarly();
             }
           },
@@ -444,7 +445,8 @@ extension StudioChat on StudioViewModel {
             if (_searchTags()) return;
             // 布局页的对话只往布局画板上放,不碰成稿。
             if (mangaOnly) _deliverManga();
-            if (!layoutOnly && !mangaOnly) {
+            if (makerOnly) _deliverMaker();
+            if (!layoutOnly && !benchOnly) {
               final written = _deliverDraft();
               _checkTags();
               // 成稿放好之后再出图:标签里没写提示词时用的是这页放好的成稿。

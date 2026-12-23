@@ -36,6 +36,7 @@ Penna feedback and discussion group on QQ (Chinese): **1136061419**
 - **Agent chat**: conversations side by side, a side chat panel, image and file attachments, `@` Skill citations, web search and adjustable reasoning effort.
 - **Region Control**: draw regions, describe each one and produce MOSS-Image layout JSON; multi-panel comic pages included.
 - **Manga Storyboard**: set up characters and the world, draw slanted and bleeding panel layouts and shots gacha-style with mannequin sketches in each panel, let the Agent break the story into panels, then hand a page to Region Control or the Workbench for generation.
+- **Character Workbench**: pick hair, eyes and clothing part by part, let the Agent complete the look and write the profile and backstory, then generate character art and a sheet and save it all to the character library.
 - **Local Interrogate**: 20 built-in taggers and 15 vision models, plus online models.
 - **Tags and characters**: about 76,000 Danbooru tags and 74,000 characters built in, looked up by the Agent before writing.
 - **ComfyUI generation**: connects to a local or cloud ComfyUI, generates from the final prompt in one click with live progress, supports video output and reference uploads, lets the Agent generate in chat and creates an Archive preview on save.

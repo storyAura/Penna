@@ -1,11 +1,14 @@
+import 'character_design_skill.dart';
 import 'hajimi_skill.dart';
 
+export 'character_design_skill.dart';
 export 'hajimi_skill.dart';
 
 /// 内置 Skill 的正文(给模型看的指令),按 id 索引。
 /// 名字和简介在 data/models/app_config.dart 的 builtinSkills 里。
 const builtinSkillBodies = <String, String>{
   hajimiSkillId: hajimiBody,
+  characterDesignSkillId: characterDesignSkillBody,
   'writer': '''
 把用户的意图写成一条完整的英文自然语言正面提示词。
 

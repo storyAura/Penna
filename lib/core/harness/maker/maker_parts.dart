@@ -1,0 +1,153 @@
+import '../../../l10n/l10n.dart';
+
+/// 词库里的一个词:分组、中文、英文、颜色(`#RRGGBB`,没有是空串)。
+/// 英文是 [noWord] 时表示「明说不要」(不戴、空手),不写进提示词;空串时只有中文(给 Agent 看的)。
+typedef MakerWord = ({String group, String zh, String en, String hex});
+
+/// 「明说不要」的英文。
+const noWord = '-';
+
+/// 一格里的一项。[words] 是它在词库(`assets/maker/words.tsv`)里用的那一类;[swatch] 时画成色点。
+typedef MakerDim = ({String id, String name, String words, bool swatch});
+
+/// 一格(清单里一行、人形上一块)。[noun] 不空时颜色写成「颜色 + 它」(silver hair),
+/// 空的把颜色加在第一项前面(charcoal fedora)。[wear] 是穿戴的东西,存进角色库的「服装」;
+/// 否则是长相,存进「特征」。[loose] 不长在人形上(整体、画面)。
+typedef MakerPart = ({
+  String id,
+  String name,
+  String noun,
+  bool wear,
+  bool loose,
+  List<MakerDim> dims,
+});
+
+MakerDim _dim(String id, String name, [String? words]) =>
+    (id: id, name: name, words: words ?? id, swatch: false);
+MakerDim _color(String id, String name, String words) =>
+    (id: id, name: name, words: words, swatch: true);
+
+MakerPart _wear(String id, String name, {List<MakerDim> more = const []}) => (
+  id: id,
+  name: name,
+  noun: '',
+  wear: true,
+  loose: false,
+  dims: [_dim('$id.kind', '款式'), _color('$id.color', '颜色', 'cloth'), ...more],
+);
+
+/// 全部的格,按清单上的顺序。名字存中文原文,显示时 `tr`。
+final makerParts = List<MakerPart>.unmodifiable([
+  (
+    id: 'base',
+    name: '整体',
+    noun: '',
+    wear: false,
+    loose: true,
+    dims: [
+      _dim('base.set', '一套'),
+      _dim('base.job', '身份'),
+      _dim('base.gender', '性别'),
+      _dim('base.age', '年纪'),
+      _dim('base.build', '身形'),
+      _dim('base.mood', '气质'),
+      _dim('base.mode', '繁简'),
+    ],
+  ),
+  _wear('hat', '帽子和头饰'),
+  (
+    id: 'hair',
+    name: '头发',
+    noun: 'hair',
+    wear: false,
+    loose: false,
+    dims: [
+      _color('hair.color', '发色', 'hair.color'),
+      _dim('hair.length', '长度'),
+      _dim('hair.back', '轮廓'),
+      _dim('hair.bangs', '刘海'),
+      _dim('hair.side', '侧发'),
+      _dim('hair.tie', '扎法'),
+      _dim('hair.ahoge', '呆毛'),
+      _dim('hair.dye', '染法'),
+      _color('hair.dye2', '第二种颜色', 'hair.dye2'),
+    ],
+  ),
+  (
+    id: 'eyes',
+    name: '眼睛',
+    noun: 'eyes',
+    wear: false,
+    loose: false,
+    dims: [
+      _color('eyes.color', '瞳色', 'eyes.color'),
+      _dim('eyes.shape', '眼型'),
+      _dim('eyes.pupil', '瞳孔'),
+    ],
+  ),
+  (
+    id: 'face',
+    name: '脸和耳饰',
+    noun: '',
+    wear: false,
+    loose: false,
+    dims: [
+      _dim('face.look', '表情'),
+      _dim('face.mark', '妆和痣'),
+      _dim('face.glasses', '眼镜'),
+      _dim('face.ear', '耳朵'),
+    ],
+  ),
+  _wear('neck', '颈和胸前'),
+  _wear('outer', '外套', more: [_dim('outer.wear', '穿法')]),
+  _wear('inner', '内搭'),
+  _wear('gloves', '手'),
+  _wear('hold', '手里拿的'),
+  _wear('back', '背后'),
+  _wear('waist', '腰'),
+  _wear('bottom', '下装'),
+  _wear('legs', '袜子'),
+  _wear('shoes', '鞋'),
+  (
+    id: 'scene',
+    name: '画面',
+    noun: '',
+    wear: false,
+    loose: true,
+    dims: [
+      _dim('scene.pose', '姿势'),
+      _dim('scene.gaze', '视线'),
+      _dim('scene.place', '地点'),
+      _dim('scene.light', '光线'),
+      _dim('scene.elite', '精二构图'),
+    ],
+  ),
+]);
+
+final Map<String, MakerPart> makerPartById = Map.unmodifiable({
+  for (final p in makerParts) p.id: p,
+});
+
+/// 项 id → 它在哪一格。认不出的 id 是 null。
+MakerPart? partOfDim(String dim) {
+  final part = makerPartById[dim.split('.').first];
+  return part != null && part.dims.any((d) => d.id == dim) ? part : null;
+}
+
+/// 词库:哪一类 → 它的词,照文件里的先后。
+Map<String, List<MakerWord>> parseMakerWords(String tsv) {
+  final found = <String, List<MakerWord>>{};
+  for (final line in tsv.split('\n')) {
+    if (line.isEmpty || line.startsWith('#')) continue;
+    final r = line.trimRight().split('\t');
+    if (r.length < 3) continue;
+    String at(int i) => i < r.length ? r[i] : '';
+    (found[r[0]] ??= []).add((group: r[1], zh: r[2], en: at(3), hex: at(4)));
+  }
+  return found;
+}
+
+/// 词显示成什么:中文界面写中文,别的语言写英文(没有英文的写中文)。
+// ponytail: 九百多个词不进译文表;要日文名时给词库加一列。
+String makerLabel(String zh, String en) =>
+    currentLanguage.startsWith('zh') || en.isEmpty || en == noWord ? zh : en;

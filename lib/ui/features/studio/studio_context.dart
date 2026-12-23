@@ -31,15 +31,15 @@ extension StudioContext on StudioViewModel {
     final peek = side != null && splitPeek(prose, readSideChat).asked;
     final webs = _webQueries(prose);
     // 要某个 Skill 的正文。布局页的 Skill 是系统提示里固定带的。
-    final loads = layoutOnly || mangaOnly
+    final loads = layoutOnly || benchOnly
         ? const <String>[]
         : splitToolTag(prose, loadSkillTag).queries.take(_maxQueries).toList();
     // 要姿势参考图:用户同意后 Agent 才写。
     final pose = _poseRefs(prose);
     // 要别的系列(工作区的、档案库的)每页的全文。
-    final reads = layoutOnly || mangaOnly ? null : _readSeries(prose);
+    final reads = layoutOnly || benchOnly ? null : _readSeries(prose);
     // 要记事本里某个本子的内容。
-    final notes = layoutOnly || mangaOnly ? null : _readNotebook(prose);
+    final notes = layoutOnly || benchOnly ? null : _readNotebook(prose);
     // 要看工作流、找节点,或者写的改动没通过核对(让它重写)。
     final flow = _flowTools(prose);
     // 要调外接工具(MCP):模型自己写的标签,或接口把原生函数调用换成的。
@@ -348,6 +348,8 @@ extension StudioContext on StudioViewModel {
 
   String _systemFor(AppConfig cfg, AgentPreset preset) => mangaOnly
       ? _mangaSystemPrompt(cfg, preset)
+      : makerOnly
+      ? _makerSystemPrompt(cfg, preset)
       : layoutOnly
       ? _layoutSystemPrompt(cfg, preset)
       : _systemPrompt(cfg, preset);

@@ -11,6 +11,8 @@ import '../../../core/harness/comfyui.dart' show isVideoFile, splitGenerate;
 import '../../../core/harness/draft_block.dart';
 import '../../../core/harness/layout.dart';
 import '../../../core/harness/local/local_tools.dart';
+import '../../../core/harness/maker/character_design.dart'
+    show characterDesignTag;
 import '../../../core/harness/manga/manga_script.dart' show storyboardTag;
 import '../../../core/harness/manga/manga_story.dart' show mangaStoryTag;
 import '../../../core/harness/mcp/mcp_tools.dart';
@@ -34,6 +36,7 @@ import 'chat_art_card.dart';
 import 'chat_flow_card.dart';
 import 'comfy_progress_view.dart';
 import 'comfy_video_tile.dart';
+import 'design_card.dart';
 import 'layout_card.dart';
 import 'markdown_text.dart';
 import 'mention.dart';
@@ -289,12 +292,13 @@ class ChatMessageView extends StatelessWidget {
       think.thinking,
     ].where((t) => t.isNotEmpty).join('\n\n');
     final generate = splitGenerate(think.rest);
+    final design = splitToolTag(generate.prose, characterDesignTag);
     // 换工作流的标签也由程序做,结果记在回复的记录上。
     final model = splitToolTag(
       splitToolTag(
         // 先拆 storyboard 再拆 manga-story(故事模式的设定、流程,放进「故事」那一栏)。
         splitToolTag(
-          splitToolTag(generate.prose, storyboardTag).prose,
+          splitToolTag(design.prose, storyboardTag).prose,
           mangaStoryTag,
         ).prose,
         comfyWorkflowTag,
@@ -445,6 +449,7 @@ class ChatMessageView extends StatelessWidget {
           newPreset == null &&
           laid.json == null &&
           picks.isEmpty &&
+          design.queries.isEmpty &&
           !generate.asked &&
           model.queries.isEmpty &&
           !m.stopped)
@@ -505,6 +510,10 @@ class ChatMessageView extends StatelessWidget {
             service: presets!,
           ),
         ),
+      ],
+      if (generate.prose.contains('<$characterDesignTag')) ...[
+        const SizedBox(height: 10),
+        DesignCard(json: design.queries.lastOrNull, writing: streaming),
       ],
       for (final e in edited.edits) ...[
         const SizedBox(height: 10),

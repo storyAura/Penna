@@ -418,7 +418,7 @@ List<MangaPart> _parts(Object? j) => List.unmodifiable([
 ]);
 
 /// 大故事是长文字,模型常在 JSON 的字符串里直接换行:读之前换成 `\n`。
-Object? _decode(String raw) {
+Object? decodeAgentJson(String raw) {
   final out = StringBuffer();
   var inside = false, escaped = false;
   for (final c
@@ -452,7 +452,7 @@ Object? _decode(String raw) {
   MangaStory story,
   String json,
 ) {
-  final j = _decode(json);
+  final j = decodeAgentJson(json);
   if (j is! Map) return null;
   final step = j['step'];
   // 改前面的步骤不把后面写好的当成没写。

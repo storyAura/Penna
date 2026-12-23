@@ -141,6 +141,8 @@ extension StudioMeter on StudioViewModel {
     final draft = estimateTokens(
       mangaOnly
           ? manga!.agentView
+          : makerOnly
+          ? maker!.agentView()
           : layoutOnly
           ? _layoutPrompt
           : '${_joined(labels: true)}$_siblingPages',
@@ -173,8 +175,13 @@ extension StudioMeter on StudioViewModel {
   }
 
   /// 系统提示里 Skill 那部分的文字。区域控制那边固定带这几个(同 `_layoutSystemPrompt`)。
-  String _loadedSkillText(AppConfig cfg) => mangaOnly
-      ? builtinSkillList.firstWhere((s) => s.id == 'character-lib').body
+  String _loadedSkillText(AppConfig cfg) => benchOnly
+      ? [
+          for (final s in builtinSkillList)
+            if (s.id == 'character-lib' ||
+                makerOnly && s.id == characterDesignSkillId)
+              s.body,
+        ].join()
       : layoutOnly
       ? [
           for (final s in builtinSkillList)

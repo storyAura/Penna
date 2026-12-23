@@ -180,6 +180,8 @@ extension StudioIdeas on StudioViewModel {
   String _ideasPrompt(String language, String preset, List<SoulEntry> memory) {
     final what = manga != null
         ? '一篇短漫画:谁、发生了什么、一个情节转折'
+        : maker != null
+        ? '一个原创角色:什么身份、什么气质、身上哪样东西最抓眼'
         : layoutOnly
         ? '一张多人或多物的画面:谁在哪、在做什么'
         : '一张画:主体、在做什么、在哪里';

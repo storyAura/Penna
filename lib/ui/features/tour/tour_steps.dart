@@ -148,6 +148,28 @@ List<TourStep> get tourSteps => [
     title: tr('分镜 Agent'),
     body: tr('把故事拆成一页页、一格格的分镜。写好后点顶栏「出图」,或在「交出去」里交给区域控制、工作台。'),
   ),
+  // —— 角色创作工作台 ——
+  (
+    page: 'maker',
+    spot: 'maker.figure',
+    face: MascotLook.gasp,
+    title: tr('角色创作工作台'),
+    body: tr('从头搭一个角色。每个方块是身上的一处,点开就能换:发色、瞳色、外套、鞋……'),
+  ),
+  (
+    page: 'maker',
+    spot: 'maker.picker',
+    face: MascotLook.yawn,
+    title: tr('选词'),
+    body: tr('点词、点颜色选上,再点一次取消,也可以自己写。选好的随时拼进下方的提词器。'),
+  ),
+  (
+    page: 'maker',
+    spot: 'maker.chat',
+    face: MascotLook.write,
+    title: tr('设计 Agent'),
+    body: tr('说一句想要的样子,Agent 配好全套;顶栏可以出立绘、写设定和背景,再存进角色库。'),
+  ),
   // —— 其他页 ——
   (
     page: 'characters',

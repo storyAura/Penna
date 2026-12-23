@@ -1,0 +1,931 @@
+# 角色创作工作台的词库:哪一项、分组、中文、英文、颜色(制表符隔开)。成套、职业、发型、精二构图取自 assets/skills/hajimi/ 的 A01、A04。
+base.set	近代调查员	粗花呢学院	herringbone tweed waistcoat, oxford shirt, pleated wool midi skirt, leather satchel
+base.set	近代调查员	雨夜风衣侦探	double-breasted gabardine trench coat with storm flaps, structured felt fedora
+base.set	近代调查员	流苏晚礼服名媛	drop-waist beaded fringe silk evening dress, long pearl necklace, feather headband
+base.set	近代调查员	细条纹西装教母	pinstripe double-breasted tailored suit draped over shoulders, silk necktie, two-tone spats shoes
+base.set	近代调查员	天鹅绒神秘沙龙	embroidered dark velvet shawl coat, layered chiffon maxi skirt, silver astrolabe pendant
+base.set	近代调查员	海港油布工装	waxed oilskin waterproof fisherman coat, heavy cable-knit turtleneck sweater, rubber boots
+base.set	近代调查员	浆洗白医袍	starched white linen long medical coat, high-buttoned collar, leather clipboard
+base.set	近代调查员	蕾丝旗袍名媛	brocade cheongsam with lace trim, faux-fur shoulder stole, beaded clutch
+base.set	近代调查员	猎装考古远征	belted khaki safari bush jacket, pith helmet, leather satchel, tall lace-up riding boots
+base.set	近代调查员	黑丝绸没落贵族	high-neck ruffled black silk blouse, cameo brooch, tailored ankle-length mourning skirt
+base.set	雾都哥特	格纹斗篷侦探	tartan plaid inverness cape coat, deerstalker cap, dark leather gloves
+base.set	雾都哥特	黑纱哥特	boned black taffeta corset bodice, layered black veil, tiered lace skirt
+base.set	雾都哥特	钟表匠皮围裙	oil-stained leather artisan apron, brass loupe magnifier goggles, rolled shirt sleeves
+base.set	雾都哥特	飞空艇领航员	shearling-lined leather aviator jacket, white silk scarf, brass altimeter harness
+base.set	雾都哥特	燕尾服外科医	dark wool tailcoat worn beneath a crisp white surgical apron, leather medical clasp bag
+base.set	雾都哥特	人偶礼裙	puff-sleeved lace blouse, structured crinoline cage skirt, ribbon bonnet
+base.set	雾都哥特	绯红金绳军官	scarlet wool tunic with gold braid frog closures, white leather cross-belt, sabre
+base.set	雾都哥特	报童帽街头	wool tweed newsboy cap, suspender shorts, patchy vest, lace-up ankle boots
+base.set	雾都哥特	植物炼金学者	emerald velvet long waistcoat, glass vial belt, botanical specimen case
+base.set	雾都哥特	裙撑晚宴贵族	draped satin bustle gown, elbow-length white opera gloves, folding lace fan
+base.set	剑与魔法	圣堂战袍	silver-inlaid half-plate pauldrons over white-and-gold tabard tunic
+base.set	剑与魔法	奥术高塔学者	wide-sleeved indigo velvet robe with starry constellation inner lining, spellbook holster
+base.set	剑与魔法	暗影潜行皮甲	matte black studded leather brigandine, cowled hood, twin daggers
+base.set	剑与魔法	森林精灵	leaf-patterned silk tunic, braided vine belt, emerald cloak
+base.set	剑与魔法	北地狂战士	heavy white fur-trimmed pelt mantle, leather harness straps, battleworn greaves
+base.set	剑与魔法	灰烬骑士	weathered dark iron fluted cuirass, tattered ashen hem cape, greatsword
+base.set	剑与魔法	吟游诗人	slashed puff-sleeve doublet, asymmetrical feathered cavalier hat, lute strap
+base.set	剑与魔法	血族贵族	high-standing collar crimson-lined black velvet cloak, silver filigree corset
+base.set	剑与魔法	狩魔猎人	weathered duster leather coat, diagonal potion-vial bandolier, silver crossbow
+base.set	剑与魔法	沙漠神谕	silk harem trousers, hammered gold armlets, coin-fringed waist sash
+base.set	现代学园	关东水手服	navy sailor uniform top with three white stripes on narrow collar, red silk scarf
+base.set	现代学园	关西水手服	wide-collar sailor blouse with dark detachable chest-piece, box-pleated skirt
+base.set	现代学园	酒红西装学院	burgundy double-breasted school blazer with gold crest emblem, tartan skirt
+base.set	现代学园	教会女校	cropped bolero jacket over high-waisted pleated long jumper dress
+base.set	现代学园	针织开衫堆堆袜	oversized beige knit cardigan, plaid pleated skirt, loose white slouch socks
+base.set	现代学园	黑粉荷叶边	black-and-pink ruffled chiffon blouse, jeweled cross ribbon bow, platform Mary Janes
+base.set	现代学园	白蓝冲锋衣	oversized white-and-cyan techwear windbreaker, oversized hood
+base.set	现代学园	古典女仆	ankle-length high-collar black wool maid dress, crisp white pinafore apron
+base.set	现代学园	长裙番长	floor-length dark pleated delinquent skirt, sailor top, hand wraps
+base.set	现代学园	哥特洋装	boned gothic lolita jumper skirt, bell-shaped petticoat, cross choker
+base.set	现代学园	都市通勤	rimless glasses, fitted cashmere turtleneck, pencil skirt
+base.set	现代军事	室内突击	modular plate carrier vest with mag pouches over combat shirt, tactical headset
+base.set	现代军事	都市暗影机能	matte-black gore-tex hardshell jacket with cobra buckles and utility straps
+base.set	现代军事	校服战术胸挂	school uniform blazer worn beneath a tactical chest rig
+base.set	现代军事	极地狙击	white snow-camo fur-hooded parka, thermal combat leggings, sniper rifle
+base.set	现代军事	战地医疗官	white-and-grey water-resistant paramedic jacket with red cross armband, trauma kit
+base.set	现代军事	特勤保镖	bespoke charcoal kevlar suit, concealed shoulder holster, acoustic coil earpiece
+base.set	现代军事	无人机飞手	asymmetric tech vest, forearm-mounted ruggedized tactical terminal, antenna pack
+base.set	现代军事	荒漠佣兵	tan combat shirt, desert shemagh scarf around neck, cargo pants
+base.set	现代军事	防化特遣	translucent yellow-and-black hazmat outer coat over dark tactical suit, respirator
+base.set	科幻废土	霓虹赛博	iridescent translucent PVC cropped jacket with glowing LED collar over dark techwear
+base.set	科幻废土	废土斗篷	weather-beaten hooded poncho cape, glowing crystal suppression collar
+base.set	科幻废土	星际提督	white-and-navy high-collar fleet commander coat with floating magnetic epaulets
+base.set	科幻废土	深潜黑客	liquid-sheen netrunner suit, neural spine ports
+base.set	科幻废土	生物研究员	cleanroom composite long lab coat with magnetic seals, glowing bio-sample canister
+base.set	科幻废土	机甲驾驶服	ergonomic paneled plugsuit with hard-shell collarbone armor nodes
+base.set	科幻废土	废土维修工	grease-stained denim overall shorts, heavy leather welding gauntlets, wrench
+base.set	科幻废土	外骨骼高空作业	industrial harness vest connected to dorsal hydraulic exoskeleton arms
+base.set	科幻废土	赛博骑手	crimson leather biker jacket with metallic decals, carbon-fiber knee guards
+base.set	宫廷军礼服	轻骑兵	navy hussar dolman jacket with gold cord braiding and fur-lined pelisse slung over left shoulder
+base.set	宫廷军礼服	参谋军官	fitted black double-breasted greatcoat with silver aiguillette cord and peaked cap
+base.set	宫廷军礼服	宫廷华服	pastel silk brocade court gown with wide pannier skirt and ribbon stomacher
+base.set	宫廷军礼服	私掠船长	gold-trimmed tricorn hat, burgundy velvet frock coat, flintlock pistol
+base.set	宫廷军礼服	羽帽剑客	one-shoulder embroidered half-cape, plumed wide-brim hat, rapier
+base.set	宫廷军礼服	冬宫近卫	white fur shako hat, crimson wool winter greatcoat with brass buttons
+base.set	宫廷军礼服	高腰白纱淑女	high-empire-waist flowing white muslin dress paired with a cropped spencer jacket
+base.set	宫廷军礼服	金箔假面	black-and-gold harlequin satin cloak, Venetian half-porcelain mask
+base.set	宫廷军礼服	皇家决斗者	asymmetrical side-buttoned white fencing tunic, leather sword glove
+base.set	宫廷军礼服	皇家骑装	tailored hunter-green riding habit jacket, lace cravat, tall riding boots
+base.set	中叶谍报	雨夜谍报	cinched charcoal wool trench coat, black leather gloves, micro-camera
+base.set	中叶谍报	收腰伞裙名媛	wasp-waisted sculptural bar jacket, voluminous pleated calf-length flare skirt
+base.set	中叶谍报	空乘套裙	sky-blue tailored skirt suit, garrison flight cap, silk neck scarf
+base.set	中叶谍报	战地机械师	cropped shearling bomber jacket over olive utility coveralls
+base.set	中叶谍报	黑白几何波普	color-blocked black-and-white geometric A-line shift mini dress, white ankle boots
+base.set	中叶谍报	列车员	navy brass-buttoned conductor uniform jacket, pillbox cap, pocket watch
+base.set	中叶谍报	战地记者	multi-pocket field jacket, twin-lens reflex camera hanging on chest
+base.set	中叶谍报	薄荷绿女侍	mint-green collared diner uniform dress with crisp white apron
+base.set	中叶谍报	银色宇航	metallic silver tailored jumpsuit with ribbed ring collar
+base.set	新中式	盛唐飞天	gold-woven chest-high pleated ruqun dress with flowing translucent silk ribbon shawl
+base.set	新中式	宋明文人	celadon-blue straight-collar long beizi outer cardigan over pleated mamianqun skirt
+base.set	新中式	飞鱼服锦衣卫	black-and-crimson gold-embroidered feiyu robe, leather bracers, curved blade
+base.set	新中式	书院女学生	pale-cyan flared-sleeve short mandarin jacket paired with ankle-length black pleated skirt
+base.set	新中式	海派旗袍	dark-emerald velvet cheongsam qipao with frog buttons
+base.set	新中式	新中式刺客	neo-Chinese asymmetric mandarin-collar jacket mixing silk frog knots with tactical straps
+base.set	新中式	苗疆银饰	indigo batik pleated skirt, ornate silver filigree headdress and neck torque
+base.set	新中式	西域刀客	lapel-collar narrow-sleeve brocade kaftan coat, sheer face veil, scimitar
+base.set	新中式	梨园刀马旦	embroidered cloud-collar yunjian, flowing water sleeves, decorative back pennants
+base.set	新中式	江南医仙	layered sage-green ramie gauze robe, herb gourd at waist, oiled paper umbrella
+base.set	和风	行灯袴女学生	arrow-feather patterned kimono top with maroon high-waisted hakama skirt and lace-up boots
+base.set	和风	黑斗篷将校	gold-buttoned stand-collar tunic under a crimson-lined black wool military cape
+base.set	和风	神社巫女	sheer white wide-sleeved chihaya robe over white kosode and scarlet miko hakama
+base.set	和风	和服围裙女侍	floral kimono worn beneath a frilly white pinafore apron
+base.set	和风	弓道武道	white kyudo kimono top with black single-breasted chest protector and navy hakama
+base.set	和风	鹤纹打挂	heavily layered black-and-gold crane-embroidered uchikake with front-tied brocade obi
+base.set	和风	浪人剑客	cyan-and-white haori coat with white cross-tied tasuki sleeve cords, katana
+base.set	和风	文豪书生	dark striped kimono layered under a tweed wool inverness cape, fountain pen
+base.set	和风	机能和风	cropped furisode sleeves jacket, high-waisted leather shorts, obi-inspired belt
+base.set	神职结社	枢机主教	ivory-and-gold embroidered capelet mozzetta over a liturgical cassock
+base.set	神职结社	炼金结社	black ceremonial robe with golden geometric hermetic sigil trim
+base.set	神职结社	鸟嘴面具医官	multi-buckled dark green leather coat, silver-trimmed white beak mask worn on side of head
+base.set	神职结社	荆棘链圣女	draped white linen tunic bound with golden thorn chains
+base.set	神职结社	占星祭司	layered ultramarine silk gauze gown with brass armillary sphere shoulder ornaments
+base.set	神职结社	圣殿修士	black mantle bearing a white Maltese cross over a chainmail-textured knit top
+base.set	神职结社	唱诗班	pleated white lawn surplice tunic worn over a crimson floor-length cassock
+base.set	神职结社	守墓礼仪师	black-veiled top hat, tailored mourning tailcoat, silver thurible censer
+base.set	职人名伶	外科主刀	crisp white medical lab coat worn open over ice-blue V-neck surgical scrubs
+base.set	职人名伶	首席提琴家	black velvet mermaid evening gown, holding a cello bow
+base.set	职人名伶	人偶钟表师	corduroy tailored vest, precision watchmaker loupe, ball-jointed doll parts
+base.set	职人名伶	亚麻衬衫画家	paint-splattered oversized white linen smock shirt, tilted wool beret
+base.set	职人名伶	黑羽芭蕾	black feather-trimmed boned bodice tutu, satin pointe ballet shoes
+base.set	职人名伶	调酒师	burgundy tailored waistcoat, black silk sleeve garters, silver cocktail shaker
+base.set	职人名伶	植物调香师	forest-green linen pinafore apron dress over lace blouse, golden shears
+base.set	职人名伶	高定裁缝	pinstripe vest, yellow measuring tape draped around neck, wrist pincushion
+base.job	侦查与执法	机构侦探	agency detective
+base.job	侦查与执法	私家侦探	private investigator
+base.job	侦查与执法	刑警	police detective
+base.job	侦查与执法	巡警	police officer
+base.job	侦查与执法	联邦探员	federal agent
+base.job	侦查与执法	间谍	spy
+base.job	侦查与执法	赏金猎人	bounty hunter
+base.job	侦查与执法	法官	judge
+base.job	侦查与执法	律师	lawyer
+base.job	侦查与执法	法医	forensic surgeon
+base.job	侦查与执法	消防员	firefighter
+base.job	侦查与执法	风纪委员	hall monitor
+base.job	侦查与执法	皇室密探
+base.job	侦查与执法	保镖
+base.job	侦查与执法	治安官	sheriff
+base.job	侦查与执法	谈判专家
+base.job	侦查与执法	情报贩子	information broker
+base.job	医疗	医生	doctor of medicine
+base.job	医疗	精神病学家	alienist
+base.job	医疗	精神科医生	psychiatrist
+base.job	医疗	心理学家	psychologist
+base.job	医疗	护士	nurse
+base.job	医疗	药剂师	pharmacist
+base.job	医疗	精神病院护工	asylum attendant
+base.job	医疗	医院护工	hospital orderly
+base.job	医疗	兽医	veterinarian
+base.job	医疗	实验室助理	laboratory assistant
+base.job	医疗	天才外科主刀医
+base.job	医疗	黑市义体黑医	ripperdoc
+base.job	医疗	战地医疗兵	combat medic
+base.job	医疗	瘟疫医生	plague doctor
+base.job	医疗	学园保健室校医
+base.job	医疗	炼金药师
+base.job	医疗	毒药师
+base.job	医疗	基因改造研究员
+base.job	医疗	催眠治疗师
+base.job	学术与工程	教授	professor
+base.job	学术与工程	文物学家	antiquarian
+base.job	学术与工程	古董商	antique dealer
+base.job	学术与工程	考古学家	archaeologist
+base.job	学术与工程	博物馆管理员	museum curator
+base.job	学术与工程	图书馆管理员	librarian
+base.job	学术与工程	书商	book dealer
+base.job	学术与工程	科学家	scientist
+base.job	学术与工程	调研员	researcher
+base.job	学术与工程	建筑师	architect
+base.job	学术与工程	工程师	engineer
+base.job	学术与工程	电脑黑客	computer hacker
+base.job	学术与工程	学生	student
+base.job	学术与工程	疯狂科学家	mad scientist
+base.job	学术与工程	天文占星学者
+base.job	学术与工程	民俗学调查员
+base.job	学术与工程	古代遗迹破译官
+base.job	学术与工程	机甲研发主任	mecha engineer
+base.job	学术与工程	自律人偶制造师
+base.job	学术与工程	炼金术大学院导师
+base.job	神职与神秘	神父	priest
+base.job	神职与神秘	传教士	missionary
+base.job	神职与神秘	神秘学家	occultist
+base.job	神职与神秘	超心理学家	parapsychologist
+base.job	神职与神秘	邪教首领	cult leader
+base.job	神职与神秘	狂热者	zealot
+base.job	神职与神秘	萨满	shaman
+base.job	神职与神秘	殡葬师	undertaker
+base.job	神职与神秘	修女	nun
+base.job	神职与神秘	神社巫女	miko
+base.job	神职与神秘	阴阳师	onmyoji
+base.job	神职与神秘	圣女
+base.job	神职与神秘	异端审判官	inquisitor
+base.job	神职与神秘	驱魔师	exorcist
+base.job	神职与神秘	塔罗占卜师
+base.job	神职与神秘	死灵法师	necromancer
+base.job	神职与神秘	奥术法师	witch
+base.job	神职与神秘	苦修者
+base.job	神职与神秘	守墓人
+base.job	地下世界	刺客	assassin
+base.job	地下世界	银行劫匪	bank robber
+base.job	地下世界	私酒贩子	bootlegger
+base.job	地下世界	窃贼	burglar
+base.job	地下世界	诈骗犯	confidence trickster
+base.job	地下世界	独行罪犯	freelance criminal
+base.job	地下世界	黑市商人	black market dealer
+base.job	地下世界	伪造者	forger
+base.job	地下世界	赌徒	gambler
+base.job	地下世界	黑帮老大	gangster boss
+base.job	地下世界	黑帮马仔	gangster underling
+base.job	地下世界	街头流氓	punk
+base.job	地下世界	怪盗	phantom thief
+base.job	地下世界	暗杀者	shinobi
+base.job	地下世界	军火商	arms dealer
+base.job	地下世界	赌场荷官	croupier
+base.job	地下世界	反派财阀女干部
+base.job	地下世界	海盗船长
+base.job	军事与探险	军官	military officer
+base.job	军事与探险	士兵	soldier
+base.job	军事与探险	军舰海员	naval sailor
+base.job	军事与探险	商船海员	merchant sailor
+base.job	军事与探险	飞行员	aviator
+base.job	军事与探险	探险家	explorer
+base.job	军事与探险	大型猎物猎人	big game hunter
+base.job	军事与探险	登山家	mountaineer
+base.job	军事与探险	潜水员	diver
+base.job	军事与探险	户外运动者	outdoorsman
+base.job	军事与探险	淘金客	prospector
+base.job	军事与探险	皇家圣骑士	paladin
+base.job	军事与探险	暗黑龙骑士
+base.job	军事与探险	狙击手	sniper
+base.job	军事与探险	重装机枪手
+base.job	军事与探险	战列舰提督
+base.job	军事与探险	机甲驾驶员	mecha pilot
+base.job	军事与探险	剑豪
+base.job	军事与探险	游侠
+base.job	军事与探险	魔物猎人
+base.job	军事与探险	佣兵团长
+base.job	艺术与演艺	作家	author
+base.job	艺术与演艺	艺术家	artist
+base.job	艺术与演艺	设计师	designer
+base.job	艺术与演艺	音乐家	musician
+base.job	艺术与演艺	戏剧演员	stage actor
+base.job	艺术与演艺	电影演员	film actor
+base.job	艺术与演艺	歌舞杂耍演员	vaudevillian
+base.job	艺术与演艺	杂技演员	acrobat
+base.job	艺术与演艺	特技演员	stuntman
+base.job	艺术与演艺	调查记者	investigative journalist
+base.job	艺术与演艺	通讯记者	reporter
+base.job	艺术与演艺	驻外	foreign correspondent
+base.job	艺术与演艺	摄影师	photographer
+base.job	艺术与演艺	摄影记者	photojournalist
+base.job	艺术与演艺	交响提琴手
+base.job	艺术与演艺	歌剧名伶	diva
+base.job	艺术与演艺	芭蕾舞者	ballet dancer
+base.job	艺术与演艺	学园偶像
+base.job	艺术与演艺	摇滚乐队主唱
+base.job	艺术与演艺	吟游诗人	bard
+base.job	艺术与演艺	漫画家
+base.job	艺术与演艺	傀儡人偶师
+base.job	艺术与演艺	魔术师	illusionist
+base.job	贵族与侍从	绅士	gentleman
+base.job	贵族与侍从	业余艺术爱好者	dilettante
+base.job	贵族与侍从	民选官员	elected official
+base.job	贵族与侍从	经理	manager
+base.job	贵族与侍从	白领职员	office worker
+base.job	贵族与侍从	会计师	accountant
+base.job	贵族与侍从	秘书	secretary
+base.job	贵族与侍从	推销员	salesperson
+base.job	贵族与侍从	店主	shopkeeper
+base.job	贵族与侍从	男管家	butler
+base.job	贵族与侍从	酒保	bartender
+base.job	贵族与侍从	服务员	waiter
+base.job	贵族与侍从	帝国女王
+base.job	贵族与侍从	没落贵族大小姐	ojou-sama
+base.job	贵族与侍从	财阀继承人
+base.job	贵族与侍从	女仆长	head maid
+base.job	贵族与侍从	贴身执事
+base.job	贵族与侍从	西点师
+base.job	贵族与侍从	宿屋老板娘
+base.job	贵族与侍从	花店
+base.job	贵族与侍从	高定裁缝师
+base.job	贵族与侍从	钟表匠
+base.job	工匠与流浪	技师	mechanic
+base.job	工匠与流浪	司机	driver
+base.job	工匠与流浪	运动员	athlete
+base.job	工匠与流浪	拳击手	boxer
+base.job	工匠与流浪	动物训练师	animal trainer
+base.job	工匠与流浪	饲养员	zookeeper
+base.job	工匠与流浪	农民	farmer
+base.job	工匠与流浪	工人	laborer
+base.job	工匠与流浪	伐木工	lumberjack
+base.job	工匠与流浪	矿工	miner
+base.job	工匠与流浪	工会活动家	union activist
+base.job	工匠与流浪	流浪者	drifter
+base.job	工匠与流浪	游民	hobo
+base.job	工匠与流浪	浪客	vagabond
+base.job	工匠与流浪	重工维修师	heavy machinery mechanic
+base.job	工匠与流浪	街头暴走族骑手
+base.job	工匠与流浪	地下格斗家
+base.job	工匠与流浪	邮差
+base.job	工匠与流浪	复古列车员
+base.job	工匠与流浪	守林人
+base.job	工匠与流浪	废土拾荒客
+base.job	特殊体质	发条人偶
+base.job	特殊体质	高危神秘学实验体
+base.job	特殊体质	诅咒感染者
+base.job	特殊体质	失忆漂流者
+base.job	特殊体质	时间旅行者
+base.job	特殊体质	伪装成学生的非人眷族
+base.job	特殊体质	家里蹲天才黑客
+hair.bangs		齐刘海	blunt bangs
+hair.bangs		空气刘海	wispy see-through bangs
+hair.bangs		眉上短刘海	short bangs above eyebrows
+hair.bangs		圆弧刘海	arched bangs
+hair.bangs		狗啃刘海	choppy asymmetrical bangs
+hair.bangs		斜刘海	swept bangs
+hair.bangs		M 字刘海	parted bangs, M-shaped bangs
+hair.bangs		八字刘海	curtain bangs
+hair.bangs		手推波纹刘海	finger wave bangs
+hair.bangs		大偏分	voluminous side-parted bangs
+hair.bangs		遮一只眼	hair over one eye
+hair.bangs		遮住双眼	hair over eyes
+hair.bangs		眉间交叉	crossed bangs
+hair.bangs		中间一长缕	hair between eyes, long center strand
+hair.bangs		发卡夹起	bangs pinned back with hairclip
+hair.bangs		露出额头	hair pulled back, forehead
+hair.bangs		大背头	slicked-back hair
+hair.bangs		心形刘海	heart-shaped parted bangs
+hair.bangs		刘海编辫	braided bangs
+hair.bangs		微湿碎刘海	damp tousled bangs
+hair.side		公主切	hime cut sidelocks
+hair.side		断层姬发	layered hime cut sidelocks
+hair.side		水母触角	outward-flared jellyfish cut sidelocks
+hair.side		包脸内弯	inward-curving sidelocks framing face
+hair.side		龙须	curled tendrils framing face
+hair.side		钻头卷	drill hair sidelocks
+hair.side		及胸波浪	chest-length wavy sidelocks
+hair.side		及腰鬓带	waist-length thin sidelocks
+hair.side		单侧别耳后	hair tucked behind one ear
+hair.side		耳前细辫	thin side braids
+hair.side		金属环束发	sidelocks bound with gold rings
+hair.side		外翘羽毛鬓角	feathered flipped-out sidelocks
+hair.back		波波头	bob cut
+hair.back		A 字斜切短发	angled A-line bob
+hair.back		外翘短发	flipped hair
+hair.back		水母头	two-tier jellyfish cut
+hair.back		狼尾	wolf cut
+hair.back		瀑布直发	straight hair with blunt ends
+hair.back		浮空散开	floating spread hair
+hair.back		大波浪	voluminous wavy hair
+hair.back		左短右长	asymmetrical hair
+hair.back		刀锋束状	sharp separated hair strands
+hair.tie		高双马尾	twintails
+hair.tie		低双马尾	low twintails
+hair.tie		侧马尾	side ponytail
+hair.tie		高马尾	high ponytail
+hair.tie		低束发	low ponytail tied with ribbon
+hair.tie		公主头	half updo
+hair.tie		侧麻花辫	single braid over shoulder
+hair.tie		双麻花辫	twin braids
+hair.tie		皇冠盘辫	crown braid
+hair.tie		鱼骨辫	fishtail braid with ribbon
+hair.tie		双丸子头	double bun
+hair.tie		双发环	hair rings
+hair.tie		插簪盘发	messy bun with hair stick
+hair.tie		披散	hair down
+hair.ahoge		没有	-
+hair.ahoge		一根呆毛	ahoge
+hair.ahoge		问号呆毛	question-mark ahoge
+hair.ahoge		闪电呆毛	zigzag ahoge
+hair.ahoge		心形呆毛	heart ahoge
+hair.ahoge		双触角	antenna hair
+hair.ahoge		猫耳状翘发	cat-ear hair tufts
+hair.ahoge		睡乱	messy bedhead hair
+scene.elite	叙事	向右追忆	asymmetric left-heavy with open warm-lit lead room on the right for the character's melancholic rightward gaze
+scene.elite	叙事	向左迎风暴	asymmetric right-anchored facing an incoming storm of wind and light rays from the left off-screen space
+scene.elite	叙事	明暗长廊回眸	diagonal chiaroscuro light-and-shadow sliced corridor framing an over-the-shoulder parting glance
+scene.elite	叙事	破窗远眺	shattered grand window frame cutout with the character gazing sideways into off-screen starlight
+scene.elite	环绕	环形晶簇	360-degree circular crystal and ribbon vortex with a solid flat-toned center
+scene.elite	环绕	S 形丝绸	serpentine S-curve flowing silk and liquid stream
+scene.elite	环绕	双螺旋锁链	ascending double-helix intertwined chains and thorns
+scene.elite	环绕	离心墨浪	centrifugal swirling ink and flying paper talisman maelstrom
+scene.elite	几何	菱形黑曜石碑	symmetrical diamond obsidian monolith
+scene.elite	几何	X 形战旗炮火	dynamic X-cross intersecting war-banner and artillery slash
+scene.elite	几何	倾斜建筑切片	tilted parallelogram architectural structure slab
+scene.elite	几何	倒悬遗迹	inverted triangular suspended temple ruins wedge
+scene.elite	承托	新月花海	upward crescent floral meadow and light-wing cradle
+scene.elite	承托	圣殿穹顶	overarching grand architectural dome or arena canopy
+scene.elite	承托	C 形狂澜	asymmetrical C-shaped sweeping tempest wave
+scene.elite	承托	莲座晶柱	blooming lotus-calyx crystal and glass pillar enclosure
+scene.elite	王座	仪仗长枪王座	pyramidal sovereign throne framed by vertical ceremonial halberds
+scene.elite	王座	高背孤王座	towering high-back imperial spire throne
+scene.elite	王座	神殿双柱	symmetrical twin broken temple colonnade and curtain arch
+scene.elite	王座	加冕阶梯	ascending coronation altar steps
+scene.elite	放射	星盘日晷	concentric mandala astrolabe gear wheel
+scene.elite	放射	炽天使多翼	radial six-winged seraphic fabric and mechanical spread
+scene.elite	放射	万剑开屏	radial fan-shaped floating weapon or silver needle halo array
+scene.elite	放射	彩窗万花筒	shattered stained-glass kaleidoscope
+scene.elite	哥特	扭曲钟楼日食	non-Euclidean twisted clocktower dial and solar-eclipse ring
+scene.elite	哥特	提线与吊灯	suspended fate strings and tilted antique chandelier
+scene.elite	哥特	拱廊碎石风暴	dark brick archway tunnel and swirling charcoal cross storm
+scene.elite	哥特	荆棘玫瑰十字	entwined gothic thorn-and-poppy memorial cross
+scene.elite	机甲	机械臂环抱	colossal exoskeleton hydraulic rig embrace
+scene.elite	机甲	浮游炮矩阵	tactical floating drone swarm hexagonal array
+scene.elite	机甲	破碎培养舱	shattered glass containment pod and cascading data
+scene.elite	机甲	巨炮齐射	diagonal heavy artillery cannon battery rig
+scene.elite	场景切片	倾倒的教室	interior wooden floor stage cutout with tilted desks or hospital curtains
+scene.elite	场景切片	幕墙坠落	shattered glass curtain-wall dive
+scene.elite	场景切片	街垒铁架	urban steel bridge truss and street barricade cutout
+scene.elite	场景切片	聚光灯舞台	championship arena hardwood court and overhead scoreboard canopy cutout with stadium spotlights
+scene.elite	东方	青绿山水	traditional mineral blue-green ink cliff scroll
+scene.elite	东方	太极水墨	Yin-Yang rotational ink-wash and golden trigram wheel
+scene.elite	东方	飞檐满月	ancient Chinese upturned pavilion eaves and full-moon
+scene.elite	东方	符箓剑阵	floating paper talisman and constellation sword-array
+scene.elite	异空间	水面倒影	water surface upside-down mirrored fate reflection
+scene.elite	异空间	次元裂缝	jagged dimensional space-rift tear revealing an inner realm
+scene.elite	异空间	螺旋阶梯	ascending spiral stone staircase and floating pages
+scene.elite	异空间	记忆碎片	floating shattered historical picture frames and mosaic shards
+base.mode		气质耐看	clean tailored silhouette with a few strong focal accents
+base.mode		华丽繁复	ornate layered costume with intricate embroidery and filigree
+base.mode		平凡写实	practical everyday clothing with understated construction
+base.gender		女	1girl
+base.gender		男	1boy
+base.gender		中性	1other, androgynous
+base.age		学生模样	student
+base.age		二十出头	young adult
+base.age		三十上下	mature adult
+base.age		中年	middle-aged
+base.age		年长	elderly
+base.build		娇小	petite
+base.build		匀称	slender
+base.build		高挑	tall, long legs
+base.build		结实	toned
+base.build		健壮	muscular
+base.build		圆润	plump
+base.mood		冷淡	aloof expression
+base.mood		温柔	gentle smile
+base.mood		元气	energetic
+base.mood		傲气	haughty
+base.mood		神秘	mysterious
+base.mood		慵懒	languid
+base.mood		沉稳	composed
+base.mood		忧郁	melancholic
+base.mood		狡黠	sly smile
+base.mood		腼腆	shy
+base.mood		严厉	stern
+base.mood		天真	innocent look
+hair.length		耳上	very short hair
+hair.length		齐颈	short hair
+hair.length		锁骨	medium hair
+hair.length		到腰	long hair
+hair.length		过膝	absurdly long hair
+hair.color		银白	silver	#D9DEE8
+hair.color		纯白	white	#F8FAFC
+hair.color		乌黑	black	#111827
+hair.color		深棕	dark brown	#4A2F22
+hair.color		栗色	chestnut brown	#7B4A2D
+hair.color		亚麻	flaxen	#D8BF98
+hair.color		金色	blonde	#EFCB68
+hair.color		铂金	platinum blonde	#F3E7C0
+hair.color		橘色	orange	#EE8434
+hair.color		绯红	crimson	#B91C2C
+hair.color		酒红	burgundy	#6D1F2F
+hair.color		樱粉	pink	#F4A9BC
+hair.color		薄荷绿	mint green	#9ED9C0
+hair.color		墨绿	dark green	#24523F
+hair.color		天蓝	light blue	#93C5FD
+hair.color		藏青	navy blue	#1E2F55
+hair.color		靛蓝	indigo	#4650B5
+hair.color		薰衣草紫	lavender	#B9A5E8
+hair.color		紫色	purple	#7C4DB3
+hair.color		灰色	grey	#8A94A3
+hair.dye		不染	-
+hair.dye		内层	{c} inner hair
+hair.dye		发梢渐变	{c} gradient tips
+hair.dye		一缕挑染	single {c} streaked strand
+hair.dye		左右对半	split-color hair, half {c}
+hair.dye		头顶光圈	{c} halo ring across the crown
+hair.dye2		银白	silver	#D9DEE8
+hair.dye2		纯白	white	#F8FAFC
+hair.dye2		乌黑	black	#111827
+hair.dye2		深棕	dark brown	#4A2F22
+hair.dye2		栗色	chestnut brown	#7B4A2D
+hair.dye2		亚麻	flaxen	#D8BF98
+hair.dye2		金色	blonde	#EFCB68
+hair.dye2		铂金	platinum blonde	#F3E7C0
+hair.dye2		橘色	orange	#EE8434
+hair.dye2		绯红	crimson	#B91C2C
+hair.dye2		酒红	burgundy	#6D1F2F
+hair.dye2		樱粉	pink	#F4A9BC
+hair.dye2		薄荷绿	mint green	#9ED9C0
+hair.dye2		墨绿	dark green	#24523F
+hair.dye2		天蓝	light blue	#93C5FD
+hair.dye2		藏青	navy blue	#1E2F55
+hair.dye2		靛蓝	indigo	#4650B5
+hair.dye2		薰衣草紫	lavender	#B9A5E8
+hair.dye2		紫色	purple	#7C4DB3
+hair.dye2		灰色	grey	#8A94A3
+eyes.color		翠绿	emerald green	#10B981
+eyes.color		天蓝	sky blue	#38BDF8
+eyes.color		海蓝	deep blue	#1D4ED8
+eyes.color		冰蓝	ice blue	#BAE6FD
+eyes.color		金色	golden	#EAB308
+eyes.color		琥珀	amber	#D97706
+eyes.color		绯红	crimson	#DC2626
+eyes.color		玫红	magenta	#DB2777
+eyes.color		紫罗兰	violet	#8B5CF6
+eyes.color		樱粉	pink	#F9A8D4
+eyes.color		青色	cyan	#22D3EE
+eyes.color		棕色	brown	#78462B
+eyes.color		黑色	black	#1F2937
+eyes.color		银灰	silver grey	#A8B2C1
+eyes.shape		杏眼	almond-shaped eyes
+eyes.shape		圆眼	round eyes
+eyes.shape		吊眼	upturned eyes
+eyes.shape		下垂眼	droopy eyes
+eyes.shape		狭长眼	narrow eyes
+eyes.shape		半睁眼	half-closed eyes
+eyes.shape		三白眼	sanpaku
+eyes.shape		眯眯眼	closed eyes, narrow smile
+eyes.pupil		普通	-
+eyes.pupil		竖瞳	slit pupils
+eyes.pupil		十字瞳	cross-shaped pupils
+eyes.pupil		星形瞳	star-shaped pupils
+eyes.pupil		心形瞳	heart-shaped pupils
+eyes.pupil		花形瞳	flower-shaped pupils
+eyes.pupil		圆环瞳	ringed eyes
+eyes.pupil		渐变瞳	gradient eyes
+eyes.pupil		异色瞳	heterochromia
+eyes.pupil		无高光	empty eyes
+face.look		淡淡的	expressionless
+face.look		微笑	light smile
+face.look		露齿笑	grin
+face.look		坏笑	smirk
+face.look		皱眉	frown
+face.look		害羞	blush, embarrassed
+face.look		惊讶	surprised, open mouth
+face.look		认真	serious
+face.look		挑眉	raised eyebrow
+face.look		困倦	sleepy
+face.mark		泪痣	mole under eye
+face.mark		唇下痣	mole under mouth
+face.mark		雀斑	freckles
+face.mark		脸颊伤疤	scar on cheek
+face.mark		眼上伤疤	scar across eye
+face.mark		脸贴创可贴	bandaid on face
+face.mark		眼下彩绘	facial paint under eye
+face.mark		额头纹印	forehead mark
+face.mark		红色眼影	red eyeshadow
+face.mark		虎牙	fang
+face.glasses		不戴	-
+face.glasses		圆框眼镜	round eyewear
+face.glasses		黑框眼镜	black-framed eyewear
+face.glasses		半框眼镜	semi-rimless eyewear
+face.glasses		无框眼镜	rimless eyewear
+face.glasses		单片眼镜	monocle
+face.glasses		墨镜	sunglasses
+face.glasses		护目镜	goggles
+face.glasses		眼罩	eyepatch
+face.glasses		口罩	mask over mouth
+face.glasses		半脸面具	half mask
+face.ear		耳钉	stud earrings
+face.ear		圆环耳环	hoop earrings
+face.ear		流苏耳坠	tassel earrings
+face.ear		水滴耳坠	teardrop earrings
+face.ear		十字耳坠	cross earrings
+face.ear		珍珠耳环	pearl earrings
+face.ear		单边耳坠	single earring
+face.ear		耳骨夹	ear cuff
+face.ear		尖耳朵	pointy ears
+face.ear		猫耳	cat ears
+face.ear		狐耳	fox ears
+face.ear		兔耳	rabbit ears
+face.ear		犬耳	dog ears
+face.ear		龙角	dragon horns
+face.ear		恶魔角	demon horns
+hat.kind	帽子	毡帽	structured wool fedora
+hat.kind	帽子	贝雷帽	beret
+hat.kind	帽子	毛线帽	knit beanie
+hat.kind	帽子	棒球帽	baseball cap
+hat.kind	帽子	报童帽	newsboy cap
+hat.kind	帽子	猎鹿帽	deerstalker
+hat.kind	帽子	礼帽	top hat
+hat.kind	帽子	小礼帽	mini top hat
+hat.kind	帽子	军帽	peaked cap
+hat.kind	帽子	船形帽	garrison cap
+hat.kind	帽子	水手帽	sailor hat
+hat.kind	帽子	宽檐帽	wide-brimmed hat
+hat.kind	帽子	草帽	straw hat
+hat.kind	帽子	尖顶巫师帽	witch hat
+hat.kind	帽子	兜帽	hood up
+hat.kind	帽子	三角海盗帽	tricorne
+hat.kind	帽子	斗笠	conical straw hat
+hat.kind	帽子	护士帽	nurse cap
+hat.kind	帽子	厨师帽	chef hat
+hat.kind	头饰	蝴蝶结	hair bow
+hat.kind	头饰	发带	hairband
+hat.kind	头饰	丝带	hair ribbon
+hat.kind	头饰	女仆头饰	maid headdress
+hat.kind	头饰	发簪	kanzashi hair stick
+hat.kind	头饰	鲜花发饰	hair flower
+hat.kind	头饰	花环	flower wreath
+hat.kind	头饰	王冠	crown
+hat.kind	头饰	小冠冕	tiara
+hat.kind	头饰	头纱	veil
+hat.kind	头饰	修女头巾	nun coif and veil
+hat.kind	头饰	耳机	headphones
+hat.kind	头饰	光环	halo
+hat.kind	头饰	发夹	hairclip
+hat.kind	头饰	羽毛头饰	feather hair ornament
+hat.kind	头饰	金属额饰	circlet
+hat.kind	头饰	狐面	fox mask on head
+hat.kind	头饰	头盔	helmet
+hat.kind	头饰	头巾	bandana
+neck.kind		领带	necktie
+neck.kind		领结	bowtie
+neck.kind		丝带领结	neck ribbon
+neck.kind		蕾丝领巾	lace cravat
+neck.kind		丝巾	silk neck scarf
+neck.kind		围巾	scarf
+neck.kind		长围巾	long flowing scarf
+neck.kind		颈环	choker
+neck.kind		十字架项链	cross necklace
+neck.kind		宝石吊坠	gemstone pendant
+neck.kind		珍珠项链	pearl necklace
+neck.kind		狗牌	dog tags
+neck.kind		胸针	brooch
+neck.kind		浮雕胸针	cameo brooch
+neck.kind		怀表	pocket watch on chain
+neck.kind		勋章	medals on chest
+neck.kind		金色绶带	gold aiguillette
+neck.kind		徽章	badge pin
+neck.kind		听诊器	stethoscope
+neck.kind		相机	camera hanging from neck strap
+neck.kind		耳机挂颈	headphones around neck
+neck.kind		名牌	name tag
+neck.kind		胸花	corsage
+neck.kind		铃铛	neck bell
+outer.kind	日常	双排扣风衣	double-breasted trench coat with storm flaps
+outer.kind	日常	长大衣	long wool overcoat
+outer.kind	日常	牛角扣大衣	duffel coat
+outer.kind	日常	西装外套	tailored blazer
+outer.kind	日常	燕尾服	tailcoat
+outer.kind	日常	学院外套	school blazer with crest
+outer.kind	日常	皮夹克	leather jacket
+outer.kind	日常	飞行夹克	shearling flight jacket
+outer.kind	日常	牛仔外套	denim jacket
+outer.kind	日常	棒球外套	varsity jacket
+outer.kind	日常	冲锋衣	techwear windbreaker
+outer.kind	日常	派克大衣	fur-hooded parka
+outer.kind	日常	羽绒服	puffer jacket
+outer.kind	日常	连帽卫衣	oversized hoodie
+outer.kind	日常	开衫	knit cardigan
+outer.kind	日常	白大褂	white lab coat
+outer.kind	特殊	军礼服外套	military dress jacket with gold braid
+outer.kind	特殊	军大衣	military greatcoat
+outer.kind	特殊	肩披风	capelet
+outer.kind	特殊	长斗篷	long hooded cloak
+outer.kind	特殊	毛皮披肩	fur shoulder mantle
+outer.kind	特殊	魔法师长袍	wide-sleeved mage robe
+outer.kind	特殊	羽织	haori
+outer.kind	特殊	千早	chihaya robe
+outer.kind	特殊	褙子	long straight-collar beizi
+outer.kind	特殊	大袖衫	wide-sleeved hanfu outer robe
+outer.kind	特殊	新中式短褂	mandarin-collar jacket with frog buttons
+outer.kind	特殊	金属肩甲	metal pauldrons
+outer.kind	特殊	半身板甲	half-plate armor
+outer.kind	特殊	皮甲	studded leather armor
+outer.kind	特殊	战术背心	plate carrier vest
+outer.kind	特殊	机械外骨骼	mechanical exoskeleton frame
+outer.wear		好好穿着	-
+outer.wear		敞开	open {o}
+outer.wear		披在肩上	{o} draped over shoulders
+outer.wear		系在腰间	{o} tied around waist
+outer.wear		袖子挽起	sleeves rolled up
+outer.wear		搭在手臂上	{o} carried over arm
+inner.kind		白衬衫	white collared shirt
+inner.kind		荷叶边衬衫	ruffled blouse
+inner.kind		蕾丝高领衫	high-neck lace blouse
+inner.kind		高领毛衣	turtleneck sweater
+inner.kind		针织衫	knit sweater
+inner.kind		T 恤	t-shirt
+inner.kind		条纹衫	striped shirt
+inner.kind		Polo 衫	polo shirt
+inner.kind		马甲配衬衫	waistcoat over collared shirt
+inner.kind		针织背心	sweater vest over shirt
+inner.kind		水手服	sailor uniform top
+inner.kind		学院制服	school uniform
+inner.kind		道袍	kosode
+inner.kind		交领上襦	crossed-collar hanfu top
+inner.kind		旗袍	qipao
+inner.kind		和服	kimono
+inner.kind		连衣裙	one-piece dress
+inner.kind		礼服长裙	formal evening gown
+inner.kind		哥特洋装	gothic lolita dress
+inner.kind		女仆装	classic long maid dress
+inner.kind		修女服	nun habit
+inner.kind		护士服	nurse uniform
+inner.kind		手术服	surgical scrubs
+inner.kind		军装上衣	military uniform tunic
+inner.kind		作战服	combat shirt
+inner.kind		连体工装	utility coveralls
+inner.kind		驾驶服	pilot suit
+inner.kind		运动服	track jacket
+gloves.kind		不戴	-
+gloves.kind		白手套	white gloves
+gloves.kind		皮手套	leather gloves
+gloves.kind		露指手套	fingerless gloves
+gloves.kind		长手套	elbow gloves
+gloves.kind		蕾丝手套	lace gloves
+gloves.kind		针织手套	knit mittens
+gloves.kind		机械手甲	mechanical gauntlets
+gloves.kind		金属护手	metal gauntlets
+gloves.kind		皮护腕	leather bracers
+gloves.kind		绷带缠手	bandaged hands
+gloves.kind		手表	wristwatch
+gloves.kind		手镯	bracelet
+gloves.kind		手链	chain bracelet
+gloves.kind		戒指	rings
+gloves.kind		臂章	armband
+gloves.kind		袖箍	sleeve garters
+gloves.kind		机械义手	prosthetic mechanical arm
+hold.kind	日常	空手	-
+hold.kind	日常	书	holding book
+hold.kind	日常	雨伞	holding umbrella
+hold.kind	日常	油纸伞	holding oil-paper umbrella
+hold.kind	日常	手提箱	holding briefcase
+hold.kind	日常	花束	holding bouquet
+hold.kind	日常	咖啡杯	holding coffee cup
+hold.kind	日常	提灯	holding lantern
+hold.kind	日常	怀表	holding pocket watch
+hold.kind	日常	手机	holding smartphone
+hold.kind	日常	相机	holding camera
+hold.kind	日常	扇子	holding folding fan
+hold.kind	日常	画笔和调色盘	holding paintbrush and palette
+hold.kind	日常	小提琴	holding violin
+hold.kind	日常	吉他	holding guitar
+hold.kind	日常	麦克风	holding microphone
+hold.kind	日常	玩偶	holding stuffed toy
+hold.kind	日常	猫	holding cat
+hold.kind	日常	扑克牌	holding playing cards
+hold.kind	日常	茶杯	holding teacup
+hold.kind	武器道具	长剑	holding longsword
+hold.kind	武器道具	细剑	holding rapier
+hold.kind	武器道具	太刀	holding katana
+hold.kind	武器道具	短刀	holding dagger
+hold.kind	武器道具	长枪	holding polearm
+hold.kind	武器道具	大镰刀	holding scythe
+hold.kind	武器道具	法杖	holding ornate staff
+hold.kind	武器道具	魔导书	holding floating grimoire
+hold.kind	武器道具	弓	holding bow
+hold.kind	武器道具	弩	holding crossbow
+hold.kind	武器道具	手枪	holding handgun
+hold.kind	武器道具	左轮	holding revolver
+hold.kind	武器道具	步枪	holding rifle
+hold.kind	武器道具	盾牌	holding shield
+hold.kind	武器道具	扳手	holding wrench
+hold.kind	武器道具	手术刀	holding scalpel
+hold.kind	武器道具	权杖	holding scepter
+hold.kind	武器道具	锁链	holding chain
+back.kind		空着	-
+back.kind		双肩包	backpack
+back.kind		皮书包	leather school satchel
+back.kind		斜挎包	shoulder bag
+back.kind		琴盒	instrument case on back
+back.kind		剑背在身后	sword on back
+back.kind		箭袋	quiver
+back.kind		天使翅膀	white angel wings
+back.kind		恶魔翅膀	demon wings
+back.kind		蝴蝶翅膀	butterfly wings
+back.kind		机械翼	mechanical wings
+back.kind		大蝴蝶结	large back bow
+back.kind		猫尾	cat tail
+back.kind		狐尾	fox tail
+back.kind		九条狐尾	multiple fox tails
+back.kind		龙尾	dragon tail
+back.kind		背旗	decorative back pennants
+back.kind		悬浮武器	floating weapons behind
+waist.kind		不系	-
+waist.kind		皮腰带	leather belt
+waist.kind		宽腰封	wide obi sash
+waist.kind		束腰	waist cinch corset over clothes
+waist.kind		链条	waist chain
+waist.kind		腰包	belt pouch
+waist.kind		工具腰带	tool belt
+waist.kind		药瓶挂带	potion-vial belt
+waist.kind		枪套	hip holster
+waist.kind		剑鞘	sword sheath at hip
+waist.kind		蝴蝶结腰带	ribbon sash
+waist.kind		流苏腰饰	tassel waist ornament
+waist.kind		玉佩	jade pendant at waist
+waist.kind		卷轴筒	scroll case
+waist.kind		怀表链	watch chain at waist
+bottom.kind		百褶短裙	pleated skirt
+bottom.kind		百褶长裙	long pleated skirt
+bottom.kind		格子裙	plaid skirt
+bottom.kind		A 字裙	A-line skirt
+bottom.kind		铅笔裙	pencil skirt
+bottom.kind		蓬蓬裙	layered frilled skirt
+bottom.kind		荷叶边长裙	tiered ruffled long skirt
+bottom.kind		不对称裙摆	asymmetrical hem skirt
+bottom.kind		马面裙	pleated mamianqun skirt
+bottom.kind		行灯袴	high-waisted hakama skirt
+bottom.kind		围裙	apron over skirt
+bottom.kind		西裤	tailored trousers
+bottom.kind		阔腿裤	wide-leg trousers
+bottom.kind		牛仔裤	denim jeans
+bottom.kind		工装裤	cargo pants
+bottom.kind		短裤	shorts
+bottom.kind		背带裤	suspender trousers
+bottom.kind		马裤	riding breeches
+bottom.kind		灯笼裤	puffy knickerbockers
+bottom.kind		机能裤	techwear pants with straps
+bottom.kind		腿甲	armored greaves
+legs.kind		光腿	bare legs
+legs.kind		短袜	ankle socks
+legs.kind		白色中筒袜	white crew socks
+legs.kind		堆堆袜	loose socks
+legs.kind		及膝袜	kneehighs
+legs.kind		过膝袜	over-kneehighs
+legs.kind		裤袜	pantyhose
+legs.kind		条纹袜	striped thighhighs
+legs.kind		菱格袜	argyle socks
+legs.kind		蕾丝边袜	lace-trimmed socks
+legs.kind		左右不对称	asymmetrical legwear
+legs.kind		绷带	bandaged leg
+legs.kind		护膝	knee pads
+legs.kind		护腿	leg warmers
+shoes.kind		乐福鞋	loafers
+shoes.kind		玛丽珍鞋	mary janes
+shoes.kind		牛津鞋	oxford shoes
+shoes.kind		系带短靴	lace-up ankle boots
+shoes.kind		长靴	knee boots
+shoes.kind		马丁靴	combat boots
+shoes.kind		马靴	riding boots
+shoes.kind		厚底鞋	platform shoes
+shoes.kind		高跟鞋	high heels
+shoes.kind		高跟短靴	high heel ankle boots
+shoes.kind		运动鞋	sneakers
+shoes.kind		帆布鞋	canvas shoes
+shoes.kind		凉鞋	sandals
+shoes.kind		木屐	geta
+shoes.kind		草履	zouri
+shoes.kind		绣花鞋	embroidered cloth shoes
+shoes.kind		云头履	traditional upturned-toe shoes
+shoes.kind		芭蕾舞鞋	ballet slippers
+shoes.kind		雨靴	rubber boots
+shoes.kind		毛绒靴	fur-trimmed boots
+shoes.kind		铁靴	armored boots
+shoes.kind		机械靴	mechanical boots
+shoes.kind		赤脚	barefoot
+cloth		白	white	#F8FAFC
+cloth		米白	cream	#F3EAD7
+cloth		卡其	khaki	#C9AE86
+cloth		驼色	camel	#B08D57
+cloth		棕	brown	#6B4A35
+cloth		深棕	dark brown	#3B2A20
+cloth		黑	black	#111827
+cloth		炭灰	charcoal	#4B5563
+cloth		灰	grey	#9CA3AF
+cloth		银	silver	#CBD5E1
+cloth		金	gold	#E0B84C
+cloth		黄铜	brass	#B08D3C
+cloth		红	red	#DC2626
+cloth		绯红	crimson	#A31621
+cloth		酒红	burgundy	#6D1F2F
+cloth		粉	pink	#F4A9BC
+cloth		橘	orange	#EA7A2F
+cloth		黄	yellow	#F5D04C
+cloth		薄荷绿	mint green	#A7DCC5
+cloth		橄榄绿	olive green	#6B7036
+cloth		墨绿	dark green	#1F4D3A
+cloth		青	teal	#1B8A8F
+cloth		天蓝	light blue	#93C5FD
+cloth		宝蓝	royal blue	#2550C8
+cloth		藏青	navy blue	#1E2F55
+cloth		靛蓝	indigo	#4650B5
+cloth		紫	purple	#7C4DB3
+cloth		薰衣草紫	lavender	#B9A5E8
+scene.pose		自然站立	standing naturally
+scene.pose		一手插兜	hand in pocket
+scene.pose		双手抱臂	crossed arms
+scene.pose		叉腰	hand on own hip
+scene.pose		压低帽檐	adjusting hat
+scene.pose		整理手套	adjusting gloves
+scene.pose		回头看	looking back
+scene.pose		提着裙摆	curtsy
+scene.pose		背手	arms behind back
+scene.pose		托着下巴	hand on own chin
+scene.pose		伸手向前	reaching out
+scene.pose		坐在椅子上	sitting on chair, crossed legs
+scene.pose		靠着墙	leaning against wall
+scene.pose		走来	walking toward viewer
+scene.pose		风里站着	standing in the wind, floating hair
+scene.pose		拔剑	drawing sword
+scene.pose		举枪	aiming
+scene.pose		施法	casting spell
+scene.place		雨夜街头	rainy night street with wet pavement reflections
+scene.place		旧书房	old study with tall bookshelves
+scene.place		咖啡馆	cozy cafe interior
+scene.place		教室	classroom by the window
+scene.place		天台	school rooftop under open sky
+scene.place		图书馆	grand library
+scene.place		教堂	cathedral with stained glass
+scene.place		剧院后台	theater backstage
+scene.place		钟楼	inside a clock tower
+scene.place		火车站台	train platform
+scene.place		海边	seaside at dusk
+scene.place		花田	flower field
+scene.place		竹林	bamboo forest
+scene.place		雪原	snowy field
+scene.place		古城街市	lantern-lit ancient town street
+scene.place		神社	shinto shrine with torii
+scene.place		王宫大厅	palace hall
+scene.place		废墟	overgrown ruins
+scene.place		太空港	spaceport interior
+scene.place		霓虹街区	neon-lit city street
+scene.place		实验室	laboratory
+scene.place		温室	glass greenhouse
+scene.place		港口	foggy harbor
+scene.place		荒漠	desert dunes
+scene.light		柔和日光	soft daylight
+scene.light		清晨	early morning light
+scene.light		黄昏逆光	golden hour backlighting
+scene.light		月光	moonlight
+scene.light		窗光	window light
+scene.light		烛光	candlelight
+scene.light		霓虹	neon light
+scene.light		阴天	overcast light
+scene.light		舞台追光	spotlight
+scene.light		树影斑驳	dappled sunlight
+scene.light		雾里透光	light through fog
+scene.light		冷暖对比	warm and cool rim lighting
+scene.gaze		望向右侧	gazing off to the right
+scene.gaze		望向左侧	gazing off to the left
+scene.gaze		看向镜头	looking at viewer
+scene.gaze		仰望	looking up
+scene.gaze		俯视	looking down at viewer
+scene.gaze		背影回眸	looking back over shoulder
+scene.gaze		闭眼	eyes closed
