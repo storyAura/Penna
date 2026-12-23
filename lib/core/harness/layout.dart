@@ -12,6 +12,7 @@ export 'lighting.dart';
 export 'perspective.dart';
 
 part 'layout_cast.dart';
+part 'layout_patch.dart';
 part 'layout_shape.dart';
 part 'layout_tags.dart';
 
@@ -41,7 +42,8 @@ const minLayoutSide = 64, maxLayoutSide = 4096;
 /// [hidden] 是在画布上暂时屏蔽(只是不画、点不中,交出去的 JSON 照常带着):
 /// null 是没设过,按视图来定(见 [shownIn])。[shape] 是框里的异形(null 是方框,
 /// 见 [LayoutShape]),框始终是它的外框。[locked] 是用户锁住了它:画布上点不中、拖不动,
-/// 在它占的地方能接着画新框(Agent 照样能改)。
+/// 在它占的地方能接着画新框(Agent 照样能改)。[muted] 是用户先关掉了它:留在画板上,
+/// 交出去的 JSON 和给 Agent 的都不带(2026-12-23 用户要求:想关掉又不想删)。
 @immutable
 class LayoutBox {
   const LayoutBox({
@@ -58,6 +60,7 @@ class LayoutBox {
     this.hidden,
     this.shape,
     this.locked = false,
+    this.muted = false,
   });
 
   final int left, top, right, bottom;
@@ -65,7 +68,7 @@ class LayoutBox {
   final Body? body;
   final bool? hidden;
   final LayoutShape? shape;
-  final bool locked;
+  final bool locked, muted;
 
   /// 画布上画不画它:转到镜头外看不见了([offscreen])就算屏蔽着;用户点过眼睛
   /// 就照他的;没点过的,3D 视图里文字块默认屏蔽(文字贴在画面上不跟镜头转,
@@ -78,6 +81,9 @@ class LayoutBox {
 
   /// 转镜头时整个跑到了镜头外面(框缩成了没有面积):交出去的 JSON 里不带它。
   bool get offscreen => width <= 0 || height <= 0;
+
+  /// 不写进提示词:转到镜头外了,或用户关掉了。
+  bool get skipped => offscreen || muted;
 
   Span get span => (
     left: left.toDouble(),
@@ -100,6 +106,7 @@ class LayoutBox {
     bool? Function()? hidden,
     LayoutShape? Function()? shape,
     bool? locked,
+    bool? muted,
   }) => LayoutBox(
     left: left ?? this.left,
     top: top ?? this.top,
@@ -114,6 +121,7 @@ class LayoutBox {
     hidden: hidden == null ? this.hidden : hidden(),
     shape: shape == null ? this.shape : shape(),
     locked: locked ?? this.locked,
+    muted: muted ?? this.muted,
   );
 
   /// 按比例缩到另一块画布上(换画布尺寸时用)。
@@ -135,6 +143,7 @@ class LayoutBox {
     'hidden': ?hidden,
     'shape': ?shape?.toJson(),
     if (locked) 'locked': true,
+    if (muted) 'muted': true,
   };
 
   static LayoutBox? fromJson(Object? j) {
@@ -155,6 +164,7 @@ class LayoutBox {
       hidden: j['hidden'] is bool ? j['hidden'] as bool : null,
       shape: LayoutShape.fromJson(j['shape']),
       locked: j['locked'] == true,
+      muted: j['muted'] == true,
     );
   }
 }
@@ -254,7 +264,7 @@ class Layout {
 /// 交出去的 summary.caption:质量词、画风、整体描述、这页的角色卡连成一段,
 /// 开着打光辅助时最后接上光影。导入过交出去的 JSON 时整体描述里已经带着它们,不再加一遍。
 String _fullCaption(Layout l, String quality) {
-  final caption = l.caption.trim();
+  final caption = fillCast(l.caption.trim(), l.cast);
   final cast = _castLine(l);
   return appendLighting(
     [
@@ -283,7 +293,8 @@ int _side(Object? v, int fallback) =>
 ///
 /// [draft] 为真时是给 Agent 看的草稿格式:带画布尺寸,坐标是左上角原点的
 /// `[x_min, y_min, x_max, y_max]`,每一块还带上 `name`、`layer` 和体块 `body`
-/// (见 [bodyHintJson];官方格式不认,交出去的不带)。转镜头转到镜头外面的块两种都不带。
+/// (见 [bodyHintJson];官方格式不认,交出去的不带)。转镜头转到镜头外面的、
+/// 用户关掉的块两种都不带([LayoutBox.skipped])。
 /// 草稿里 caption 只是整体描述:画风另外告诉 Agent(见 `_layoutPagesPrompt`),质量词它不用管。
 String mossLayoutJson(Layout l, {bool draft = false, String quality = ''}) {
   final w2 = l.width ~/ 2, h2 = l.height ~/ 2;
@@ -302,7 +313,7 @@ String mossLayoutJson(Layout l, {bool draft = false, String quality = ''}) {
     },
     'items': [
       for (final b in l.boxes)
-        if (!b.offscreen)
+        if (!b.skipped)
           {
             if (draft && b.name.trim().isNotEmpty) 'name': b.name.trim(),
             if (draft) 'layer': b.layer,

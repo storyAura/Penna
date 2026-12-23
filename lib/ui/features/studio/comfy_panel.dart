@@ -13,6 +13,7 @@ import '../../../data/services/character_store.dart';
 import '../../../data/services/config_service.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';
+import '../../core/scroll_strip.dart';
 import '../../core/size_panel.dart';
 import '../../core/standing_art.dart';
 import '../../core/theme.dart';
@@ -341,22 +342,7 @@ class ComfyPanel extends StatelessWidget {
         // 文本模式不加这个按钮:加 LoRA 就是在语法框里写,别去动工作流。
         trailing: textMode
             ? null
-            : PennaButton(
-                icon: Icons.add,
-                label: tr('添加'),
-                foreground: PennaColors.primary,
-                onPressed: () async {
-                  final picked = await _pickName(
-                    context,
-                    tr('添加 LoRA'),
-                    runner.loraOptions,
-                  );
-                  if (picked != null) {
-                    report(runner.edit((wf) => addLora(wf, picked, 1)));
-                    runner.claimLoraPreset();
-                  }
-                },
-              ),
+            : _LoraAdder(runner: runner, slots: slots, report: report),
         children: [
           // 存好的几套 LoRA:点一套就换成它的名单;最后一项「新建」把眼前的存成一套。
           // 旁边的保存把改动存回眼前这一套。

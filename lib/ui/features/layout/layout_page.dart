@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/harness/attachment.dart';
+import '../../../core/harness/characters/character_dict.dart';
 import '../../../core/harness/layout.dart';
 import '../../../data/services/archive_store.dart';
+import '../../../data/services/character_store.dart';
 import '../../../data/services/config_service.dart';
 import '../../core/pane_splitter.dart';
 import '../../core/smooth_scroll.dart';
@@ -34,6 +36,7 @@ import 'layout_json_view.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';
 
+part 'layout_cast_picker.dart';
 part 'layout_props.dart';
 part 'layout_top_bar.dart';
 
@@ -317,6 +320,8 @@ class _LayoutPageState extends State<LayoutPage> {
                             child: _Properties(
                               board: board,
                               config: widget.config,
+                              store: widget.vm.characters,
+                              dict: widget.vm.characterDict,
                               onDiscuss: _discuss,
                               onToDraft: _toDraft,
                               cardKey: _cardKey,

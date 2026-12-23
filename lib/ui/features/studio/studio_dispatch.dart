@@ -323,7 +323,7 @@ extension StudioDispatch on StudioViewModel {
       thoughts.add(split.thinking);
       final reply = cleanReplyPrompts('$head${split.rest}');
       final prose = splitNewSkill(reply).prose;
-      if (splitLayout(prose).complete) return result(reply, ok: true);
+      if (hasLayoutIn(prose)) return result(reply, ok: true);
       void say(String next) => talk
         ..add(ChatMessage(fromUser: false, text: reply, time: started))
         ..add(

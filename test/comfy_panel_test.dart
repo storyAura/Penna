@@ -219,7 +219,6 @@ void main() {
             .putFlow((id: 'a', name: 'A', text: '{}'))
             .putFlow((id: 'f', name: 'Edit', text: jsonEncode(wf)))
             .copyWith(flowId: 'f')
-            .putInput('f', '22', 'old.png'),
       ),
     );
     final runner = ComfyRunner(config);
@@ -230,6 +229,20 @@ void main() {
     expect(File(files['21']!).readAsBytesSync(), [2]);
     // 同样的图再填一次:格子没变,不算填了。
     expect(runner.fillUploads(refs), 0);
+
+    // 用户在侧栏自己选了图:对话里的图不顶掉它,别的格子也不动。
+    expect(runner.pickedRefs, isFalse);
+    runner
+      ..setUpload('20', 'role.png')
+      ..setUpload('21', null);
+    expect(runner.pickedRefs, isTrue);
+    expect(runner.fillUploads(refs), 0);
+    expect(runner.uploadFiles, {'20': 'role.png'});
+    runner.setUpload('20', null);
+    expect(runner.fillUploads(refs), 2);
+    // 只附一张:多出来的格子清掉。
+    expect(runner.fillUploads([refs.first]), 1);
+    expect(runner.uploadFiles.keys, ['20']);
 
     runner.moveFlow(1, 0);
     expect(config.config.comfy.flows.map((f) => f.id), ['f', 'a']);

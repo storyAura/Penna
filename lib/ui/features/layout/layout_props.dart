@@ -7,6 +7,8 @@ class _Properties extends StatelessWidget {
   const _Properties({
     required this.board,
     required this.config,
+    required this.store,
+    required this.dict,
     required this.onDiscuss,
     required this.onToDraft,
     required this.cardKey,
@@ -21,6 +23,10 @@ class _Properties extends StatelessWidget {
 
   /// 质量词存在设置里(所有布局共用)。
   final ConfigService config;
+
+  /// 角色库:「我的」和内置的,填角色卡用。
+  final CharacterStore? store;
+  final CharacterDict? dict;
 
   /// 带着第几块去右边的对话里改。
   final ValueChanged<int> onDiscuss;
@@ -62,7 +68,12 @@ class _Properties extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _SummaryCard(board: board, config: config),
+                  _SummaryCard(
+                    board: board,
+                    config: config,
+                    store: store,
+                    dict: dict,
+                  ),
                   if (count > 0)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(2, 14, 2, 0),
@@ -106,24 +117,116 @@ class _Properties extends StatelessWidget {
   }
 }
 
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.board, required this.config});
+/// 一格右上角的小图标按钮。
+Widget _fieldAction(IconData icon, String tip, VoidCallback? onTap) => Tooltip(
+  message: tip,
+  child: InkWell(
+    borderRadius: BorderRadius.circular(4),
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.all(3),
+      child: Icon(
+        icon,
+        size: 14,
+        color: onTap == null ? PennaColors.border : PennaColors.slate500,
+      ),
+    ),
+  ),
+);
+
+/// 复制这一格的内容;空着时点不动。
+Widget _copyAction(BuildContext context, String text) => _fieldAction(
+  Icons.copy,
+  tr('复制'),
+  text.trim().isEmpty ? null : () => copyWithToast(context, text, tr('已复制')),
+);
+
+class _SummaryCard extends StatefulWidget {
+  const _SummaryCard({
+    required this.board,
+    required this.config,
+    required this.store,
+    required this.dict,
+  });
 
   final LayoutBoard board;
   final ConfigService config;
+  final CharacterStore? store;
+  final CharacterDict? dict;
 
   @override
-  Widget build(BuildContext context) {
+  State<_SummaryCard> createState() => _SummaryCardState();
+}
+
+class _SummaryCardState extends State<_SummaryCard> {
+  /// 几格都跟着内容长高,写得多时能整块收起来。
+  bool _open = true;
+
+  LayoutBoard get board => widget.board;
+  ConfigService get config => widget.config;
+
+  Future<void> _fromLibrary() async {
+    final cast = await _pickCast(
+      context,
+      cast: board.layout.cast,
+      store: widget.store,
+      dict: widget.dict,
+    );
+    if (cast != null) board.setCast(cast);
+  }
+
+  @override
+  Widget build(BuildContext context) => PennaCard(
+    padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: () => setState(() => _open = !_open),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tr('整体'),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Tooltip(
+                  message: _open ? tr('收起') : tr('展开'),
+                  child: Icon(
+                    _open ? Icons.expand_less : Icons.expand_more,
+                    size: 16,
+                    color: PennaColors.slate500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_open) _fields(context),
+      ],
+    ),
+  );
+
+  Widget _fields(BuildContext context) {
     final l = board.layout;
     final r = board.revision;
-    return PennaCard(
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PennaField(
             label: tr('质量词'),
             value: config.config.layoutQuality,
-            maxLines: 2,
+            minLines: 1,
+            maxLines: null,
+            action: _copyAction(context, config.config.layoutQuality),
             onChanged: (v) =>
                 config.update(config.config.copyWith(layoutQuality: v)),
           ),
@@ -132,7 +235,9 @@ class _SummaryCard extends StatelessWidget {
             key: ValueKey('style-$r'),
             label: tr('画风'),
             value: l.style,
-            maxLines: 3,
+            minLines: 2,
+            maxLines: null,
+            action: _copyAction(context, l.style),
             hint: tr('画法、线条、上色、配色'),
             onChanged: (v) => board.setSummary(style: v),
           ),
@@ -141,7 +246,18 @@ class _SummaryCard extends StatelessWidget {
             key: ValueKey('cast-$r'),
             label: tr('角色卡'),
             value: castText(l.cast),
-            maxLines: 4,
+            minLines: 2,
+            maxLines: null,
+            action: Row(
+              children: [
+                _fieldAction(
+                  Icons.person_add_alt_outlined,
+                  tr('从角色库填'),
+                  _fromLibrary,
+                ),
+                _copyAction(context, castText(l.cast)),
+              ],
+            ),
             hint: tr('一行一个 · 名字: 英文外貌和服装'),
             onChanged: (v) => board.setCast(parseCastText(v)),
           ),
@@ -150,7 +266,10 @@ class _SummaryCard extends StatelessWidget {
             key: ValueKey('caption-$r'),
             label: tr('整体描述'),
             value: l.caption,
-            maxLines: 4,
+            minLines: 3,
+            maxLines: null,
+            vars: [...l.cast.keys],
+            action: _copyAction(context, l.caption),
             hint: tr('画面整体的场景'),
             onChanged: (v) => board.setSummary(caption: v),
           ),
@@ -208,15 +327,27 @@ class _BoxCard extends StatelessWidget {
   void _edit(LayoutBox Function(LayoutBox) change) =>
       board.updateBox(index, change(board.layout.boxes[index]));
 
-  Widget _icon(IconData icon, String tip, VoidCallback onPressed) => IconButton(
+  Widget _icon(
+    IconData icon,
+    String tip,
+    VoidCallback? onPressed, {
+    bool on = false,
+  }) => IconButton(
     tooltip: tip,
     iconSize: 16,
-    visualDensity: VisualDensity.compact,
+    padding: EdgeInsets.zero,
+    // 一行六个:比默认的窄一点,给名字留地方。
+    constraints: const BoxConstraints.tightFor(width: 26, height: 30),
+    style: IconButton.styleFrom(
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+    color: on ? PennaColors.primary : null,
     icon: Icon(icon),
     onPressed: onPressed,
   );
 
-  /// 折叠时那一行。[shown] 为假时这一块在画布上屏蔽着:名字变淡,眼睛是闭着的。
+  /// 折叠时那一行。[shown] 为假时这一块在画布上屏蔽着:名字变淡,眼睛是闭着的;
+  /// 不写进提示词的再加一道删除线。
   Widget _header(LayoutBox b, Color color, bool shown) => Row(
     children: [
       ReorderableDragStartListener(
@@ -248,42 +379,50 @@ class _BoxCard extends StatelessWidget {
       ),
       const SizedBox(width: 8),
       Expanded(
-        child: Text(
-          b.name.trim().isEmpty ? layoutLabelName(b.label) : b.name.trim(),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: shown ? null : PennaColors.slate400,
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              b.name.trim().isEmpty ? layoutLabelName(b.label) : b.name.trim(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: shown && !b.muted ? null : PennaColors.slate400,
+                decoration: b.muted ? TextDecoration.lineThrough : null,
+              ),
+            ),
+            Text(
+              layoutLayerName(b.layer),
+              style: TextStyle(fontSize: 11, color: PennaColors.slate500),
+            ),
+          ],
         ),
       ),
-      Text(
-        layoutLayerName(b.layer),
-        style: TextStyle(fontSize: 11, color: PennaColors.slate500),
-      ),
       // 转到镜头外的块在画布上本来就看不见,眼睛闭着、点不动。
-      IconButton(
-        tooltip: b.offscreen
+      _icon(
+        shown ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+        b.offscreen
             ? tr('在镜头外')
             : shown
             ? tr('在画布上屏蔽')
             : tr('在画布上显示'),
-        iconSize: 16,
-        visualDensity: VisualDensity.compact,
-        icon: Icon(
-          shown ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-        ),
-        onPressed: b.offscreen ? null : () => board.setHidden(index, shown),
+        b.offscreen ? null : () => board.setHidden(index, shown),
       ),
-      IconButton(
-        tooltip: b.locked ? tr('解锁') : tr('锁定(画布上拖不动)'),
-        iconSize: 16,
-        visualDensity: VisualDensity.compact,
-        color: b.locked ? PennaColors.primary : null,
-        icon: Icon(b.locked ? Icons.lock : Icons.lock_open_outlined),
-        onPressed: () => board.setLocked(index, !b.locked),
+      _icon(
+        b.muted
+            ? Icons.speaker_notes_off_outlined
+            : Icons.speaker_notes_outlined,
+        b.muted ? tr('写进提示词') : tr('不写进提示词'),
+        () => board.setMuted(index, !b.muted),
+        on: b.muted,
+      ),
+      _icon(
+        b.locked ? Icons.lock : Icons.lock_open_outlined,
+        b.locked ? tr('解锁') : tr('锁定(画布上拖不动)'),
+        () => board.setLocked(index, !b.locked),
+        on: b.locked,
       ),
       _icon(
         open ? Icons.expand_less : Icons.expand_more,
@@ -317,7 +456,7 @@ class _BoxCard extends StatelessWidget {
               if (open)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
-                  child: _details(b, r),
+                  child: _details(context, b, r),
                 ),
             ],
           ),
@@ -369,7 +508,7 @@ class _BoxCard extends StatelessWidget {
   }
 
   /// 展开后的那些输入。
-  Widget _details(LayoutBox b, int r) => Column(
+  Widget _details(BuildContext context, LayoutBox b, int r) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Row(
@@ -428,7 +567,10 @@ class _BoxCard extends StatelessWidget {
         key: ValueKey('box-$r-$index'),
         label: tr('这一块的描述'),
         value: b.caption,
-        maxLines: 3,
+        minLines: 3,
+        maxLines: null,
+        vars: [...board.layout.cast.keys],
+        action: _copyAction(context, b.caption),
         focusNode: b.label == 'text' ? null : focus,
         onChanged: (v) => _edit((b) => b.copyWith(caption: v)),
       ),
@@ -491,7 +633,10 @@ class _JsonCard extends StatelessWidget {
               child: LayoutJsonView(
                 text: json,
                 regions: layoutJsonRegions(json)!,
-                names: [for (final b in board.layout.boxes) b.name],
+                boxes: [
+                  for (final (i, b) in board.layout.boxes.indexed)
+                    if (!b.skipped) (index: i, name: b.name),
+                ],
                 style: TextStyle(
                   fontFamily: 'Consolas',
                   fontSize: 11.5,

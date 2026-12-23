@@ -10,6 +10,7 @@ import '../../../core/harness/characters/character_card_prompt.dart';
 import '../../../core/harness/draft_block.dart' show isTagStyle;
 import '../../../core/harness/providers/llm_http.dart' show LlmException;
 import '../../../core/harness/characters/character_dict.dart';
+import '../../../data/services/character_pack.dart';
 import '../../../data/services/character_store.dart';
 import '../../../data/services/config_service.dart';
 import '../../core/gallery.dart';
@@ -270,30 +271,32 @@ class _CharactersPageState extends State<CharactersPage> {
     if (saved == true && mounted) showToast(context, tr('已存进角色库'));
   }
 
-  /// 导入标准 JSON 的角色文件(导出的、Agent 整理的):同名的改那一个。
+  /// 导入搬家包(带图)或标准 JSON 的角色文件(导出的、Agent 整理的):同名的改那一个。
   Future<void> _import() async {
     final picked = await openFile(
       acceptedTypeGroups: [
-        XTypeGroup(label: 'JSON', extensions: ['json']),
+        XTypeGroup(label: tr('角色'), extensions: const ['zip', 'json']),
       ],
     );
     if (picked == null || !mounted) return;
     try {
-      final entries = parseCharacters(await File(picked.path).readAsString());
+      final (:names, :total) = await importCharacterFile(
+        widget.store,
+        picked.path,
+      );
       if (!mounted) return;
-      if (entries.isEmpty) {
+      if (total == 0) {
         return showToast(context, tr('没有能导入的角色'), warn: true);
       }
-      final names = widget.store.importAll(entries);
       final count = tr('已导入 {0} 个角色', [names.length]);
-      final partial = names.length < entries.length;
+      final partial = names.length < total;
       showToast(
         context,
         partial ? '$count · ${tr('保存失败')}' : count,
         warn: partial,
       );
     } on FormatException {
-      if (mounted) showToast(context, tr('不是角色 JSON 文件'), warn: true);
+      if (mounted) showToast(context, tr('不是角色文件'), warn: true);
     } on FileSystemException catch (e) {
       if (mounted) {
         showToast(context, tr('读不了这个文件:{0}', [e.message]), warn: true);
@@ -301,23 +304,71 @@ class _CharactersPageState extends State<CharactersPage> {
     }
   }
 
-  /// 导出「我的」全部角色成一个 JSON 文件(不带图)。
-  Future<void> _export() async {
+  /// 导出「我的」全部角色:[pack] 是连图一起的搬家包(zip),不然只有文字(JSON)。
+  Future<void> _export({required bool pack}) async {
+    final ext = pack ? 'zip' : 'json';
     final at = await getSaveLocation(
-      suggestedName: 'penna-characters.json',
+      suggestedName: 'penna-characters.$ext',
       acceptedTypeGroups: [
-        XTypeGroup(label: 'JSON', extensions: ['json']),
+        XTypeGroup(label: ext.toUpperCase(), extensions: [ext]),
       ],
     );
     if (at == null) return;
+    // 保存窗口里把扩展名删了的补上:导入靠它认是哪一种。
+    final path = at.path.toLowerCase().endsWith('.$ext')
+        ? at.path
+        : '${at.path}.$ext';
     try {
-      await File(at.path).writeAsString(widget.store.exportJson(), flush: true);
-      if (mounted) showToast(context, tr('已导出'));
+      final count = widget.store.cards.length;
+      if (pack) {
+        await writeCharacterPack(widget.store.cards, path);
+      } else {
+        await File(path).writeAsString(widget.store.exportJson(), flush: true);
+      }
+      if (mounted) showToast(context, tr('已导出 {0} 个角色', [count]));
     } on FileSystemException catch (e) {
       if (mounted) {
         showToast(context, tr('导出失败:{0}', [e.message]), warn: true);
       }
     }
+  }
+
+  /// 「导出」按钮底下弹出两种选法。
+  Future<void> _exportMenu(BuildContext anchor) async {
+    final box = anchor.findRenderObject()! as RenderBox;
+    final over = Overlay.of(anchor).context.findRenderObject()! as RenderBox;
+    final at = box.localToGlobal(
+      Offset(0, box.size.height + 4),
+      ancestor: over,
+    );
+    PopupMenuItem<bool> item(bool pack, String title, String note) =>
+        PopupMenuItem(
+          value: pack,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(title, style: const TextStyle(fontSize: 13)),
+              Text(
+                note,
+                style: TextStyle(fontSize: 11, color: PennaColors.slate500),
+              ),
+            ],
+          ),
+        );
+    final pack = await showMenu<bool>(
+      context: anchor,
+      popUpAnimationStyle: Motion.menu(context),
+      position: RelativeRect.fromRect(
+        at & Size(box.size.width, 0),
+        Offset.zero & over.size,
+      ),
+      items: [
+        item(true, tr('搬家包(带图)'), tr('换电脑用 · ZIP')),
+        item(false, tr('只要文字'), 'JSON'),
+      ],
+    );
+    if (pack != null && mounted) await _export(pack: pack);
   }
 
   Future<void> _delete(CharacterCard card) async {
@@ -557,23 +608,24 @@ class _CharactersPageState extends State<CharactersPage> {
                     ),
                   ),
                   if (tab == _Tab.mine || tab == _Tab.all) ...[
-                    IconButton(
-                      tooltip: tr('导入 JSON'),
-                      iconSize: 16,
-                      visualDensity: VisualDensity.compact,
-                      color: PennaColors.slate500,
-                      icon: const Icon(Icons.file_download_outlined),
+                    PennaButton(
+                      label: tr('导入'),
+                      icon: Icons.file_download_outlined,
+                      tooltip: tr('导入搬家包或 JSON'),
                       onPressed: _import,
                     ),
-                    IconButton(
-                      tooltip: tr('导出 JSON'),
-                      iconSize: 16,
-                      visualDensity: VisualDensity.compact,
-                      color: PennaColors.slate500,
-                      icon: const Icon(Icons.file_upload_outlined),
-                      onPressed: store.cards.isEmpty ? null : _export,
+                    const SizedBox(width: 6),
+                    Builder(
+                      builder: (context) => PennaButton(
+                        label: tr('导出'),
+                        icon: Icons.file_upload_outlined,
+                        tooltip: tr('导出「我的」'),
+                        onPressed: store.cards.isEmpty
+                            ? null
+                            : () => _exportMenu(context),
+                      ),
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: 8),
                     ViewSwitch(
                       grid: _grid,
                       onChanged: (g) => setState(() => _grid = g),

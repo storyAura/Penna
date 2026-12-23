@@ -120,7 +120,7 @@ String describeCamera(Layout l, {required bool threeD}) {
   final camView = CameraView(c, l.width, l.height);
   final facing = [
     for (final (i, b) in l.boxes.indexed)
-      if (b.label == 'character' && b.body != null && !b.offscreen)
+      if (b.label == 'character' && b.body != null && !b.skipped)
         '- ${b.name.isEmpty ? '第 ${i + 1} 块' : b.name}:${facingOf(b.body!, camView)}',
   ];
   return '【摄像机】$view。$shot'

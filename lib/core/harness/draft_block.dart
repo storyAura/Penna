@@ -191,6 +191,29 @@ String _cleanLayoutJson(String json) {
   return next == jsonEncode(read) ? json : next;
 }
 
+/// 局部改布局的几项:描述、换上去的字、角色卡里的同样清理,别的不动。
+String _cleanEditJson(String json) {
+  final Object? read;
+  try {
+    read = jsonDecode(json);
+  } on FormatException {
+    return json;
+  }
+  Object? clean(Object? v, [String key = '']) => switch (v) {
+    final List l => [for (final e in l) clean(e)],
+    final Map m => {
+      for (final MapEntry(key: k, :value) in m.entries)
+        k: clean(value, key == 'cast' ? 'cast.' : '$k'),
+    },
+    final String s when const {'caption', 'with', 'cast.'}.contains(key) =>
+      stripHanNotes(s),
+    _ => v,
+  };
+  final next = jsonEncode(clean(read));
+  return next == jsonEncode(read) ? json : next;
+}
+
+final _editBlock = RegExp(r'(<edit-layout\b[^>]*>)([\s\S]*?)(</edit-layout>)');
 final _draftBlock = RegExp(r'(<draft\b[^>]*>)([\s\S]*?)(</draft>)');
 final _layoutBlock = RegExp(r'(<layout\b[^>]*>)([\s\S]*?)(</layout>)');
 
@@ -208,6 +231,10 @@ String cleanReplyPrompts(String reply) {
       .replaceAllMapped(
         _layoutBlock,
         (m) => '${m[1]}\n${_cleanLayoutJson(m[2]!.trim())}\n${m[3]}',
+      )
+      .replaceAllMapped(
+        _editBlock,
+        (m) => '${m[1]}\n${_cleanEditJson(m[2]!.trim())}\n${m[3]}',
       );
 }
 

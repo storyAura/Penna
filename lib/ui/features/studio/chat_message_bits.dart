@@ -602,3 +602,34 @@ class _DraftCardState extends State<_DraftCard> {
     );
   }
 }
+
+/// 工具记录里的一行:压成一行,太长的截掉。
+String _preview(String text) {
+  final line = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return line.length > 80 ? '${line.substring(0, 80)}…' : line;
+}
+
+String _clock(DateTime t) =>
+    [t.hour, t.minute, t.second].map((n) => '$n'.padLeft(2, '0')).join(':');
+
+/// 回复里那份新成稿和左侧成稿的关系。
+enum DraftStatus {
+  /// 还没放过去,或放过去后成稿又被改了。
+  ready,
+
+  /// 已经放过去,等用户在左侧采纳或驳回。
+  pending,
+
+  /// 左侧现在就是这份。
+  applied,
+}
+
+/// 用户自己打的最后一条(能就地改的那种);没有是 -1。
+/// 查标签那几条、看图意见、SillyTavern 发来的剧情卡片都不算。
+int lastAskIndex(List<ChatMessage> messages) => messages.lastIndexWhere(
+  (m) =>
+      m.fromUser &&
+      !m.tool &&
+      m.reviewer == null &&
+      parseStoryAsk(m.text) == null,
+);

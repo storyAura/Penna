@@ -256,8 +256,11 @@ class CharacterStore extends ChangeNotifier {
   }
 
   /// 导入一批角色(导入的文件、Agent 写的 JSON):同名的改那一个,图和位置留着;
-  /// 空着的项不盖掉原来的。返回存上的名字。
-  List<String> importAll(Iterable<CharacterEntry> entries) {
+  /// 空着的项不盖掉原来的。返回存上的名字。[shots] 不空时图也换成这几张(搬家包一次导一个)。
+  List<String> importAll(
+    Iterable<CharacterEntry> entries, {
+    List<CharacterShot> shots = const [],
+  }) {
     String? given(String s) => s.isEmpty ? null : s;
     return [
       for (final e in entries)
@@ -272,6 +275,7 @@ class CharacterStore extends ChangeNotifier {
               custom: given(e.custom),
               tag: given(e.tag),
               persona: e.persona == noPersona ? null : e.persona,
+              shots: shots.isEmpty ? null : shots,
             )
             case final card?)
           card.name,

@@ -592,7 +592,7 @@ class _BoxView extends StatelessWidget {
           );
     // 3D 视图里形状由体块挤成柱体画出来(见 paintBody),框只是投出来的外框。
     final shape = threeD ? null : box.shape;
-    return Stack(
+    final view = Stack(
       clipBehavior: Clip.none,
       children: [
         Positioned.fill(
@@ -624,6 +624,14 @@ class _BoxView extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (box.muted) ...[
+                  const Icon(
+                    Icons.speaker_notes_off_outlined,
+                    size: 10,
+                    color: Colors.white,
+                  ),
+                  const SizedBox(width: 3),
+                ],
                 if (box.locked) ...[
                   const Icon(Icons.lock, size: 10, color: Colors.white),
                   const SizedBox(width: 3),
@@ -659,6 +667,8 @@ class _BoxView extends StatelessWidget {
           ),
       ],
     );
+    // 不写进提示词的:还在画板上,画得淡。
+    return box.muted ? Opacity(opacity: 0.4, child: view) : view;
   }
 }
 

@@ -35,7 +35,7 @@ extension StudioTriggers on StudioViewModel {
     );
     if (!ask.text.startsWith(handoffMark)) return false;
     final reply = splitNewSkill(_messages.last.text).prose;
-    if (splitLayout(reply).complete) return false;
+    if (hasLayoutIn(reply)) return false;
     final asked = splitOptions(reply).options.isNotEmpty;
     return _wake(
       '【程序检查:没交出布局】这是主工作区转来的任务,用户不在这边,没人回答。'

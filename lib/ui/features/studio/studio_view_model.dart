@@ -491,6 +491,9 @@ class StudioViewModel extends ChangeNotifier {
   /// 用户这一条消息之后已经查了几轮;封顶,免得模型没完没了地查。
   int _toolRounds = 0;
 
+  /// 上一次局部改布局时没做成的几处和原因(发给模型看的话,见 [_expandEdits])。
+  List<String> _editProblems = const [];
+
   /// 用户这一条消息之后程序自己叫醒了 Agent 几次(接着写、自检返工,见 `studio_triggers.dart`)。
   int _wakes = 0;
 

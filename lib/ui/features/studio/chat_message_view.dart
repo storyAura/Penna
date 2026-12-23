@@ -53,37 +53,6 @@ part 'chat_story_card.dart';
 /// ComfyUI 出的图在回复下面显示多高。
 const _generatedHeight = 280.0;
 
-/// 工具记录里的一行:压成一行,太长的截掉。
-String _preview(String text) {
-  final line = text.replaceAll(RegExp(r'\s+'), ' ').trim();
-  return line.length > 80 ? '${line.substring(0, 80)}…' : line;
-}
-
-String _clock(DateTime t) =>
-    [t.hour, t.minute, t.second].map((n) => '$n'.padLeft(2, '0')).join(':');
-
-/// 回复里那份新成稿和左侧成稿的关系。
-enum DraftStatus {
-  /// 还没放过去,或放过去后成稿又被改了。
-  ready,
-
-  /// 已经放过去,等用户在左侧采纳或驳回。
-  pending,
-
-  /// 左侧现在就是这份。
-  applied,
-}
-
-/// 用户自己打的最后一条(能就地改的那种);没有是 -1。
-/// 查标签那几条、看图意见、SillyTavern 发来的剧情卡片都不算。
-int lastAskIndex(List<ChatMessage> messages) => messages.lastIndexWhere(
-  (m) =>
-      m.fromUser &&
-      !m.tool &&
-      m.reviewer == null &&
-      parseStoryAsk(m.text) == null,
-);
-
 /// 对话时间线里的一条消息。
 class ChatMessageView extends StatelessWidget {
   const ChatMessageView({
@@ -374,10 +343,11 @@ class ChatMessageView extends StatelessWidget {
     final newSkill = made.skill;
     final madePreset = presets == null ? null : splitNewPreset(asking);
     final newPreset = madePreset?.text;
-    final laid = splitLayout(made.prose);
+    final edited = splitEditLayout(made.prose);
+    final laid = splitLayout(edited.prose);
     // 一条回复可以排好几张:写完的各一张卡片,还在写的那张接在最后。
     final layouts = [
-      for (final l in splitLayouts(made.prose)) l.json,
+      for (final l in splitLayouts(edited.prose)) l.json,
       if (!laid.complete && laid.json != null) laid.json!,
     ];
     // 透视、灯光标签由程序放到画板上,聊天里只留回复上那一笔记录。
@@ -534,6 +504,12 @@ class ChatMessageView extends StatelessWidget {
             writing: streaming,
             service: presets!,
           ),
+        ),
+      ],
+      for (final e in edited.edits) ...[
+        const SizedBox(height: 10),
+        PopIn(
+          child: LayoutEditCard(spec: e.spec, onOpen: onOpenLayout),
         ),
       ],
       for (final (i, json) in layouts.indexed) ...[

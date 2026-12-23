@@ -96,9 +96,14 @@ extension StudioLayoutPages on StudioViewModel {
     required LayoutKeep keep,
     VoidCallback? first,
   }) {
-    if (layout == null || !splitLayout(reply).complete) return null;
-    final all = splitLayouts(reply);
-    final notes = <String>[];
+    if (layout == null || !hasLayoutIn(reply)) return null;
+    final edited = _expandEdits(reply);
+    final all = splitLayouts(edited.reply);
+    final notes = <String>[
+      if (edited.changed > 0) tr('局部改了 {0} 处', [edited.changed]),
+      if (_editProblems.isNotEmpty) tr('{0} 处没改成', [_editProblems.length]),
+    ];
+    if (all.isEmpty) return notes.join(' · ');
     var placed = false;
     for (final (i, made) in all.indexed) {
       // 一条回复排了好几张:后面没写 page 的各开新的一页,不盖掉前一张。
@@ -113,6 +118,35 @@ extension StudioLayoutPages on StudioViewModel {
       if (note.isNotEmpty) notes.add(note);
     }
     return placed ? notes.join(' / ') : null;
+  }
+
+  /// 回复里的局部改(`<edit-layout>`)照眼前这页换成整份的 `<layout>`,后面走同一条路;
+  /// 没做成的记进 [_editProblems],由 [_fixLayout] 让 Agent 改。
+  ({String reply, int changed}) _expandEdits(String reply) {
+    _editProblems = const [];
+    final (:prose, :edits) = splitEditLayout(reply);
+    if (edits.isEmpty) return (reply: reply, changed: 0);
+    if (splitLayout(reply).complete) {
+      _editProblems = const ['同一条回复里已经有完整的 <layout>,<edit-layout> 没有执行'];
+      return (reply: prose, changed: 0);
+    }
+    final out = StringBuffer(prose);
+    final problems = <String>[];
+    var changed = 0;
+    for (final e in edits) {
+      final ops = parseLayoutEdits(e.spec);
+      if (ops == null) {
+        problems.add('<edit-layout> 里的 JSON 读不了');
+        continue;
+      }
+      final done = patchLayout(layout!.layout, ops);
+      problems.addAll(done.problems);
+      if (done.changed == 0) continue;
+      changed += done.changed;
+      out.write('\n<layout${e.attrs}>${done.json}</layout>');
+    }
+    _editProblems = List.unmodifiable(problems);
+    return (reply: '$out', changed: changed);
   }
 
   /// 放一张布局(见 [_placeLayout]);读不了是 null,放不上的原因在返回的那一句里。
@@ -165,16 +199,15 @@ extension StudioLayoutPages on StudioViewModel {
     ].join(' · ');
   }
 
-  /// 这条回复交出的布局里有人物块对不上角色卡时,程序自己让 Agent 改一次(算一轮工具),
-  /// 不等出图时特征串了才发现。返回是否接手了。
-  bool _fixCast() {
+  /// 这条回复交出的布局里有人物块对不上角色卡、局部改有几处没改成时,程序自己让 Agent
+  /// 改一次(算一轮工具),不等出图时特征串了才发现。返回是否接手了。
+  bool _fixLayout() {
     final board = layout;
     if (board == null || _toolRounds >= _maxToolRounds) return false;
-    if (!splitLayout(splitNewSkill(_messages.last.text).prose).complete) {
-      return false;
-    }
+    if (!hasLayoutIn(splitNewSkill(_messages.last.text).prose)) return false;
+    final failed = _editProblems;
     final misses = castMisses(board.layout);
-    if (misses.isEmpty) return false;
+    if (misses.isEmpty && failed.isEmpty) return false;
     _toolRounds++;
     final names = misses
         .map((b) => '「${b.name.isEmpty ? '(没起名)' : b.name}」')
@@ -186,13 +219,23 @@ extension StudioLayoutPages on StudioViewModel {
         fromUser: true,
         tool: true,
         time: time,
-        text:
+        text: [
+          if (failed.isNotEmpty)
+            '【程序检查:有几处没改成】刚写的 <edit-layout> 里这几项没执行,其余的已经改到画板上了:\n'
+                '${failed.map((f) => '- $f').join('\n')}\n'
+                '照【布局画板】现在的样子,只把这几项重新写一个 <edit-layout>;改好了的不要再写一遍。正文只写一句话。',
+          if (misses.isNotEmpty)
             '【程序检查:角色卡没对上】刚交出的布局里,人物块 $names 的名字对不上【本系列角色卡】'
-            '(现有:${board.layout.cast.keys.join('、')}),程序没法给它们接上角色卡,出图时特征会串到别人身上。'
-            '改好后重新给出完整的 <layout>:已有角色卡的人,name 改成那张卡的名字(「名字·格号」);'
-            '新出场的角色在 summary 的 "cast" 里各加一张卡,长相照角色库查到的写,和别人分得开;'
-            '一个人物块只放一个角色;路人这类不进角色卡的,label 改成 object。正文只写一句话。',
-        toolSummary: tr('{0} 个人物块没对上角色卡,已让 Agent 补上', [misses.length]),
+                '(现有:${board.layout.cast.keys.join('、')}),程序没法给它们接上角色卡,出图时特征会串到别人身上。'
+                '用 <edit-layout> 改好这几块:已有角色卡的人,name 改成那张卡的名字(「名字·格号」);'
+                '新出场的角色在 summary 的 "cast" 里各加一张卡,长相照角色库查到的写,和别人分得开;'
+                '一个人物块只放一个角色;路人这类不进角色卡的,label 改成 object。正文只写一句话。',
+        ].join('\n\n'),
+        toolSummary: [
+          if (failed.isNotEmpty) tr('{0} 处没改成,已让 Agent 重写', [failed.length]),
+          if (misses.isNotEmpty)
+            tr('{0} 个人物块没对上角色卡,已让 Agent 补上', [misses.length]),
+        ].join(' · '),
       ),
     ], time);
     if (problem != null) {
@@ -328,14 +371,23 @@ extension StudioLayoutPages on StudioViewModel {
             '发色和发型、瞳色、头上戴的和标志物、服装的主色和款式;只写长在身上、每格都不变的,'
             '不写表情、动作和姿势。作品里的角色先查角色库,特征照查到的写成句子。'
             '几个角色的发色、发型、帽子、衣服颜色要写得分得开,相近的地方写明区别。'
+            '开头先说是谁(a young fox-eared swordsman),再写特征。'
             '人物块的 name 写成「名字·格号」(维尔汀·3),程序交出去时把这张卡原样接在那块描述的最前面,'
-            '整体描述末尾也列一遍,每格、每页的特征才一样。'
+            '整体描述末尾也列一遍,每格、每页的特征才一样。$_castVarRule'
       : '【本系列角色卡】已定,程序交出去时把卡原样接在对得上的人物块描述最前面,'
             '整体描述末尾也列一遍:\n${castText(cast)}\n'
             '人物块的 name 写成「名字·格号」(名字照上面写),一个人物块只放一个角色,几个人同在一格就各画一块。'
             '人物块的 caption 不再写发色、瞳色、发型、服装这些角色卡里有的,只写这一格的景别、表情、动作、'
-            '视线和跟别人的位置;一个角色的描述里不写别人的长相,提到别人只写名字。'
+            '视线和跟别人的位置。$_castVarRule'
             '新角色出场、或用户要给谁换装时,在 summary 里写 "cast",只写要加的或要改的那几个,没写到的照旧。';
+
+  /// 描述里提到角色一律写变量(2026-12-23 用户要求)。
+  static const _castVarRule =
+      '描述里提到有角色卡的角色,一律写成变量 {{名字}}(名字照角色卡上的,两层花括号),'
+      'summary.caption、人物块、别的块都一样:"In the foreground, {{维尔汀}} stands at the center, '
+      'looking back at {{凛}}"。不要写成 a fox-eared swordsman、the girl in the black hat 这样'
+      '把外貌服装又说一遍,也不直接写名字;程序交出去时会换成角色卡里的内容。'
+      '画板上已有的描述里还写着外貌的,这次改到时顺手换成变量。';
 
   /// 本系列的画风怎么写:定了就沿用,没定就让 Agent 反推一段写进 summary.style。
   static String _stylePrompt(String style) => style.isEmpty

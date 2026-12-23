@@ -219,8 +219,7 @@ extension StudioComfy on StudioViewModel {
       );
     }
     final must =
-        force &&
-        (written.isNotEmpty || layoutOnly && splitLayout(prose).complete);
+        force && (written.isNotEmpty || layoutOnly && hasLayoutIn(prose));
     if (!splitGenerate(prose).asked && !must) return;
     if (written.length > 1) {
       if (!config.config.seriesGenerate && !must) {
@@ -327,6 +326,9 @@ extension StudioComfy on StudioViewModel {
   }) {
     final filled = comfy.fillUploads(refs);
     if (filled > 0) _noteOn(update, tr('已填入参考图 {0} 张', [filled]));
+    if (refs.isNotEmpty && comfy.pickedRefs) {
+      _noteOn(update, tr('参考图用侧栏里选好的'));
+    }
     final size = comfySize;
     final times = count ?? batch;
     Future<List<String>> one(String prompt) async {
@@ -383,7 +385,10 @@ extension StudioComfy on StudioViewModel {
     void Function(ChatMessage Function(ChatMessage)) update,
     String text,
   ) => update(
-    (m) => m.copyWith(toolSummary: [?m.toolSummary, text].join(' · ')),
+    // 同一句记一次就够(点几回「出图」会来几回)。
+    (m) => m.toolSummary?.split(' · ').contains(text) ?? false
+        ? m
+        : m.copyWith(toolSummary: [?m.toolSummary, text].join(' · ')),
   );
 }
 

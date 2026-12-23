@@ -6,7 +6,10 @@ import 'package:flutter/services.dart';
 import 'theme.dart';
 import '../../l10n/l10n.dart';
 import 'motion.dart';
+import 'penna_field.dart';
 import 'scroll_strip.dart';
+
+export 'penna_field.dart';
 
 /// 底部的小提示。[warn] 用于"没法这么做"的提醒,图标不同。
 void showToast(BuildContext context, String message, {bool warn = false}) {
@@ -371,118 +374,6 @@ class PennaCard extends StatelessWidget {
         border: Border.all(color: borderColor ?? PennaColors.border),
       ),
       child: child,
-    );
-  }
-}
-
-/// 带标题的输入框。初始值只在创建时读一次,之后由用户输入驱动;
-/// 要换成另一条数据时给它一个不同的 key。
-class PennaField extends StatefulWidget {
-  const PennaField({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.onChanged,
-    this.hint,
-    this.obscure = false,
-    this.maxLines = 1,
-    this.focusNode,
-    this.badge,
-  });
-
-  final String label;
-
-  /// 接在名字后面的小标记(角色窗口里的 Tag / NL)。
-  final Widget? badge;
-  final String value;
-  final ValueChanged<String> onChanged;
-  final String? hint;
-  final FocusNode? focusNode;
-
-  /// 机密字段:默认打码,可点眼睛查看。
-  final bool obscure;
-  final int maxLines;
-
-  @override
-  State<PennaField> createState() => _PennaFieldState();
-}
-
-class _PennaFieldState extends State<PennaField> {
-  late final _controller = TextEditingController(text: widget.value);
-  bool _hidden = true;
-
-  /// 外面换了值(AI 帮写填进来的)时跟着换;自己打字带回来的一样,不动光标。
-  @override
-  void didUpdateWidget(PennaField old) {
-    super.didUpdateWidget(old);
-    if (widget.value != old.value && widget.value != _controller.text) {
-      _controller.text = widget.value;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(6),
-      borderSide: BorderSide(color: PennaColors.border),
-    );
-    // 只占自己那么高:放进弹窗时不把弹窗撑满(用户反馈:起名的弹窗空着一大截)。
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Text(
-              widget.label,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: PennaColors.slate500,
-              ),
-            ),
-            if (widget.badge case final b?) ...[const SizedBox(width: 6), b],
-          ],
-        ),
-        const SizedBox(height: 4),
-        TextField(
-          contextMenuBuilder: pennaTextMenu,
-          controller: _controller,
-          focusNode: widget.focusNode,
-          onChanged: widget.onChanged,
-          obscureText: widget.obscure && _hidden,
-          maxLines: widget.obscure ? 1 : widget.maxLines,
-          style: const TextStyle(fontSize: 13, height: 1.5),
-          decoration: InputDecoration(
-            isDense: true,
-            filled: true,
-            fillColor: PennaColors.card,
-            hintText: widget.hint,
-            hintStyle: TextStyle(color: PennaColors.slate400),
-            contentPadding: const EdgeInsets.all(10),
-            border: border,
-            enabledBorder: border,
-            suffixIcon: widget.obscure
-                ? IconButton(
-                    tooltip: _hidden ? tr('显示') : tr('隐藏'),
-                    iconSize: 16,
-                    icon: Icon(
-                      _hidden
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                    ),
-                    onPressed: () => setState(() => _hidden = !_hidden),
-                  )
-                : null,
-          ),
-        ),
-      ],
     );
   }
 }

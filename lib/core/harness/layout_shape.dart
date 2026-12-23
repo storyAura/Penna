@@ -186,7 +186,7 @@ String _shapeWords(LayoutShape s) {
 String describeShapes(Layout l) {
   final rows = [
     for (final (i, b) in l.boxes.indexed)
-      if (b.shape case final s? when !b.offscreen)
+      if (b.shape case final s? when !b.skipped)
         '${i + 1}. ${b.name.isEmpty ? '(没起名)' : b.name}:${_shapeWords(s)}',
   ];
   if (rows.isEmpty) return '';

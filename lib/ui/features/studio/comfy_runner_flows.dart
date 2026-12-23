@@ -346,10 +346,25 @@ extension ComfyFlows on ComfyRunner {
     _changed();
   }
 
+  /// 图片格子里有用户在侧栏自己选的图(本机的、角色库里的),不是对话里填进去的。
+  bool get pickedRefs {
+    final auto = '${_inputsDir.path}${Platform.pathSeparator}';
+    return uploads.any(
+      (s) =>
+          s.kind == 'image' && !(uploadFiles[s.id]?.startsWith(auto) ?? true),
+    );
+  }
+
+  /// 对话里附的图存在这里;在不在里面用来分辨格子里的图是谁放的。
+  Directory get _inputsDir =>
+      Directory('${config.dir.path}${Platform.pathSeparator}comfy_inputs');
+
   /// 对话里附的图按先后填进眼前工作流的图片格子,多出来的格子清掉(留空的出图时跳过);
+  /// 用户自己选过图时一格都不动(2026-12-23 用户反馈:选好的角色图被对话里的构图参考顶掉)。
   /// 图存进「文档\Penna\comfy_inputs」,文件名取内容的哈希。返回填了几张(格子本来就是这几张时是 0)。
   // ponytail: 排着队还没出的单子出图时读的也是这时填好的格子。
   int fillUploads(List<Attachment> images) {
+    if (pickedRefs) return 0;
     final slots = [
       for (final s in uploads)
         if (s.kind == 'image') s,
@@ -372,9 +387,7 @@ extension ComfyFlows on ComfyRunner {
 
   String _saveInput(Uint8List bytes, String? mime) {
     final ext = mime == 'image/jpeg' ? 'jpg' : mime?.split('/').last ?? 'png';
-    final dir = Directory(
-      '${config.dir.path}${Platform.pathSeparator}comfy_inputs',
-    )..createSync(recursive: true);
+    final dir = _inputsDir..createSync(recursive: true);
     final file = File(
       '${dir.path}${Platform.pathSeparator}'
       '${sha1.convert(bytes).toString().substring(0, 16)}.$ext',

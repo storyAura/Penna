@@ -14,7 +14,7 @@ String handOverRequest(LayoutBoard board) {
   final l = board.layout;
   return [
     _handOverHead,
-    if (l.boxes.any((b) => b.shape != null && !b.offscreen))
+    if (l.boxes.any((b) => b.shape != null && !b.skipped))
       tr('形状照【形状】写成轮廓和占的位置'),
     if (board.threeD && board.cameraMoved) tr('照现在的视角写朝向、露出哪一面和谁挡着谁'),
     if (l.lighting.enabled) tr('受光面、阴影和投影方向照【灯光】'),
@@ -32,7 +32,7 @@ LayoutKeep layoutKeepFor(String request) =>
 String _drawnNote(Layout l) {
   final blank = [
     for (final (i, b) in l.boxes.indexed)
-      if (!b.offscreen && b.caption.trim().isEmpty) '${i + 1}',
+      if (!b.skipped && b.caption.trim().isEmpty) '${i + 1}',
   ];
   if (blank.isEmpty) return '';
   return '【画好的框】第 ${blank.join('、')} 块是用户画好、还没写描述的框:'
@@ -45,9 +45,14 @@ String _drawnNote(Layout l) {
 
 /// 有角色卡时,对不上任何一张的人物块:点名要 Agent 拆成一人一块、名字用角色卡的。
 String _castNote(Layout l) {
+  final unknown = castUnknown(l);
+  final vars = unknown.isEmpty
+      ? ''
+      : '【没有这张角色卡】描述里写了 ${unknown.map(castVar).join('、')},【本系列角色卡】里却没有:'
+            '在 summary 的 "cast" 里补上,或改成已有的名字。';
   final misses = castMisses(l);
-  if (misses.isEmpty) return '';
-  return '【角色卡没对上】${misses.map((b) => '「${b.name.isEmpty ? '(没起名)' : b.name}」').join('、')}'
+  if (misses.isEmpty) return vars;
+  return '$vars【角色卡没对上】${misses.map((b) => '「${b.name.isEmpty ? '(没起名)' : b.name}」').join('、')}'
       '是人物块,名字却对不上【本系列角色卡】里的任何一个,程序没法给它接上角色卡,出图时特征会乱。'
       '一个人物块只放一个角色,name 写成「角色卡名字·格号」;几个人同在一格就各画一块。'
       '路人这类不进角色卡的,label 改成 object。';

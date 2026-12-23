@@ -81,3 +81,128 @@ class LayoutCard extends StatelessWidget {
 
 /// 只为数框时用的画布边长:比哪种画布都大。
 const _anyCanvas = 1 << 20;
+
+/// 回复里 Agent 局部改布局的几处(`<edit-layout>`):一处一行,写改了哪一块的什么。
+class LayoutEditCard extends StatelessWidget {
+  const LayoutEditCard({super.key, required this.spec, this.onOpen});
+
+  final String spec;
+
+  /// 切到区域控制工作台去看;只在主工作区的对话里有。
+  final VoidCallback? onOpen;
+
+  static String _field(String key) => switch (key) {
+    'caption' => tr('描述'),
+    'bbox' => tr('位置'),
+    'name' => tr('名字'),
+    'layer' => tr('前后'),
+    'label' => tr('类别'),
+    'text' => tr('文字'),
+    'shape' => tr('形状'),
+    'body' => tr('体块'),
+    'style' => tr('画风'),
+    'cast' => tr('角色卡'),
+    'meta' || 'canvas' => tr('类型'),
+    _ => key,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final edits = parseLayoutEdits(spec);
+    if (edits == null) {
+      return _line(Icons.error_outline, tr('改动读不了'), '', bad: true);
+    }
+    return PennaCard(
+      radius: 12,
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.edit_outlined, size: 16, color: PennaColors.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  tr('改布局 · {0} 处', [edits.length]),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: PennaColors.primary,
+                  ),
+                ),
+              ),
+              if (onOpen != null)
+                PennaButton(
+                  label: tr('去区域控制工作台'),
+                  icon: Icons.open_in_new,
+                  onPressed: onOpen,
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          for (final e in edits) _edit(e),
+        ],
+      ),
+    );
+  }
+
+  Widget _edit(Map<String, Object?> e) {
+    final item = e['item'] is Map ? e['item'] as Map : e;
+    final at = e['at'];
+    final who = switch (at) {
+      'summary' || '整体' => tr('整体'),
+      final num n => tr('第 {0} 块', [n]),
+      _ => '${at ?? item['name'] ?? ''}',
+    };
+    return switch (e['op']) {
+      'add' => _line(Icons.add, tr('加上「{0}」', ['${item['name'] ?? ''}']), ''),
+      'remove' => _line(Icons.remove, tr('删掉「{0}」', [who]), ''),
+      'replace' => _line(
+        Icons.find_replace,
+        who,
+        '${e['find'] ?? ''} → ${e['with'] ?? ''}',
+      ),
+      _ => _line(
+        Icons.edit_outlined,
+        who,
+        {
+          for (final k in e.keys)
+            if (k != 'op' && k != 'at') _field(k),
+        }.join(tr('、')),
+      ),
+    };
+  }
+
+  Widget _line(IconData icon, String who, String what, {bool bad = false}) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(
+                icon,
+                size: 14,
+                color: bad ? PennaColors.diffDelText : PennaColors.slate500,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              who,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                what,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: PennaColors.slate500),
+              ),
+            ),
+          ],
+        ),
+      );
+}

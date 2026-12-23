@@ -1,6 +1,6 @@
 part of 'layout.dart';
 
-// 回复里和布局有关的几种标签:<ask-layout>、<layout>、<layers>。
+// 回复里和布局有关的几种标签:<ask-layout>、<layout>、<layers>(局部改的 <edit-layout> 在 layout_patch.dart)。
 
 /// 开始标签上可以带别的属性,name 用单引号也认(有的模型这么写,以前整个标签就不认了)。
 final _ask = RegExp(r'<ask-layout(\s[^>]*)?>([\s\S]*?)</ask-layout>');
@@ -55,11 +55,14 @@ final _layoutAttr = RegExp(r'([a-z]+)\s*=\s*"([^"\n]*)"');
 /// 这句话不带标签:带着 `<layout>` 的话,模型会照样子把这句话当成布局写回来。
 /// [placed] 为假是这条回复里的布局没放上画板(写在查角色库、查标签的那条回复里,
 /// 程序不收):照实说,不然模型以为已经放好,下一条就只说话不写布局。
-String forgetLayouts(String reply, {bool placed = true}) => reply.replaceAll(
-  _block,
-  placed
-      ? '〔程序注:这里原有一份布局,已放到画板上,内容省略;现在的样子看【布局画板】。这是程序写的记号,不要照抄〕'
-      : '〔程序注:这里原有一份布局,写在查资料的回复里,没有放到画板上;要放就重新写完整的布局〕',
+String forgetLayouts(String reply, {bool placed = true}) => _forgetEdits(
+  reply.replaceAll(
+    _block,
+    placed
+        ? '〔程序注:这里原有一份布局,已放到画板上,内容省略;现在的样子看【布局画板】。这是程序写的记号,不要照抄〕'
+        : '〔程序注:这里原有一份布局,写在查资料的回复里,没有放到画板上;要放就重新写完整的布局〕',
+  ),
+  placed,
 );
 
 final _layersTag = RegExp(r'<layers>([\s\S]*?)</layers>');

@@ -7,11 +7,11 @@ import 'layout.dart';
 /// 谁贴着画面的边被裁掉,出图时位置关系就乱了。所以这里替它算好,让它照着写进描述。
 ///
 /// 写三样:每块在画面的哪里、占多大、贴着哪条边;两块重叠时谁在前、挡住后面那块的
-/// 哪一部分、挡住多少;一块整个落在另一块里面。转到镜头外的块不算。
+/// 哪一部分、挡住多少;一块整个落在另一块里面。转到镜头外的、用户关掉的块不算。
 String layoutRelations(Layout l) {
   final shown = [
     for (final (i, b) in l.boxes.indexed)
-      if (!b.offscreen) (i, b),
+      if (!b.skipped) (i, b),
   ];
   if (shown.isEmpty) return '';
   final lines = <String>[
@@ -154,7 +154,7 @@ String sceneRelations(Layout l) {
   final solids = <({int i, LayoutBox b, List<_P> hull, double z})>[];
   final flats = <(int, LayoutBox)>[];
   for (final (i, b) in l.boxes.indexed) {
-    if (b.offscreen) continue;
+    if (b.skipped) continue;
     final body = b.body;
     final pts = body == null || b.label == 'text'
         ? null

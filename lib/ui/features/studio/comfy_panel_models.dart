@@ -76,7 +76,7 @@ class _ModelCard extends StatelessWidget {
     return MenuAnchor(
       key: ValueKey('${m.node}/${m.key}'),
       style: _besideStyle(),
-      alignmentOffset: const Offset(-_FileList.width - 12, 0),
+      alignmentOffset: const Offset(-_FileList.modelWidth - 12, 0),
       menuChildren: [
         // MenuAnchor 自己不带动画:打开时从右往左轻轻浮出。
         PopIn.popover(
@@ -160,18 +160,94 @@ Widget _precisionTag(String precision, {required bool on}) => precision.isEmpty
         ),
       );
 
-/// 弹出来的名单:标题带个数,能搜,眼前用着的排最前、打勾。
+/// 「添加」LoRA:在侧栏左边弹出名单(2026-12-23 用户要求照模型那张名单的样子),
+/// 点一个加一个、不关,加过的打勾,再点去掉。
+class _LoraAdder extends StatelessWidget {
+  const _LoraAdder({
+    required this.runner,
+    required this.slots,
+    required this.report,
+  });
+
+  static const width = 380.0;
+
+  final ComfyRunner runner;
+
+  /// 工作流里现在的 LoRA。
+  final List<LoraSlot> slots;
+  final void Function(String?) report;
+
+  @override
+  Widget build(BuildContext context) {
+    final all = runner.loraOptions;
+    // 工作流里写的名字对到这台的文件名(文件夹、斜杠可能不一样)。
+    final added = {for (final s in slots) serverName(s.name, all) ?? s.name: s};
+    return MenuAnchor(
+      style: _besideStyle(),
+      menuChildren: [
+        PopIn.popover(
+          from: Alignment.centerRight,
+          child: _FileList(
+            title: tr('添加 LoRA'),
+            width: width,
+            folders: true,
+            isOn: added.containsKey,
+            names: () async => all,
+            onPicked: (file) {
+              if (added[file] case final slot?) {
+                report(
+                  runner.edit(
+                    (wf) =>
+                        removeLora(wf, slot.node, slot.key, name: slot.name),
+                  ),
+                );
+                return;
+              }
+              report(runner.edit((wf) => addLora(wf, file, 1)));
+              runner.claimLoraPreset();
+            },
+          ),
+        ),
+      ],
+      builder: (context, menu, _) => PennaButton(
+        icon: Icons.add,
+        label: tr('添加'),
+        foreground: PennaColors.primary,
+        onPressed: () {
+          if (menu.isOpen) return menu.close();
+          // 按钮在侧栏右边:量出侧栏的左边缘,名单贴着它的外侧。
+          final button = context.findRenderObject()! as RenderBox;
+          final panel =
+              Scrollable.of(context).context.findRenderObject()! as RenderBox;
+          final left = button.globalToLocal(panel.localToGlobal(Offset.zero));
+          menu.open(position: Offset(left.dx - width - 2, 0));
+        },
+      ),
+    );
+  }
+}
+
+/// 弹出来的名单:标题带个数,能搜,眼前用着的打勾。
+/// [current] 是单选(排最前,点了就关);[isOn] 是多选(原地打勾,不关)。
 class _FileList extends StatefulWidget {
   const _FileList({
     required this.title,
-    required this.current,
     required this.names,
     required this.onPicked,
+    this.current = '',
+    this.isOn,
+    this.folders = false,
+    this.width = _FileList.modelWidth,
   });
 
-  static const width = 288.0;
+  static const modelWidth = 288.0;
 
   final String title, current;
+  final double width;
+  final bool Function(String file)? isOn;
+
+  /// 文件分在几个文件夹里时,上面列出来能只看一个。
+  final bool folders;
   final Future<List<String>> Function() names;
   final ValueChanged<String> onPicked;
 
@@ -183,6 +259,9 @@ class _FileListState extends State<_FileList> {
   late final _names = widget.names();
   String _query = '';
 
+  /// 只看这个文件夹;null 是全部。
+  String? _folder;
+
   // 定死宽高:弹出菜单要先量里面的固有尺寸,可滚动的列表量不出来。
   @override
   Widget build(BuildContext context) => FutureBuilder(
@@ -191,7 +270,7 @@ class _FileListState extends State<_FileList> {
       final all = snap.data;
       if (all == null || all.isEmpty) {
         return SizedBox(
-          width: _FileList.width,
+          width: widget.width,
           height: 72,
           child: Center(
             child: all == null
@@ -209,14 +288,23 @@ class _FileListState extends State<_FileList> {
       final current = serverName(widget.current, all);
       final words = _query.toLowerCase().split(RegExp(r'\s+'))
         ..removeWhere((w) => w.isEmpty);
+      final folders = widget.folders
+          ? ({for (final n in all) _folderOf(n)}.toList()..sort())
+          : const <String>[];
+      final split = folders.length > 1;
       final shown = [
         for (final n in [?current, ...all.where((n) => n != current)])
-          if (words.every(n.toLowerCase().contains)) n,
+          if ((_folder == null || _folderOf(n) == _folder) &&
+              words.every(n.toLowerCase().contains))
+            n,
       ];
       final extent = all.any((n) => _folderOf(n).isNotEmpty) ? 42.0 : 32.0;
       return SizedBox(
-        width: _FileList.width,
-        height: 88 + math.min(320, all.length * extent),
+        key: const ValueKey('file-list'),
+        width: widget.width,
+        height:
+            (split ? 128 : 88) +
+            math.min(widget.folders ? 420 : 320, all.length * extent),
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Column(
@@ -237,12 +325,36 @@ class _FileListState extends State<_FileList> {
                 child: _searchField((v) => setState(() => _query = v)),
               ),
               const SizedBox(height: 6),
+              if (split)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: SizedBox(
+                    height: 32,
+                    child: ScrollStrip(
+                      children: [
+                        for (final f in [null, ...folders])
+                          PennaChip(
+                            label: switch (f) {
+                              null => tr('全部'),
+                              '' => tr('未分文件夹'),
+                              _ => f,
+                            },
+                            selected: _folder == f,
+                            onTap: () => setState(() => _folder = f),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
               Expanded(
                 child: ListView.builder(
                   itemExtent: extent,
                   itemCount: shown.length,
-                  itemBuilder: (context, i) =>
-                      _item(context, shown[i], shown[i] == current),
+                  itemBuilder: (context, i) => _item(
+                    context,
+                    shown[i],
+                    widget.isOn?.call(shown[i]) ?? shown[i] == current,
+                  ),
                 ),
               ),
             ],
@@ -261,6 +373,7 @@ class _FileListState extends State<_FileList> {
       child: InkWell(
         borderRadius: BorderRadius.circular(6),
         onTap: () {
+          if (widget.isOn != null) return widget.onPicked(file);
           MenuController.maybeOf(context)?.close();
           if (!on) widget.onPicked(file);
         },

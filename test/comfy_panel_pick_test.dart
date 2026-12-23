@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:penna/core/harness/comfy_workflow.dart';
 import 'package:penna/core/harness/comfyui.dart';
+import 'package:penna/core/harness/lora_library.dart';
 import 'package:penna/data/models/app_config.dart';
 import 'package:penna/data/services/character_store.dart';
 import 'package:penna/data/services/config_service.dart';
@@ -40,20 +41,74 @@ Future<void> _pump(
 ]) => tester.pumpWidget(
   MaterialApp(
     home: Scaffold(
-      body: SizedBox(
-        width: 300,
-        child: ListenableBuilder(
-          listenable: Listenable.merge([config, runner]),
-          builder: (_, _) => ComfyPanel(
-            runner: runner,
-            config: config,
-            characters: characters,
+      body: Container(
+        alignment: Alignment.topRight,
+        width: double.infinity,
+        child: SizedBox(
+          width: 300,
+          child: ListenableBuilder(
+            listenable: Listenable.merge([config, runner]),
+            builder: (_, _) => ComfyPanel(
+              runner: runner,
+              config: config,
+              characters: characters,
+            ),
           ),
         ),
       ),
     ),
   ),
 );
+
+/// 起一台本机假 ComfyUI,[lists] 是节点类型 → 下拉输入 → 能选的值;让 [runner] 连上读完名单。
+Future<void> _connect(
+  WidgetTester tester,
+  ComfyRunner runner,
+  ConfigService config,
+  Map<String, Map<String, List<String>>> lists,
+) async {
+  final blocked = HttpOverrides.current;
+  HttpOverrides.global = null;
+  addTearDown(() => HttpOverrides.global = blocked);
+  await tester.runAsync(() async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((req) {
+      req.response.write(
+        req.uri.path == '/object_info'
+            ? jsonEncode({
+                for (final MapEntry(key: type, value: inputs) in lists.entries)
+                  type: {
+                    'input': {
+                      'required': {
+                        for (final MapEntry(:key, :value) in inputs.entries)
+                          key: [value],
+                      },
+                    },
+                  },
+              })
+            : '{}',
+      );
+      req.response.close();
+    });
+    final comfy = config.config.comfy;
+    config.update(
+      config.config.copyWith(
+        comfy: comfy.copyWith(
+          servers: [
+            (
+              id: comfy.serverId,
+              name: '本机',
+              url: 'http://127.0.0.1:${server.port}',
+            ),
+          ],
+        ),
+      ),
+    );
+    await runner.check(full: true);
+  });
+  HttpOverrides.global = blocked;
+}
 
 void main() {
   test('模型文件显示时去掉文件夹和后缀,精度单独拿出来', () {
@@ -76,53 +131,17 @@ void main() {
   });
 
   testWidgets('点模型那一行弹出这台 ComfyUI 的名单:眼前的排最前,能搜,点了就换', (tester) async {
-    final blocked = HttpOverrides.current;
-    HttpOverrides.global = null;
-    addTearDown(() => HttpOverrides.global = blocked);
     final config = tempConfig();
     final runner = _runner(config, defaultWorkflow('m_bf16.safetensors'));
-    await tester.runAsync(() async {
-      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      addTearDown(() => server.close(force: true));
-      server.listen((req) {
-        req.response.write(
-          req.uri.path == '/object_info'
-              ? jsonEncode({
-                  'CheckpointLoaderSimple': {
-                    'input': {
-                      'required': {
-                        'ckpt_name': [
-                          [
-                            'a_fp8.safetensors',
-                            r'sub\b.safetensors',
-                            'm_bf16.safetensors',
-                          ],
-                        ],
-                      },
-                    },
-                  },
-                })
-              : '{}',
-        );
-        req.response.close();
-      });
-      final comfy = config.config.comfy;
-      config.update(
-        config.config.copyWith(
-          comfy: comfy.copyWith(
-            servers: [
-              (
-                id: comfy.serverId,
-                name: '本机',
-                url: 'http://127.0.0.1:${server.port}',
-              ),
-            ],
-          ),
-        ),
-      );
-      await runner.check(full: true);
+    await _connect(tester, runner, config, {
+      'CheckpointLoaderSimple': {
+        'ckpt_name': [
+          'a_fp8.safetensors',
+          r'sub\b.safetensors',
+          'm_bf16.safetensors',
+        ],
+      },
     });
-    HttpOverrides.global = blocked;
     expect(runner.knownOptions('CheckpointLoaderSimple', 'ckpt_name'), [
       'a_fp8.safetensors',
       r'sub\b.safetensors',
@@ -146,6 +165,59 @@ void main() {
     expect(modelSlots(runner.workflow!).single.value, r'sub\b.safetensors');
     expect(find.text('Checkpoint · 3'), findsNothing);
     expect(find.text('b'), findsOneWidget);
+  });
+
+  testWidgets('添加 LoRA:名单贴在侧栏左边、能按文件夹看,点几个加几个,再点去掉', (tester) async {
+    final config = tempConfig();
+    final runner = _runner(config, defaultWorkflow('m.safetensors'));
+    await _connect(tester, runner, config, {
+      'CheckpointLoaderSimple': {
+        'ckpt_name': ['m.safetensors'],
+      },
+      'LoraLoaderModelOnly': {
+        'lora_name': [
+          r'Moss\猫娘.safetensors',
+          r'Moss\水彩_fp16.safetensors',
+          r'Flux\线稿.safetensors',
+        ],
+      },
+    });
+    await _pump(tester, runner, config);
+    await tester.ensureVisible(find.text('添加'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('添加'));
+    await tester.pumpAndSettle();
+    expect(find.text('添加 LoRA · 3'), findsOneWidget);
+    expect(find.text('水彩'), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const ValueKey('file-list'))).right,
+      lessThanOrEqualTo(tester.getRect(find.byType(ComfyPanel)).left),
+    );
+    await tester.tap(find.text('Flux').first);
+    await tester.pumpAndSettle();
+    expect(find.text('猫娘'), findsNothing);
+    await tester.tap(find.text('全部'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('猫娘'));
+    await tester.pumpAndSettle();
+    // 不关窗,接着加第二个。
+    await tester.tap(find.text('线稿').last);
+    await tester.pumpAndSettle();
+    List<String> now() => [
+      for (final l in loraSlots(runner.workflow!)) loraKey(l.name),
+    ];
+    expect(now(), unorderedEquals(['猫娘', '线稿']));
+    expect(runner.loraPreset?.name, '新配置');
+    // 名单里和侧栏里各有一个「猫娘」:名单里的再点就去掉。
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('file-list')),
+        matching: find.text('猫娘'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(now(), ['线稿']);
+    expect(find.text('添加 LoRA · 3'), findsOneWidget);
   });
 
   testWidgets('参考图从角色库选:只列有图的角色,选好后这一行写角色名', (tester) async {

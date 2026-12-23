@@ -13,27 +13,31 @@ class LayoutJsonView extends StatelessWidget {
     super.key,
     required this.text,
     required this.regions,
-    this.names = const [],
+    this.boxes = const [],
     this.style,
   });
 
   final String text;
   final List<LayoutRegion> regions;
 
-  /// 各块的名字(布局页上有,交出去的 JSON 里没有);没给就用 JSON 里的。
-  final List<String> names;
+  /// 各块在画板上是第几块、叫什么(布局页上有,交出去的 JSON 里没有,没写进去的块也不在这里);
+  /// 没给就照 JSON 里的。
+  final List<({int index, String name})> boxes;
   final TextStyle? style;
+
+  int _index(LayoutRegion r) =>
+      r.item < boxes.length ? boxes[r.item].index : r.item;
 
   String _title(LayoutRegion r) {
     if (r.item < 0) return tr('整体');
-    final given = r.item < names.length ? names[r.item].trim() : '';
+    final given = r.item < boxes.length ? boxes[r.item].name.trim() : '';
     final name = given.isNotEmpty
         ? given
         : r.name.isNotEmpty
         ? r.name
         : layoutLabelName(r.label);
     return [
-      '${r.item + 1} · $name',
+      '${_index(r) + 1} · $name',
       if (r.text.isNotEmpty) '「${r.text}」',
     ].join(' ');
   }
@@ -47,7 +51,9 @@ class LayoutJsonView extends StatelessWidget {
           if (i > 0) const SizedBox(height: 8),
           _Area(
             title: _title(r),
-            color: r.item < 0 ? PennaColors.slate500 : layoutBoxColor(r.item),
+            color: r.item < 0
+                ? PennaColors.slate500
+                : layoutBoxColor(_index(r)),
             body: text.substring(r.start, r.end),
             style: style,
           ),

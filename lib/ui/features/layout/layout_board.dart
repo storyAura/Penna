@@ -11,6 +11,7 @@ import '../../../core/harness/layout_relations.dart';
 import '../../../l10n/l10n.dart';
 
 part 'layout_board_agent.dart';
+part 'layout_board_layers.dart';
 part 'layout_board_lighting.dart';
 part 'layout_board_helpers.dart';
 
@@ -104,7 +105,11 @@ class LayoutBoard extends ChangeNotifier {
       for (final (i, b) in l.boxes.indexed)
         '${i + 1}. ${b.name.isEmpty ? '(没起名)' : b.name}'
             '(${b.label},${_layerNames[b.layer]}):'
-            '${b.offscreen ? '转到镜头外了,不在 JSON 里,不用管它' : '横向 ${pct(b.left, l.width)}–${pct(b.right, l.width)},'
+            '${b.offscreen
+                ? '转到镜头外了,不在 JSON 里,不用管它'
+                : b.muted
+                ? '用户先关掉了它:画面里不要它,不在 JSON 里,描述里也不要提;程序替他留着,不用写回来'
+                : '横向 ${pct(b.left, l.width)}–${pct(b.right, l.width)},'
                       '纵向 ${pct(b.top, l.height)}–${pct(b.bottom, l.height)}'}',
     ].join('\n');
     final shape = l.width > l.height
@@ -124,7 +129,8 @@ class LayoutBoard extends ChangeNotifier {
         '${l.isEmpty ? '现在是空的。' : '下面是画板此刻的样子:用户可能刚拖过框、改过字或类别,'
                   '一切以这里为准,上文对话里的旧布局不算数'
                   '(你以前写的布局在上文里已省略,只留了一句说明)。'
-                  '这次要改布局,就照这里的样子改好,把完整的 JSON 写进 <layout>。'
+                  '这次要改布局:只动几处的写 <edit-layout>(见技能里「局部改」),没写到的程序原样留着;'
+                  '要整个重排、或大半的块都要改时,才把完整的 JSON 写进 <layout>。'
                   '没让你动的框,bbox 照这里原样抄,label、meta、canvas 也照抄;'
                   '画风(summary.style)定了就不用写,程序沿用;用户要换画风时才写新的。'
                   'name 是用户给这一块起的名字,他说"把某某挪到……"指的就是它;'
@@ -405,42 +411,6 @@ class LayoutBoard extends ChangeNotifier {
     _freeUnlogged = false;
   }
 
-  /// 在画布上屏蔽 / 显示第 [i] 块(交出去的 JSON 不受影响)。
-  void setHidden(int i, bool hidden) {
-    if (i < 0 || i >= _layout.boxes.length) return;
-    final b = _layout.boxes[i];
-    if (hidden && _selected == i) _selected = null;
-    _set(
-      _layout.copyWith(
-        boxes: [
-          for (final (j, x) in _layout.boxes.indexed)
-            j == i ? x.copyWith(hidden: () => hidden) : x,
-        ],
-      ),
-      action: hidden
-          ? tr('屏蔽「{0}」', [boxName(b, i)])
-          : tr('显示「{0}」', [boxName(b, i)]),
-    );
-  }
-
-  /// 锁住 / 解锁第 [i] 块:锁住的在画布上点不中、拖不动,在它上面拖是画新框。
-  void setLocked(int i, bool locked) {
-    if (i < 0 || i >= _layout.boxes.length) return;
-    final b = _layout.boxes[i];
-    if (locked && _selected == i) _selected = null;
-    _set(
-      _layout.copyWith(
-        boxes: [
-          for (final (j, x) in _layout.boxes.indexed)
-            j == i ? x.copyWith(locked: locked) : x,
-        ],
-      ),
-      action: locked
-          ? tr('锁定「{0}」', [boxName(b, i)])
-          : tr('解锁「{0}」', [boxName(b, i)]),
-    );
-  }
-
   /// 换镜头:有体块的框照新镜头重新算,前后跟着远近排(见 [reprojectBoxes])。
   void setCamera(Camera camera, {String? action}) {
     if (camera == _layout.camera) return;
@@ -571,10 +541,11 @@ class LayoutBoard extends ChangeNotifier {
   /// 按名字对上每一块(没名字按先后),框、形状、图层、名字、画布都照旧。
   bool _applyOnly(LayoutRead read, LayoutKeep keep) {
     final old = _layout;
-    final got = read.layout.boxes;
+    final fresh = layoutToVars(read.layout.copyWith(cast: old.cast));
+    final got = fresh.boxes;
     final visible = [
       for (final (i, b) in old.boxes.indexed)
-        if (!b.offscreen) i,
+        if (!b.skipped) i,
     ];
     int? match(LayoutBox b, int k) {
       final byName = b.name.isEmpty
@@ -597,7 +568,7 @@ class LayoutBoard extends ChangeNotifier {
           ? liftBox(described, old, hint)
           : described;
     }
-    final caption = read.layout.caption.trim();
+    final caption = fresh.caption.trim();
     _selected = null;
     _set(
       old.copyWith(boxes: boxes, caption: caption.isNotEmpty ? caption : null),
@@ -619,6 +590,7 @@ class LayoutBoard extends ChangeNotifier {
   /// 换成一份布局 JSON(Agent 写的)。JSON 里写了画布宽高就换成它的
   /// (Agent 换横竖构图时),没写用当前的画布尺寸。读不了返回 false。
   /// [keep] 不是 none 时只收描述或体块,见 [_applyOnly]。
+  /// Agent 没把角色写成变量的,照角色卡补救一遍(见 [layoutToVars])。
   bool apply(String json, {LayoutKeep keep = LayoutKeep.none}) {
     final read = readMossLayout(
       json,
@@ -631,20 +603,22 @@ class LayoutBoard extends ChangeNotifier {
     if (keep != LayoutKeep.none) return _applyOnly(read, keep);
     // 镜头是用户转的,JSON 里没有它:留着,Agent 写的框就是从这个镜头看到的。
     // 画风定了之后 Agent 不再写(要换画风才写),没写就沿用。
-    final parsed = read.layout.copyWith(
-      camera: old.camera,
-      style: read.layout.style.trim().isEmpty ? old.style : null,
-      // 角色卡同理;Agent 只写新加的或改的那几张,盖在原来的上面。
-      cast: {...old.cast, ...read.layout.cast},
-      lighting: old.lighting,
+    final parsed = layoutToVars(
+      read.layout.copyWith(
+        camera: old.camera,
+        style: read.layout.style.trim().isEmpty ? old.style : null,
+        // 角色卡同理;Agent 只写新加的或改的那几张,盖在原来的上面。
+        cast: {...old.cast, ...read.layout.cast},
+        lighting: old.lighting,
+      ),
     );
     final sx = parsed.width / old.width, sy = parsed.height / old.height;
     // Agent 常把 name、layer 漏掉:按名字或位置把原来的接上(见 inheritNames)。
-    // 转到镜头外的块 Agent 看不到,不参与对号,原样留在最后。
+    // 转到镜头外的、用户关掉的块 Agent 看不到,不参与对号,原样留在最后。
     final inherited = inheritNames(
       [
         for (final b in old.boxes)
-          if (!b.offscreen) b.scaled(sx, sy),
+          if (!b.skipped) b.scaled(sx, sy),
       ],
       parsed.boxes,
       keepLayers: !json.contains('"layer"'),
@@ -658,7 +632,7 @@ class LayoutBoard extends ChangeNotifier {
           null => liftBox(b, parsed),
         },
       for (final b in old.boxes)
-        if (b.offscreen) b,
+        if (b.skipped) b.offscreen ? b : b.scaled(sx, sy),
     ];
     _selected = null;
     _described = old.camera;

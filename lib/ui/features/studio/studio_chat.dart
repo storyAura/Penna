@@ -466,7 +466,7 @@ extension StudioChat on StudioViewModel {
             _deliverPreset();
             // 程序自检出问题(人物块对不上角色卡、转来的任务没交出布局):
             // 叫醒 Agent 接着改,改完那一条再发排着的消息。
-            if (_fixCast() || _checkHandoff()) return;
+            if (_fixLayout() || _checkHandoff()) return;
             _sendNext();
           },
           cancelOnError: true,
