@@ -205,7 +205,7 @@ PLACE = {
     }),
     "legs": ("legs.kind", dict(layer=28, pair=1, span=LEG, sy=21.5, b=69), {
         1: dict(sy=18), 2: dict(sy=19), 3: dict(sy=19, span=(0.35, 7.8)), 6: dict(span=(0.35, 7.4), t=50),
-        9: dict(sy=18), 10: dict(one=1), 11: dict(one=1, sy=19),
+        9: dict(sy=18), 11: dict(one=1, sy=19),
         12: dict(b=62, layer=36, span=(0.4, 8.2)), 13: dict(b=66.5, sy=20, layer=36, span=(0.4, 8.0)),
     }),
     "shoes": ("shoes.kind", dict(layer=40, pair=1, span=FOOT, sy=19, b=71.8), {

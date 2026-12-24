@@ -454,7 +454,7 @@ legs_06	legs.kind	裤袜	pantyhose	28	-7.40	50.00	14.80	19.00		pair=0.35
 legs_07	legs.kind	条纹袜	striped thighhighs	28	-7.30	52.63	14.60	16.37		pair=0.51
 legs_08	legs.kind	菱格袜	argyle socks	28	-7.30	55.51	14.60	13.49		pair=0.51
 legs_09	legs.kind	蕾丝边袜	lace-trimmed socks	28	-7.30	62.72	14.60	6.28		pair=0.50
-legs_10	legs.kind	左右不对称	asymmetrical legwear	28	0.50	52.63	6.80	16.37		
+legs_10	legs.kind	左右不对称	asymmetrical legwear	28	-7.30	52.63	14.60	16.37		pair=0.51
 legs_11	legs.kind	绷带	bandaged leg	28	0.50	56.05	6.80	12.95	#FFF3E0	
 legs_12	legs.kind	护膝	knee pads	36	-8.20	55.77	16.40	6.23		pair=0.42
 legs_13	legs.kind	护腿	leg warmers	36	-8.00	57.20	16.00	9.30		pair=0.40

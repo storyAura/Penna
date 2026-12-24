@@ -279,6 +279,10 @@ void main() {
       expect(a.box.right, closeTo(8, 0.5), reason: a.zh);
       expect(a.box.bottom, closeTo(71.8, 0.1), reason: a.zh);
     }
+    // 袜子两条腿都有;只缠一条腿的是绷带。
+    for (final a in arts.where((a) => a.dim == 'legs.kind' && a.file != '-')) {
+      if (a.zh != '绷带') expect(a.box.left, lessThan(-7), reason: a.zh);
+    }
   });
 
   Doll dressed(Map<String, String> picks) => Doll(
