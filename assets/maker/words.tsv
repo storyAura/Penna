@@ -659,6 +659,12 @@ outer.kind	特殊	半身板甲	half-plate armor
 outer.kind	特殊	皮甲	studded leather armor
 outer.kind	特殊	战术背心	plate carrier vest
 outer.kind	特殊	机械外骨骼	mechanical exoskeleton frame
+outer.kind	日常	羽绒马甲	quilted puffer vest
+outer.kind	日常	抓绒夹克	fleece zip jacket
+outer.kind	日常	短款小外套	bolero jacket
+outer.kind	日常	连帽雨衣	hooded raincoat
+outer.kind	日常	披肩领长开衫	long shawl-collar cardigan
+outer.kind	日常	衬衫夹克	thick shirt jacket
 outer.wear		好好穿着	-
 outer.wear		敞开	open {o}
 outer.wear		披在肩上	{o} draped over shoulders
@@ -683,6 +689,18 @@ inner.kind		手术服	surgical scrubs
 inner.kind		军装上衣	military uniform tunic
 inner.kind		作战服	combat shirt
 inner.kind		运动服	track jacket
+inner.kind		V 领长袖	v-neck long-sleeve shirt
+inner.kind		罗纹背心	ribbed tank top
+inner.kind		吊带衫	spaghetti strap top
+inner.kind		一字肩上衣	off-shoulder shirt
+inner.kind		方领泡袖衫	square neckline blouse with puffy short sleeves
+inner.kind		插肩袖 T 恤	t-shirt with raglan sleeves
+inner.kind		亨利领衫	henley shirt
+inner.kind		圆领卫衣	crew neck sweatshirt
+inner.kind		格子衬衫	plaid shirt
+inner.kind		宽松罩衫	loose tunic blouse
+inner.kind		无袖高领衫	sleeveless turtleneck
+inner.kind		裹身系带上衣	wrap top with side tie
 dress.kind	连衣裙	连衣裙	one-piece dress
 dress.kind	连衣裙	吊带裙	sundress
 dress.kind	连衣裙	衬衫裙	belted button-up shirt dress
@@ -729,6 +747,12 @@ dress.kind	连体	宇航服	spacesuit
 dress.kind	连体	动物连体衣	animal kigurumi
 dress.kind	连体	背带连体裤	overalls over t-shirt
 dress.kind	连体	全套铠甲	full plate armor
+dress.kind	连衣裙	裹身连衣裙	wrap dress
+dress.kind	连衣裙	T 恤裙	loose t-shirt dress
+dress.kind	连衣裙	露肩连衣裙	off-shoulder dress
+dress.kind	连体	短款连体裤	collared short romper
+dress.kind	连体	阔腿连体裤	sleeveless wide-leg jumpsuit
+dress.kind	连衣裙	挂脖连衣裙	halter dress
 gloves.kind		不戴	-
 gloves.kind		白手套	white gloves
 gloves.kind		皮手套	leather gloves
@@ -863,6 +887,12 @@ bottom.kind	裙子	机能短裙	techwear cargo skirt
 bottom.kind	裙子	铠甲战裙	armored skirt with faulds
 bottom.kind	裙子	前开拖尾裙	open-front overskirt
 bottom.kind	裙子	裤裙	culottes
+bottom.kind	裤子	束脚运动裤	drawstring sweatpants
+bottom.kind	裤子	打底裤	leggings
+bottom.kind	裤子	喇叭裤	bell-bottoms
+bottom.kind	裤子	及膝中裤	knee-length bermuda shorts
+bottom.kind	裤子	九分裤	cuffed capri pants
+bottom.kind	裤子	骑行短裤	bike shorts
 legs.kind		光腿	bare legs
 legs.kind		短袜	ankle socks
 legs.kind		白色中筒袜	white crew socks

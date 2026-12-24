@@ -58,8 +58,8 @@ class _MakerFigureState extends State<MakerFigure>
   /// 鼠标底下的那一格,或那一件饰品。
   String? _hover;
 
-  /// 正拖着的一件;成对的拖左边那只时横着反过来算。
-  ({String item, double side})? _drag;
+  /// 正拖着的一件;成对的拖左边那只时横着反过来算,摆了姿势的先转回去。
+  ({DollPiece piece, double side})? _drag;
 
   /// 图都备好了的小人;正在换上的那几格。
   Doll? _doll;
@@ -101,7 +101,7 @@ class _MakerFigureState extends State<MakerFigure>
     _picks = design.picks;
     _fits = design.fits;
     final images = DollImages.shared;
-    final next = Doll(design, await images.arts());
+    final next = Doll(design, await images.arts(), poses: await images.poses());
     await images.ready(next);
     if (!mounted || !same()) return;
     final before = _doll;
@@ -114,6 +114,8 @@ class _MakerFigureState extends State<MakerFigure>
                 if (id.split('.').first == part &&
                     before.looks[id] != next.looks[id])
                   id,
+            // 换姿势、转视线:人轻轻一跳。
+            if (before.stance != next.stance) 'scene',
           ];
     final time = Motion.of(context, dollTime(parts.length));
     setState(() {
@@ -230,16 +232,17 @@ class _MakerFigureState extends State<MakerFigure>
     if (item == null) return;
     widget.board.openPart(on!.part, item: item);
     final other = at.dx < view.mid && on.art!.near != null;
-    _drag = (item: item, side: other ? -1 : 1);
+    _drag = (piece: on, side: other ? -1 : 1);
   }
 
   void _pull(Offset by) {
     if (_drag == null) return;
-    final (:item, :side) = _drag!;
-    final f = widget.board.design.fitOf(item);
+    final (:piece, :side) = _drag!;
+    final item = piece.item!, f = widget.board.design.fitOf(item);
+    final way = piece.still(by) - piece.still(Offset.zero);
     widget.board.moveItem(item, (
-      x: f.x + by.dx * side,
-      y: f.y + by.dy,
+      x: f.x + way.dx * side,
+      y: f.y + way.dy,
       size: f.size,
       turn: f.turn,
       flip: f.flip,

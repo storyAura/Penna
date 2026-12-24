@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/harness/maker/character_design.dart';
@@ -9,6 +11,16 @@ import '../../core/widgets.dart';
 import '../studio/design_card.dart';
 import 'maker_board.dart';
 import 'maker_doll_paint.dart';
+
+/// 有小图的几项(2026-12-24 用户出的图):词库里排在前面的几个词有,
+/// 文件是 `assets/maker/scene/<哪一项>_<第几个>.webp`。
+const makerPictures = {
+  'scene.pose': 18,
+  'scene.gaze': 7,
+  'scene.place': 24,
+  'scene.light': 12,
+  'scene.elite': 4,
+};
 
 /// 左边的部位清单:名字和选了什么,点一行打开那一格。
 class MakerPartList extends StatelessWidget {
@@ -379,6 +391,8 @@ class _MakerPickerState extends State<MakerPicker> {
         if (groups.length < 2 || w.group == group) w,
     ];
     MakerPick of(MakerWord w) => (zh: w.zh, en: w.en, hex: w.hex);
+    final drawn = makerPictures[dim.id] ?? 0;
+    final cards = drawn > 0 && shown.every((w) => all.indexOf(w) < drawn);
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 2, 6, 10),
       child: Column(
@@ -411,23 +425,47 @@ class _MakerPickerState extends State<MakerPicker> {
             ),
             const SizedBox(height: 8),
           ],
-          Wrap(
-            spacing: dim.swatch ? 8 : 6,
-            runSpacing: dim.swatch ? 8 : 6,
-            children: [
-              for (final w in shown)
-                dim.swatch
-                    ? _swatch(w, picked?.zh == w.zh, () {
-                        board.pick(dim.id, of(w));
-                      })
-                    : _WordChip(
+          if (cards)
+            LayoutBuilder(
+              builder: (context, box) {
+                final n = math.max(2, (box.maxWidth + 8) ~/ 92);
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final w in shown)
+                      _PictureCard(
+                        file:
+                            '${dim.id}_${'${all.indexOf(w) + 1}'.padLeft(2, '0')}',
+                        width: ((box.maxWidth - 8 * (n - 1)) / n)
+                            .floorToDouble(),
                         label: makerLabel(w.zh, w.en),
-                        hint: w.en == noWord ? '' : w.en,
+                        hint: w.en,
                         on: picked?.zh == w.zh,
                         onTap: () => board.pick(dim.id, of(w)),
                       ),
-            ],
-          ),
+                  ],
+                );
+              },
+            )
+          else
+            Wrap(
+              spacing: dim.swatch ? 8 : 6,
+              runSpacing: dim.swatch ? 8 : 6,
+              children: [
+                for (final w in shown)
+                  dim.swatch
+                      ? _swatch(w, picked?.zh == w.zh, () {
+                          board.pick(dim.id, of(w));
+                        })
+                      : _WordChip(
+                          label: makerLabel(w.zh, w.en),
+                          hint: w.en == noWord ? '' : w.en,
+                          on: picked?.zh == w.zh,
+                          onTap: () => board.pick(dim.id, of(w)),
+                        ),
+              ],
+            ),
           const SizedBox(height: 6),
           _OwnWord(
             // 选了词库里的就空着;自己写的、Agent 写的留在框里能接着改。
@@ -471,6 +509,76 @@ class _MakerPickerState extends State<MakerPicker> {
             ),
           ),
           child: MakerDot(color: makerHex(w.hex) ?? Colors.white, size: 20),
+        ),
+      ),
+    ),
+  );
+}
+
+/// 一个带小图的词(姿势、视线、地点、光线……);选中的描蓝边。
+class _PictureCard extends StatelessWidget {
+  const _PictureCard({
+    required this.file,
+    required this.width,
+    required this.label,
+    required this.hint,
+    required this.on,
+    required this.onTap,
+  });
+
+  final String file, label, hint;
+  final double width;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: hint == label ? '' : hint,
+    waitDuration: const Duration(milliseconds: 500),
+    child: SizedBox(
+      width: width,
+      child: Material(
+        color: on ? PennaColors.primaryBg : PennaColors.slate50,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(
+            color: on ? PennaColors.primary : PennaColors.border,
+            width: on ? 2 : 1,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            children: [
+              AspectRatio(
+                aspectRatio: 1,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(7),
+                    child: Image.asset(
+                      'assets/maker/scene/$file.webp',
+                      filterQuality: FilterQuality.medium,
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 4, 4, 5),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+                    color: on ? PennaColors.primary : PennaColors.slate700,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),

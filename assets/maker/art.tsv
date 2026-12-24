@@ -210,17 +210,23 @@ outer_18	outer.kind	军大衣	military greatcoat	52	-24.60	36.87	49.20	33.13		ar
 outer_19	outer.kind	肩披风	capelet	52	-20.00	36.60	40.00	15.02		
 outer_20	outer.kind	长斗篷	long hooded cloak	52	-18.00	32.40	36.00	37.10		
 outer_21	outer.kind	毛皮披肩	fur shoulder mantle	52	-21.00	35.60	42.00	17.43		split
-outer_22	outer.kind	魔法师长袍	wide-sleeved mage robe	52	-25.00	35.60	50.00	33.40		arms
-outer_23	outer.kind	羽织	haori	52	-24.60	36.46	49.20	25.33		loose arms
-outer_24	outer.kind	千早	chihaya robe	52	-24.60	37.08	49.20	24.51		loose arms
+outer_22	outer.kind	魔法师长袍	wide-sleeved mage robe	52	-25.00	35.60	50.00	33.40		arms loose=50.1
+outer_23	outer.kind	羽织	haori	52	-24.60	36.46	49.20	25.33		loose=50.8 arms
+outer_24	outer.kind	千早	chihaya robe	52	-24.60	37.08	49.20	24.51		loose=55.2 arms
 outer_25	outer.kind	褙子	long straight-collar beizi	52	-24.60	36.67	49.20	30.74		arms
-outer_26	outer.kind	大袖衫	wide-sleeved hanfu outer robe	52	-24.60	36.67	49.20	32.58		loose arms
+outer_26	outer.kind	大袖衫	wide-sleeved hanfu outer robe	52	-24.60	36.67	49.20	32.58		loose=58.3 arms
 outer_27	outer.kind	新中式短褂	mandarin-collar jacket with frog buttons	52	-24.60	35.44	49.20	19.72		arms
 outer_28	outer.kind	金属肩甲	metal pauldrons	52	-21.00	36.40	42.00	19.34		
 outer_29	outer.kind	半身板甲	half-plate armor	52	-24.60	35.44	49.20	22.68		arms
 outer_30	outer.kind	皮甲	studded leather armor	52	-12.00	36.60	24.00	19.00		
 outer_31	outer.kind	战术背心	plate carrier vest	52	-11.00	37.00	22.00	18.00		
 outer_32	outer.kind	机械外骨骼	mechanical exoskeleton frame	52	-27.00	36.60	54.00	23.00		
+outer_33	outer.kind	羽绒马甲	quilted puffer vest	52	-11.30	36.60	22.60	20.80		split
+outer_34	outer.kind	抓绒夹克	fleece zip jacket	52	-24.60	35.14	49.20	20.74		arms
+outer_35	outer.kind	短款小外套	bolero jacket	52	-24.60	36.77	49.20	13.80		split arms
+outer_36	outer.kind	连帽雨衣	hooded raincoat	52	-24.60	32.59	49.20	31.76		arms
+outer_37	outer.kind	披肩领长开衫	long shawl-collar cardigan	52	-24.60	36.67	49.20	26.45		split arms
+outer_38	outer.kind	衬衫夹克	thick shirt jacket	52	-24.60	36.36	49.20	20.94		split arms
 inner_01	inner.kind	白衬衫	white collared shirt	30	-23.60	36.86	47.20	18.73		
 inner_02	inner.kind	荷叶边衬衫	ruffled blouse	30	-23.60	36.14	47.20	19.75		
 inner_03	inner.kind	蕾丝高领衫	high-neck lace blouse	30	-23.60	35.53	47.20	19.95		
@@ -233,10 +239,10 @@ inner_09	inner.kind	马甲配衬衫	waistcoat over collared shirt	30	-23.60	37.0
 inner_10	inner.kind	针织背心	sweater vest over shirt	30	-23.60	36.96	47.20	17.71		
 inner_11	inner.kind	水手服	sailor uniform top	30	-23.60	37.37	47.20	18.52		
 inner_12	inner.kind	学院制服	school uniform	30	-23.60	37.37	47.20	18.22		
-inner_13	inner.kind	道袍	kosode	30	-23.60	36.96	47.20	20.05		loose
+inner_13	inner.kind	道袍	kosode	30	-23.60	36.96	47.20	20.05		loose=51.9
 inner_14	inner.kind	交领上襦	crossed-collar hanfu top	30	-23.60	36.35	47.20	21.38		
 inner_15	dress.kind	旗袍	qipao	42	-16.86	36.21	33.72	26.15		
-inner_16	dress.kind	和服	kimono	42	-23.60	36.86	47.20	33.14		loose
+inner_16	dress.kind	和服	kimono	42	-23.60	36.86	47.20	33.14		loose=57.3
 inner_17	dress.kind	连衣裙	one-piece dress	42	-17.44	38.18	34.88	27.91		
 inner_18	dress.kind	礼服长裙	formal evening gown	42	-21.00	38.60	42.00	31.40		
 inner_19	dress.kind	哥特洋装	gothic lolita dress	42	-18.37	36.76	36.74	30.67		
@@ -249,42 +255,60 @@ inner_25	inner.kind	作战服	combat shirt	30	-23.60	36.04	47.20	20.36
 inner_26	dress.kind	连体工装	utility coveralls	31	-23.60	36.86	47.20	33.14		
 inner_27	dress.kind	驾驶服	pilot suit	31	-23.60	35.73	47.20	34.27		
 inner_28	inner.kind	运动服	track jacket	30	-23.60	36.04	47.20	19.85		
+inner_29	inner.kind	V 领长袖	v-neck long-sleeve shirt	30	-23.60	37.27	47.20	16.69		
+inner_30	inner.kind	罗纹背心	ribbed tank top	30	-9.40	38.00	18.80	16.60		
+inner_31	inner.kind	吊带衫	spaghetti strap top	30	-9.60	37.40	19.20	17.00		
+inner_32	inner.kind	一字肩上衣	off-shoulder shirt	30	-23.60	37.98	47.20	14.95		
+inner_33	inner.kind	方领泡袖衫	square neckline blouse with puffy short sleeves	30	-18.60	38.80	37.21	16.28		
+inner_34	inner.kind	插肩袖 T 恤	t-shirt with raglan sleeves	30	-18.02	37.78	36.05	18.52		
+inner_35	inner.kind	亨利领衫	henley shirt	30	-23.60	37.37	47.20	18.32		
+inner_36	inner.kind	圆领卫衣	crew neck sweatshirt	30	-23.60	37.37	47.20	18.83		
+inner_37	inner.kind	格子衬衫	plaid shirt	30	-23.60	36.96	47.20	19.13		
+inner_38	inner.kind	宽松罩衫	loose tunic blouse	30	-23.60	37.37	47.20	22.50		
+inner_39	inner.kind	无袖高领衫	sleeveless turtleneck	30	-9.30	36.00	18.60	18.60		
+inner_40	inner.kind	裹身系带上衣	wrap top with side tie	30	-23.60	37.37	47.20	17.91		
 dress_01	dress.kind	吊带裙	sundress	42	-13.70	36.80	27.40	24.20		
-dress_02	dress.kind	衬衫裙	belted button-up shirt dress	42	-23.60	36.45	47.20	24.75		
-dress_03	dress.kind	毛衣裙	turtleneck sweater dress	42	-23.60	35.33	47.20	25.97		
+dress_02	dress.kind	衬衫裙	belted button-up shirt dress	42	-23.60	36.96	47.20	27.30		
+dress_03	dress.kind	毛衣裙	turtleneck sweater dress	42	-23.60	35.94	47.20	24.44		
 dress_04	dress.kind	背心裙	pinafore dress	42	-13.10	37.60	26.20	23.40		
-dress_05	dress.kind	水手连衣裙	sailor dress	42	-19.36	36.96	38.72	24.24		
+dress_05	dress.kind	水手连衣裙	sailor dress	42	-16.86	37.47	33.72	26.69		
 dress_06	dress.kind	高腰娃娃裙	empire-waist babydoll dress	42	-16.20	37.40	32.40	24.20		
 dress_07	dress.kind	公主裙	puffy princess ball gown	42	-21.00	37.20	42.00	31.40		
 dress_08	dress.kind	鱼尾礼服	mermaid dress	42	-15.40	40.00	30.80	29.40		
-dress_09	dress.kind	婚纱	wedding dress	42	-23.60	37.57	47.20	31.79		
+dress_09	dress.kind	婚纱	wedding dress	42	-23.60	37.47	47.20	32.53		
 dress_10	dress.kind	短款小礼服	strapless cocktail dress	42	-11.90	39.80	23.80	18.80		
 dress_11	dress.kind	前短后长礼服	high-low dress	42	-16.60	41.00	33.20	27.00		
 dress_12	dress.kind	垂褶长裙	draped peplos dress	42	-11.50	37.60	23.00	31.00		
 dress_13	dress.kind	甜美洛丽塔	sweet lolita dress	42	-17.10	36.60	34.20	24.80		
-dress_14	dress.kind	高领长裙	high-collar long dress	42	-23.60	35.63	47.20	33.52		
+dress_14	dress.kind	高领长裙	high-collar long dress	42	-23.60	35.94	47.20	34.06		
 dress_15	dress.kind	短款女仆装	short frilled maid dress	42	-16.20	36.60	32.40	21.80		
 dress_16	dress.kind	偶像演出服	idol stage costume	42	-14.90	37.60	29.80	20.20		
 dress_17	dress.kind	魔法少女装	magical girl outfit	42	-16.20	37.00	32.40	20.80		
-dress_18	dress.kind	魔女长裙	wide-sleeved witch dress	42	-23.60	37.57	47.20	30.77		loose
-dress_19	dress.kind	振袖	furisode	42	-23.60	37.57	47.20	30.87		loose
-dress_20	dress.kind	浴衣	yukata	42	-23.60	37.57	47.20	30.87		loose
-dress_21	dress.kind	巫女服	miko outfit, white kosode and hakama	42	-23.60	37.57	47.20	31.38		loose
-dress_22	dress.kind	齐胸襦裙	chest-high ruqun	42	-23.60	37.57	47.20	31.38		loose
-dress_23	dress.kind	圆领袍	round-collar hanfu robe	42	-23.60	37.57	47.20	30.77		loose
-dress_24	dress.kind	长衫	changpao	42	-23.60	35.63	47.20	32.50		
-dress_25	dress.kind	西装套装	formal suit with necktie and trousers	31	-23.60	36.96	47.20	30.97		
-dress_26	dress.kind	执事服	butler tailcoat suit	31	-23.60	36.96	47.20	30.97		
-dress_27	dress.kind	运动套装	matching track suit	31	-23.60	35.63	47.20	32.30		
-dress_28	dress.kind	睡衣套装	matching pajamas	31	-23.60	36.45	47.20	31.48		
-dress_29	dress.kind	武道服	dougi, martial arts uniform	31	-23.60	37.57	47.20	27.30		
-dress_30	dress.kind	神父袍	priest cassock	42	-23.60	35.63	47.20	33.11		
-dress_31	dress.kind	连体战斗服	armored combat bodysuit	31	-23.60	35.63	47.20	32.81		
-dress_32	dress.kind	赛车服	racing suit	31	-23.60	35.63	47.20	32.30		
-dress_33	dress.kind	宇航服	spacesuit	31	-23.60	35.33	47.20	33.11		
-dress_34	dress.kind	动物连体衣	animal kigurumi	31	-23.60	35.94	47.20	31.48		
-dress_35	dress.kind	背带连体裤	overalls over t-shirt	31	-19.36	37.57	38.72	30.36		
-dress_36	dress.kind	全套铠甲	full plate armor	31	-23.60	36.86	47.20	31.38		
+dress_18	dress.kind	魔女长裙	wide-sleeved witch dress	42	-23.60	37.37	47.20	32.63		loose=49.4
+dress_19	dress.kind	振袖	furisode	42	-23.60	37.16	47.20	32.84		loose=67.0
+dress_20	dress.kind	浴衣	yukata	42	-23.60	37.37	47.20	32.63		loose=53.6
+dress_21	dress.kind	巫女服	miko outfit, white kosode and hakama	42	-23.60	37.47	47.20	32.53		loose=51.6
+dress_22	dress.kind	齐胸襦裙	chest-high ruqun	42	-23.60	37.47	47.20	32.53		loose=52.9
+dress_23	dress.kind	圆领袍	round-collar hanfu robe	42	-23.60	37.67	47.20	32.33		loose=51.2
+dress_24	dress.kind	长衫	changpao	42	-23.60	36.55	47.20	33.45		
+dress_25	dress.kind	西装套装	formal suit with necktie and trousers	31	-23.60	37.57	47.20	32.43		legs
+dress_26	dress.kind	执事服	butler tailcoat suit	31	-23.60	37.57	47.20	32.43		legs
+dress_27	dress.kind	运动套装	matching track suit	31	-23.60	36.45	47.20	33.55		legs
+dress_28	dress.kind	睡衣套装	matching pajamas	31	-23.60	37.67	47.20	32.33		legs
+dress_29	dress.kind	武道服	dougi, martial arts uniform	31	-20.12	37.16	40.23	32.30		legs
+dress_30	dress.kind	神父袍	priest cassock	42	-23.60	36.55	47.20	33.45		
+dress_31	dress.kind	连体战斗服	armored combat bodysuit	31	-23.60	36.86	47.20	33.14		legs
+dress_32	dress.kind	赛车服	racing suit	31	-23.60	36.55	47.20	33.45		legs
+dress_33	dress.kind	宇航服	spacesuit	31	-23.60	36.55	47.20	33.45		legs
+dress_34	dress.kind	动物连体衣	animal kigurumi	31	-23.60	37.98	47.20	32.02		legs
+dress_35	dress.kind	背带连体裤	overalls over t-shirt	31	-16.86	37.78	33.72	32.22		legs
+dress_36	dress.kind	全套铠甲	full plate armor	31	-23.60	37.88	47.20	32.12		legs
+dress_37	dress.kind	裹身连衣裙	wrap dress	42	-16.86	37.16	33.72	30.77		
+dress_38	dress.kind	T 恤裙	loose t-shirt dress	42	-16.86	37.37	33.72	21.89		
+dress_39	dress.kind	露肩连衣裙	off-shoulder dress	42	-16.86	39.00	33.72	25.87		
+dress_40	dress.kind	短款连体裤	collared short romper	31	-16.86	37.33	33.72	22.73		legs
+dress_41	dress.kind	阔腿连体裤	sleeveless wide-leg jumpsuit	31	-9.80	37.40	19.60	31.60		legs
+dress_42	dress.kind	挂脖连衣裙	halter dress	42	-13.50	35.60	27.00	27.80		
 gloves_01	gloves.kind	白手套	white gloves	46	-30.70	38.91	61.40	7.78	#FFF3E0	pair=21.64
 gloves_02	gloves.kind	皮手套	leather gloves	46	-30.70	39.00	61.40	7.60	#8A5A35	pair=19.95
 gloves_03	gloves.kind	露指手套	fingerless gloves	46	-28.60	38.17	57.20	8.59		pair=22.48
@@ -381,40 +405,46 @@ bottom_08	bottom.kind	不对称裙摆	asymmetrical hem skirt	41	-13.07	48.20	26.
 bottom_09	bottom.kind	马面裙	pleated mamianqun skirt	41	-13.49	48.20	26.99	19.78		
 bottom_10	bottom.kind	行灯袴	high-waisted hakama skirt	41	-12.42	45.30	24.84	20.33		
 bottom_11	bottom.kind	围裙	apron over skirt	44	-13.56	47.00	27.12	15.22		
-bottom_12	bottom.kind	西裤	tailored trousers	34	-9.34	48.20	18.69	19.40		
-bottom_13	bottom.kind	阔腿裤	wide-leg trousers	41	-12.94	48.20	25.87	21.20		
-bottom_14	bottom.kind	牛仔裤	denim jeans	34	-9.27	48.20	18.54	19.40		
-bottom_15	bottom.kind	工装裤	cargo pants	34	-10.60	48.20	21.20	19.40		
-bottom_16	bottom.kind	短裤	shorts	34	-9.71	48.20	19.42	10.33		
-bottom_17	bottom.kind	背带裤	suspender trousers	34	-8.94	43.40	17.89	24.20		
-bottom_18	bottom.kind	马裤	riding breeches	34	-11.29	48.20	22.58	19.40		
-bottom_19	bottom.kind	灯笼裤	puffy knickerbockers	34	-11.57	48.20	23.14	12.28		
-bottom_20	bottom.kind	机能裤	techwear pants with straps	34	-10.06	48.20	21.92	19.40		
-bottom_21	bottom.kind	腿甲	armored greaves	36	-9.20	50.50	18.40	17.50		
-bottom_22	bottom.kind	迷你裙	miniskirt	41	-11.29	48.20	22.69	8.40		
-bottom_23	bottom.kind	伞裙	circle skirt	41	-17.39	48.20	34.78	14.80		
-bottom_24	bottom.kind	高腰裙	high-waist skirt	41	-12.92	45.30	25.84	15.60		
+bottom_12	bottom.kind	西裤	tailored trousers	34	-9.34	48.20	18.69	19.40		legs
+bottom_13	bottom.kind	阔腿裤	wide-leg trousers	41	-12.94	48.20	25.87	21.20		legs
+bottom_14	bottom.kind	牛仔裤	denim jeans	34	-9.27	48.20	18.54	19.40		legs
+bottom_15	bottom.kind	工装裤	cargo pants	34	-10.60	48.20	21.20	19.40		legs
+bottom_16	bottom.kind	短裤	shorts	34	-9.71	48.20	19.42	10.33		legs
+bottom_17	bottom.kind	背带裤	suspender trousers	34	-8.94	43.40	17.89	24.20		legs
+bottom_18	bottom.kind	马裤	riding breeches	34	-11.29	48.20	22.58	19.40		legs
+bottom_19	bottom.kind	灯笼裤	puffy knickerbockers	34	-11.57	48.20	23.14	12.28		legs
+bottom_20	bottom.kind	机能裤	techwear pants with straps	34	-10.06	48.20	21.92	19.40		legs
+bottom_21	bottom.kind	腿甲	armored greaves	36	-9.20	50.50	18.40	17.50		legs
+bottom_22	bottom.kind	迷你裙	miniskirt	41	-9.70	48.20	19.39	8.40		
+bottom_23	bottom.kind	伞裙	circle skirt	41	-18.81	48.20	37.62	14.80		
+bottom_24	bottom.kind	高腰裙	high-waist skirt	41	-12.90	45.30	25.79	15.60		
 bottom_25	bottom.kind	背带裙	suspender skirt	41	-13.00	36.80	26.00	23.20		
-bottom_26	bottom.kind	牛仔短裙	denim miniskirt	41	-11.92	48.20	23.84	9.00		
-bottom_27	bottom.kind	皮裙	leather skirt	41	-11.23	48.20	22.47	9.50		
-bottom_28	bottom.kind	蛋糕裙	tiered skirt	41	-16.88	48.20	33.77	11.80		
-bottom_29	bottom.kind	纱裙	layered tulle skirt	41	-16.50	48.20	33.00	14.40		
-bottom_30	bottom.kind	灯笼裙	bubble skirt	41	-14.69	48.20	29.38	11.60		
-bottom_31	bottom.kind	芭蕾裙	ballet tutu	41	-19.67	48.20	39.34	8.80		
-bottom_32	bottom.kind	蕾丝边裙	lace-trimmed skirt	41	-13.85	48.20	27.70	10.60		
-bottom_33	bottom.kind	圆点裙	polka dot skirt	41	-14.59	48.20	29.07	12.80		
-bottom_34	bottom.kind	鱼尾裙	long mermaid skirt	41	-14.25	48.20	28.51	21.10		
-bottom_35	bottom.kind	开衩长裙	long skirt with side slit	41	-12.02	48.20	24.03	20.60		
-bottom_36	bottom.kind	裹身裙	wrap skirt	41	-12.66	48.20	24.34	12.80		
-bottom_37	bottom.kind	排扣裙	button-front skirt	41	-13.49	48.20	26.99	12.80		
-bottom_38	bottom.kind	前短后长裙	high-low skirt	41	-15.53	48.20	31.16	19.20		
-bottom_39	bottom.kind	手帕裙摆	handkerchief hem skirt	41	-14.71	48.20	29.32	18.20		
-bottom_40	bottom.kind	和风短裙	hakama short skirt	41	-13.96	46.20	27.92	12.20		
-bottom_41	bottom.kind	百迭裙	finely pleated hanfu long skirt	41	-13.78	48.20	27.55	20.60		
-bottom_42	bottom.kind	机能短裙	techwear cargo skirt	41	-12.47	48.20	26.68	12.40		
-bottom_43	bottom.kind	铠甲战裙	armored skirt with faulds	41	-13.83	48.20	27.65	11.00		
-bottom_44	bottom.kind	前开拖尾裙	open-front overskirt	41	-17.28	48.20	34.56	21.00		
-bottom_45	bottom.kind	裤裙	culottes	41	-12.66	48.20	25.21	12.40		
+bottom_26	bottom.kind	牛仔短裙	denim miniskirt	41	-10.43	48.20	20.86	9.00		
+bottom_27	bottom.kind	皮裙	leather skirt	41	-9.61	48.20	19.22	9.50		
+bottom_28	bottom.kind	蛋糕裙	tiered skirt	41	-15.28	48.20	30.56	11.80		
+bottom_29	bottom.kind	纱裙	layered tulle skirt	41	-16.59	48.20	33.19	14.40		
+bottom_30	bottom.kind	灯笼裙	bubble skirt	41	-14.37	48.20	28.75	11.60		
+bottom_31	bottom.kind	芭蕾裙	ballet tutu	41	-19.06	48.20	38.13	8.80		
+bottom_32	bottom.kind	蕾丝边裙	lace-trimmed skirt	41	-12.81	48.20	25.63	10.60		
+bottom_33	bottom.kind	圆点裙	polka dot skirt	41	-13.14	48.20	26.29	12.80		
+bottom_34	bottom.kind	鱼尾裙	long mermaid skirt	41	-16.26	48.20	32.53	21.10		
+bottom_35	bottom.kind	开衩长裙	long skirt with side slit	41	-10.84	48.20	21.69	20.60		
+bottom_36	bottom.kind	裹身裙	wrap skirt	41	-13.55	48.20	27.02	12.80		
+bottom_37	bottom.kind	排扣裙	button-front skirt	41	-12.81	48.20	25.63	12.80		
+bottom_38	bottom.kind	前短后长裙	high-low skirt	41	-13.92	48.20	27.83	19.20		
+bottom_39	bottom.kind	手帕裙摆	handkerchief hem skirt	41	-15.69	48.20	31.38	18.20		
+bottom_40	bottom.kind	和风短裙	hakama short skirt	41	-13.47	46.20	26.53	12.20		
+bottom_41	bottom.kind	百迭裙	finely pleated hanfu long skirt	41	-14.29	48.20	28.17	20.60		
+bottom_42	bottom.kind	机能短裙	techwear cargo skirt	41	-11.75	48.20	23.49	12.40		
+bottom_43	bottom.kind	铠甲战裙	armored skirt with faulds	41	-12.73	48.20	25.46	11.00		
+bottom_44	bottom.kind	前开拖尾裙	open-front overskirt	41	-16.08	48.20	32.16	21.00		
+bottom_45	bottom.kind	裤裙	culottes	41	-14.33	48.20	28.66	12.40		
+bottom_46	bottom.kind	束脚运动裤	drawstring sweatpants	34	-9.20	48.20	18.40	19.20		legs
+bottom_47	bottom.kind	打底裤	leggings	34	-9.20	48.20	18.40	19.60		legs
+bottom_48	bottom.kind	喇叭裤	bell-bottoms	41	-11.33	48.20	22.66	21.20		legs
+bottom_49	bottom.kind	及膝中裤	knee-length bermuda shorts	41	-9.20	48.20	18.40	12.40		
+bottom_50	bottom.kind	九分裤	cuffed capri pants	34	-9.20	48.20	18.40	17.20		legs
+bottom_51	bottom.kind	骑行短裤	bike shorts	41	-9.20	48.20	18.40	9.60		
 legs_01	legs.kind	短袜	ankle socks	28	-7.30	64.22	14.60	4.78		pair=0.50
 legs_02	legs.kind	白色中筒袜	white crew socks	28	-7.30	60.00	14.60	9.00	#FFF3E0	pair=0.53
 legs_03	legs.kind	堆堆袜	loose socks	28	-7.80	60.26	15.60	8.74		pair=0.37
@@ -455,9 +485,41 @@ behind_02	hat.kind	头纱	veil	12	-21.00	5.00	42.00	47.00
 behind_03	hat.kind	修女头巾	nun coif and veil	12	-20.50	5.00	41.00	41.00		
 behind_04	outer.kind	长斗篷	long hooded cloak	12	-23.00	37.00	46.00	34.00		
 behind_05	outer.kind	燕尾服	tailcoat	12	-12.50	48.00	25.00	21.00		
+prop_01	scene.pose	坐在椅子上	sitting on chair, crossed legs	5	-8.38	43.19	27.21	28.53		
+prop_02	scene.pose	靠着墙	leaning against wall	5	12.50	25.11	7.94	45.74		
+prop_03	scene.pose	拔剑	drawing sword	9	0.44	46.72	15.15	20.59		
+prop_04	scene.pose	拔剑	drawing sword	96	9.71	44.52	4.56	8.97	#B8C4D6	
+prop_05	scene.pose	举枪	aiming	96	18.09	38.78	7.50	5.59		
+prop_06	scene.pose	施法	casting spell	96	12.65	29.52	11.18	11.32	#7CC7F2	
+shut_01	scene.gaze	闭眼	eyes closed	64	-9.55	27.04	19.10	1.73	#2B2438	
 -	hair.tie	披散	hair down	0	0	0	0	0		
 -	eyes.pupil	渐变瞳	gradient eyes	0	0	0	0	0		
 -	eyes.pupil	异色瞳	heterochromia	0	0	0	0	0		
 -	eyes.pupil	无高光	empty eyes	0	0	0	0	0		
 -	legs.kind	光腿	bare legs	0	0	0	0	0		
 -	shoes.kind	赤脚	barefoot	0	0	0	0	0		
+-	scene.pose	自然站立	standing naturally	0	0	0	0	0		
+-	scene.pose	一手插兜	hand in pocket	0	0	0	0	0		
+-	scene.pose	双手抱臂	crossed arms	0	0	0	0	0		
+-	scene.pose	叉腰	hand on own hip	0	0	0	0	0		
+-	scene.pose	压低帽檐	adjusting hat	0	0	0	0	0		
+-	scene.pose	整理手套	adjusting gloves	0	0	0	0	0		
+-	scene.pose	回头看	looking back	0	0	0	0	0		
+-	scene.pose	提着裙摆	curtsy	0	0	0	0	0		
+-	scene.pose	背手	arms behind back	0	0	0	0	0		
+-	scene.pose	托着下巴	hand on own chin	0	0	0	0	0		
+-	scene.pose	伸手向前	reaching out	0	0	0	0	0		
+-	scene.pose	坐在椅子上	sitting on chair, crossed legs	0	0	0	0	0		
+-	scene.pose	靠着墙	leaning against wall	0	0	0	0	0		
+-	scene.pose	走来	walking toward viewer	0	0	0	0	0		
+-	scene.pose	风里站着	standing in the wind, floating hair	0	0	0	0	0		
+-	scene.pose	拔剑	drawing sword	0	0	0	0	0		
+-	scene.pose	举枪	aiming	0	0	0	0	0		
+-	scene.pose	施法	casting spell	0	0	0	0	0		
+-	scene.gaze	望向右侧	gazing off to the right	0	0	0	0	0		
+-	scene.gaze	望向左侧	gazing off to the left	0	0	0	0	0		
+-	scene.gaze	看向镜头	looking at viewer	0	0	0	0	0		
+-	scene.gaze	仰望	looking up	0	0	0	0	0		
+-	scene.gaze	俯视	looking down at viewer	0	0	0	0	0		
+-	scene.gaze	背影回眸	looking back over shoulder	0	0	0	0	0		
+-	scene.gaze	闭眼	eyes closed	0	0	0	0	0		

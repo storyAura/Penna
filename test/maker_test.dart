@@ -131,7 +131,8 @@ void main() {
   test('方块人的素材:词库里每个款式都有自己的图,没有出框的', () {
     final dims = {for (final a in arts) a.dim};
     for (final d in [for (final p in makerParts) ...p.dims]) {
-      if (!dims.contains(d.id)) continue;
+      // 「画面」的词只有选项小图,小人身上没有。
+      if (!dims.contains(d.id) || d.id.startsWith('scene.')) continue;
       for (final w in _words[d.words]!) {
         if (w.en == noWord) continue;
         if (drawn.contains(w.zh)) {
@@ -235,7 +236,7 @@ void main() {
   test('部件对得上:袖子到同一处、裤腰一样宽、鞋对着腿', () {
     Iterable<DollArt> of(String kind, int layer) =>
         arts.where((a) => a.dim == '$kind.kind' && a.layer == layer);
-    for (final a in of('outer', 52).where((a) => a.arms && !a.loose)) {
+    for (final a in of('outer', 52).where((a) => a.arms && a.loose == null)) {
       if (a.zh == '魔法师长袍') continue;
       expect(a.box.left, closeTo(-24.6, 0.1), reason: a.zh);
     }
@@ -295,6 +296,100 @@ void main() {
       expect(all[fang].box.top, inInclusiveRange(31, 34), reason: look.zh);
       expect(all[fang].box.bottom, lessThan(36.5), reason: look.zh);
     }
+  });
+
+  test('姿势、视线:每个词都认得;手到了该去的地方,衣服跟着,挪过的道具拖得对', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final poses = parseDollPoses(
+      File('assets/maker/poses.json').readAsStringSync(),
+    );
+    expect(poses.keys, [for (final w in _words['scene.pose']!) w.zh]);
+    CharacterDesign of(Map<String, String> picks) => CharacterDesign(
+      id: '1',
+      picks: {
+        for (final MapEntry(:key, :value) in picks.entries)
+          key: _word(key, (w) => w.zh == value),
+      },
+    );
+    const wear = {
+      'outer.kind': '西装外套',
+      'inner.kind': '白衬衫',
+      'bottom.kind': '西裤',
+      'shoes.kind': '乐福鞋',
+      'gloves.kind': '针织手套',
+    };
+    const size = Size(740, 620);
+    for (final w in _words['scene.pose']!) {
+      final doll = Doll(of({...wear, 'scene.pose': w.zh}), arts, poses: poses);
+      await DollImages.shared.ready(doll);
+      final view = DollView(doll, size);
+      final pose = poses[w.zh]!;
+      for (final (i, hand) in [for (final a in pose.arms) a[2]].indexed) {
+        if (pose.reach[i] > 1) continue;
+        final on = view.hit(
+          Offset(size.width / 2 + hand.dx * view.unit, view.y(hand.dy)),
+        );
+        // 交叠的手臂、手里的枪盖在手上面也算。
+        expect(on, isIn(['gloves', 'scene', 'outer']), reason: '${w.zh} $i');
+      }
+      // 手臂不会还平举在原处。
+      expect(
+        view.hit(Offset(size.width / 2 + 29 * view.unit, view.y(42.7))),
+        isNull,
+        reason: w.zh,
+      );
+    }
+    // 给 Agent 看的那张不摆姿势;换姿势不算换衣服。
+    final still = Doll(of(wear), arts),
+        posed = of({...wear, 'scene.pose': '叉腰'});
+    expect(Doll(posed, arts).pieces.every((p) => p.pose == null), isTrue);
+    expect(Doll(posed, arts, poses: poses).looks, still.looks);
+    expect(Doll(posed, arts, poses: poses).stance, isNot(still.stance));
+
+    for (final w in _words['scene.gaze']!) {
+      final doll = Doll(of({'scene.gaze': w.zh}), arts, poses: poses);
+      final eyes = [
+        for (final p in doll.pieces)
+          if (p.part == 'eyes') p,
+      ];
+      expect(eyes, isNotEmpty, reason: w.zh);
+      expect(
+        eyes.any((p) => p.art!.file == 'shut_01'),
+        w.zh == '闭眼',
+        reason: w.zh,
+      );
+      final moved = eyes.any((p) => p.pose != null);
+      expect(moved, !{'看向镜头', '闭眼'}.contains(w.zh), reason: w.zh);
+    }
+  });
+
+  testWidgets('「画面」一格是图片卡片:每个有图的词都有文件,点了就选上', (tester) async {
+    for (final MapEntry(:key, :value) in makerPictures.entries) {
+      for (var i = 1; i <= value; i++) {
+        final file = 'assets/maker/scene/${key}_${'$i'.padLeft(2, '0')}.webp';
+        expect(File(file).existsSync(), isTrue, reason: file);
+      }
+      if (key != 'scene.elite') expect(_words[key], hasLength(value));
+    }
+    final board = MakerBoard(words: _words)..openPart('scene');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 300,
+            child: ListenableBuilder(
+              listenable: board,
+              builder: (_, _) => MakerPicker(board: board, onAsk: (_) {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('叉腰'));
+    await tester.pumpAndSettle();
+    expect(board.design.picks['scene.pose']!.en, 'hand on own hip');
+    expect(find.byType(Image), findsNWidgets(18));
   });
 
   test('全身的一件顶内搭和下装;再选下装就脱掉;旧存档里放在内搭的搬过来', () {

@@ -134,6 +134,12 @@ class DollImages {
       .then((tsv) => _all = parseDollArt(tsv));
   List<DollArt> _all = const [];
 
+  /// 每个姿势的关节;眼前的小人照它摆,给 Agent 看的那张不摆。
+  Future<Map<String, DollPose>> poses() => _poses ??= rootBundle
+      .loadString('assets/maker/poses.json')
+      .then(parseDollPoses);
+  Future<Map<String, DollPose>>? _poses;
+
   /// 左右一对的(耳环、手套),没有「换一边」这回事。
   bool paired(String dim, MakerPick pick) {
     final all = [
@@ -234,9 +240,10 @@ class DollView {
       doll.pieces.reversed.where((s) => _on(s, _to(p))).firstOrNull;
   String? hit(Offset p) => at(p)?.part;
 
-  bool _on(DollPiece p, Offset at) {
-    if (p.path case final path?) return path.contains(at);
+  bool _on(DollPiece p, Offset seen) {
+    final at = p.still(seen);
     if (p.clip?.contains(at) == false) return false;
+    if (p.path case final path?) return path.contains(at);
     if (p.part == 'hair' && capOf(doll.pieces).any((c) => c.contains(at))) {
       return false;
     }
@@ -379,7 +386,19 @@ class DollPainter extends CustomPainter {
   static double _hop(double ms) =>
       ms > 260 ? 0 : 1.8 * math.sin(math.pi * ms / 260);
 
-  void _piece(Canvas canvas, DollPiece p, double t) {
+  /// 转到姿势里的位置,只留裁出来的那一段,再画。
+  static void _in(Canvas canvas, DollPiece p, VoidCallback draw) {
+    canvas.save();
+    if (p.pose case final pose?) canvas.transform(pose.storage);
+    if (p.clip case final clip?) canvas.clipPath(clip);
+    draw();
+    canvas.restore();
+  }
+
+  void _piece(Canvas canvas, DollPiece p, double t) =>
+      _in(canvas, p, () => _put(canvas, p, t));
+
+  void _put(Canvas canvas, DollPiece p, double t) {
     if (p.path case final path?) return _block(canvas, p, path);
     if (t >= 1) return _art(canvas, p, Paint());
     final e = Motion.pop.transform(t), rest = 1 - e, c = p.box.center;
@@ -440,7 +459,6 @@ class DollPainter extends CustomPainter {
     paint.filterQuality = FilterQuality.medium;
     final main = DollImages.shared.of(p), alt = DollImages.shared.altOf(p);
     canvas.save();
-    if (p.clip case final clip?) canvas.clipPath(clip);
     if (p.part == 'hair') {
       for (final cap in _cap) {
         canvas.clipPath(
@@ -525,17 +543,19 @@ class DollPainter extends CustomPainter {
         final mine = lit(p);
         final paint = Paint()
           ..blendMode = mine ? BlendMode.srcOver : BlendMode.dstOut;
-        if (p.path case final path?) {
-          canvas.drawPath(path, paint..color = PennaColors.primary);
-        } else {
-          if (mine) {
-            paint.colorFilter = ColorFilter.mode(
-              PennaColors.primary,
-              BlendMode.srcIn,
-            );
-          }
-          _art(canvas, p, paint);
+        if (mine && p.path == null) {
+          paint.colorFilter = ColorFilter.mode(
+            PennaColors.primary,
+            BlendMode.srcIn,
+          );
         }
+        _in(
+          canvas,
+          p,
+          () => p.path == null
+              ? _art(canvas, p, paint)
+              : canvas.drawPath(p.path!, paint..color = PennaColors.primary),
+        );
       }
     }
 

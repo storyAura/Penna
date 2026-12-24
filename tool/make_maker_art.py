@@ -8,13 +8,16 @@
 - 位置用「格」:小人正中是 x=0,头发顶 y=8,眼睛 y=27,手臂 y=39–46,腰 y=50,脚底 y=71。
 - 每张原图的比例都不一样,所以先在图上量出袖口、腰、开口、左右脚,再拉到同一组尺寸上(下面的常量):
   袖子一样粗、裤腰一样宽、鞋对着腿,怎么搭都接得上。
+- 「画面」那一格的小图、姿势的关节在「素材」旁边的「第四批交付」里,写成 assets/maker/scene/ 和 poses.json。
 - art.tsv 每行:文件 哪一项 中文 英文 层 x y 宽 高 主色 记号
   层:数字小的在后面。主色:整件都是固定颜色时,用户选了颜色就换掉这个颜色。
-  记号:`split` 前襟从中间分开,`cap` 扣在头上的帽子(高过它的头发不画),`arms` 袖子盖得住里面那件的,`loose` 宽袖,
+  记号:`split` 前襟从中间分开,`cap` 扣在头上的帽子(高过它的头发不画),`arms` 袖子盖得住里面那件的,`loose=<y>` 宽袖垂到哪,
+  `legs` 裤腿分得开(摆姿势时一条条转),
   `pair=<x>` 左右一对,内沿离正中多远,`spot=<x>,<y>,<r>` 眼珠在哪、多大(眼型)或虎牙长在哪(表情),
   `on=mouth` 跟着嘴放、`on=lid` 跟着上眼皮放(y 从那里算起)。文件是 `-` 的词没有图,由程序画。
 """
 
+import json
 import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -40,9 +43,13 @@ SKIP = {
     ("hair.tie", "披散"), ("eyes.pupil", "渐变瞳"), ("eyes.pupil", "异色瞳"),
     ("eyes.pupil", "无高光"), ("legs.kind", "光腿"), ("shoes.kind", "赤脚"),
 }
-# 分前后两片的:后片的编号 → 它属于哪一件
-BEHIND = [("hat.kind", "兜帽"), ("hat.kind", "头纱"), ("hat.kind", "修女头巾"),
-          ("outer.kind", "长斗篷"), ("outer.kind", "燕尾服")]
+# 不照词库先后编号的几张:编号 → 它属于哪个词(分前后两片的后片、姿势带的道具、闭着的眼睛)
+EXTRA = {
+    "behind": [("hat.kind", "兜帽"), ("hat.kind", "头纱"), ("hat.kind", "修女头巾"), ("outer.kind", "长斗篷"), ("outer.kind", "燕尾服")],
+    "prop": [("scene.pose", "坐在椅子上"), ("scene.pose", "靠着墙"), ("scene.pose", "拔剑"), ("scene.pose", "拔剑"),
+             ("scene.pose", "举枪"), ("scene.pose", "施法")],
+    "shut": [("scene.gaze", "闭眼")],
+}
 
 # 画在「内搭」那几张图里、后来归进「全身」的:图的编号 → 词
 MOVED = {15: "旗袍", 16: "和服", 17: "连衣裙", 18: "礼服长裙", 19: "哥特洋装", 20: "女仆装", 21: "修女服",
@@ -53,6 +60,13 @@ MAIN = {"waist_12": "#3FA37C", "neck_14": "#E0B84C", "neck_15": "#E0B84C", "hold
         "hold_09": "", "hold_12": "", "hold_18": "", "hold_27": "", "eyes_shape_07": "", "face_mark_10": "", "inner_20": ""}
 
 FACE = dict(frame=16.56, at=(0, 27.1))
+
+# 姿势图:头比我们的小人小,一格 6.8 像素,正中(256, 256)是小人身上的哪里。
+POSE = dict(frame=6.8, at=(0, 40.4))
+# 手臂画在哪(左、右,照画面):0 身子前面、头后面,1 头前面,2 身子后面,3 只有手在后面(插兜)
+REACH = {2: (0, 3), 5: (0, 1), 10: (0, 1), 18: (1, 1)}
+# 站直时两条腿的胯、膝、脚踝
+STAND = {"left_leg": [(237, 353), (231, 394), (231, 434)], "right_leg": [(276, 353), (282, 394), (282, 434)]}
 
 # 每一类:素材名 → (哪一项, 默认摆法, {编号: 单独的摆法})
 # 摆法:w/h 宽高(只给一个就等比),sx/sy 每格多少像素,cx 中心,t 上沿 / b 下沿 / m 中间,
@@ -130,14 +144,15 @@ PLACE = {
         5: dict(sy=9.2), 14: dict(torso=11.6),
         # 宽袖、斗篷、护甲:不照袖口对
         19: dict(body=0, w=40, t=36.6), 20: dict(body=0, w=36, t=32.4, b=69.5), 21: dict(body=0, w=42, t=35.6),
-        22: dict(body=0, w=50, t=35.6, b=69, arms=1), 23: dict(loose=1), 24: dict(loose=1), 26: dict(loose=1),
+        22: dict(body=0, w=50, t=35.6, b=69, arms=1, loose=1), 23: dict(loose=1), 24: dict(loose=1), 26: dict(loose=1),
         28: dict(body=0, w=42, t=36.4), 29: dict(torso=10.6), 30: dict(body=0, w=24, h=19, t=36.6),
-        31: dict(body=0, w=22, h=18, t=37), 32: dict(body=0, w=54, h=23, t=36.6),
+        31: dict(body=0, w=22, h=18, t=37), 32: dict(body=0, w=54, h=23, t=36.6), 33: dict(body=0, w=22.6, t=36.6, b=57.4),
     }),
     "inner": ("inner.kind", dict(layer=30, body=INNER), {
         13: dict(loose=1), 15: dict(layer=42, sy=10.4), 16: dict(layer=42, loose=1, torso=10),
         **{i: dict(layer=42, torso=8.6) for i in (17, 19, 20, 21, 22)},
         18: dict(layer=42, body=0, w=42, t=38.6, b=70), 26: dict(layer=31), 27: dict(layer=31),
+        30: dict(body=0, w=18.8, t=38, b=54.6), 31: dict(body=0, w=19.2, t=37.4, b=54.4), 39: dict(body=0, w=18.6, t=36, b=54.6),
     }),
     # 裙装在下装外面,连裤的在下装里面;没袖子、泡泡袖的照宽和上下沿摆
     "dress": ("dress.kind", dict(layer=42, body=INNER, torso=8.6), {
@@ -148,6 +163,7 @@ PLACE = {
         16: dict(body=0, w=29.8, t=37.6, b=57.8), 17: dict(body=0, w=32.4, t=37, b=57.8),
         **{i: dict(loose=1, torso=8.8) for i in (18, 19, 20, 21, 22, 23)},
         **{i: dict(layer=31, torso=9) for i in (25, 26, 27, 28, 29, 31, 32, 33, 34, 35, 36)},
+        40: dict(layer=31, torso=9, sy=12), 41: dict(layer=31, body=0, w=19.6, t=37.4, b=69), 42: dict(body=0, w=27, t=35.6, b=63.4),
     }),
     "gloves": ("gloves.kind", dict(layer=46, pair=1, hand=HAND, out=30.7), {
         3: dict(out=28.6), 7: dict(layer=54, hand=(38.4, 47.0)), 8: dict(layer=54),
@@ -179,12 +195,13 @@ PLACE = {
     }),
     # 长裤都到脚踝;裙子在连衣裙里面
     "bottom": ("bottom.kind", dict(layer=41, waist=WAIST, sy=18.4, t=48.2), {
-        **{i: dict(layer=34, b=67.6) for i in (12, 14, 15, 18, 20)}, 13: dict(b=69.4), 16: dict(layer=34), 19: dict(layer=34),
+        **{i: dict(layer=34, b=67.6) for i in (12, 14, 15, 18, 20)}, 13: dict(b=69.4, legs=1), 16: dict(layer=34), 19: dict(layer=34),
         10: dict(t=45.3), 11: dict(layer=44, t=47),
         # 第四批的裙子:下摆到哪都写明,图画多大都行
         **{i: dict(b=b) for i, b in zip(range(22, 46), (
             56.6, 63, 60.9, 60, 57.2, 57.7, 60, 62.6, 59.8, 57, 58.8, 61, 69.3, 68.8, 61, 61, 67.4, 66.4, 58.4, 68.8, 60.6, 59.2, 69.2, 60.6))},
         24: dict(t=45.3, b=60.9), 25: dict(waist=0, w=26, t=36.8, b=60), 40: dict(t=46.2, b=58.4), 17: dict(layer=34, waist=0, sx=14.2, t=43.4, b=67.6), 21: dict(layer=36, t=50.5, b=68),
+        46: dict(layer=34, b=67.4), 47: dict(layer=34, b=67.8), 48: dict(b=69.4, legs=1), 49: dict(b=60.6), 50: dict(layer=34, b=65.4), 51: dict(b=57.8),
     }),
     "legs": ("legs.kind", dict(layer=28, pair=1, span=LEG, sy=21.5, b=69), {
         1: dict(sy=18), 2: dict(sy=19), 3: dict(sy=19, span=(0.35, 7.8)), 6: dict(span=(0.35, 7.4), t=50),
@@ -199,6 +216,8 @@ PLACE = {
         1: dict(w=40, t=5, b=41), 2: dict(w=42, t=5, b=52), 3: dict(w=41, t=5, b=46), 4: dict(w=46, t=37, b=71),
         5: dict(w=25, t=48, b=69),
     }),
+    "prop": (None, dict(layer=5, **POSE), {3: dict(layer=9), **{i: dict(layer=96) for i in (4, 5, 6)}}),
+    "shut": (None, dict(layer=64, w=19.1, m=27.9), {}),
 }
 
 
@@ -494,6 +513,45 @@ def rim(im, n):
     return Image.alpha_composite(out, im)
 
 
+def scenes(src):
+    """「画面」那一格:选项的小图(编号照词库的先后),和每个姿势的关节(格)。"""
+    out = ROOT / "assets/maker/scene"
+    out.mkdir(exist_ok=True)
+    for dim, files, box in (
+            ("scene.place", "画面预览/地点/scene_[0-9][0-9].png", (16, 16, 496, 496)),
+            ("scene.light", "画面预览/光线/light_[0-9][0-9].png", (16, 16, 496, 496)),
+            ("scene.elite", "画面预览/构图/composition_[0-9][0-9].png", (16, 16, 496, 496)),
+            ("scene.pose", "身体动作/单款参考/pose_[0-9][0-9].png", (40, 36, 472, 468)),
+            ("scene.gaze", "身体动作/单款参考/gaze_[0-9][0-9].png", (80, 69, 432, 421))):
+        for f in src.glob(files):
+            im = Image.open(f).convert("RGBA").crop(box).resize((200, 200), Image.LANCZOS)
+            im.save(out / f"{dim}_{f.stem[-2:]}.webp", quality=88, method=6)
+
+    k, (cx, cy) = POSE["frame"], POSE["at"]
+    at = lambda p: [round(cx + (p[0] - 256) / k, 2), round(cy + (p[1] - 256) / k, 2)]
+    off = lambda p, q: [round((p[0] - q[0]) / k, 2), round((p[1] - q[1]) / k, 2)]
+    poses = {}
+    for p in json.loads((src / "身体动作/动作锚点.json").read_text("utf-8"))["poses"]:
+        bones, front = p["bones"], p["foreground_arms"]
+        reach = REACH.get(p["id"], (0, 0))
+        arms = [[at(j) for j in bones[s]["joints"]] for s in ("left", "right")]
+        # 侧着身的,两肩画得近;我们的衣服是正面的,照正面的肩宽(离正中 7.06)往两边让。
+        mid = (arms[0][0][0] + arms[1][0][0]) / 2
+        for s, arm in zip((-1, 1), arms):
+            by = mid + s * 7.06 - arm[0][0]
+            for j in arm:
+                j[0] = round(j[0] + by, 2)
+        poses[p["name"]] = dict(
+            head=[*off(p["head_center"], (256, 143)), p["head_rotation"]],
+            body=[off(p["torso_top"], (256, 238)), off(p["hip_center"], (256, 347))],
+            arms=arms,
+            reach=[reach[i] if front[s] else 2 for i, s in enumerate(("left", "right"))],
+            legs=[[off(j, was) for j, was in zip(bones[s]["joints"], STAND[s])] for s in STAND],
+        )
+    (ROOT / "assets/maker/poses.json").write_text(
+        "{\n" + ",\n".join(f'"{zh}": {json.dumps(v)}' for zh, v in poses.items()) + "\n}\n", "utf-8", newline="\n")
+
+
 def main():
     src = Path(sys.argv[1])
     lib = words()
@@ -502,7 +560,7 @@ def main():
         f.unlink()
     rows, todo = [], []
     for name, (dim, base, own) in PLACE.items():
-        items = lib[dim] if dim else [next(w for w in lib[d] if w[1] == zh) for d, zh in BEHIND]
+        items = lib[dim] if dim else [next(w for w in lib[d] if w[1] == zh) for d, zh in EXTRA[name]]
         got = cells(src, name, len(items))
         for i, (dim, zh, en) in enumerate(items, 1):
             o = {**base, **own.get(i, {})}
@@ -517,7 +575,14 @@ def main():
             mid = im.width // 2
             if name == "outer" and not solid(im).crop((mid - 1, 0, mid + 2, im.height)).getbbox():
                 flags.append("split")
-            flags += [k for k in ("cap", "arms", "loose") if o.get(k)]
+            flags += [k for k in ("cap", "arms") if o.get(k)]
+            if o.get("loose"):  # 袖子垂到哪:在小臂那一列往下量
+                col = np.asarray(im)[:, round((18 - x) / w * im.width), 3] > 60
+                top = np.argmax(col)
+                end = np.argmin(col[top:])
+                flags.append("loose=%.1f" % (y + (top + end if end else im.height) / im.height * h))
+            if name in ("bottom", "dress") and (o["layer"] < 40 or o.get("legs")):
+                flags.append("legs")
             if o.get("pair") and not o.get("one"):
                 near = np.argmax((np.asarray(im)[:, mid:, 3] > 24).any(0)) / im.width * w
                 flags.append(f"pair={near:.2f}")
@@ -542,7 +607,9 @@ def main():
                              "" if name == "eyes_shape" else MAIN.get(file, main_color(im)), " ".join(flags)])
     # 没有图的词也写上:别的词才不会错配过来(「无高光」配成「圆环瞳」)。
     every = [line.split("\t") for line in (ROOT / "assets/maker/words.tsv").read_text("utf-8").splitlines()]
-    rows += [["-", r[0], r[2], r[3], 0, 0, 0, 0, 0, "", ""] for r in every if len(r) > 2 and (r[0], r[2]) in SKIP]
+    rows += [["-", r[0], r[2], r[3], 0, 0, 0, 0, 0, "", ""] for r in every
+             if len(r) > 2 and ((r[0], r[2]) in SKIP or r[0] in ("scene.pose", "scene.gaze"))]
+    scenes(src.parent / "第四批交付")
     with ThreadPoolExecutor() as pool:
         list(pool.map(lambda t: t[0].save(t[1], lossless=True, quality=50, method=4), todo))
     head = "# 小人的素材:由 tool/make_maker_art.py 生成,别手改。文件 哪一项 中文 英文 层 x y 宽 高 主色 记号"
