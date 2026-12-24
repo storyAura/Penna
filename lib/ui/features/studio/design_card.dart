@@ -59,7 +59,11 @@ class DesignCard extends StatelessWidget {
               if (read.design.text(key) case final t when t.isNotEmpty)
                 _row(tr(value), t),
             if (read.design.nl.isNotEmpty) _row(tr('英文描述'), read.design.nl),
-            for (final s in read.shots) _row(tr(s.kind), s.prompt),
+            for (final s in read.shots)
+              _row(
+                tr(s.kind),
+                s.idea.isEmpty ? s.prompt : '${s.idea}\n${s.prompt}',
+              ),
           ],
         ],
       ),

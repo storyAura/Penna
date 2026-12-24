@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
@@ -37,7 +39,8 @@ class PennaField extends StatefulWidget {
   /// 机密字段:默认打码,可点眼睛查看。
   final bool obscure;
 
-  /// 为 null 时跟着内容长高,不在框里滚;[minLines] 是空着时几行高。
+  /// 为 null 时跟着内容长高,不在框里滚,太长的先收着、点「展开全文」看全;
+  /// [minLines] 是空着时几行高。
   final int? maxLines;
   final int? minLines;
 
@@ -53,6 +56,45 @@ class _PennaFieldState extends State<PennaField> {
       ? TextEditingController(text: widget.value)
       : _VarController(text: widget.value);
   bool _hidden = true;
+
+  /// 长的展开着没有;点进去写字也算展开。
+  bool _open = false;
+
+  static const _style = TextStyle(fontSize: 13, height: 1.5);
+
+  /// 收着时露几行;多出不到两行的不收,省得只藏一两行。
+  static const _folded = 6;
+
+  /// 现在的字在 [width] 宽的框里要不要收。
+  bool _long(BuildContext context, double width) {
+    final text = TextPainter(
+      text: TextSpan(
+        text: _controller.text,
+        style: Theme.of(context).textTheme.bodyLarge?.merge(_style) ?? _style,
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: _folded + 2,
+      // 框里左右各空 10,光标占 3。
+    )..layout(maxWidth: math.max(0, width - 23));
+    final long = text.didExceedMaxLines;
+    text.dispose();
+    return long;
+  }
+
+  /// 收起后回到这一格的开头,不然一下子滑到很后面的格子去。
+  void _fold() {
+    FocusScope.of(context).unfocus();
+    setState(() => _open = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        Scrollable.ensureVisible(
+          context,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        );
+      }
+    });
+  }
 
   /// 刚打的字正在传出去:外面整理过再传回来的(角色卡「名字：」变「名字: 」)不盖掉正在打的。
   bool _typing = false;
@@ -95,6 +137,71 @@ class _PennaFieldState extends State<PennaField> {
     super.dispose();
   }
 
+  Widget _field(InputBorder border, {bool folded = false}) => TextField(
+    contextMenuBuilder: pennaTextMenu,
+    controller: _controller,
+    focusNode: widget.focusNode,
+    onChanged: _typed,
+    obscureText: widget.obscure && _hidden,
+    maxLines: widget.obscure
+        ? 1
+        : folded
+        ? _folded
+        : widget.maxLines,
+    // 收着时滚轮照样滚外面那一栏,不在框里滚。
+    scrollPhysics: folded ? const NeverScrollableScrollPhysics() : null,
+    minLines: widget.obscure ? null : widget.minLines,
+    style: _style,
+    decoration: InputDecoration(
+      isDense: true,
+      filled: true,
+      fillColor: PennaColors.card,
+      hintText: widget.hint,
+      hintStyle: TextStyle(color: PennaColors.slate400),
+      contentPadding: const EdgeInsets.all(10),
+      border: border,
+      enabledBorder: border,
+      suffixIcon: widget.obscure
+          ? IconButton(
+              tooltip: _hidden ? tr('显示') : tr('隐藏'),
+              iconSize: 16,
+              icon: Icon(
+                _hidden
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+              ),
+              onPressed: () => setState(() => _hidden = !_hidden),
+            )
+          : null,
+    ),
+  );
+
+  Widget _more() => Align(
+    alignment: Alignment.centerRight,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(4),
+      onTap: _open ? _fold : () => setState(() => _open = true),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              _open ? Icons.expand_less : Icons.expand_more,
+              size: 14,
+              color: PennaColors.primary,
+            ),
+            const SizedBox(width: 2),
+            Text(
+              _open ? tr('收起') : tr('展开全文'),
+              style: TextStyle(fontSize: 11.5, color: PennaColors.primary),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final border = OutlineInputBorder(
@@ -121,38 +228,28 @@ class _PennaFieldState extends State<PennaField> {
           ],
         ),
         const SizedBox(height: 4),
-        TextField(
-          contextMenuBuilder: pennaTextMenu,
-          controller: _controller,
-          focusNode: widget.focusNode,
-          onChanged: _typed,
-          obscureText: widget.obscure && _hidden,
-          maxLines: widget.obscure ? 1 : widget.maxLines,
-          minLines: widget.obscure ? null : widget.minLines,
-          style: const TextStyle(fontSize: 13, height: 1.5),
-          decoration: InputDecoration(
-            isDense: true,
-            filled: true,
-            fillColor: PennaColors.card,
-            hintText: widget.hint,
-            hintStyle: TextStyle(color: PennaColors.slate400),
-            contentPadding: const EdgeInsets.all(10),
-            border: border,
-            enabledBorder: border,
-            suffixIcon: widget.obscure
-                ? IconButton(
-                    tooltip: _hidden ? tr('显示') : tr('隐藏'),
-                    iconSize: 16,
-                    icon: Icon(
-                      _hidden
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                    ),
-                    onPressed: () => setState(() => _hidden = !_hidden),
-                  )
-                : null,
-          ),
-        ),
+        if (widget.maxLines == null && !widget.obscure)
+          LayoutBuilder(
+            builder: (context, box) {
+              final long = _long(context, box.maxWidth);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onFocusChange: (on) {
+                      if (on && !_open) setState(() => _open = true);
+                    },
+                    child: _field(border, folded: long && !_open),
+                  ),
+                  if (long) _more(),
+                ],
+              );
+            },
+          )
+        else
+          _field(border),
         if (widget.vars case final vars? when vars.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 4),

@@ -133,7 +133,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('长文字整段显示、能复制;打全角冒号不会把字和光标弄乱;整体能收起', (tester) async {
+  testWidgets('长文字先收着、能展开、能复制;打全角冒号不会把字和光标弄乱;整体能收起', (tester) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -146,11 +146,30 @@ void main() {
     );
     final long = List.filled(40, 'a long caption').join(' ');
     final board = await _open(tester, Layout(caption: long));
-    final editable = tester.state<EditableTextState>(
-      find.descendant(of: _field('整体描述'), matching: find.byType(EditableText)),
-    );
-    expect(editable.renderEditable.maxLines, isNull);
-    expect(editable.widget.scrollController?.position.maxScrollExtent ?? 0, 0);
+    // 太长的先收着,只露几行;点「展开全文」看全,再点收回去。
+    int? lines() => tester
+        .state<EditableTextState>(
+          find.descendant(
+            of: _field('整体描述'),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .renderEditable
+        .maxLines;
+    expect(lines(), 6);
+    expect(find.text('展开全文'), findsOneWidget);
+    await tester.tap(find.text('展开全文'));
+    await tester.pumpAndSettle();
+    expect(lines(), isNull);
+    await tester.ensureVisible(find.text('收起'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('收起'));
+    await tester.pumpAndSettle();
+    expect(lines(), 6);
+    // 点进去写字也展开,写着的时候不会收回去。
+    await tester.tap(_field('整体描述'));
+    await tester.pumpAndSettle();
+    expect(lines(), isNull);
     await tester.tap(_action('整体描述', '复制'));
     await tester.pump();
     expect(copied, long);

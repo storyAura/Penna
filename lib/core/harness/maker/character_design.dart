@@ -325,8 +325,13 @@ const makerShots = ['白底立绘', '带背景立绘', '半身立绘', '精二�
 /// 「设定和背景」一次出的几张。
 const makerSetShots = ['白底立绘', '带背景立绘', '设定表'];
 
-/// 角色的一张图:哪一种、提示词、出好的文件。
-typedef MakerShot = ({String kind, String prompt, List<String> images});
+/// 角色的一种图:哪一种、从设定里取了什么(给用户看的一句)、提示词、出好的文件。
+typedef MakerShot = ({
+  String kind,
+  String idea,
+  String prompt,
+  List<String> images,
+});
 
 /// 一格选了什么,连成短短一句(「炭灰毡帽 · 红蝴蝶结」「银白 · 水母头 · 齐刘海」);没选是空串。
 String partSummary(MakerPart part, Map<String, MakerPick> picks) {
@@ -508,7 +513,12 @@ applyDesignReply(
         if (s is Map &&
             makerShots.contains(s['kind']) &&
             str(s['prompt']).isNotEmpty)
-          (kind: '${s['kind']}', prompt: str(s['prompt']), images: const []),
+          (
+            kind: '${s['kind']}',
+            idea: str(s['idea']),
+            prompt: str(s['prompt']),
+            images: const [],
+          ),
   ];
   return (
     design: next,

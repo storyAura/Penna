@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
@@ -90,6 +91,19 @@ class MakerBoard extends ChangeNotifier {
   MakerShot? shot(String kind) =>
       shots.where((s) => s.kind == kind).firstOrNull;
   MakerSaved? get saved => _saved[design.id];
+
+  /// 设定页眼前看的是哪一种图;没点过的先看有图的那种。
+  String get shotKind =>
+      _shotKind ??
+      shots.where((s) => s.images.isNotEmpty).firstOrNull?.kind ??
+      makerShots.first;
+  String? _shotKind;
+
+  void openShot(String kind) {
+    _shotKind = kind;
+    notifyListeners();
+  }
+
   List<Attachment> get refs => _refs[design.id] ?? const [];
 
   /// 写英文描述时带不带小人现在的样子;模型看不了图时用户会关掉。
@@ -121,8 +135,11 @@ class MakerBoard extends ChangeNotifier {
   /// 眼前这个角色的「[kind]」还有几张没出完。
   int drawing(String kind) => _drawing['${design.id}/$kind'] ?? 0;
 
+  /// 编号照时间排,同一瞬间建的两个也不一样。
   static CharacterDesign _blank() =>
-      CharacterDesign(id: '${DateTime.now().microsecondsSinceEpoch}');
+      CharacterDesign(id: '${_lastId = math.max(_lastId + 1, _now)}');
+  static int _lastId = 0;
+  static int get _now => DateTime.now().microsecondsSinceEpoch;
 
   String nameOf(int i) =>
       _designs[i].name.isEmpty ? tr('角色 {0}', [i + 1]) : _designs[i].name;
@@ -306,7 +323,7 @@ class MakerBoard extends ChangeNotifier {
     final parts = {for (final d in r.dims) partOfDim(d)!.name};
     if (r.design != design) _put(r.design);
     for (final s in r.shots) {
-      _setShot(design.id, s.kind, prompt: s.prompt);
+      _setShot(design.id, s.kind, idea: s.idea, prompt: s.prompt);
     }
     final draw = [
       for (final s in r.shots)
@@ -328,12 +345,15 @@ class MakerBoard extends ChangeNotifier {
   void _setShot(
     String id,
     String kind, {
+    String? idea,
     String? prompt,
     List<String> images = const [],
   }) {
     final old = shotsOf(id).where((s) => s.kind == kind).firstOrNull;
     final now = (
       kind: kind,
+      // 提示词重写了,旧的那句就对不上了。
+      idea: idea ?? old?.idea ?? '',
       prompt: prompt ?? old?.prompt ?? '',
       images: List<String>.unmodifiable([...?old?.images, ...images]),
     );
@@ -367,6 +387,7 @@ class MakerBoard extends ChangeNotifier {
               ? s
               : (
                   kind: s.kind,
+                  idea: s.idea,
                   prompt: s.prompt,
                   images: List<String>.unmodifiable(
                     s.images.where((i) => i != path),
@@ -483,7 +504,12 @@ class MakerBoard extends ChangeNotifier {
                 if (kept.contains(key))
                   key: [
                     for (final s in value)
-                      {'kind': s.kind, 'prompt': s.prompt, 'images': s.images},
+                      {
+                        'kind': s.kind,
+                        'idea': s.idea,
+                        'prompt': s.prompt,
+                        'images': s.images,
+                      },
                   ],
             },
             'refs': {
@@ -528,6 +554,7 @@ class MakerBoard extends ChangeNotifier {
               if (makerShots.contains((s as Map)['kind']))
                 (
                   kind: '${s['kind']}',
+                  idea: '${s['idea'] ?? ''}',
                   prompt: '${s['prompt'] ?? ''}',
                   images: paths(s['images']),
                 ),

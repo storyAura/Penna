@@ -159,7 +159,7 @@ class _SummaryCard extends StatefulWidget {
 }
 
 class _SummaryCardState extends State<_SummaryCard> {
-  /// 几格都跟着内容长高,写得多时能整块收起来。
+  /// 几格都跟着内容长高(太长的先只露几行),整块也能收起来。
   bool _open = true;
 
   LayoutBoard get board => widget.board;

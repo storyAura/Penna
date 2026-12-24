@@ -45,7 +45,7 @@ extension StudioMaker on StudioViewModel {
         '"nl": "One English paragraph describing the character.", '
         '"name": "沈雨眠", "title": "港城私家侦探 · 24 岁", "story": "背景故事", "personality": "性格", '
         '"catchphrase": "口癖", "palette": "卡其 60%、炭灰 30%、翠绿 10%", '
-        '"shots": [{"kind": "白底立绘", "prompt": "……"}], "draw": false}</$characterDesignTag>\n'
+        '"shots": [{"kind": "白底立绘", "idea": "安静站着;手指轻碰胸前的旧信物", "prompt": "……"}], "draw": false}</$characterDesignTag>\n'
         '- slots 的键只能用下面这些:\n$slots\n'
         '- 这些能同时戴好几件:${[for (final d in makerMany) d].join('、')}。第二件起键后面加 #2、#3……'
         '(最多 #$makerMost,接着已有的往下排),颜色跟同一个号,如 "hat.kind#2" 的颜色是 "hat.color#2"。\n'
@@ -66,6 +66,8 @@ extension StudioMaker on StudioViewModel {
         '- nl 是一段英文:先长相,再从头到脚的衣服,只写人本身,不写背景、动作、构图。用户要描述时才写;'
         '已有描述、这次又改了搭配的,顺手重写。\n'
         '- shots 是出图提示词,kind 只能是:${makerShots.join('、')}。照上面「五种图」的做法写,'
+        '再照「照设定画」把【设定】里的背景故事、性格、口癖、配色画进去(同一条里新写了设定就照新的;设定空着就照身份、气质和搭配写)。'
+        'idea 用用户的语言写这张图从设定里取了什么:两三样,分号隔开,四十个字以内,写了的 prompt 里必须真的有。'
         '写成标签还是英文句子看【出图提示词写成】。画面那一格选了姿势、视线就用上。'
         '用户点按钮要出图时程序收到提示词就出;他在对话里直接要你出图时写 "draw": true,没说要出就不写 draw。'
         '改了搭配以后,已有的提示词不用自动重写,用户再要出图时照新的搭配写。\n'
@@ -142,7 +144,7 @@ extension StudioMaker on StudioViewModel {
   /// 请 Agent 写这几种图的提示词,写来就出。发不出返回原因。
   String? askShots(List<String> kinds, [List<Attachment> images = const []]) =>
       _askMaker(
-        tr('照现在的搭配出图:{0}', [kinds.map(tr).join(tr('、'))]),
+        tr('照设定和现在的搭配出图:{0}', [kinds.map(tr).join(tr('、'))]),
         kinds,
         images,
       );

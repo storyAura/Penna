@@ -20,6 +20,7 @@ import 'package:penna/ui/features/maker/maker_doll_paint.dart';
 import 'package:penna/ui/features/maker/maker_figure.dart';
 import 'package:penna/ui/features/maker/maker_page.dart';
 import 'package:penna/ui/features/maker/maker_picker.dart';
+import 'package:penna/ui/features/maker/maker_setting.dart';
 import 'package:penna/ui/features/studio/design_card.dart';
 import 'package:penna/ui/features/studio/studio_view_model.dart';
 
@@ -440,6 +441,104 @@ void main() {
       ..pickEye('eyes.pupil', true, [_word('eyes.pupil', (w) => w.zh == '竖瞳')]);
     await tester.pumpAndSettle();
     expect(find.text('— / 竖瞳'), findsOneWidget);
+  });
+
+  test('配色读成一条颜色:一段几个颜色都认,认不出的空着,没写百分比不算', () {
+    String hex(String dim, String zh) => _word(dim, (w) => w.zh == zh).hex;
+    final parts = readPalette(_words, '纯白 60%、薄荷绿 30%、绯红与明黄/夜蓝紫 10%');
+    expect(parts.map((p) => p.share), [60, 30, 10]);
+    expect(parts[0].hexes, [hex('hair.color', '纯白')]);
+    expect(parts[1].hexes, [hex('cloth', '薄荷绿')]);
+    expect(parts[2].hexes, [
+      hex('cloth', '绯红'),
+      hex('cloth', '黄'),
+      hex('cloth', '紫'),
+    ]);
+    final en = readPalette(_words, 'khaki 60%, charcoal and teal 40%');
+    expect(en[0].hexes, [hex('cloth', '卡其')]);
+    expect(en[1].hexes, [hex('cloth', '炭灰'), hex('cloth', '青')]);
+    expect(readPalette(_words, '某某 100%').single.hexes, isEmpty);
+    expect(readPalette(_words, '白配绿'), isEmpty);
+  });
+
+  test('每种图记着从设定里取了什么:存得住,重写时跟着换', () async {
+    final dir = Directory.systemTemp.createTempSync('penna_maker');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    String reply(String idea) =>
+        '<character-design>{"shots": [{"kind": "精二立绘", $idea'
+        '"prompt": "1girl, broken star ring"}]}</character-design>';
+    final board = MakerBoard(words: _words, dir: dir)
+      ..applyReply(reply('"idea": "坐在停摆的星盘上", '));
+    expect(board.shot('精二立绘')!.idea, '坐在停摆的星盘上');
+    board.addImages(board.design.id, '精二立绘', ['a.png']);
+    board.flush();
+    final again = MakerBoard(words: _words, dir: dir);
+    await again.load();
+    expect(again.shot('精二立绘')!.idea, '坐在停摆的星盘上');
+    expect(again.shotKind, '精二立绘');
+    again.applyReply(reply(''));
+    expect(again.shot('精二立绘')!.idea, '');
+    expect(again.shot('精二立绘')!.images, ['a.png']);
+    again.flush();
+  });
+
+  testWidgets('设定页:页签换着看哪种图;点旧图看旧图,又出了新的回去看新的;档案直接改', (tester) async {
+    final board = MakerBoard(words: _words);
+    final id = board.design.id;
+    board
+      ..applyReply(
+        '<character-design>{"name": "绿芒", "palette": "纯白 60%、红 40%", '
+        '"shots": [{"kind": "带背景立绘", "idea": "旧塔的窗边", '
+        '"prompt": "1girl, old tower"}]}</character-design>',
+      )
+      ..addImages(id, '带背景立绘', ['a.png', 'b.png']);
+    final asked = <String>[], redrawn = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: board,
+            builder: (_, _) => MakerSetting(
+              board: board,
+              onAskShot: asked.add,
+              onRedraw: redrawn.add,
+            ),
+          ),
+        ),
+      ),
+    );
+    // 大图是哪张:不按小图读的那个。
+    String big() => tester
+        .widgetList<Image>(find.byType(Image))
+        .map((i) => i.image)
+        .whereType<FileImage>()
+        .single
+        .file
+        .path;
+    expect(find.textContaining('旧塔的窗边', findRichText: true), findsOneWidget);
+    expect(big(), 'b.png');
+    await tester.tap(find.byKey(const ValueKey('a.png')), warnIfMissed: false);
+    await tester.pump();
+    expect(big(), 'a.png');
+    board.addImages(id, '带背景立绘', ['c.png']);
+    await tester.pump();
+    expect(big(), 'c.png');
+    await tester.tap(find.text('提示词 ▾'));
+    await tester.pump();
+    expect(find.text('1girl, old tower'), findsOneWidget);
+    await tester.tap(find.text('照设定重画'));
+    await tester.tap(find.text('再出一张'));
+    // 换到还没出过的那种:只有「照设定出图」。
+    await tester.tap(find.text('半身立绘'));
+    await tester.pump();
+    expect(find.text('再出一张'), findsNothing);
+    await tester.tap(find.text('照设定出图'));
+    expect(asked, ['带背景立绘', '半身立绘']);
+    expect(redrawn, ['带背景立绘']);
+    await tester.enterText(find.text('绿芒'), '绿芒二号');
+    expect(board.design.text('name'), '绿芒二号');
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 1));
   });
 
   test('自己配的渐变:名字照最接近的颜色叫', () {
@@ -895,6 +994,7 @@ void main() {
     board.redo();
     board.add();
     expect(board.designs, hasLength(2));
+    expect(board.design.id, isNot(first), reason: '同一瞬间建的编号也不能撞');
     board.add();
     expect(board.designs, hasLength(2), reason: '空白的不再加');
     board.setText('name', '乙');

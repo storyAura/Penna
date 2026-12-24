@@ -186,6 +186,53 @@ Map<String, List<MakerWord>> parseMakerWords(String tsv) {
   return found;
 }
 
+/// 设定里的配色「纯白 60%、薄荷绿 30%、绯红与明黄 10%」读成一段段的颜色,画成色条;
+/// 颜色名照词库找,找不到的那段是空的。没写百分比的不算。
+List<({double share, List<String> hexes})> readPalette(
+  Map<String, List<MakerWord>> words,
+  String text,
+) {
+  final named = [
+    for (final dim in const ['cloth', 'hair.color', 'eyes.color'])
+      for (final w in words[dim] ?? const <MakerWord>[])
+        if (w.hex.length == 7) w,
+  ];
+  String? find(String raw) {
+    final name = raw.trim().toLowerCase();
+    if (name.isEmpty) return null;
+    MakerWord? best;
+    // 名字里带着的词挑最长的;一样长的挑靠后的(「夜蓝紫」是紫)。
+    int rank(MakerWord w) {
+      final zh = name.lastIndexOf(w.zh), en = name.lastIndexOf(w.en);
+      return zh >= 0
+          ? w.zh.length * 1000 + zh
+          : en >= 0
+          ? w.en.length * 1000 + en
+          : -1;
+    }
+
+    for (final w in named) {
+      if (rank(w) > (best == null ? -1 : rank(best))) best = w;
+    }
+    final tail = name.replaceFirst(RegExp(r'色$'), '');
+    best ??= tail.isEmpty
+        ? null
+        : named.where((w) => w.zh.endsWith(tail[tail.length - 1])).firstOrNull;
+    return best?.hex;
+  }
+
+  return [
+    for (final m in RegExp(r'([^%％]*?)(\d+(?:\.\d+)?)\s*[%％]').allMatches(text))
+      (
+        share: double.parse(m[2]!),
+        hexes: [
+          for (final name in m[1]!.split(RegExp(r'[、,，;；/／+&与和及\s]+|\band\b')))
+            ?find(name),
+        ],
+      ),
+  ];
+}
+
 /// 自己配的渐变 `#上-#下`:名字从词库里找,上下两头各用最接近的那个颜色叫。
 ({String zh, String en, String hex}) makerGradient(
   Map<String, List<MakerWord>> words,

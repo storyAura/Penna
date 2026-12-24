@@ -29,8 +29,9 @@ function Set-Shortcut($name, $exe, $description) {
 
 # 把 $from 整个文件夹镜像到 $to(多的删掉、旧的换掉)。robocopy 的退出码小于 8 都算成功。
 function Copy-Build($from, $to) {
-  robocopy $from $to /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
-  if ($LASTEXITCODE -ge 8) { throw "复制到 $to 失败(robocopy $LASTEXITCODE)" }
+  robocopy $from $to /MIR /R:2 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
+  # 不写 /R 时它遇到占用的文件会重试一百万次,打包就停在这里不动。
+  if ($LASTEXITCODE -ge 8) { throw "复制到 $to 失败(robocopy $LASTEXITCODE),多半是 Penna 又打开了;新程序在 $from" }
 }
 
 # 旧版脚本把快捷方式指向 build 里的 Release:先把那份正式版搬到 dist\main,

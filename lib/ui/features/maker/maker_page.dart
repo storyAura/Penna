@@ -103,12 +103,15 @@ class _MakerWorkbenchState extends State<MakerWorkbench> {
   /// 还什么都没选时不出图:没有东西可写。
   Future<void> _askShots(List<String> kinds) async {
     if (board.design.picks.isEmpty) return _report(tr('先选几样'));
+    if (kinds.length == 1) board.openShot(kinds.single);
     final images = board.nl ? await _pictures() : const <Attachment>[];
     if (mounted) _report(widget.chat.askShots(kinds, images));
   }
 
   Future<void> _draw(String kind, String prompt) async {
-    board.show(true);
+    board
+      ..openShot(kind)
+      ..show(true);
     final done = await widget.chat.drawShot(kind, prompt);
     if (done.error case final why?) _report(tr('出图失败:{0}', [why]));
   }
