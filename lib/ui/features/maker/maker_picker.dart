@@ -97,6 +97,9 @@ class _MakerPickerState extends State<MakerPicker> {
   /// 眼睛的两项正在改哪一只:画面左边(false)、右边(true),两只一起是 null。
   final _side = <String, bool?>{};
 
+  /// 「自己配」渐变展开没有;没点过时照选的是不是自己配的。
+  bool? _mixing;
+
   /// 列出来的几项;右边那只眼睛的跟左边的写在同一项里。
   List<MakerDim> get _dims => [
     for (final d in widget.board.part.dims)
@@ -439,11 +442,25 @@ class _MakerPickerState extends State<MakerPicker> {
         : [?board.design.picks[board.keyOf(dim.id)]];
     final all = board.words[dim.words] ?? const <MakerWord>[];
     final groups = {for (final w in all) w.group};
-    bool has(MakerWord w) => on.any((p) => p.zh == w.zh);
+    // 自己配的渐变名字可能和词库里的一样,颜色也要对得上。
+    bool has(MakerWord w) =>
+        on.any((p) => p.zh == w.zh && (w.hex.length < 8 || p.hex == w.hex));
     final chosen = all.where(has).firstOrNull;
     // 自己写的、Agent 写的。
-    final own = on.where((p) => all.every((w) => w.zh != p.zh)).firstOrNull;
-    final group = _group[dim.id] ?? chosen?.group ?? groups.firstOrNull ?? '';
+    var own = chosen == null || makerMix.contains(dim.id)
+        ? on.where((p) => all.every((w) => w.zh != p.zh)).firstOrNull
+        : null;
+    // 自己配的渐变在「渐变」那组里接着调,不放进「自己写」。
+    const mix = '渐变';
+    final now = on.firstOrNull?.hex ?? '';
+    final mixed = chosen == null && groups.contains(mix) && now.length == 15;
+    if (mixed) own = null;
+    final group =
+        _group[dim.id] ??
+        (mixed ? mix : chosen?.group) ??
+        groups.firstOrNull ??
+        '';
+    final mixing = group == mix && (_mixing ?? mixed);
     final shown = [
       for (final w in all)
         if (groups.length < 2 || w.group == group) w,
@@ -533,7 +550,27 @@ class _MakerPickerState extends State<MakerPicker> {
                           on: has(w),
                           onTap: () => tap(w),
                         ),
+                if (group == mix)
+                  _WordChip(
+                    label: tr('自己配'),
+                    hint: '',
+                    dot: mixed ? makerHex(now) : null,
+                    low: mixed ? makerHexLow(now) : null,
+                    on: mixed,
+                    onTap: () => setState(() => _mixing = !mixing),
+                  ),
               ],
+            ),
+          if (mixing)
+            _GradientMaker(
+              key: ValueKey('${board.design.id} $side'),
+              // 从眼前的颜色改起;纯色的当上面那头。
+              hex: now.length == 15
+                  ? now
+                  : '${now.length == 7 ? now : '#EAB308'}-#F9A8D4',
+              onDone: (hex) => board.pickEye(dim.id, side, [
+                makerGradient(board.words, hex),
+              ]),
             ),
           const SizedBox(height: 6),
           _OwnWord(

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../../l10n/l10n.dart';
 
 /// 词库里的一个词:分组、中文、英文、颜色(`#RRGGBB`,从上到下渐变的是 `#RRGGBB-#RRGGBB`,没有是空串)。
@@ -182,6 +184,53 @@ Map<String, List<MakerWord>> parseMakerWords(String tsv) {
     (found[r[0]] ??= []).add((group: r[1], zh: r[2], en: at(3), hex: at(4)));
   }
   return found;
+}
+
+/// 自己配的渐变 `#上-#下`:名字从词库里找,上下两头各用最接近的那个颜色叫。
+({String zh, String en, String hex}) makerGradient(
+  Map<String, List<MakerWord>> words,
+  String hex,
+) {
+  // 换算成 OKLab 再比(照人眼看的差别);明暗看轻一点,不然亮绿会叫成黄。
+  List<double> lab(String hex) {
+    final [r, g, b] = [
+      for (final i in const [1, 3, 5])
+        math.pow(int.parse(hex.substring(i, i + 2), radix: 16) / 255, 2.2),
+    ];
+    final l = math.pow(0.4122 * r + 0.5363 * g + 0.0514 * b, 1 / 3);
+    final m = math.pow(0.2119 * r + 0.6807 * g + 0.1074 * b, 1 / 3);
+    final s = math.pow(0.0883 * r + 0.2817 * g + 0.6300 * b, 1 / 3);
+    return [
+      (0.2105 * l + 0.7936 * m - 0.0041 * s) * 0.63,
+      1.9780 * l - 2.4286 * m + 0.4506 * s,
+      0.0259 * l + 0.7828 * m - 0.8087 * s,
+    ];
+  }
+
+  final named = [
+    for (final w in [...?words['eyes.color'], ...?words['cloth']])
+      if (w.hex.length == 7) w,
+  ];
+  MakerWord near(String hex) {
+    final c = lab(hex);
+    double far(MakerWord w) {
+      final o = lab(w.hex);
+      return [for (var i = 0; i < 3; i++) math.pow(c[i] - o[i], 2)]
+          .fold(0, (sum, d) => sum + d);
+    }
+
+    return named.reduce((a, b) => far(b) < far(a) ? b : a);
+  }
+
+  final [top, low] = [for (final h in hex.split('-')) near(h)];
+  String joined(String en) => en.replaceAll(' ', '-');
+  return top.en == low.en
+      ? (zh: '${top.zh}渐变', en: '${top.en} gradient', hex: hex)
+      : (
+          zh: '${top.zh}到${low.zh}',
+          en: '${joined(top.en)}-to-${joined(low.en)} gradient',
+          hex: hex,
+        );
 }
 
 /// 词显示成什么:中文界面写中文,别的语言写英文(没有英文的写中文)。

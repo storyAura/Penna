@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:penna/core/harness/attachment.dart';
@@ -439,6 +440,104 @@ void main() {
       ..pickEye('eyes.pupil', true, [_word('eyes.pupil', (w) => w.zh == '竖瞳')]);
     await tester.pumpAndSettle();
     expect(find.text('— / 竖瞳'), findsOneWidget);
+  });
+
+  test('自己配的渐变:名字照最接近的颜色叫', () {
+    String en(String hex) => makerGradient(_words, hex).en;
+    expect(en('#10B981-#EAB308'), 'emerald-green-to-golden gradient');
+    expect(en('#BAE6FD-#DB2777'), 'ice-blue-to-magenta gradient');
+    expect(en('#DC2626-#D92020'), 'crimson gradient');
+    final own = makerGradient(_words, '#C0E8FF-#F9A8D4');
+    expect(own, (
+      zh: '冰蓝到樱粉',
+      en: 'ice-blue-to-pink gradient',
+      hex: '#C0E8FF-#F9A8D4',
+    ));
+    for (final (hex, zh) in [
+      ('#0B3D1E', '墨绿'),
+      ('#FF7F11', '橘'),
+      ('#3A0CA3', '靛蓝'),
+      ('#FFFFFF', '白'),
+      ('#000000', '黑'),
+      ('#FF4FA0', '玫红'),
+      ('#59D926', '翠绿'),
+      ('#059669', '翠绿'),
+      ('#FFFF00', '黄'),
+    ]) {
+      expect(makerGradient(_words, '$hex-$hex').zh, '$zh渐变', reason: hex);
+    }
+  });
+
+  testWidgets('选词栏:渐变能自己配,只改眼前那只;拖着不换、松手才换', (tester) async {
+    final board = MakerBoard(words: _words)
+      ..pickEye('eyes.color', null, [
+        _word('eyes.color', (w) => w.zh == '翠绿到金'),
+      ])
+      ..openPart('eyes');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 312,
+            child: ListenableBuilder(
+              listenable: board,
+              builder: (_, _) => MakerPicker(board: board, onAsk: (_) {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('上面'), findsNothing);
+    await tester.tap(find.text('自己配'));
+    await tester.pumpAndSettle();
+    // 从选着的那种改起,打开不算改。
+    expect(find.text('#059669'), findsOneWidget);
+    expect(board.design.picks['eyes.color']!.zh, '翠绿到金');
+    // 写色号改下面那头。
+    await tester.tap(find.text('下面'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, '#FACC15'), 'bae6fd');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    final mine = board.design.picks['eyes.color']!;
+    expect(mine.hex, '#059669-#BAE6FD');
+    expect(mine.en, 'emerald-green-to-ice-blue gradient');
+    expect(find.text('翠绿到冰蓝'), findsOneWidget);
+    // 只改右边:左边留着刚配的。
+    await tester.tap(find.text('右边').first);
+    await tester.pumpAndSettle();
+    final bar = find.byWidgetPredicate(
+      (w) => w is SizedBox && w.height == 96 && w.child is Stack,
+    );
+    final drag = await tester.startGesture(
+      tester.getTopRight(bar) + const Offset(-1, 1),
+      kind: PointerDeviceKind.mouse,
+    );
+    await drag.moveBy(const Offset(-40, 20));
+    await tester.pump();
+    expect(board.design.picks, isNot(contains('eyes.color2')));
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(board.design.picks['eyes.color'], mine);
+    expect(board.design.picks['eyes.color2']!.hex, endsWith('-#BAE6FD'));
+    // 对调;撤销一下就回到对调前。
+    final before = board.design.picks['eyes.color2']!.hex;
+    await tester.tap(find.byTooltip('上下对调'));
+    await tester.pumpAndSettle();
+    expect(board.design.picks['eyes.color2']!.hex, startsWith('#BAE6FD-'));
+    board.undo();
+    await tester.pumpAndSettle();
+    expect(board.design.picks['eyes.color2']!.hex, before);
+    expect(find.text(before.split('-').first), findsOneWidget);
+    // 换回纯色照旧能选。
+    await tester.tap(find.text('纯色'));
+    await tester.pumpAndSettle();
+    expect(find.text('自己配'), findsNothing);
+    await tester.tap(find.byTooltip('冰蓝'));
+    await tester.pumpAndSettle();
+    expect(board.design.picks['eyes.color2']!.zh, '冰蓝');
+    expect(tester.takeException(), isNull);
   });
 
   test('虎牙长在嘴上:换哪种表情都碰得到嘴,不会被刘海上面的嘴盖住', () {

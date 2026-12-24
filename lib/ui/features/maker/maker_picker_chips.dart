@@ -78,12 +78,13 @@ class _WordChip extends StatelessWidget {
     required this.on,
     required this.onTap,
     this.dot,
+    this.low,
     this.onRemove,
   });
 
   final String label, hint;
   final bool on;
-  final Color? dot;
+  final Color? dot, low;
   final VoidCallback onTap;
   final VoidCallback? onRemove;
 
@@ -106,7 +107,7 @@ class _WordChip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (dot case final color?) ...[
-                MakerDot(color: color, size: 10),
+                MakerDot(color: color, low: low, size: 10),
                 const SizedBox(width: 5),
               ],
               Flexible(
@@ -140,6 +141,199 @@ class _WordChip extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// 自己配渐变:先点「上面」「下面」选改哪一头,再在色块和彩虹条上点、拖,也能直接写色号。
+/// 拖着时只有这里的色点跟着变,松手才换到小人身上(每换一次都要重新染图)。
+class _GradientMaker extends StatefulWidget {
+  const _GradientMaker({super.key, required this.hex, required this.onDone});
+
+  /// `#上-#下`。
+  final String hex;
+  final ValueChanged<String> onDone;
+
+  @override
+  State<_GradientMaker> createState() => _GradientMakerState();
+}
+
+class _GradientMakerState extends State<_GradientMaker> {
+  late List<HSVColor> _ends = _read();
+  int _at = 0;
+
+  List<HSVColor> _read() => [
+    for (final h in widget.hex.split('-'))
+      HSVColor.fromColor(makerHex(h) ?? Colors.white),
+  ];
+
+  String _hexOf(HSVColor c) =>
+      '#${(c.toColor().toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}'
+          .toUpperCase();
+
+  String get _hex => _ends.map(_hexOf).join('-');
+
+  @override
+  void didUpdateWidget(_GradientMaker old) {
+    super.didUpdateWidget(old);
+    // 撤销、换成别的颜色时跟着变;自己刚配的不重读,不然调到灰色会丢掉色相。
+    if (widget.hex != old.hex && widget.hex != _hex) _ends = _read();
+  }
+
+  void _set(HSVColor c) => setState(
+    () => _ends = [for (var i = 0; i < 2; i++) i == _at ? c : _ends[i]],
+  );
+
+  void _done() {
+    if (_hex != widget.hex) widget.onDone(_hex);
+  }
+
+  /// 一块能点能拖的颜色;[at] 是小圈在哪,两个数都是 0 到 1。
+  Widget _pad(
+    double height,
+    Offset at,
+    Color ink,
+    List<Gradient> fills,
+    ValueChanged<Offset> onAt,
+  ) => LayoutBuilder(
+    builder: (context, box) {
+      final size = Size(box.maxWidth, height);
+      void move(Offset p) => onAt(
+        Offset(
+          (p.dx / size.width).clamp(0, 1),
+          (p.dy / size.height).clamp(0, 1),
+        ),
+      );
+      return MouseRegion(
+        cursor: SystemMouseCursors.precise,
+        child: GestureDetector(
+          // 圆角外面那一点也算,最鲜艳的颜色就在角上。
+          behavior: HitTestBehavior.opaque,
+          onPanDown: (d) => move(d.localPosition),
+          onPanUpdate: (d) => move(d.localPosition),
+          onPanEnd: (_) => _done(),
+          onPanCancel: _done,
+          child: SizedBox.fromSize(
+            size: size,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                for (final fill in fills)
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: fill,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  left: at.dx * size.width - 7,
+                  top: at.dy * size.height - 7,
+                  child: Container(
+                    width: 14,
+                    height: 14,
+                    decoration: BoxDecoration(
+                      color: ink,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 2.5),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x66000000), blurRadius: 3),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _ends[_at];
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              for (final (i, name) in [tr('上面'), tr('下面')].indexed) ...[
+                _WordChip(
+                  label: name,
+                  hint: '',
+                  dot: _ends[i].toColor(),
+                  on: i == _at,
+                  onTap: () => setState(() => _at = i),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Tooltip(
+                message: tr('上下对调'),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () {
+                    setState(() => _ends = [_ends[1], _ends[0]]);
+                    _done();
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(5),
+                    child: Icon(
+                      Icons.swap_vert,
+                      size: 16,
+                      color: PennaColors.slate500,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _OwnWord(
+                  key: ValueKey('$_at ${_hexOf(c)}'),
+                  value: _hexOf(c),
+                  onDone: (text) {
+                    final to = makerHex('#${text.replaceAll('#', '').trim()}');
+                    if (to == null) return;
+                    _set(HSVColor.fromColor(to));
+                    _done();
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _pad(96, Offset(c.saturation, 1 - c.value), c.toColor(), [
+            LinearGradient(
+              colors: [
+                Colors.white,
+                HSVColor.fromAHSV(1, c.hue, 1, 1).toColor(),
+              ],
+            ),
+            const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x00000000), Color(0xFF000000)],
+            ),
+          ], (p) => _set(c.withSaturation(p.dx).withValue(1 - p.dy))),
+          const SizedBox(height: 10),
+          _pad(
+            12,
+            Offset(c.hue / 360, 0.5),
+            HSVColor.fromAHSV(1, c.hue, 1, 1).toColor(),
+            [
+              LinearGradient(
+                colors: [
+                  for (var h = 0; h <= 360; h += 60)
+                    HSVColor.fromAHSV(1, h % 360, 1, 1).toColor(),
+                ],
+              ),
+            ],
+            (p) => _set(c.withHue(p.dx * 360)),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// 「自己写」的小框:回车或点到别处才算写好。
