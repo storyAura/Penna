@@ -45,14 +45,10 @@ class DesignCard extends StatelessWidget {
             for (final part in makerParts)
               if (partSummary(part, read.design.picks) case final s
                   when s.isNotEmpty)
-                _row(
-                  tr(part.name),
-                  s,
-                  part.dims
-                      .where((d) => d.swatch)
-                      .map((d) => read.design.picks[d.id]?.hex ?? '')
-                      .firstOrNull,
-                ),
+                _row(tr(part.name), s, [
+                  for (final d in part.dims)
+                    if (d.swatch) ?read.design.picks[d.id]?.hex,
+                ]),
             if (read.moved.isNotEmpty)
               _row(
                 tr('位置'),
@@ -70,49 +66,61 @@ class DesignCard extends StatelessWidget {
     );
   }
 
-  Widget _row(String name, String text, [String? hex]) => Padding(
-    padding: const EdgeInsets.only(top: 5),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 76,
-          child: Text(
-            name,
-            style: TextStyle(fontSize: 12, color: PennaColors.slate400),
-          ),
+  Widget _row(String name, String text, [List<String> hexes = const []]) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 5),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 76,
+              child: Text(
+                name,
+                style: TextStyle(fontSize: 12, color: PennaColors.slate400),
+              ),
+            ),
+            for (final hex in hexes)
+              if (makerHex(hex) case final color?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3, right: 6),
+                  child: MakerDot(
+                    color: color,
+                    low: makerHexLow(hex),
+                    size: 11,
+                  ),
+                ),
+            Expanded(
+              child: Text(
+                text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: PennaColors.slate700),
+              ),
+            ),
+          ],
         ),
-        if (makerHex(hex) case final color?) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: 3, right: 6),
-            child: MakerDot(color: color, size: 11),
-          ),
-        ],
-        Expanded(
-          child: Text(
-            text,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: PennaColors.slate700),
-          ),
-        ),
-      ],
-    ),
-  );
+      );
 }
 
-/// `#RRGGBB` → 颜色;不是就是 null。
+/// `#RRGGBB` → 颜色;渐变的(`#RRGGBB-#RRGGBB`)是上面那个;不是就是 null。
 Color? makerHex(String? hex) {
-  if (hex == null || hex.length != 7) return null;
+  if (hex == null) return null;
+  if (hex.length == 15 && hex[7] == '-') return makerHex(hex.substring(0, 7));
+  if (hex.length != 7) return null;
   final n = int.tryParse(hex.substring(1), radix: 16);
   return n == null ? null : Color(0xFF000000 | n);
 }
 
-/// 一个色点。
+/// 渐变下面那个颜色;不是渐变是 null。
+Color? makerHexLow(String? hex) =>
+    hex != null && hex.length == 15 ? makerHex(hex.substring(8)) : null;
+
+/// 一个色点;[low] 是渐变下面那个颜色。
 class MakerDot extends StatelessWidget {
-  const MakerDot({super.key, required this.color, this.size = 14});
+  const MakerDot({super.key, required this.color, this.low, this.size = 14});
 
   final Color color;
+  final Color? low;
   final double size;
 
   @override
@@ -121,6 +129,13 @@ class MakerDot extends StatelessWidget {
     height: size,
     decoration: BoxDecoration(
       color: color,
+      gradient: low == null
+          ? null
+          : LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [color, low!],
+            ),
       shape: BoxShape.circle,
       border: Border.all(color: PennaColors.border),
     ),

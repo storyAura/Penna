@@ -269,13 +269,20 @@ class DollView {
 }
 
 /// 小人现在的样子画成一张白底 PNG:写英文描述时给 Agent 照着看。
-Future<Uint8List> dollPicture(CharacterDesign design) async {
+/// [card] 是存进角色卡的那张:透明底,摆着选好的姿势,和中间看到的一样。
+Future<Uint8List> dollPicture(
+  CharacterDesign design, {
+  bool card = false,
+}) async {
   const size = Size(816, 1020);
   final images = DollImages.shared;
-  final doll = Doll(design, await images.arts());
+  final doll = card
+      ? Doll(design, await images.arts(), poses: await images.poses())
+      : Doll(design, await images.arts());
   await images.ready(doll);
   final recorder = ui.PictureRecorder();
-  final canvas = Canvas(recorder)..drawColor(Colors.white, BlendMode.src);
+  final canvas = Canvas(recorder);
+  if (!card) canvas.drawColor(Colors.white, BlendMode.src);
   DollPainter(DollView(doll, size, alone: true)).paint(canvas, size);
   final picture = recorder.endRecording();
   final image = await picture.toImage(size.width.toInt(), size.height.toInt());
@@ -473,7 +480,30 @@ class DollPainter extends CustomPainter {
     if (main != null) _stamps(canvas, p, main.image, paint);
     if (alt != null) {
       canvas.clipPath(p.altClip!);
-      _stamps(canvas, p, alt.image, paint);
+      if (p.fade case final fade?) {
+        final mask = ui.Gradient.linear(
+          Offset(0, fade.top + fade.height * 0.2),
+          Offset(0, fade.bottom),
+          const [Color(0x00000000), Color(0xFF000000)],
+        );
+        canvas.saveLayer(p.box, paint);
+        _stamps(
+          canvas,
+          p,
+          alt.image,
+          Paint()..filterQuality = paint.filterQuality,
+        );
+        canvas
+          ..drawRect(
+            p.box,
+            Paint()
+              ..shader = mask
+              ..blendMode = BlendMode.dstIn,
+          )
+          ..restore();
+      } else {
+        _stamps(canvas, p, alt.image, paint);
+      }
     }
     canvas.restore();
   }

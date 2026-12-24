@@ -21,8 +21,8 @@ const _typingGap = Duration(seconds: 1);
 
 typedef _Snapshot = ({List<CharacterDesign> designs, int at});
 
-/// 一个角色存进角色库以后:那张卡的 id、已经带过去的图。
-typedef MakerSaved = ({String card, List<String> images});
+/// 一个角色存进角色库以后:那张卡的 id、已经带过去的图、卡里小人的样子是哪个文件。
+typedef MakerSaved = ({String card, List<String> images, String doll});
 
 /// 角色创作工作台的状态:搭着的几个角色、眼前是哪一个、打开了哪一格、撤销重做、出过的图。
 /// 存在「文档\Penna\maker.json」。
@@ -199,6 +199,28 @@ class MakerBoard extends ChangeNotifier {
     _put(design.withPicks({key: design.picks[key] == value ? null : value}));
   }
 
+  /// 眼睛的 [dim](`eyes.color`、`eyes.pupil`)换成 [to]:[right] 是画面右边那只、左边那只,
+  /// null 是两只一起。改一只时另一只留着原来的样子;改完两只一样就不再分开记。
+  void pickEye(String dim, bool? right, List<MakerPick> to) {
+    final picks = design.picks, other = makerEyes[dim]!;
+    final left = right == true ? eyeOf(picks, dim, right: false) : to;
+    var own = right == false ? eyeOf(picks, dim, right: true) : to;
+    // 右边的空着就算和左边一样:要「这只什么都没有」得明说。
+    if (own.isEmpty && left.isNotEmpty && makerMix.contains(dim)) {
+      own = const [(zh: '普通', en: noWord, hex: '')];
+    }
+    Map<String, MakerPick?> row(String dim, List<MakerPick> list) => {
+      for (var i = 0; i < makerMost; i++)
+        i == 0 ? dim : '$dim#${i + 1}': list.elementAtOrNull(i),
+    };
+    _put(
+      design.withPicks({
+        ...row(dim, left),
+        ...row(other, listEquals(left, own) ? const [] : own),
+      }),
+    );
+  }
+
   /// 清空一格。
   void clearPart(MakerPart part) => _put(
     design.withPicks({
@@ -355,13 +377,14 @@ class MakerBoard extends ChangeNotifier {
     _changed();
   }
 
-  /// 眼前的角色存进了角色库的 [card]。
-  void markSaved(String card) {
+  /// 眼前的角色存进了角色库的 [card],小人的样子存成了 [doll]。
+  void markSaved(String card, String doll) {
     _saved = {
       ..._saved,
       design.id: (
         card: card,
         images: List.unmodifiable([for (final s in shots) ...s.images]),
+        doll: doll,
       ),
     };
     _changed();
@@ -471,7 +494,11 @@ class MakerBoard extends ChangeNotifier {
             'saved': {
               for (final MapEntry(:key, :value) in _saved.entries)
                 if (kept.contains(key))
-                  key: {'card': value.card, 'images': value.images},
+                  key: {
+                    'card': value.card,
+                    'images': value.images,
+                    'doll': value.doll,
+                  },
             },
           }),
           flush: true,
@@ -519,6 +546,7 @@ class MakerBoard extends ChangeNotifier {
           key: (
             card: '${(value as Map)['card']}',
             images: paths(value['images']),
+            doll: '${value['doll'] ?? ''}',
           ),
       };
       if (designs.isNotEmpty) _designs = List.unmodifiable(designs);

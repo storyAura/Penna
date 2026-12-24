@@ -277,9 +277,9 @@ class _MakerFigureState extends State<MakerFigure>
     final board = widget.board, picks = board.design.picks;
     final text = partSummary(part, picks);
     final on = board.part.id == part.id && !board.showing;
-    final colors = [
+    final hexes = [
       for (final d in part.dims)
-        if (d.swatch) ?makerHex(picks[d.id]?.hex),
+        if (d.swatch) ?picks[d.id]?.hex,
     ];
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -318,11 +318,16 @@ class _MakerFigureState extends State<MakerFigure>
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    for (final c in colors)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 5),
-                        child: MakerDot(color: c, size: 10),
-                      ),
+                    for (final hex in hexes)
+                      if (makerHex(hex) case final color?)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 5),
+                          child: MakerDot(
+                            color: color,
+                            low: makerHexLow(hex),
+                            size: 10,
+                          ),
+                        ),
                     Flexible(
                       child: Text(
                         text,

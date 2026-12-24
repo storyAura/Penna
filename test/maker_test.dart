@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -18,6 +19,7 @@ import 'package:penna/ui/features/maker/maker_doll_paint.dart';
 import 'package:penna/ui/features/maker/maker_figure.dart';
 import 'package:penna/ui/features/maker/maker_page.dart';
 import 'package:penna/ui/features/maker/maker_picker.dart';
+import 'package:penna/ui/features/studio/design_card.dart';
 import 'package:penna/ui/features/studio/studio_view_model.dart';
 
 import 'fixtures.dart';
@@ -48,6 +50,24 @@ ConfigService _config() => tempConfig()
   );
 
 void main() {
+  // 界面测试里的假时钟读不完图:页面那条要存小人的样子,用到的先读好。
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final images = DollImages.shared;
+    final hat = {'hat.kind': _word('hat.kind', (w) => w.en != noWord)};
+    final hair = {'hair.color': _word('hair.color', (w) => w.en.isNotEmpty)};
+    for (final picks in [
+      const <String, MakerPick>{},
+      hat,
+      {...hat, ...hair},
+    ]) {
+      final design = CharacterDesign(id: '0', picks: picks);
+      await images.ready(
+        Doll(design, await images.arts(), poses: await images.poses()),
+      );
+    }
+  });
+
   test('词库:每一项都有词,颜色都有色号,没有重名,模板只用认得的占位', () {
     for (final part in makerParts) {
       for (final d in part.dims) {
@@ -57,7 +77,11 @@ void main() {
         expect({for (final w in list) w.zh}, hasLength(list.length));
         for (final w in list) {
           if (d.swatch) {
-            expect(w.hex, matches(r'^#[0-9a-fA-F]{6}$'), reason: w.zh);
+            expect(
+              w.hex,
+              matches(r'^#[0-9a-fA-F]{6}(-#[0-9a-fA-F]{6})?$'),
+              reason: w.zh,
+            );
           }
           expect(
             w.en.replaceAll('{c}', '').replaceAll('{o}', ''),
@@ -125,7 +149,7 @@ void main() {
   });
 
   // 程序自己画、没有图的。
-  const drawn = {'披散', '渐变瞳', '异色瞳', '无高光', '光腿', '赤脚'};
+  const drawn = {'披散', '渐变瞳', '透明瞳', '无高光', '光腿', '赤脚'};
   final arts = parseDollArt(File('assets/maker/art.tsv').readAsStringSync());
 
   test('方块人的素材:词库里每个款式都有自己的图,没有出框的', () {
@@ -287,6 +311,136 @@ void main() {
     }
   });
 
+  test('两只眼睛各选各的:颜色、叠着的瞳孔、标签;改一只不动另一只,一样了就合起来', () {
+    MakerPick w(String dim, String zh) => _word(dim, (w) => w.zh == zh);
+    final gold = w('eyes.color', '金色'), ice = w('eyes.color', '冰蓝');
+    final star = w('eyes.pupil', '星形瞳'), ring = w('eyes.pupil', '圆环瞳');
+    final board = MakerBoard(words: _words)
+      ..pickEye('eyes.color', null, [gold])
+      ..pickEye('eyes.pupil', null, [star, ring]);
+    expect(
+      makerTags(board.design),
+      'golden eyes, star-shaped pupils, ringed eyes',
+    );
+    board.pickEye('eyes.color', true, [ice]);
+    expect(
+      makerTags(board.design),
+      'heterochromia, golden ringed eye with star-shaped pupil on the left, '
+      'ice blue ringed eye with star-shaped pupil on the right',
+    );
+    // 右边不要瞳孔,左边的还在。
+    board.pickEye('eyes.pupil', true, const []);
+    expect(board.design.picks['eyes.pupil2']!.en, noWord);
+    expect(
+      makerTags(board.design),
+      endsWith('on the left, ice blue eye on the right'),
+    );
+    final doll = Doll(board.design, arts);
+    List<DollPiece> of(String dim, double side) => [
+      for (final p in doll.pieces)
+        if (p.art?.dim == dim && p.clip!.contains(Offset(side * 6, 27))) p,
+    ];
+    expect(of('eyes.pupil', -1), hasLength(2));
+    expect(of('eyes.pupil', 1), isEmpty);
+    expect(of('eyes.shape', -1).first.color, makerHex(gold.hex));
+    expect(of('eyes.shape', 1).first.color, makerHex(ice.hex));
+    // 只改左边:右边留着;存盘读回来一样;改成一样就不分开记了。
+    board.pickEye('eyes.color', false, [w('eyes.color', '玫红到金')]);
+    expect(board.design.picks['eyes.color2'], ice);
+    final again = CharacterDesign.fromJson(
+      jsonDecode(jsonEncode(board.design.toJson())) as Map<String, dynamic>,
+    );
+    expect(again.picks, board.design.picks);
+    final fade = Doll(again, arts).pieces.where((p) => p.fade != null);
+    expect(fade.single.alt, const Color(0xFFFACC15));
+    board
+      ..pickEye('eyes.color', false, [ice])
+      ..pickEye('eyes.pupil', null, [star]);
+    expect(board.design.picks.keys, ['eyes.color', 'eyes.pupil']);
+  });
+
+  test('以前的「异色瞳」、Agent 写的异色瞳:右边那只换成对比色', () {
+    final old = CharacterDesign.fromJson({
+      'id': '1',
+      'picks': {
+        'eyes.color': ['金色', 'golden', '#EAB308'],
+        'eyes.pupil': ['异色瞳', 'heterochromia', ''],
+      },
+    });
+    expect(old.picks.keys, ['eyes.color', 'eyes.color2']);
+    expect(makerTags(old), startsWith('heterochromia, golden eye on the left'));
+    final told = applyDesignReply(
+      const CharacterDesign(id: '1').withPicks({
+        'eyes.color': (zh: '冰蓝', en: 'ice blue', hex: '#BAE6FD'),
+        'eyes.pupil': (zh: '竖瞳', en: 'slit pupils', hex: ''),
+      }),
+      '{"slots": {"eyes.pupil": {"zh": "异色瞳", "en": "heterochromia"}}}',
+    )!.design;
+    expect(told.picks['eyes.color2']!.zh, '金色');
+    expect(told.picks['eyes.pupil']!.zh, '竖瞳');
+  });
+
+  testWidgets('选词栏:第二件还没选颜色也不报错;瞳孔点几个选几个,左右分开改', (tester) async {
+    final board = MakerBoard(words: _words)
+      ..pick('hat.kind', _word('hat.kind', (w) => w.zh == '蝴蝶结'))
+      ..pick('hat.color', _word('cloth', (w) => w.zh == '白'))
+      ..openPart('hat');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 312,
+            child: ListenableBuilder(
+              listenable: board,
+              builder: (_, _) => MakerPicker(board: board, onAsk: (_) {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('＋ 再加一个'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    board.pick('hat.kind', _word('hat.kind', (w) => w.zh == '小礼帽'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('蝴蝶结').first);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('大小'), findsOneWidget);
+
+    board
+      ..openPart('eyes')
+      ..fold({'eyes.color': false, 'eyes.pupil': true});
+    await tester.pumpAndSettle();
+    for (final zh in ['星形瞳', '透明瞳']) {
+      await tester.tap(find.text(zh));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('星形瞳、透明瞳'), findsOneWidget);
+    await tester.tap(find.text('右边'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('星形瞳'));
+    await tester.pumpAndSettle();
+    expect(find.text('星形瞳、透明瞳 / 透明瞳'), findsOneWidget);
+    expect(board.design.picks['eyes.pupil2']!.zh, '透明瞳');
+    // 「普通」是什么都没有,和别的不能一起。
+    await tester.tap(find.text('普通'));
+    await tester.pumpAndSettle();
+    expect(wornOf(board.design.picks, 'eyes.pupil2'), ['eyes.pupil2']);
+    await tester.tap(find.text('两只一样'));
+    await tester.pumpAndSettle();
+    expect(board.design.picks.keys, isNot(contains('eyes.pupil2')));
+    expect(wornOf(board.design.picks, 'eyes.pupil'), hasLength(2));
+    // 只有右边选了:左边的位置占住,看得出是哪只。
+    board
+      ..pickEye('eyes.pupil', null, const [])
+      ..pickEye('eyes.pupil', true, [_word('eyes.pupil', (w) => w.zh == '竖瞳')]);
+    await tester.pumpAndSettle();
+    expect(find.text('— / 竖瞳'), findsOneWidget);
+  });
+
   test('虎牙长在嘴上:换哪种表情都碰得到嘴,不会被刘海上面的嘴盖住', () {
     for (final look in _words['face.look']!) {
       final all = dressed({'face.look': look.zh, 'face.mark': '虎牙'}).pieces;
@@ -369,7 +523,7 @@ void main() {
         final file = 'assets/maker/scene/${key}_${'$i'.padLeft(2, '0')}.webp';
         expect(File(file).existsSync(), isTrue, reason: file);
       }
-      if (key != 'scene.elite') expect(_words[key], hasLength(value));
+      expect(_words[key], hasLength(value));
     }
     final board = MakerBoard(words: _words)..openPart('scene');
     await tester.pumpWidget(
@@ -723,7 +877,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final board = MakerBoard(words: _words);
-    final store = CharacterStore();
+    final home = Directory.systemTemp.createTempSync('penna_maker');
+    addTearDown(() => home.deleteSync(recursive: true));
+    final store = CharacterStore(home);
     final config = tempConfig();
     final vm = StudioViewModel(
       config: config,
@@ -783,8 +939,20 @@ void main() {
     board.setText('name', '沈雨眠');
     board.setText('story', '她在等一封信。');
     board.pick('hair.color', _word('hair.color', (w) => w.en.isNotEmpty));
-    await tester.tap(find.text('存进角色库'));
-    await tester.pumpAndSettle(const Duration(seconds: 3));
+    // 小人的样子要真的画一张:等它画完,再让页面接着走。
+    Future<void> save() async {
+      final had = board.saved;
+      await tester.tap(find.text('存进角色库'));
+      for (var i = 0; i < 100 && identical(board.saved, had); i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+    }
+
+    await save();
     final card = store.cards.single;
     expect(card.name, '沈雨眠');
     expect(card.prompt, contains('hair'));
@@ -792,10 +960,22 @@ void main() {
     expect(card.intro, contains('信'));
     expect(board.saved!.card, card.id);
     // 改名再存:还是那一张。
+    // 只有小人的样子:它当封面。
+    expect(card.sheets, isEmpty);
+    final doll = card.image;
+    expect(File(doll).existsSync(), isTrue);
     board.setText('name', '沈眠');
-    await tester.tap(find.text('存进角色库'));
-    await tester.pumpAndSettle(const Duration(seconds: 3));
-    expect(store.cards.single.name, '沈眠');
+    // 出了图再存:图当封面,小人排最后,只有新的那一张。
+    final art = File('${home.path}/art.png')
+      ..writeAsBytesSync(File('assets/avatar.png').readAsBytesSync());
+    board.addImages(board.design.id, '白底立绘', [art.path]);
+    await save();
+    final now = store.cards.single;
+    expect(now.name, '沈眠');
+    expect(shotsOf(now), hasLength(2));
+    expect(File(now.image).readAsBytesSync(), art.readAsBytesSync());
+    expect(board.saved!.doll, now.sheets.single);
+    expect(File(doll).existsSync(), isFalse);
     vm.dispose();
   });
 }

@@ -40,7 +40,7 @@ HAIR = 15.3           # 鬓发根部的外沿,和刘海齐
 
 # 不用素材的词(程序自己画)
 SKIP = {
-    ("hair.tie", "披散"), ("eyes.pupil", "渐变瞳"), ("eyes.pupil", "异色瞳"),
+    ("hair.tie", "披散"), ("eyes.pupil", "渐变瞳"), ("eyes.pupil", "透明瞳"),
     ("eyes.pupil", "无高光"), ("legs.kind", "光腿"), ("shoes.kind", "赤脚"),
 }
 # 不照词库先后编号的几张:编号 → 它属于哪个词(分前后两片的后片、姿势带的道具、闭着的眼睛)
@@ -518,9 +518,6 @@ def scenes(src):
     out = ROOT / "assets/maker/scene"
     out.mkdir(exist_ok=True)
     for dim, files, box in (
-            ("scene.place", "画面预览/地点/scene_[0-9][0-9].png", (16, 16, 496, 496)),
-            ("scene.light", "画面预览/光线/light_[0-9][0-9].png", (16, 16, 496, 496)),
-            ("scene.elite", "画面预览/构图/composition_[0-9][0-9].png", (16, 16, 496, 496)),
             ("scene.pose", "身体动作/单款参考/pose_[0-9][0-9].png", (40, 36, 472, 468)),
             ("scene.gaze", "身体动作/单款参考/gaze_[0-9][0-9].png", (80, 69, 432, 421))):
         for f in src.glob(files):

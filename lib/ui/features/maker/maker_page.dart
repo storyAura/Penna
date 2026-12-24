@@ -166,6 +166,8 @@ class _MakerWorkbenchState extends State<MakerWorkbench> {
         }
       }
     }
+    // 小人的样子也存一张,排在最后:出过图的用出的图当封面,没有才轮到它。
+    final doll = (bytes: await dollPicture(d, card: true), ext: 'png');
     final done = store.put(
       id: card?.id,
       name: d.name,
@@ -184,12 +186,14 @@ class _MakerWorkbenchState extends State<MakerWorkbench> {
       ),
       shots: [
         if (card != null)
-          for (final p in shotsOf(card)) (path: p, fresh: null),
+          for (final p in shotsOf(card))
+            if (p != saved?.doll) (path: p, fresh: null),
         ...fresh,
+        (path: '', fresh: doll),
       ],
     );
     if (done == null) return _report(tr('没存上'));
-    board.markSaved(done.id);
+    board.markSaved(done.id, shotsOf(done).lastOrNull ?? '');
     if (mounted) showToast(context, tr('已存进角色库'));
   }
 

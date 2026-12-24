@@ -36,6 +36,31 @@ Map<String, MakerPick?> _whole(Map<String, MakerPick?> picks) {
         };
 }
 
+/// 「异色瞳」原来是瞳孔的一种,2026-12-24 起两只眼睛各选各的颜色:换成给右边那只配个对比色。
+Map<String, MakerPick?> _twoEyes(
+  Map<String, MakerPick?> picks, [
+  Map<String, MakerPick> had = const {},
+]) {
+  final odd = {
+    for (final MapEntry(:key, :value) in picks.entries)
+      if (makerMix.contains(baseDim(key)) &&
+          RegExp('heterochromia|异色').hasMatch('${value?.en} ${value?.zh}'))
+        key,
+  };
+  if (odd.isEmpty) return picks;
+  final hex = (picks['eyes.color'] ?? had['eyes.color'])?.hex ?? '';
+  final n = hex.length < 7 ? 0 : int.tryParse(hex.substring(1, 7), radix: 16);
+  final warm = ((n ?? 0) >> 16) > ((n ?? 0) & 255);
+  return {
+    for (final MapEntry(:key, :value) in picks.entries)
+      if (!odd.contains(key)) key: value,
+    if (picks['eyes.color2'] == null && had['eyes.color2'] == null)
+      'eyes.color2': warm
+          ? (zh: '天蓝', en: 'sky blue', hex: '#38BDF8')
+          : (zh: '金色', en: 'golden', hex: '#EAB308'),
+  };
+}
+
 /// 正在搭的一个角色。[picks] 是每一项选了什么(键是 [MakerDim] 的 id,第二件起带 `#2`);
 /// [fits] 是挪过位置的那几件;
 /// [nl] 是 Agent 写的英文描述,[nlOld] 是写好之后又改过搭配;
@@ -140,7 +165,7 @@ class CharacterDesign {
       value == null ? next.remove(key) : next[key] = value;
       if (!key.startsWith('scene.')) look = true;
     }
-    makerMany.forEach(closeUp);
+    makerMany.followedBy(makerMix).forEach(closeUp);
     return copyWith(
       picks: next,
       fits: moved,
@@ -168,12 +193,18 @@ class CharacterDesign {
   factory CharacterDesign.fromJson(Map<String, dynamic> j) => CharacterDesign(
     id: '${j['id']}',
     picks: Map.unmodifiable(
-      _whole({
-        for (final MapEntry(:key, :value)
-            in (j['picks'] as Map? ?? const {}).entries)
-          if (partOfDim('$key') != null && value is List && value.length == 3)
-            '$key': (zh: '${value[0]}', en: '${value[1]}', hex: '${value[2]}'),
-      }).cast<String, MakerPick>(),
+      _twoEyes(
+        _whole({
+          for (final MapEntry(:key, :value)
+              in (j['picks'] as Map? ?? const {}).entries)
+            if (partOfDim('$key') != null && value is List && value.length == 3)
+              '$key': (
+                zh: '${value[0]}',
+                en: '${value[1]}',
+                hex: '${value[2]}',
+              ),
+        }),
+      ).cast<String, MakerPick>(),
     ),
     fits: Map.unmodifiable({
       for (final MapEntry(:key, :value)
@@ -216,10 +247,67 @@ MakerFit? readFit(Object? json, [MakerFit from = makerFit0]) {
 /// [dim] 这一项选了的几件的键,照号排;只能选一件的项最多一个。
 List<String> wornOf(Map<String, MakerPick> picks, String dim) => [
   if (picks.containsKey(dim)) dim,
-  if (makerMany.contains(dim))
+  if (makerMany.contains(dim) || makerMix.contains(dim))
     for (var n = 2; n <= makerMost; n++)
       if (picks.containsKey('$dim#$n')) '$dim#$n',
 ];
+
+/// 两只眼睛的 [dim] 各选了什么:[right] 是画面右边那只,没单独选过就和左边一样。
+List<MakerPick> eyeOf(
+  Map<String, MakerPick> picks,
+  String dim, {
+  required bool right,
+}) {
+  final own = right ? wornOf(picks, makerEyes[dim]!) : const <String>[];
+  return [
+    for (final key in own.isEmpty ? wornOf(picks, dim) : own) picks[key]!,
+  ];
+}
+
+/// 眼睛的标签:两只一样时一项一条;不一样时一只一条,左右照画面上的。
+List<String> _eyeTags(
+  Map<String, MakerPick> picks,
+  String Function(MakerPick?) word,
+) {
+  ({String color, List<String> pupils}) eye(bool right) => (
+    color: word(eyeOf(picks, 'eyes.color', right: right).firstOrNull),
+    pupils: [
+      for (final p in eyeOf(picks, 'eyes.pupil', right: right))
+        if (word(p) case final w when w.isNotEmpty) w,
+    ],
+  );
+  // 「ringed eyes」放在 eye 前面,「slit pupils」接在后面。
+  String one(({String color, List<String> pupils}) e, String side) {
+    final look = [
+      e.color,
+      for (final p in e.pupils)
+        if (p.endsWith(' eyes')) p.substring(0, p.length - 5),
+      'eye',
+    ].where((w) => w.isNotEmpty).join(' ');
+    final pupils = [
+      for (final p in e.pupils)
+        if (!p.endsWith(' eyes')) p.replaceAll('pupils', 'pupil'),
+    ].join(' and ');
+    return '$look${pupils.isEmpty ? '' : ' with $pupils'} on the $side';
+  }
+
+  final left = eye(false), right = eye(true);
+  final shape = word(picks['eyes.shape']);
+  if (left.color == right.color &&
+      left.pupils.join('\n') == right.pupils.join('\n')) {
+    return [
+      if (left.color.isNotEmpty) '${left.color} eyes',
+      shape,
+      ...left.pupils,
+    ];
+  }
+  return [
+    if (left.color != right.color) 'heterochromia',
+    one(left, 'left'),
+    one(right, 'right'),
+    shape,
+  ];
+}
 
 /// 设定的几段字:键 → 名字(中文原文,显示时 `tr`)。
 const makerTexts = {
@@ -273,12 +361,13 @@ typedef MakerChunk = ({String text, String part});
 List<MakerChunk> tagChunks(CharacterDesign design) {
   final picks = design.picks;
   // 还没翻成英文的(自己打的字)先照原样写,看得见缺哪里。
-  String word(String dim) => switch (picks[dim]) {
+  String said(MakerPick? pick) => switch (pick) {
     null => '',
     (zh: _, en: noWord, hex: _) => '',
     (:final zh, en: '', hex: _) => zh,
     (zh: _, :final en, hex: _) => en,
   };
+  String word(String dim) => said(picks[dim]);
   final chunks = <MakerChunk>[];
   void add(String part, String text) {
     if (text.trim().isNotEmpty) chunks.add((text: text.trim(), part: part));
@@ -289,6 +378,12 @@ List<MakerChunk> tagChunks(CharacterDesign design) {
   }
   for (final part in makerParts) {
     if (part.loose) continue;
+    if (part.id == 'eyes') {
+      for (final tag in _eyeTags(picks, said)) {
+        add(part.id, tag);
+      }
+      continue;
+    }
     final color = word('${part.id}.color');
     if (part.noun.isNotEmpty) {
       add(part.id, color.isEmpty ? '' : '$color ${part.noun}');
@@ -380,13 +475,13 @@ applyDesignReply(
       change[dim] = (
         zh: zh.isEmpty ? en : zh,
         en: en.isEmpty ? known?.en ?? '' : en,
-        hex: RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(hex)
+        hex: RegExp(r'^#[0-9a-fA-F]{6}(-#[0-9a-fA-F]{6})?$').hasMatch(hex)
             ? hex
             : known?.hex ?? '',
       );
     }
   }
-  change = _whole(change);
+  change = _twoEyes(_whole(change), design.picks);
   var next = design.withPicks(change);
   final moved = <String>{};
   if (j['fits'] case final Map fits) {

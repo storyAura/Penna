@@ -494,7 +494,7 @@ prop_06	scene.pose	施法	casting spell	96	12.65	29.52	11.18	11.32	#7CC7F2
 shut_01	scene.gaze	闭眼	eyes closed	64	-9.55	27.04	19.10	1.73	#2B2438	
 -	hair.tie	披散	hair down	0	0	0	0	0		
 -	eyes.pupil	渐变瞳	gradient eyes	0	0	0	0	0		
--	eyes.pupil	异色瞳	heterochromia	0	0	0	0	0		
+-	eyes.pupil	透明瞳	glassy translucent eyes	0	0	0	0	0		
 -	eyes.pupil	无高光	empty eyes	0	0	0	0	0		
 -	legs.kind	光腿	bare legs	0	0	0	0	0		
 -	shoes.kind	赤脚	barefoot	0	0	0	0	0		

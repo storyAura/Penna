@@ -1,6 +1,6 @@
 import '../../../l10n/l10n.dart';
 
-/// 词库里的一个词:分组、中文、英文、颜色(`#RRGGBB`,没有是空串)。
+/// 词库里的一个词:分组、中文、英文、颜色(`#RRGGBB`,从上到下渐变的是 `#RRGGBB-#RRGGBB`,没有是空串)。
 /// 英文是 [noWord] 时表示「明说不要」(不戴、空手),不写进提示词;空串时只有中文(给 Agent 看的)。
 typedef MakerWord = ({String group, String zh, String en, String hex});
 
@@ -81,8 +81,10 @@ final makerParts = List<MakerPart>.unmodifiable([
     loose: false,
     dims: [
       _color('eyes.color', '瞳色', 'eyes.color'),
+      _color('eyes.color2', '右边瞳色', 'eyes.color'),
       _dim('eyes.shape', '眼型'),
       _dim('eyes.pupil', '瞳孔'),
+      _dim('eyes.pupil2', '右边瞳孔', 'eyes.pupil'),
     ],
   ),
   (
@@ -115,13 +117,7 @@ final makerParts = List<MakerPart>.unmodifiable([
     noun: '',
     wear: false,
     loose: true,
-    dims: [
-      _dim('scene.pose', '姿势'),
-      _dim('scene.gaze', '视线'),
-      _dim('scene.place', '地点'),
-      _dim('scene.light', '光线'),
-      _dim('scene.elite', '精二构图'),
-    ],
+    dims: [_dim('scene.pose', '姿势'), _dim('scene.gaze', '视线')],
   ),
 ]);
 
@@ -144,6 +140,12 @@ const makerMany = {
   'face.ear',
 };
 
+/// 两只眼睛能不一样的项 → 画面右边那只自己的项(2026-12-24 用户要求);右边的空着就是两只一样。
+const makerEyes = {'eyes.color': 'eyes.color2', 'eyes.pupil': 'eyes.pupil2'};
+
+/// 能几种叠在一起的项:点一个加一个。键和戴好几件的一样带号。
+const makerMix = {'eyes.pupil', 'eyes.pupil2'};
+
 /// 一项最多戴几件。
 const makerMost = 8;
 
@@ -163,7 +165,8 @@ MakerPart? partOfDim(String key) {
   final n = int.tryParse(key.substring(dim.length + 1)) ?? 0;
   return n >= 2 &&
           n <= makerMost &&
-          makerMany.contains(dim.replaceFirst('.color', '.kind'))
+          (makerMix.contains(dim) ||
+              makerMany.contains(dim.replaceFirst('.color', '.kind')))
       ? part
       : null;
 }

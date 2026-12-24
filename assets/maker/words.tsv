@@ -1,4 +1,4 @@
-# 角色创作工作台的词库:哪一项、分组、中文、英文、颜色(制表符隔开)。成套、职业、发型、精二构图取自 assets/skills/hajimi/ 的 A01、A04。
+# 角色创作工作台的词库:哪一项、分组、中文、英文、颜色(制表符隔开)。成套、职业、发型取自 assets/skills/hajimi/ 的 A01、A04。
 base.set	近代调查员	粗花呢学院	herringbone tweed waistcoat, oxford shirt, pleated wool midi skirt, leather satchel
 base.set	近代调查员	雨夜风衣侦探	double-breasted gabardine trench coat with storm flaps, structured felt fedora
 base.set	近代调查员	流苏晚礼服名媛	drop-waist beaded fringe silk evening dress, long pearl necklace, feather headband
@@ -363,50 +363,6 @@ hair.ahoge		心形呆毛	heart ahoge
 hair.ahoge		双触角	antenna hair
 hair.ahoge		猫耳状翘发	cat-ear hair tufts
 hair.ahoge		睡乱	messy bedhead hair
-scene.elite	叙事	向右追忆	asymmetric left-heavy with open warm-lit lead room on the right for the character's melancholic rightward gaze
-scene.elite	叙事	向左迎风暴	asymmetric right-anchored facing an incoming storm of wind and light rays from the left off-screen space
-scene.elite	叙事	明暗长廊回眸	diagonal chiaroscuro light-and-shadow sliced corridor framing an over-the-shoulder parting glance
-scene.elite	叙事	破窗远眺	shattered grand window frame cutout with the character gazing sideways into off-screen starlight
-scene.elite	环绕	环形晶簇	360-degree circular crystal and ribbon vortex with a solid flat-toned center
-scene.elite	环绕	S 形丝绸	serpentine S-curve flowing silk and liquid stream
-scene.elite	环绕	双螺旋锁链	ascending double-helix intertwined chains and thorns
-scene.elite	环绕	离心墨浪	centrifugal swirling ink and flying paper talisman maelstrom
-scene.elite	几何	菱形黑曜石碑	symmetrical diamond obsidian monolith
-scene.elite	几何	X 形战旗炮火	dynamic X-cross intersecting war-banner and artillery slash
-scene.elite	几何	倾斜建筑切片	tilted parallelogram architectural structure slab
-scene.elite	几何	倒悬遗迹	inverted triangular suspended temple ruins wedge
-scene.elite	承托	新月花海	upward crescent floral meadow and light-wing cradle
-scene.elite	承托	圣殿穹顶	overarching grand architectural dome or arena canopy
-scene.elite	承托	C 形狂澜	asymmetrical C-shaped sweeping tempest wave
-scene.elite	承托	莲座晶柱	blooming lotus-calyx crystal and glass pillar enclosure
-scene.elite	王座	仪仗长枪王座	pyramidal sovereign throne framed by vertical ceremonial halberds
-scene.elite	王座	高背孤王座	towering high-back imperial spire throne
-scene.elite	王座	神殿双柱	symmetrical twin broken temple colonnade and curtain arch
-scene.elite	王座	加冕阶梯	ascending coronation altar steps
-scene.elite	放射	星盘日晷	concentric mandala astrolabe gear wheel
-scene.elite	放射	炽天使多翼	radial six-winged seraphic fabric and mechanical spread
-scene.elite	放射	万剑开屏	radial fan-shaped floating weapon or silver needle halo array
-scene.elite	放射	彩窗万花筒	shattered stained-glass kaleidoscope
-scene.elite	哥特	扭曲钟楼日食	non-Euclidean twisted clocktower dial and solar-eclipse ring
-scene.elite	哥特	提线与吊灯	suspended fate strings and tilted antique chandelier
-scene.elite	哥特	拱廊碎石风暴	dark brick archway tunnel and swirling charcoal cross storm
-scene.elite	哥特	荆棘玫瑰十字	entwined gothic thorn-and-poppy memorial cross
-scene.elite	机甲	机械臂环抱	colossal exoskeleton hydraulic rig embrace
-scene.elite	机甲	浮游炮矩阵	tactical floating drone swarm hexagonal array
-scene.elite	机甲	破碎培养舱	shattered glass containment pod and cascading data
-scene.elite	机甲	巨炮齐射	diagonal heavy artillery cannon battery rig
-scene.elite	场景切片	倾倒的教室	interior wooden floor stage cutout with tilted desks or hospital curtains
-scene.elite	场景切片	幕墙坠落	shattered glass curtain-wall dive
-scene.elite	场景切片	街垒铁架	urban steel bridge truss and street barricade cutout
-scene.elite	场景切片	聚光灯舞台	championship arena hardwood court and overhead scoreboard canopy cutout with stadium spotlights
-scene.elite	东方	青绿山水	traditional mineral blue-green ink cliff scroll
-scene.elite	东方	太极水墨	Yin-Yang rotational ink-wash and golden trigram wheel
-scene.elite	东方	飞檐满月	ancient Chinese upturned pavilion eaves and full-moon
-scene.elite	东方	符箓剑阵	floating paper talisman and constellation sword-array
-scene.elite	异空间	水面倒影	water surface upside-down mirrored fate reflection
-scene.elite	异空间	次元裂缝	jagged dimensional space-rift tear revealing an inner realm
-scene.elite	异空间	螺旋阶梯	ascending spiral stone staircase and floating pages
-scene.elite	异空间	记忆碎片	floating shattered historical picture frames and mosaic shards
 base.mode		气质耐看	clean tailored silhouette with a few strong focal accents
 base.mode		华丽繁复	ornate layered costume with intricate embroidery and filigree
 base.mode		平凡写实	practical everyday clothing with understated construction
@@ -487,20 +443,40 @@ hair.dye2		靛蓝	indigo	#4650B5
 hair.dye2		薰衣草紫	lavender	#B9A5E8
 hair.dye2		紫色	purple	#7C4DB3
 hair.dye2		灰色	grey	#8A94A3
-eyes.color		翠绿	emerald green	#10B981
-eyes.color		天蓝	sky blue	#38BDF8
-eyes.color		海蓝	deep blue	#1D4ED8
-eyes.color		冰蓝	ice blue	#BAE6FD
-eyes.color		金色	golden	#EAB308
-eyes.color		琥珀	amber	#D97706
-eyes.color		绯红	crimson	#DC2626
-eyes.color		玫红	magenta	#DB2777
-eyes.color		紫罗兰	violet	#8B5CF6
-eyes.color		樱粉	pink	#F9A8D4
-eyes.color		青色	cyan	#22D3EE
-eyes.color		棕色	brown	#78462B
-eyes.color		黑色	black	#1F2937
-eyes.color		银灰	silver grey	#A8B2C1
+eyes.color	纯色	翠绿	emerald green	#10B981
+eyes.color	纯色	天蓝	sky blue	#38BDF8
+eyes.color	纯色	海蓝	deep blue	#1D4ED8
+eyes.color	纯色	冰蓝	ice blue	#BAE6FD
+eyes.color	纯色	金色	golden	#EAB308
+eyes.color	纯色	琥珀	amber	#D97706
+eyes.color	纯色	绯红	crimson	#DC2626
+eyes.color	纯色	玫红	magenta	#DB2777
+eyes.color	纯色	紫罗兰	violet	#8B5CF6
+eyes.color	纯色	樱粉	pink	#F9A8D4
+eyes.color	纯色	青色	cyan	#22D3EE
+eyes.color	纯色	棕色	brown	#78462B
+eyes.color	纯色	黑色	black	#1F2937
+eyes.color	纯色	银灰	silver grey	#A8B2C1
+eyes.color	渐变	金到樱粉	golden-to-pink gradient	#EAB308-#F9A8D4
+eyes.color	渐变	玫红到金	magenta-to-golden gradient	#DB2777-#FACC15
+eyes.color	渐变	青到紫	cyan-to-violet gradient	#22D3EE-#8B5CF6
+eyes.color	渐变	海蓝到青	deep-blue-to-cyan gradient	#1D4ED8-#22D3EE
+eyes.color	渐变	夜蓝到紫	midnight-blue-to-violet gradient	#312E81-#A78BFA
+eyes.color	渐变	樱粉到冰蓝	pink-to-ice-blue gradient	#F472B6-#BAE6FD
+eyes.color	渐变	紫到樱粉	violet-to-pink gradient	#7C3AED-#F9A8D4
+eyes.color	渐变	翠绿到金	emerald-to-golden gradient	#059669-#FACC15
+eyes.color	渐变	绯红到橙	crimson-to-orange gradient	#B91C1C-#FB923C
+eyes.color	渐变	黑到绯红	black-to-crimson gradient	#1F2937-#DC2626
+eyes.color	渐变	棕到琥珀	brown-to-amber gradient	#78350F-#F59E0B
+eyes.color	渐变	银灰到天蓝	silver-to-sky-blue gradient	#94A3B8-#38BDF8
+eyes.color	透明	透明冰蓝	translucent ice blue	#7DD3FC-#F0F9FF
+eyes.color	透明	透明青	translucent aqua	#5EEAD4-#F0FDFA
+eyes.color	透明	透明薄荷	translucent mint green	#86EFAC-#F0FDF4
+eyes.color	透明	透明淡紫	translucent lavender	#C4B5FD-#F5F3FF
+eyes.color	透明	透明樱粉	translucent pink	#F9A8D4-#FDF2F8
+eyes.color	透明	透明蜜金	translucent honey gold	#FCD34D-#FFFBEB
+eyes.color	透明	透明绯红	translucent ruby red	#F87171-#FEF2F2
+eyes.color	透明	透明银白	translucent silver white	#CBD5E1-#FFFFFF
 eyes.shape		杏眼	almond-shaped eyes
 eyes.shape		圆眼	round eyes
 eyes.shape		吊眼	upturned eyes
@@ -517,7 +493,7 @@ eyes.pupil		心形瞳	heart-shaped pupils
 eyes.pupil		花形瞳	flower-shaped pupils
 eyes.pupil		圆环瞳	ringed eyes
 eyes.pupil		渐变瞳	gradient eyes
-eyes.pupil		异色瞳	heterochromia
+eyes.pupil		透明瞳	glassy translucent eyes
 eyes.pupil		无高光	empty eyes
 face.look		淡淡的	expressionless
 face.look		微笑	light smile
@@ -976,42 +952,6 @@ scene.pose		风里站着	standing in the wind, floating hair
 scene.pose		拔剑	drawing sword
 scene.pose		举枪	aiming
 scene.pose		施法	casting spell
-scene.place		雨夜街头	rainy night street with wet pavement reflections
-scene.place		旧书房	old study with tall bookshelves
-scene.place		咖啡馆	cozy cafe interior
-scene.place		教室	classroom by the window
-scene.place		天台	school rooftop under open sky
-scene.place		图书馆	grand library
-scene.place		教堂	cathedral with stained glass
-scene.place		剧院后台	theater backstage
-scene.place		钟楼	inside a clock tower
-scene.place		火车站台	train platform
-scene.place		海边	seaside at dusk
-scene.place		花田	flower field
-scene.place		竹林	bamboo forest
-scene.place		雪原	snowy field
-scene.place		古城街市	lantern-lit ancient town street
-scene.place		神社	shinto shrine with torii
-scene.place		王宫大厅	palace hall
-scene.place		废墟	overgrown ruins
-scene.place		太空港	spaceport interior
-scene.place		霓虹街区	neon-lit city street
-scene.place		实验室	laboratory
-scene.place		温室	glass greenhouse
-scene.place		港口	foggy harbor
-scene.place		荒漠	desert dunes
-scene.light		柔和日光	soft daylight
-scene.light		清晨	early morning light
-scene.light		黄昏逆光	golden hour backlighting
-scene.light		月光	moonlight
-scene.light		窗光	window light
-scene.light		烛光	candlelight
-scene.light		霓虹	neon light
-scene.light		阴天	overcast light
-scene.light		舞台追光	spotlight
-scene.light		树影斑驳	dappled sunlight
-scene.light		雾里透光	light through fog
-scene.light		冷暖对比	warm and cool rim lighting
 scene.gaze		望向右侧	gazing off to the right
 scene.gaze		望向左侧	gazing off to the left
 scene.gaze		看向镜头	looking at viewer
