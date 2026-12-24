@@ -4,13 +4,30 @@ import 'maker_parts.dart';
 /// 一项选了什么:中文、英文、颜色。自己打的字还没有英文时 [en] 是空串。
 typedef MakerPick = ({String zh, String en, String hex});
 
-/// 正在搭的一个角色。[picks] 是每一项选了什么(键是 [MakerDim] 的 id);
+/// 一件小饰品挪到了哪:往右 [x] 格、往下 [y] 格(小人的脸宽 26 格),放大 [size] 倍,
+/// 顺时针转 [turn] 度,[flip] 是换到身子另一边。成对的往两边一起挪。
+typedef MakerFit = ({double x, double y, double size, double turn, bool flip});
+
+const makerFit0 = (x: 0.0, y: 0.0, size: 1.0, turn: 0.0, flip: false);
+
+/// 收进合理的范围,不让它跑出画面找不着。
+MakerFit clampFit(MakerFit f) => (
+  x: f.x.clamp(-60, 60).toDouble(),
+  y: f.y.clamp(-80, 80).toDouble(),
+  size: f.size.clamp(0.3, 3).toDouble(),
+  turn: (f.turn + 180) % 360 - 180,
+  flip: f.flip,
+);
+
+/// 正在搭的一个角色。[picks] 是每一项选了什么(键是 [MakerDim] 的 id,第二件起带 `#2`);
+/// [fits] 是挪过位置的那几件;
 /// [nl] 是 Agent 写的英文描述,[nlOld] 是写好之后又改过搭配;
 /// 其余几项是设定。不可变,改用 [copyWith]。
 class CharacterDesign {
   const CharacterDesign({
     required this.id,
     this.picks = const {},
+    this.fits = const {},
     this.nl = '',
     this.nlOld = false,
     this.texts = const {},
@@ -18,6 +35,7 @@ class CharacterDesign {
 
   final String id;
   final Map<String, MakerPick> picks;
+  final Map<String, MakerFit> fits;
   final String nl;
   final bool nlOld;
 
@@ -31,29 +49,72 @@ class CharacterDesign {
   bool get isBlank =>
       picks.isEmpty && nl.isEmpty && texts.values.every((t) => t.isEmpty);
 
+  /// 一件摆在哪。
+  MakerFit fitOf(String item) => fits[item] ?? _rest(item);
+
+  /// 没挪过时在哪:手里拿的双数件拿在另一只手上,别的都在原处。
+  static MakerFit _rest(String item) =>
+      RegExp(r'^hold\..*#[2468]$').hasMatch(item)
+      ? (x: 0, y: 0, size: 1, turn: 0, flip: true)
+      : makerFit0;
+
   CharacterDesign copyWith({
     Map<String, MakerPick>? picks,
+    Map<String, MakerFit>? fits,
     String? nl,
     bool? nlOld,
     Map<String, String>? texts,
   }) => CharacterDesign(
     id: id,
     picks: picks == null ? this.picks : Map.unmodifiable(picks),
+    fits: fits == null ? this.fits : Map.unmodifiable(fits),
     nl: nl ?? this.nl,
     nlOld: nlOld ?? this.nlOld,
     texts: texts == null ? this.texts : Map.unmodifiable(texts),
   );
 
+  /// 挪一件;给 null 是放回原处。
+  CharacterDesign withFit(String item, MakerFit? fit) => copyWith(
+    fits: {
+      for (final MapEntry(:key, :value) in fits.entries)
+        if (key != item) key: value,
+      if (fit != null) item: clampFit(fit),
+    },
+    nlOld: nlOld || nl.isNotEmpty,
+  );
+
   /// 换掉几项(null 是清空);搭配变了,写好的英文描述就旧了。画面那几项不算。
+  /// 换成另一件东西的,挪过的位置作废。
   CharacterDesign withPicks(Map<String, MakerPick?> change) {
-    final next = {...picks};
+    final next = {...picks}, moved = {...fits};
     var look = false;
+    // 去掉中间一件,后面的往前补上,颜色和位置跟着走。
+    void closeUp(String dim) {
+      for (final (i, from) in wornOf(next, dim).indexed) {
+        final to = i == 0 ? dim : '$dim#${i + 1}';
+        if (from == to) continue;
+        next[to] = next.remove(from)!;
+        if (colorKey(from) case final had?) {
+          final color = next.remove(had), key = colorKey(to)!;
+          color == null ? next.remove(key) : next[key] = color;
+        }
+        final fit = moved.remove(from) ?? _rest(from);
+        fit == _rest(to) ? moved.remove(to) : moved[to] = fit;
+      }
+    }
+
     for (final MapEntry(:key, :value) in change.entries) {
       if (partOfDim(key) == null || next[key] == value) continue;
+      if (value?.zh != next[key]?.zh) moved.remove(key);
       value == null ? next.remove(key) : next[key] = value;
       if (!key.startsWith('scene.')) look = true;
     }
-    return copyWith(picks: next, nlOld: nlOld || look && nl.isNotEmpty);
+    makerMany.forEach(closeUp);
+    return copyWith(
+      picks: next,
+      fits: moved,
+      nlOld: nlOld || look && nl.isNotEmpty,
+    );
   }
 
   Map<String, Object> toJson() => {
@@ -62,6 +123,10 @@ class CharacterDesign {
       for (final MapEntry(:key, :value) in picks.entries)
         key: [value.zh, value.en, value.hex],
     },
+    if (fits.isNotEmpty)
+      'fits': {
+        for (final MapEntry(:key, value: f) in fits.entries) key: fitJson(f),
+      },
     if (nl.isNotEmpty) 'nl': nl,
     if (nlOld) 'nlOld': true,
     'texts': texts,
@@ -75,6 +140,12 @@ class CharacterDesign {
         if (partOfDim('$key') != null && value is List && value.length == 3)
           '$key': (zh: '${value[0]}', en: '${value[1]}', hex: '${value[2]}'),
     }),
+    fits: Map.unmodifiable({
+      for (final MapEntry(:key, :value)
+          in (j['fits'] as Map? ?? const {}).entries)
+        if (makerMany.contains(baseDim('$key')) && partOfDim('$key') != null)
+          '$key': ?readFit(value),
+    }),
     nl: '${j['nl'] ?? ''}',
     nlOld: j['nlOld'] == true,
     texts: Map.unmodifiable({
@@ -83,6 +154,37 @@ class CharacterDesign {
     }),
   );
 }
+
+/// 位置写成 JSON(存盘和 Agent 写的是同一种)。
+Map<String, Object> fitJson(MakerFit f) => {
+  'x': f.x,
+  'y': f.y,
+  'size': f.size,
+  'turn': f.turn,
+  if (f.flip) 'flip': true,
+};
+
+/// 没写的项照 [from];不是对象返回 null。
+MakerFit? readFit(Object? json, [MakerFit from = makerFit0]) {
+  if (json is! Map) return null;
+  double at(String key, double or) =>
+      json[key] is num ? (json[key] as num).toDouble() : or;
+  return clampFit((
+    x: at('x', from.x),
+    y: at('y', from.y),
+    size: at('size', from.size),
+    turn: at('turn', from.turn),
+    flip: json['flip'] is bool ? json['flip'] as bool : from.flip,
+  ));
+}
+
+/// [dim] 这一项选了的几件的键,照号排;只能选一件的项最多一个。
+List<String> wornOf(Map<String, MakerPick> picks, String dim) => [
+  if (picks.containsKey(dim)) dim,
+  if (makerMany.contains(dim))
+    for (var n = 2; n <= makerMost; n++)
+      if (picks.containsKey('$dim#$n')) '$dim#$n',
+];
 
 /// 设定的几段字:键 → 名字(中文原文,显示时 `tr`)。
 const makerTexts = {
@@ -103,25 +205,28 @@ const makerSetShots = ['白底立绘', '带背景立绘', '设定表'];
 /// 角色的一张图:哪一种、提示词、出好的文件。
 typedef MakerShot = ({String kind, String prompt, List<String> images});
 
-/// 一格选了什么,连成短短一句(「炭灰毡帽」「银白 · 水母头 · 齐刘海」);没选是空串。
+/// 一格选了什么,连成短短一句(「炭灰毡帽 · 红蝴蝶结」「银白 · 水母头 · 齐刘海」);没选是空串。
 String partSummary(MakerPart part, Map<String, MakerPick> picks) {
   final words = <String>[];
-  var color = '';
+  var alone = '';
   for (final d in part.dims) {
-    final p = picks[d.id];
-    if (p == null) continue;
-    final label = makerLabel(p.zh, p.en);
-    d.swatch && part.noun.isEmpty ? color = label : words.add(label);
+    for (final key in wornOf(picks, d.id)) {
+      final label = makerLabel(picks[key]!.zh, picks[key]!.en);
+      final color = switch (picks[colorKey(key)]) {
+        final c? when picks[key]!.en != noWord => makerLabel(c.zh, c.en),
+        _ => '',
+      };
+      // Agent 爱把颜色也写进款式里(「冷灰加固数据箱」):不写两遍。
+      final gap = RegExp(r'[a-zA-Z]$').hasMatch(color) ? ' ' : '';
+      words.add(label.contains(color) ? label : '$color$gap$label');
+    }
+    // 穿戴的颜色跟着款式写;还没挑款式的只写颜色。
+    if (d.swatch && part.wear) {
+      final c = picks[d.id];
+      if (c != null) alone = makerLabel(c.zh, c.en);
+    }
   }
-  if (words.isEmpty) return color;
-  final gap = RegExp(r'[a-zA-Z]$').hasMatch(color) ? ' ' : '';
-  // Agent 爱把颜色也写进款式里(「冷灰加固数据箱」):不写两遍。
-  final bare =
-      picks[part.dims.first.id]?.en == noWord || words.first.contains(color);
-  return [
-    '${bare ? '' : '$color$gap'}${words.first}',
-    ...words.skip(1),
-  ].join(' · ');
+  return words.isEmpty ? alone : words.join(' · ');
 }
 
 /// 提词器上的一小段:字、出自哪一格。
@@ -163,20 +268,24 @@ List<MakerChunk> tagChunks(CharacterDesign design) {
     }
     if (!part.wear) {
       for (final d in part.dims) {
-        add(part.id, word(d.id));
+        for (final key in wornOf(picks, d.id)) {
+          add(part.id, word(key));
+        }
       }
       continue;
     }
-    final kind = word('${part.id}.kind');
-    if (kind.isEmpty) continue;
-    final item = color.isEmpty || kind.contains(color)
-        ? kind
-        : kind.startsWith('holding ')
-        ? 'holding $color ${kind.substring(8)}'
-        : '$color $kind';
-    final how = word('${part.id}.wear');
-    add(part.id, how.contains('{o}') ? how.replaceAll('{o}', item) : item);
-    if (!how.contains('{o}')) add(part.id, how);
+    for (final key in wornOf(picks, '${part.id}.kind')) {
+      final kind = word(key), color = word(colorKey(key)!);
+      if (kind.isEmpty) continue;
+      final item = color.isEmpty || kind.contains(color)
+          ? kind
+          : kind.startsWith('holding ')
+          ? 'holding $color ${kind.substring(8)}'
+          : '$color $kind';
+      final how = word('${part.id}.wear');
+      add(part.id, how.contains('{o}') ? how.replaceAll('{o}', item) : item);
+      if (!how.contains('{o}')) add(part.id, how);
+    }
   }
   if (!chunks.any((c) => makerPartById[c.part]!.wear)) {
     add('base', word('base.set'));
@@ -199,7 +308,13 @@ const characterDesignTag = 'character-design';
 
 /// 读 `<character-design>` 里的 JSON:换了哪几项、几张图的提示词、要不要现在就出。
 /// 读不了返回 null。[words] 是词库,用来补上没写的颜色。
-({CharacterDesign design, List<String> dims, List<MakerShot> shots, bool draw})?
+({
+  CharacterDesign design,
+  List<String> dims,
+  Set<String> moved,
+  List<MakerShot> shots,
+  bool draw,
+})?
 applyDesignReply(
   CharacterDesign design,
   String json, {
@@ -222,7 +337,7 @@ applyDesignReply(
           ? (str(value['zh']), str(value['en']), str(value['hex']))
           : (str(value), str(value), '');
       if (zh.isEmpty && en.isEmpty) continue;
-      final source = part.dims.firstWhere((d) => d.id == dim).words;
+      final source = part.dims.firstWhere((d) => d.id == baseDim(dim)).words;
       final known = words[source]
           ?.where((w) => w.zh == zh || w.en == en && en.isNotEmpty)
           .firstOrNull;
@@ -236,6 +351,18 @@ applyDesignReply(
     }
   }
   var next = design.withPicks(change);
+  final moved = <String>{};
+  if (j['fits'] case final Map fits) {
+    for (final MapEntry(:key, :value) in fits.entries) {
+      final item = '$key';
+      if (!makerMany.contains(baseDim(item)) || partOfDim(item) == null) {
+        continue;
+      }
+      moved.add(item);
+      if (!next.picks.containsKey(item)) continue;
+      next = next.withFit(item, readFit(value, next.fitOf(item)));
+    }
+  }
   final nl = str(j['nl']);
   if (nl.isNotEmpty) next = next.copyWith(nl: nl, nlOld: false);
   final texts = {
@@ -256,7 +383,10 @@ applyDesignReply(
     dims: [
       for (final d in change.keys)
         if (design.picks[d] != next.picks[d]) d,
+      for (final d in moved)
+        if (design.fits[d] != next.fits[d]) d,
     ],
+    moved: moved,
     shots: shots,
     draw: j['draw'] == true,
   );

@@ -1,5 +1,8 @@
 part of 'studio_view_model.dart';
 
+/// 小人搭配那张参考图的文件名:Agent 靠它认出这张只看搭配,不学画法。
+const makerPicture = 'doll.png';
+
 /// 角色创作工作台那场对话([StudioViewModel.maker] 不为空):系统提示讲设计角色,
 /// 回复里的 `<character-design>` 放进搭着的角色,写好的提示词按需要出图,不碰成稿。
 extension StudioMaker on StudioViewModel {
@@ -44,6 +47,12 @@ extension StudioMaker on StudioViewModel {
         '"catchphrase": "口癖", "palette": "卡其 60%、炭灰 30%、翠绿 10%", '
         '"shots": [{"kind": "白底立绘", "prompt": "……"}], "draw": false}</$characterDesignTag>\n'
         '- slots 的键只能用下面这些:\n$slots\n'
+        '- 这些能同时戴好几件:${[for (final d in makerMany) d].join('、')}。第二件起键后面加 #2、#3……'
+        '(最多 #$makerMost,接着已有的往下排),颜色跟同一个号,如 "hat.kind#2" 的颜色是 "hat.color#2"。\n'
+        '- 用户说某件「往左一点」「放大」「歪着戴」时写 "fits",键和上面那几件一样:'
+        '{"fits": {"hat.kind#2": {"x": 6, "y": -2, "size": 0.8, "turn": 15, "flip": false}}}。'
+        'x 往画面右、y 往下是正的,单位是格(小人的脸宽 26 格);size 是几倍;turn 顺时针几度;flip 换到身子另一边;'
+        '成对的(耳环、手套)左右一起往外挪。没写的数不变,整个写 null 放回原处。只挪位置就只写 fits。\n'
         '- 每项写 zh(几个字的中文名)和 en(英文标签或短语);颜色项写颜色名和 hex,款式的 en 里就不要再写颜色。'
         '写 null 是清空这一项。用户自己打的字还没有英文的,你补上 en。\n'
         '- 用户已经选好的尽量不动;他要你换、或和他说的话冲突时才换,并说一句换了什么、为什么。\n'
@@ -59,6 +68,10 @@ extension StudioMaker on StudioViewModel {
         '- 用户说「写设定和背景故事」时写齐 name(已有就不改)、title、story(两三句,有一个没解开的结)、'
         'personality、catchphrase、palette,用用户的语言。\n'
         '- 用户附了图、要照图搭时,把看到的填进各格。\n'
+        '- 写 nl 或英文句子的提示词时附了图的,先看图再写:$makerPicture 是搭好的方块小人,照它写每件东西的款式、大小、颜色、'
+        '左右和戴在哪(tilted on the left side of the head 这种;画面左边是角色的右边,写清楚是哪边),'
+        '不写方块、积木、Q 版的画法和张开双臂的姿势;其余的是用户给的参考图,'
+        '版型、面料、纹样、配件的位置照图写细。图和选好的词对不上时以选好的词为准。\n'
         '- 正文用一两句说做了什么,不要把每一格或提示词在正文里再抄一遍。不写 <draft>。你看不到出好的图,不要描述它。';
   }
 
@@ -123,8 +136,12 @@ extension StudioMaker on StudioViewModel {
   }
 
   /// 请 Agent 写这几种图的提示词,写来就出。发不出返回原因。
-  String? askShots(List<String> kinds) =>
-      _askMaker(tr('照现在的搭配出图:{0}', [kinds.map(tr).join(tr('、'))]), kinds);
+  String? askShots(List<String> kinds, [List<Attachment> images = const []]) =>
+      _askMaker(
+        tr('照现在的搭配出图:{0}', [kinds.map(tr).join(tr('、'))]),
+        kinds,
+        images,
+      );
 
   /// 「设定和背景」:写人设,再出一套图(白底、带背景、设定表里还没有的)。
   String? askSetting() {
@@ -140,8 +157,12 @@ extension StudioMaker on StudioViewModel {
     );
   }
 
-  String? _askMaker(String text, List<String> kinds) {
-    final id = maker!.design.id, problem = send(text);
+  String? _askMaker(
+    String text,
+    List<String> kinds, [
+    List<Attachment> images = const [],
+  ]) {
+    final id = maker!.design.id, problem = send(text, attachments: images);
     if (problem == null) maker!.asked.addAll([for (final k in kinds) '$id/$k']);
     return problem;
   }

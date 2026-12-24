@@ -53,6 +53,12 @@ class DesignCard extends StatelessWidget {
                       .map((d) => read.design.picks[d.id]?.hex ?? '')
                       .firstOrNull,
                 ),
+            if (read.moved.isNotEmpty)
+              _row(
+                tr('位置'),
+                {for (final m in read.moved) tr(partOfDim(m)!.name)}
+                    .join(tr('、')),
+              ),
             for (final MapEntry(:key, :value) in makerTexts.entries)
               if (read.design.text(key) case final t when t.isNotEmpty)
                 _row(tr(value), t),

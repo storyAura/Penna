@@ -8,6 +8,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../studio/design_card.dart';
 import 'maker_board.dart';
+import 'maker_doll_paint.dart';
 
 /// 左边的部位清单:名字和选了什么,点一行打开那一格。
 class MakerPartList extends StatelessWidget {
@@ -60,7 +61,7 @@ class MakerPartList extends StatelessWidget {
 }
 
 /// 打开的那一格:一项一项往下排,点标题收起、展开;词点了就选上、再点取消;颜色是色点;
-/// 每项都能自己写。项多的格(头发、整体……)平时只展开第一项。
+/// 每项都能自己写。饰品能戴好几件,选中的那件调大小、角度。项多的格(头发、整体……)平时只展开第一项。
 class MakerPicker extends StatefulWidget {
   const MakerPicker({
     super.key,
@@ -97,7 +98,7 @@ class _MakerPickerState extends State<MakerPicker> {
   Widget build(BuildContext context) {
     final board = widget.board, part = board.part;
     final open = part.dims.any(_isOpen);
-    final any = part.dims.any((d) => board.design.picks.containsKey(d.id));
+    final any = board.design.picks.keys.any((k) => partOfDim(k) == part);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -161,8 +162,13 @@ class _MakerPickerState extends State<MakerPicker> {
 
   /// 一项的标题:名字、选了什么、箭头;整行点得到。
   Widget _head(MakerDim dim, bool open) {
-    final picked = widget.board.design.picks[dim.id];
+    final picks = widget.board.design.picks;
+    final picked = picks[widget.board.keyOf(dim.id)];
     final color = dim.swatch ? makerHex(picked?.hex) : null;
+    final worn = [
+      for (final key in wornOf(picks, dim.id))
+        makerLabel(picks[key]!.zh, picks[key]!.en),
+    ];
     return InkWell(
       borderRadius: BorderRadius.circular(8),
       onTap: () => widget.board.fold({dim.id: !open}),
@@ -191,7 +197,7 @@ class _MakerPickerState extends State<MakerPicker> {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: picked == null
+              child: picked == null && worn.isEmpty
                   ? const SizedBox.shrink()
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.end,
@@ -202,7 +208,9 @@ class _MakerPickerState extends State<MakerPicker> {
                         ],
                         Flexible(
                           child: Text(
-                            makerLabel(picked.zh, picked.en),
+                            dim.swatch
+                                ? makerLabel(picked!.zh, picked.en)
+                                : worn.join(tr('、')),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -242,9 +250,126 @@ class _MakerPickerState extends State<MakerPicker> {
     );
   }
 
+  /// 戴着的几件:点一件改那一件,× 拿掉。颜色那一项里也列着,看得见在给谁换颜色。
+  Widget _items(MakerDim dim) {
+    final board = widget.board, picks = board.design.picks;
+    final kind = dim.id.replaceFirst('.color', '.kind');
+    if (!makerMany.contains(kind)) return const SizedBox.shrink();
+    final worn = wornOf(picks, kind), now = board.itemOf(kind);
+    if (worn.length < (dim.swatch ? 2 : 1)) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (final key in worn)
+            _WordChip(
+              label: makerLabel(picks[key]!.zh, picks[key]!.en),
+              hint: '',
+              on: key == now,
+              dot: makerHex(picks[colorKey(key)]?.hex),
+              onTap: () => board.editItem(key),
+              onRemove: dim.swatch ? null : () => board.removeItem(key),
+            ),
+          if (!dim.swatch && worn.length < makerMost)
+            _WordChip(
+              label: tr('＋ 再加一个'),
+              hint: '',
+              on: !worn.contains(now),
+              onTap: () => board.addItem(kind),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 选中的那件摆在哪:大小、角度、换到另一边;左右的位置在小人身上拖。
+  Widget _place(MakerDim dim) {
+    final board = widget.board, item = board.itemOf(dim.id);
+    final pick = board.design.picks[item];
+    if (!makerMany.contains(dim.id) || pick == null || pick.en == noWord) {
+      return const SizedBox.shrink();
+    }
+    final f = board.design.fitOf(item);
+    void put({double? size, double? turn, bool? flip}) => board.moveItem(item, (
+      x: flip == null ? f.x : -f.x,
+      y: f.y,
+      size: size ?? f.size,
+      turn: turn ?? (flip == null ? f.turn : -f.turn),
+      flip: flip ?? f.flip,
+    ));
+    Widget row(String label, String now, Widget slider) => Row(
+      children: [
+        Text(
+          label,
+          style: TextStyle(fontSize: 12, color: PennaColors.slate500),
+        ),
+        Expanded(child: SizedBox(height: 26, child: slider)),
+        SizedBox(
+          width: 40,
+          child: Text(
+            now,
+            textAlign: TextAlign.right,
+            style: TextStyle(fontSize: 11.5, color: PennaColors.slate500),
+          ),
+        ),
+      ],
+    );
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 2),
+      decoration: BoxDecoration(
+        color: PennaColors.slate50,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        children: [
+          row(
+            tr('大小'),
+            '${(f.size * 100).round()}%',
+            Slider(
+              value: f.size,
+              min: 0.3,
+              max: 3,
+              onChanged: (v) => put(size: v),
+            ),
+          ),
+          row(
+            tr('角度'),
+            '${f.turn.round()}°',
+            Slider(
+              value: f.turn,
+              min: -180,
+              max: 180,
+              onChanged: (v) => put(turn: v),
+            ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tr('可在小人身上拖动'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11, color: PennaColors.slate400),
+                ),
+              ),
+              if (!DollImages.shared.paired(dim.id, pick))
+                _quiet(tr('换一边'), () => put(flip: !f.flip)),
+              if (board.design.fits.containsKey(item))
+                _quiet(tr('还原'), () => board.moveItem(item, null), blue: false),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _words(MakerDim dim) {
     final board = widget.board;
-    final picked = board.design.picks[dim.id];
+    final picked = board.design.picks[board.keyOf(dim.id)];
     final all = board.words[dim.words] ?? const <MakerWord>[];
     final groups = {for (final w in all) w.group};
     final chosen = all.where((w) => w.zh == picked?.zh).firstOrNull;
@@ -259,6 +384,8 @@ class _MakerPickerState extends State<MakerPicker> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _items(dim),
+          _place(dim),
           if (groups.length > 1) ...[
             Wrap(
               spacing: 10,
@@ -304,7 +431,9 @@ class _MakerPickerState extends State<MakerPicker> {
           const SizedBox(height: 6),
           _OwnWord(
             // 选了词库里的就空着;自己写的、Agent 写的留在框里能接着改。
-            key: ValueKey('${dim.id} ${board.design.id} ${board.revision}'),
+            key: ValueKey(
+              '${board.keyOf(dim.id)} ${board.design.id} ${board.revision}',
+            ),
             value: picked == null || chosen != null
                 ? ''
                 : makerLabel(picked.zh, picked.en),
@@ -348,18 +477,22 @@ class _MakerPickerState extends State<MakerPicker> {
   );
 }
 
-/// 一个词;选中的描蓝边。
+/// 一个词,或戴着的一件;选中的描蓝边。
 class _WordChip extends StatelessWidget {
   const _WordChip({
     required this.label,
     required this.hint,
     required this.on,
     required this.onTap,
+    this.dot,
+    this.onRemove,
   });
 
   final String label, hint;
   final bool on;
+  final Color? dot;
   final VoidCallback onTap;
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) => Tooltip(
@@ -376,13 +509,39 @@ class _WordChip extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: on ? FontWeight.w600 : FontWeight.w400,
-              color: on ? PennaColors.primary : PennaColors.slate700,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (dot case final color?) ...[
+                MakerDot(color: color, size: 10),
+                const SizedBox(width: 5),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+                    color: on ? PennaColors.primary : PennaColors.slate700,
+                  ),
+                ),
+              ),
+              if (onRemove case final onRemove?)
+                Tooltip(
+                  message: tr('拿掉'),
+                  child: InkWell(
+                    onTap: onRemove,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 5),
+                      child: Icon(
+                        Icons.close,
+                        size: 13,
+                        color: PennaColors.slate400,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),

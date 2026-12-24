@@ -4,8 +4,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:penna/core/harness/attachment.dart';
 import 'package:penna/core/harness/maker/character_design.dart';
 import 'package:penna/core/harness/maker/maker_parts.dart';
+import 'package:penna/core/harness/providers/llm_http.dart';
 import 'package:penna/data/models/app_config.dart';
 import 'package:penna/data/services/character_store.dart';
 import 'package:penna/data/services/config_service.dart';
@@ -150,8 +152,13 @@ void main() {
   });
 
   test('词库里没有的词找最像的一件;一点不像的用这一格的默认款', () {
-    String? close(String dim, String zh, [String en = '']) =>
-        closestArt(arts.where((a) => a.dim == dim), (zh: zh, en: en, hex: ''));
+    String? close(String dim, String zh, [String en = '']) => closestArt(
+      [
+        for (final a in arts)
+          if (a.dim == dim) a,
+      ],
+      (zh: zh, en: en, hex: ''),
+    );
     expect(close('hat.kind', '哑光炭灰头盔', 'matte charcoal helmet'), '头盔');
     expect(
       close('gloves.kind', '曜石黑露指战术手套', 'fingerless tactical gloves'),
@@ -221,6 +228,187 @@ void main() {
     expect(view.hit(at(-26, 60)), isNull);
   });
 
+  test('部件对得上:袖子到同一处、裤腰一样宽、鞋对着腿', () {
+    Iterable<DollArt> of(String kind, int layer) =>
+        arts.where((a) => a.dim == '$kind.kind' && a.layer == layer);
+    for (final a in of('outer', 52).where((a) => a.arms && !a.loose)) {
+      if (a.zh == '魔法师长袍') continue;
+      expect(a.box.left, closeTo(-24.6, 0.1), reason: a.zh);
+    }
+    for (final a in of('inner', 30).where((a) => a.box.width > 40)) {
+      expect(a.box.left, closeTo(-23.6, 0.1), reason: a.zh);
+    }
+    for (final a in arts.where((a) => a.dim == 'waist.kind')) {
+      expect(a.box.left, lessThan(-9.4), reason: a.zh);
+    }
+    for (final a in arts.where((a) => a.dim == 'shoes.kind')) {
+      expect(a.near, inInclusiveRange(0, 2), reason: a.zh);
+      expect(a.box.right, closeTo(8, 0.5), reason: a.zh);
+      expect(a.box.bottom, closeTo(71.8, 0.1), reason: a.zh);
+    }
+  });
+
+  MakerPick hat(String zh) => _word('hat.kind', (w) => w.zh == zh);
+
+  test('饰品戴好几件:标签都写上,去掉一件后面的补上来,颜色和位置跟着走', () {
+    const bow = (x: 4.0, y: -2.0, size: 1.5, turn: 20.0, flip: false);
+    const red = (zh: '红', en: 'red', hex: '#D64550');
+    var d = const CharacterDesign(id: '1')
+        .withPicks({
+          'hat.kind': hat('毡帽'),
+          'hat.kind#2': hat('蝴蝶结'),
+          'hat.color#2': red,
+          'hat.kind#3': hat('发夹'),
+          // 衣服只能一件。
+          'outer.kind#2': red,
+        })
+        .withFit('hat.kind#2', bow);
+    expect(d.picks.keys, isNot(contains('outer.kind#2')));
+    expect(makerTags(d), contains('red ${hat('蝴蝶结').en}'));
+    expect(makerTags(d).split(', '), hasLength(3));
+    expect(partSummary(makerPartById['hat']!, d.picks), contains('毡帽 · 红蝴蝶结'));
+    expect(CharacterDesign.fromJson(d.toJson()).fits, d.fits);
+    d = d.withPicks({'hat.kind': null});
+    expect(wornOf(d.picks, 'hat.kind'), ['hat.kind', 'hat.kind#2']);
+    expect(d.picks['hat.kind'], hat('蝴蝶结'));
+    expect(d.picks['hat.color'], red);
+    expect(d.fitOf('hat.kind'), bow);
+    // 换成另一件,位置重新来;跑太远的拉回来。
+    expect(d.withPicks({'hat.kind': hat('发带')}).fits, isEmpty);
+    expect(
+      d.withFit('hat.kind', (
+        x: 999,
+        y: 0,
+        size: 9,
+        turn: 190,
+        flip: false,
+      )).fits['hat.kind'],
+      (x: 60.0, y: 0.0, size: 3.0, turn: -170.0, flip: false),
+    );
+  });
+
+  test('Agent 加第二件、挪位置;给它看的话里写着挪到了哪', () {
+    final board = MakerBoard(words: _words)..pick('hat.kind', hat('毡帽'));
+    addTearDown(board.dispose);
+    final note = board.applyReply(
+      '<character-design>{"slots": {"hat.kind#2": {"zh": "蝴蝶结"}}, '
+      '"fits": {"hat.kind#2": {"x": -6, "size": 0.5}, "shoes.kind": {"x": 1}}}'
+      '</character-design>',
+    );
+    expect(note!.note, contains('帽子和头饰'));
+    expect(board.design.fits.keys, ['hat.kind#2']);
+    expect(board.design.fitOf('hat.kind#2').size, 0.5);
+    expect(board.agentView(), contains('hat.kind#2'));
+    expect(board.agentView(), contains('往画面左 6 格、大小 0.5 倍'));
+    board.applyReply(
+      '<character-design>{"fits": {"hat.kind#2": null}}</character-design>',
+    );
+    expect(board.design.fits, isEmpty);
+  });
+
+  test('再加一个、换颜色、连着拖:改的都是选中的那件,拖一下算一步撤销', () {
+    final board = MakerBoard(words: _words)..pick('hat.kind', hat('毡帽'));
+    addTearDown(board.dispose);
+    final color = _words['cloth']!.first;
+    board
+      ..addItem('hat.kind')
+      ..pick('hat.kind', hat('蝴蝶结'))
+      ..pick('hat.color', (zh: color.zh, en: color.en, hex: color.hex));
+    expect(board.item, 'hat.kind#2');
+    expect(board.design.picks['hat.color#2']!.zh, color.zh);
+    expect(board.design.picks['hat.color'], isNull);
+    for (var i = 1; i < 5; i++) {
+      board.moveItem('hat.kind#2', (
+        x: i.toDouble(),
+        y: 0,
+        size: 1,
+        turn: 0,
+        flip: false,
+      ));
+    }
+    expect(board.design.fitOf('hat.kind#2').x, 4);
+    board.undo();
+    expect(board.design.fits, isEmpty);
+    board.removeItem('hat.kind#2');
+    expect(board.design.picks.keys, ['hat.kind']);
+  });
+
+  test('挪过的画在新地方、点得到;成对的左右一起往外', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const size = Size(740, 620);
+    final bow = hat('蝴蝶结');
+    final doll = Doll(
+      const CharacterDesign(id: '1')
+          .withPicks({
+            'hat.kind': bow,
+            'face.ear': _word('face.ear', (w) => w.zh == '圆环耳环'),
+          })
+          .withFit('hat.kind', (x: 0, y: 20, size: 1, turn: 0, flip: true))
+          .withFit('face.ear', (x: 8, y: 0, size: 1, turn: 0, flip: false)),
+      arts,
+    );
+    await DollImages.shared.ready(doll);
+    final view = DollView(doll, size);
+    String? on(double x, double y) =>
+        view.at(Offset(size.width / 2 + x * view.unit, view.y(y)))?.item;
+    final at = arts.firstWhere((a) => a.zh == '蝴蝶结').box.center;
+    expect(on(at.dx, at.dy), isNull);
+    expect(on(-at.dx, at.dy + 20), 'hat.kind');
+    final ear = doll.pieces.firstWhere((p) => p.item == 'face.ear');
+    final [l, r] = [
+      for (final s in ear.stamps) MatrixUtils.transformRect(s.move, s.box),
+    ];
+    expect(r.right, closeTo(ear.box.right + 8, 0.01));
+    expect(l.left, closeTo(-r.right, 0.01));
+    // 给 Agent 看的那张:真的画出了东西。
+    final png = await dollPicture(const CharacterDesign(id: '1'));
+    expect(png.sublist(1, 4), 'PNG'.codeUnits);
+    expect(png.length, greaterThan(5000));
+  });
+
+  testWidgets('写英文描述:参考图跟着发出去,小人那张能不带', (tester) async {
+    tester.view.physicalSize = const Size(1800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final board = MakerBoard(words: _words)
+      ..pick('hat.kind', hat('毡帽'))
+      ..setNl(true)
+      ..fold({'figure': false})
+      ..addRef(
+        Attachment.image(
+          name: 'a.png',
+          mime: 'image/png',
+          bytes: File('assets/avatar.png').readAsBytesSync(),
+        ),
+      );
+    final config = _config();
+    LlmRequest? sent;
+    final vm = StudioViewModel(
+      config: config,
+      skills: tempSkills(),
+      maker: board,
+      streamChat: (r) {
+        sent = r;
+        return const Stream.empty();
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: pennaTheme(),
+        home: Scaffold(
+          body: MakerWorkbench(chat: vm, config: config, onOpenSettings: () {}),
+        ),
+      ),
+    );
+    await tester.tap(find.text('让 Agent 写'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(sent!.images.values.single, hasLength(1));
+    expect(sent!.messages.last['content'], contains('照参考图'));
+    expect(sent!.messages.first['content'], contains(makerPicture));
+    vm.dispose();
+  });
+
   test('Agent 的回复:换了的放上、null 清掉、不认的跳过;读不了时原样', () {
     final before = const CharacterDesign(id: '1')
         .withPicks({'hold.kind': (zh: '伞', en: 'umbrella', hex: '')});
@@ -276,11 +464,17 @@ void main() {
     expect(board.designs, hasLength(2), reason: '空白的不再加');
     board.setText('name', '乙');
     board.fold({'hair.tie': true, 'list': false});
+    final png = File('assets/avatar.png').readAsBytesSync();
+    board
+      ..addRef(Attachment.image(name: 'a.png', mime: 'image/png', bytes: png))
+      ..addRef(const Attachment.text(name: 'b', text: '去掉的'))
+      ..removeRef(1);
     board.flush();
     final again = MakerBoard(dir: dir, words: _words);
     await again.load();
     expect(again.index, 1);
     expect(again.design.name, '乙');
+    expect(again.refs.single.bytes, png);
     expect(again.isOpen('hair.tie', usual: false), isTrue);
     expect(again.isOpen('list', usual: true), isFalse);
     again.select(0);

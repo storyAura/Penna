@@ -128,10 +128,43 @@ final Map<String, MakerPart> makerPartById = Map.unmodifiable({
   for (final p in makerParts) p.id: p,
 });
 
-/// 项 id → 它在哪一格。认不出的 id 是 null。
-MakerPart? partOfDim(String dim) {
+/// 能一次戴好几件、位置能自己挪的项(2026-12-24 用户要求)。第二件起的键是「项#2」「项#3」……,
+/// 颜色跟同一个号:`hat.kind#2` 的颜色是 `hat.color#2`。
+const makerMany = {
+  'hat.kind',
+  'neck.kind',
+  'gloves.kind',
+  'hold.kind',
+  'back.kind',
+  'waist.kind',
+  'legs.kind',
+  'face.mark',
+  'face.glasses',
+  'face.ear',
+};
+
+/// 一项最多戴几件。
+const makerMost = 8;
+
+/// 「hat.kind#2」→「hat.kind」。
+String baseDim(String key) => key.split('#').first;
+
+/// 一件的颜色记在哪个键上;脸上的没有颜色,是 null。
+String? colorKey(String item) =>
+    item.contains('.kind') ? item.replaceFirst('.kind', '.color') : null;
+
+/// 项(或第几件)的键 → 它在哪一格。认不出的是 null。
+MakerPart? partOfDim(String key) {
+  final dim = baseDim(key);
   final part = makerPartById[dim.split('.').first];
-  return part != null && part.dims.any((d) => d.id == dim) ? part : null;
+  if (part == null || !part.dims.any((d) => d.id == dim)) return null;
+  if (key == dim) return part;
+  final n = int.tryParse(key.substring(dim.length + 1)) ?? 0;
+  return n >= 2 &&
+          n <= makerMost &&
+          makerMany.contains(dim.replaceFirst('.color', '.kind'))
+      ? part
+      : null;
 }
 
 /// 词库:哪一类 → 它的词,照文件里的先后。

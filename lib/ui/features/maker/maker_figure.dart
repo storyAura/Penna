@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/harness/maker/character_design.dart';
@@ -39,7 +42,7 @@ const _order = [
 ];
 
 /// 中间的方块人(2026-12-24 换成用户出的素材):颜色、款式跟着选的词变,换上时弹一下;
-/// 点身上哪一块、或点旁边的名牌,就打开那一格。
+/// 点身上哪一块、或点旁边的名牌,就打开那一格;饰品能直接拖着挪,选中的滚轮放大缩小。
 class MakerFigure extends StatefulWidget {
   const MakerFigure({super.key, required this.board});
 
@@ -51,7 +54,11 @@ class MakerFigure extends StatefulWidget {
 
 class _MakerFigureState extends State<MakerFigure>
     with SingleTickerProviderStateMixin {
+  /// 鼠标底下的那一格,或那一件饰品。
   String? _hover;
+
+  /// 正拖着的一件;成对的拖左边那只时横着反过来算。
+  ({String item, double side})? _drag;
 
   /// 图都备好了的小人;正在换上的那几格。
   Doll? _doll;
@@ -64,6 +71,7 @@ class _MakerFigureState extends State<MakerFigure>
   /// 眼前画的是哪个角色、照哪些词搭的。
   String? _id;
   Map<String, MakerPick>? _picks;
+  Map<String, MakerFit>? _fits;
 
   @override
   void didChangeDependencies() {
@@ -86,19 +94,25 @@ class _MakerFigureState extends State<MakerFigure>
   /// 换成眼前搭的样子:图先备好,再换上。[again] 是换了配色,没换衣服也重搭。
   Future<void> _dress({bool again = false}) async {
     final design = widget.board.design;
-    if (!again && identical(design.picks, _picks)) return;
+    bool same() =>
+        identical(design.picks, _picks) && identical(design.fits, _fits);
+    if (!again && same()) return;
     _picks = design.picks;
+    _fits = design.fits;
     final images = DollImages.shared;
     final next = Doll(design, await images.arts());
     await images.ready(next);
-    if (!mounted || !identical(_picks, design.picks)) return;
-    final before = _doll, same = _id == design.id;
-    final parts = before == null || !same
+    if (!mounted || !same()) return;
+    final before = _doll;
+    final parts = before == null || _id != design.id
         ? const <String>[]
         : [
             // 从里往外、从下往上穿。
-            for (final id in _order)
-              if (before.looks[id] != next.looks[id]) id,
+            for (final part in _order)
+              for (final id in {...before.looks.keys, ...next.looks.keys})
+                if (id.split('.').first == part &&
+                    before.looks[id] != next.looks[id])
+                  id,
           ];
     final time = Motion.of(context, dollTime(parts.length));
     setState(() {
@@ -158,21 +172,34 @@ class _MakerFigureState extends State<MakerFigure>
             child: MouseRegion(
               cursor: _hover == null
                   ? MouseCursor.defer
+                  : partOfDim(_hover!) != null
+                  ? SystemMouseCursors.move
                   : SystemMouseCursors.click,
-              onHover: (e) => _over(view.hit(e.localPosition)),
+              onHover: (e) {
+                final on = view.at(e.localPosition);
+                _over(on?.item ?? on?.part);
+              },
               onExit: (_) => _over(null),
-              child: GestureDetector(
-                onTapUp: (e) {
-                  final part = view.hit(e.localPosition);
-                  if (part != null) board.openPart(part);
-                },
-                child: CustomPaint(
-                  painter: DollPainter(
-                    view,
-                    open: board.showing ? null : board.part.id,
-                    hover: _hover,
-                    change: _change,
-                    time: _time,
+              child: Listener(
+                onPointerSignal: (e) => _wheel(e, view),
+                child: GestureDetector(
+                  dragStartBehavior: DragStartBehavior.down,
+                  onTapUp: (e) {
+                    final on = view.at(e.localPosition);
+                    if (on != null) board.openPart(on.part, item: on.item);
+                  },
+                  onPanStart: (e) => _grab(e.localPosition, view),
+                  onPanUpdate: (e) => _pull(e.delta / view.unit),
+                  onPanEnd: (_) => _drag = null,
+                  onPanCancel: () => _drag = null,
+                  child: CustomPaint(
+                    painter: DollPainter(
+                      view,
+                      open: board.showing ? null : board.item ?? board.part.id,
+                      hover: _hover,
+                      change: _change,
+                      time: _time,
+                    ),
                   ),
                 ),
               ),
@@ -197,6 +224,47 @@ class _MakerFigureState extends State<MakerFigure>
     },
   );
 
+  void _grab(Offset at, DollView view) {
+    final on = view.at(at), item = on?.item;
+    if (item == null) return;
+    widget.board.openPart(on!.part, item: item);
+    final other = at.dx < view.mid && on.art!.near != null;
+    _drag = (item: item, side: other ? -1 : 1);
+  }
+
+  void _pull(Offset by) {
+    if (_drag == null) return;
+    final (:item, :side) = _drag!;
+    final f = widget.board.design.fitOf(item);
+    widget.board.moveItem(item, (
+      x: f.x + by.dx * side,
+      y: f.y + by.dy,
+      size: f.size,
+      turn: f.turn,
+      flip: f.flip,
+    ));
+  }
+
+  /// 滚轮:鼠标停在选中的那件上时放大、缩小它。
+  void _wheel(PointerSignalEvent e, DollView view) {
+    final board = widget.board, item = board.item;
+    if (e is! PointerScrollEvent ||
+        item == null ||
+        view.at(e.localPosition)?.item != item) {
+      return;
+    }
+    GestureBinding.instance.pointerSignalResolver.register(e, (_) {
+      final f = board.design.fitOf(item);
+      board.moveItem(item, (
+        x: f.x,
+        y: f.y,
+        size: f.size * math.exp(-e.scrollDelta.dy / 1200),
+        turn: f.turn,
+        flip: f.flip,
+      ));
+    });
+  }
+
   void _over(String? part) {
     if (part != _hover) setState(() => _hover = part);
   }
@@ -220,7 +288,7 @@ class _MakerFigureState extends State<MakerFigure>
           decoration: BoxDecoration(
             color: on
                 ? PennaColors.primaryBg
-                : _hover == part.id
+                : _hover?.split('.').first == part.id
                 ? PennaColors.slate100
                 // 窄的时候会压在小人手里的东西上,垫一层底色才看得清。
                 : PennaColors.bg.withValues(alpha: 0.8),
@@ -272,4 +340,49 @@ class _MakerFigureState extends State<MakerFigure>
       ),
     );
   }
+}
+
+/// 小人现在的样子,一小张(参考图里排第一)。
+class DollThumb extends StatefulWidget {
+  const DollThumb({super.key, required this.design});
+
+  final CharacterDesign design;
+
+  @override
+  State<DollThumb> createState() => _DollThumbState();
+}
+
+class _DollThumbState extends State<DollThumb> {
+  Doll? _doll;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(DollThumb old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.design, widget.design)) _load();
+  }
+
+  Future<void> _load() async {
+    final design = widget.design, images = DollImages.shared;
+    final doll = Doll(design, await images.arts());
+    await images.ready(doll);
+    if (mounted && identical(design, widget.design)) {
+      setState(() => _doll = doll);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => CustomPaint(
+      size: box.biggest,
+      painter: DollPainter(
+        DollView(_doll ?? Doll.none, box.biggest, alone: true),
+      ),
+    ),
+  );
 }

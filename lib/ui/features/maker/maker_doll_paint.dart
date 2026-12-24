@@ -6,14 +6,41 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/harness/maker/character_design.dart';
 import '../../core/motion.dart';
 import '../../core/theme.dart';
 import 'maker_doll.dart';
 
 const _ink = Color(0xFF2B2438);
 
-/// 染好色的一件:图,和每个点透不透明(点到哪一格靠它)。
-typedef DollImage = ({ui.Image image, Uint8List alpha});
+/// 染好色的一件:图,和每个点透不透明(点到哪一格靠它);扣在头上的帽子还有 [above]:
+/// 帽子以上、不画头发的地方(身子上的格)。
+typedef DollImage = ({ui.Image image, Uint8List alpha, Path? above});
+
+/// 帽子每一列从最上面往下几格算进去,再往上全挡掉;帽子没盖到的地方不管。
+Path _above(Rect box, Uint8List alpha, int w, int h) {
+  final path = Path();
+  for (var x = 0; x < w; x += 4) {
+    var top = 0;
+    while (top < h && alpha[top * w + x] < 128) {
+      top++;
+    }
+    if (top == h) continue;
+    var end = top;
+    while (end < h && alpha[end * w + x] >= 128) {
+      end++;
+    }
+    path.addRect(
+      Rect.fromLTRB(
+        box.left + box.width * x / w,
+        -80,
+        box.left + box.width * (x + 4.3) / w,
+        box.top + box.height * (top + (end - top) * 0.5) / h,
+      ),
+    );
+  }
+  return path;
+}
 
 /// 素材里的灰(200 是主体、162 是厚度、216 是高光、142 是第二块)染成 [c] 以后是什么颜色。
 /// 深色的衣服再压深就看不见了,第二块改成提亮。
@@ -105,7 +132,18 @@ class DollImages {
 
   Future<List<DollArt>> arts() => _arts ??= rootBundle
       .loadString('assets/maker/art.tsv')
-      .then(parseDollArt);
+      .then((tsv) => _all = parseDollArt(tsv));
+  List<DollArt> _all = const [];
+
+  /// 左右一对的(耳环、手套),没有「换一边」这回事。
+  bool paired(String dim, MakerPick pick) {
+    final all = [
+      for (final a in _all)
+        if (a.dim == dim) a,
+    ];
+    final zh = closestArt(all, pick);
+    return all.any((a) => a.zh == zh && a.near != null);
+  }
 
   static String _key(DollPiece p, Color? color) =>
       '${p.art!.file} ${color?.toARGB32()} ${p.recolor} ${p.flat}';
@@ -161,20 +199,26 @@ class DollImages {
     for (var i = 0; i < alpha.length; i++) {
       alpha[i] = done[i * 4 + 3];
     }
-    raw.dispose();
     codec.dispose();
-    _done[key] = (image: await made.future, alpha: alpha);
+    final art = p.art!;
+    _done[key] = (
+      image: await made.future,
+      alpha: alpha,
+      above: art.cap ? _above(art.box, alpha, raw.width, raw.height) : null,
+    );
+    raw.dispose();
   }
 }
 
 /// 小人摆在 [size] 里的哪儿、点到了哪一格。
 class DollView {
-  DollView(this.doll, Size size)
+  /// [alone] 是旁边没有名牌,只画人。
+  DollView(this.doll, Size size, {bool alone = false})
     : unit = [
         size.width / dollSize.width,
         size.height / dollSize.height,
         // 窄的时候人小一点,两边的名牌才放得下;再窄就让名牌压着人。
-        math.max((size.width - 180) / 42, size.width / 90),
+        if (!alone) math.max((size.width - 180) / 42, size.width / 90),
       ].reduce(math.min),
       mid = size.width / 2;
 
@@ -186,20 +230,53 @@ class DollView {
   double y(double v) => (v - dollTop) * unit;
   Offset _to(Offset p) => Offset((p.dx - mid) / unit, p.dy / unit + dollTop);
 
-  String? hit(Offset p) =>
-      doll.pieces.reversed.where((s) => _on(s, _to(p))).firstOrNull?.part;
+  /// 点到了哪一块、哪一格。
+  DollPiece? at(Offset p) =>
+      doll.pieces.reversed.where((s) => _on(s, _to(p))).firstOrNull;
+  String? hit(Offset p) => at(p)?.part;
 
   bool _on(DollPiece p, Offset at) {
     if (p.path case final path?) return path.contains(at);
-    if (!p.box.contains(at)) return false;
-    if (p.part == 'hair' && at.dy < (doll.cap ?? -99)) return false;
+    if (p.clip?.contains(at) == false) return false;
+    if (p.part == 'hair' && capOf(doll.pieces).any((c) => c.contains(at))) {
+      return false;
+    }
     final img = DollImages.shared.of(p);
     if (img == null) return false;
     final w = img.image.width, h = img.image.height;
-    final x = ((at.dx - p.box.left) / p.box.width * w).floor();
-    final y = ((at.dy - p.box.top) / p.box.height * h).floor();
-    return img.alpha[y.clamp(0, h - 1) * w + x.clamp(0, w - 1)] > 60;
+    return p.stamps.any((s) {
+      final v = MatrixUtils.transformPoint(Matrix4.inverted(s.move), at);
+      if (!s.box.contains(v)) return false;
+      final x = ((v.dx - p.box.left) / p.box.width * w).floor();
+      final y = ((v.dy - p.box.top) / p.box.height * h).floor();
+      return img.alpha[y.clamp(0, h - 1) * w + x.clamp(0, w - 1)] > 60;
+    });
   }
+
+  /// 戴着的帽子各自挡掉头发的地方。
+  static List<Path> capOf(List<DollPiece> pieces) => [
+    for (final p in pieces)
+      if (p.art?.cap ?? false)
+        if (DollImages.shared.of(p)?.above case final above?)
+          above.transform(p.stamps.first.move.storage),
+  ];
+}
+
+/// 小人现在的样子画成一张白底 PNG:写英文描述时给 Agent 照着看。
+Future<Uint8List> dollPicture(CharacterDesign design) async {
+  const size = Size(816, 1020);
+  final images = DollImages.shared;
+  final doll = Doll(design, await images.arts());
+  await images.ready(doll);
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)..drawColor(Colors.white, BlendMode.src);
+  DollPainter(DollView(doll, size, alone: true)).paint(canvas, size);
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(size.width.toInt(), size.height.toInt());
+  final png = await image.toByteData(format: ui.ImageByteFormat.png);
+  picture.dispose();
+  image.dispose();
+  return png!.buffer.asUint8List();
 }
 
 /// 正在换上的:换之前的小人、换的是哪几格(照这个先后一件件上)。
@@ -225,15 +302,14 @@ class DollPainter extends CustomPainter {
   final DollChange? change;
   final Animation<double>? time;
 
-  /// 帽子压到哪里;正在戴帽子时,帽子快落下来才压。
-  double? _cap;
+  /// 帽子挡掉头发的地方;正在戴帽子时,帽子快落下来才挡。
+  List<Path> _cap = const [];
 
   /// 新的一件显出来(进度到这里)以后,才撤掉旧的。
   static const _shown = 0.25;
 
   @override
   void paint(Canvas canvas, Size size) {
-    _cap = view.doll.cap;
     final now = change == null || time == null || time!.isCompleted
         ? null
         : time!.value;
@@ -269,8 +345,8 @@ class DollPainter extends CustomPainter {
       pieces.addAll([for (final p in view.doll.pieces) (p, 1)]);
     } else {
       final gap = dollGap(change!.parts.length).inMilliseconds;
-      double of(String part) {
-        final i = change!.parts.indexOf(part);
+      double of(DollPiece p) {
+        final i = change!.parts.indexOf(p.id);
         if (i < 0) return 1;
         return ((now * all.inMilliseconds - i * gap) /
                 Motion.wear.inMilliseconds)
@@ -279,14 +355,17 @@ class DollPainter extends CustomPainter {
 
       pieces.addAll([
         for (final p in view.doll.pieces)
-          if (of(p.part) case final t when t > 0) (p, t),
+          if (of(p) case final t when t > 0) (p, t),
         // 还没轮到的先穿着原来那件。
         for (final p in change!.before.pieces)
-          if (of(p.part) < _shown) (p, 1),
+          if (of(p) < _shown) (p, 1),
       ]);
-      if (of('hat') < _shown) _cap = change!.before.cap;
       mergeSort(pieces, compare: (a, b) => Doll.byLayer(a.$1, b.$1));
     }
+    _cap = DollView.capOf([
+      for (final (p, t) in pieces)
+        if (t >= _shown) p,
+    ]);
     for (final (p, t) in pieces) {
       _piece(canvas, p, t);
     }
@@ -362,15 +441,41 @@ class DollPainter extends CustomPainter {
     paint.filterQuality = FilterQuality.medium;
     final main = DollImages.shared.of(p), alt = DollImages.shared.altOf(p);
     canvas.save();
-    if (_cap case final cap? when p.part == 'hair') {
-      canvas.clipRect(Rect.fromLTRB(-60, cap, 60, 100));
+    if (p.clip case final clip?) canvas.clipPath(clip);
+    if (p.part == 'hair') {
+      for (final cap in _cap) {
+        canvas.clipPath(
+          Path.combine(
+            PathOperation.difference,
+            Path()..addRect(const Rect.fromLTRB(-90, -90, 90, 120)),
+            cap,
+          ),
+        );
+      }
     }
-    if (main != null) _stamp(canvas, p, main.image, paint);
+    if (main != null) _stamps(canvas, p, main.image, paint);
     if (alt != null) {
       canvas.clipPath(p.altClip!);
-      _stamp(canvas, p, alt.image, paint);
+      _stamps(canvas, p, alt.image, paint);
     }
     canvas.restore();
+  }
+
+  static void _stamps(Canvas canvas, DollPiece p, ui.Image img, Paint paint) {
+    if (p.fit == makerFit0) return _stamp(canvas, p, img, paint);
+    final w = img.width, h = img.height.toDouble();
+    for (final s in p.stamps) {
+      canvas
+        ..save()
+        ..transform(s.move.storage)
+        ..drawImageRect(
+          img,
+          Rect.fromLTRB(w * s.from, 0, w * s.to, h),
+          s.box,
+          paint,
+        )
+        ..restore();
+    }
   }
 
   static void _stamp(Canvas canvas, DollPiece p, ui.Image img, Paint paint) {
@@ -410,14 +515,15 @@ class DollPainter extends CustomPainter {
     }
   }
 
-  /// 把一格露在外面的部分整个描一圈蓝边。
+  /// 把一格(或一件,给的是它的键)露在外面的部分整个描一圈蓝边。
   void _light(Canvas canvas, String? part, double fill, double line) {
-    if (part == null || !view.doll.pieces.any((p) => p.part == part)) return;
+    bool lit(DollPiece p) => p.part == part || p.item == part;
+    if (part == null || !view.doll.pieces.any(lit)) return;
     const all = Rect.fromLTRB(-60, -20, 60, 90);
     // 这一格露出来的部分,涂成一整块蓝:后面的盖上去,别的格挖掉。
     void mask() {
       for (final p in view.doll.pieces) {
-        final mine = p.part == part;
+        final mine = lit(p);
         final paint = Paint()
           ..blendMode = mine ? BlendMode.srcOver : BlendMode.dstOut;
         if (p.path case final path?) {

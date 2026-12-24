@@ -1,23 +1,23 @@
 # 小人的素材:由 tool/make_maker_art.py 生成,别手改。文件 哪一项 中文 英文 层 x y 宽 高 主色 记号
-hat_01	hat.kind	毡帽	structured wool fedora	90	-21.00	-7.50	42.00	24.50		cap=13.5
-hat_02	hat.kind	贝雷帽	beret	90	-17.50	-5.52	37.00	21.52		cap=13
-hat_03	hat.kind	毛线帽	knit beanie	90	-16.75	-6.50	33.50	25.00		cap=15
-hat_04	hat.kind	棒球帽	baseball cap	90	-17.00	-6.00	34.00	25.00		cap=15
-hat_05	hat.kind	报童帽	newsboy cap	90	-19.50	-5.62	39.00	22.62		cap=14
-hat_06	hat.kind	猎鹿帽	deerstalker	90	-17.50	-7.00	35.00	26.00		cap=15
-hat_07	hat.kind	礼帽	top hat	90	-19.00	-9.00	38.00	25.00		cap=13
+hat_01	hat.kind	毡帽	structured wool fedora	90	-21.00	-7.50	42.00	24.50		cap
+hat_02	hat.kind	贝雷帽	beret	90	-20.00	-5.00	40.00	22.00		cap
+hat_03	hat.kind	毛线帽	knit beanie	90	-17.00	-6.50	34.00	25.00		cap
+hat_04	hat.kind	棒球帽	baseball cap	90	-17.50	-6.00	35.00	25.00		cap
+hat_05	hat.kind	报童帽	newsboy cap	90	-21.50	-6.50	43.00	23.50		cap
+hat_06	hat.kind	猎鹿帽	deerstalker	90	-18.00	-7.00	36.00	26.00		cap
+hat_07	hat.kind	礼帽	top hat	90	-20.00	-9.00	40.00	25.00		cap
 hat_08	hat.kind	小礼帽	mini top hat	90	2.00	-2.79	14.00	13.79		
-hat_09	hat.kind	军帽	peaked cap	90	-19.00	-7.67	38.00	24.67		cap=13
-hat_10	hat.kind	船形帽	garrison cap	90	-16.50	-3.54	33.00	18.04		cap=11
-hat_11	hat.kind	水手帽	sailor hat	90	-16.25	-7.70	32.50	23.20		cap=12
-hat_12	hat.kind	宽檐帽	wide-brimmed hat	90	-24.00	-6.91	48.00	25.41		cap=9.5
-hat_13	hat.kind	草帽	straw hat	90	-21.50	-2.01	43.00	17.51		cap=12.5
-hat_14	hat.kind	尖顶巫师帽	witch hat	90	-21.50	-11.00	43.00	27.50		cap=13
-hat_15	hat.kind	兜帽	hood up	90	-19.50	2.50	39.00	39.23		cap=5
-hat_16	hat.kind	三角海盗帽	tricorne	90	-20.50	-6.11	41.00	23.11		cap=12.5
-hat_17	hat.kind	斗笠	conical straw hat	90	-23.50	-6.00	47.00	30.34		cap=11
+hat_09	hat.kind	军帽	peaked cap	90	-19.50	-7.00	39.00	24.50		cap
+hat_10	hat.kind	船形帽	garrison cap	90	-18.00	-3.00	36.00	20.00		cap
+hat_11	hat.kind	水手帽	sailor hat	90	-17.25	-6.50	34.50	23.00		cap
+hat_12	hat.kind	宽檐帽	wide-brimmed hat	90	-25.00	-6.50	50.00	25.00		cap
+hat_13	hat.kind	草帽	straw hat	90	-22.00	-1.92	44.00	17.92		cap
+hat_14	hat.kind	尖顶巫师帽	witch hat	90	-22.00	-11.00	44.00	27.50		cap
+hat_15	hat.kind	兜帽	hood up	90	-19.00	2.50	38.00	37.50		cap
+hat_16	hat.kind	三角海盗帽	tricorne	90	-21.00	-6.18	42.00	23.68		cap
+hat_17	hat.kind	斗笠	conical straw hat	90	-24.00	-6.00	48.00	30.00		cap
 hat_18	hat.kind	护士帽	nurse cap	90	-10.00	1.31	20.00	11.19		
-hat_19	hat.kind	厨师帽	chef hat	90	-16.50	-8.00	33.00	23.00		cap=11.5
+hat_19	hat.kind	厨师帽	chef hat	90	-20.50	-9.50	41.00	25.00		cap
 hat_20	hat.kind	蝴蝶结	hair bow	90	1.00	3.38	17.00	12.25		
 hat_21	hat.kind	发带	hairband	90	-16.00	6.60	32.00	17.00		
 hat_22	hat.kind	丝带	hair ribbon	90	6.00	9.00	17.00	13.43		
@@ -27,16 +27,16 @@ hat_25	hat.kind	鲜花发饰	hair flower	90	3.50	8.31	14.00	7.38	#F8C6BC
 hat_26	hat.kind	花环	flower wreath	90	-17.00	3.50	34.00	19.20	#FFF3E0	
 hat_27	hat.kind	王冠	crown	90	-12.00	-5.08	24.00	17.08		
 hat_28	hat.kind	小冠冕	tiara	90	-11.50	5.67	23.00	7.83		
-hat_29	hat.kind	头纱	veil	90	-20.50	3.00	41.00	33.99		cap=6
-hat_30	hat.kind	修女头巾	nun coif and veil	90	-20.00	2.50	40.00	39.77		cap=5
-hat_31	hat.kind	耳机	headphones	90	-18.00	4.60	36.00	27.05		
+hat_29	hat.kind	头纱	veil	90	-20.50	3.00	41.00	38.00		cap
+hat_30	hat.kind	修女头巾	nun coif and veil	90	-20.00	2.00	40.00	38.00		cap
+hat_31	hat.kind	耳机	headphones	90	-18.25	4.60	36.50	27.43		
 hat_32	hat.kind	光环	halo	90	-13.00	-7.00	26.00	9.23		
 hat_33	hat.kind	发夹	hairclip	90	7.00	13.52	6.00	4.97		
 hat_34	hat.kind	羽毛头饰	feather hair ornament	90	6.00	-0.82	13.00	14.82		
 hat_35	hat.kind	金属额饰	circlet	90	-14.50	13.60	29.00	11.74	#E0B84C	
 hat_36	hat.kind	狐面	fox mask on head	90	3.50	0.98	16.00	16.05	#FFF3E0	
-hat_37	hat.kind	头盔	helmet	90	-18.00	2.00	36.00	37.37		cap=6
-hat_38	hat.kind	头巾	bandana	90	-16.10	3.50	35.00	15.00		cap=9
+hat_37	hat.kind	头盔	helmet	90	-19.00	1.00	38.00	34.00		cap
+hat_38	hat.kind	头巾	bandana	90	-16.65	3.00	37.50	15.50		cap
 hair_bangs_01	hair.bangs	齐刘海	blunt bangs	84	-15.30	7.40	30.60	15.15		
 hair_bangs_02	hair.bangs	空气刘海	wispy see-through bangs	84	-15.30	7.40	30.60	15.94		
 hair_bangs_03	hair.bangs	眉上短刘海	short bangs above eyebrows	84	-15.30	7.40	30.60	9.10		
@@ -57,18 +57,18 @@ hair_bangs_17	hair.bangs	大背头	slicked-back hair	84	-15.30	7.40	30.60	13.96
 hair_bangs_18	hair.bangs	心形刘海	heart-shaped parted bangs	84	-15.30	7.40	30.60	18.13		
 hair_bangs_19	hair.bangs	刘海编辫	braided bangs	84	-16.75	7.40	33.50	10.82		
 hair_bangs_20	hair.bangs	微湿碎刘海	damp tousled bangs	84	-15.30	7.40	30.60	18.46		
-hair_side_01	hair.side	公主切	hime cut sidelocks	82	-16.41	13.00	32.82	21.85		
-hair_side_02	hair.side	断层姬发	layered hime cut sidelocks	82	-16.59	13.00	33.18	33.43		
-hair_side_03	hair.side	水母触角	outward-flared jellyfish cut sidelocks	82	-21.03	13.00	42.06	27.96		
-hair_side_04	hair.side	包脸内弯	inward-curving sidelocks framing face	82	-16.94	13.00	33.88	25.37		
-hair_side_05	hair.side	龙须	curled tendrils framing face	82	-16.71	13.00	33.41	28.80		
-hair_side_06	hair.side	钻头卷	drill hair sidelocks	82	-17.22	13.00	34.44	31.48		
-hair_side_07	hair.side	及胸波浪	chest-length wavy sidelocks	82	-16.94	13.00	33.88	35.40		
-hair_side_08	hair.side	及腰鬓带	waist-length thin sidelocks	82	-14.54	13.00	29.07	43.26		
-hair_side_09	hair.side	单侧别耳后	hair tucked behind one ear	82	-16.35	13.00	32.71	22.59		
-hair_side_10	hair.side	耳前细辫	thin side braids	82	-15.89	13.00	31.79	34.60		
-hair_side_11	hair.side	金属环束发	sidelocks bound with gold rings	82	-15.76	13.00	31.53	31.85		
-hair_side_12	hair.side	外翘羽毛鬓角	feathered flipped-out sidelocks	82	-18.97	13.00	37.94	24.63		
+hair_side_01	hair.side	公主切	hime cut sidelocks	82	-15.49	11.40	30.98	21.85		pair=9.12
+hair_side_02	hair.side	断层姬发	layered hime cut sidelocks	82	-15.30	11.40	30.60	33.43		pair=8.74
+hair_side_03	hair.side	水母触角	outward-flared jellyfish cut sidelocks	82	-20.10	11.40	40.20	27.96		pair=9.69
+hair_side_04	hair.side	包脸内弯	inward-curving sidelocks framing face	82	-15.37	11.40	30.74	25.37		pair=5.38
+hair_side_05	hair.side	龙须	curled tendrils framing face	82	-17.80	11.40	35.60	28.80		pair=11.12
+hair_side_06	hair.side	钻头卷	drill hair sidelocks	82	-16.30	11.40	32.60	31.48		pair=8.62
+hair_side_07	hair.side	及胸波浪	chest-length wavy sidelocks	82	-15.30	11.40	30.60	35.40		pair=8.37
+hair_side_08	hair.side	及腰鬓带	waist-length thin sidelocks	82	-15.38	11.40	30.77	42.34		pair=12.01
+hair_side_09	hair.side	单侧别耳后	hair tucked behind one ear	82	-15.60	11.40	31.21	22.59		pair=9.33
+hair_side_10	hair.side	耳前细辫	thin side braids	82	-15.30	11.40	30.60	34.60		pair=9.99
+hair_side_11	hair.side	金属环束发	sidelocks bound with gold rings	82	-15.68	11.40	31.35	31.85		pair=9.99
+hair_side_12	hair.side	外翘羽毛鬓角	feathered flipped-out sidelocks	82	-18.59	11.40	37.19	24.63		pair=9.83
 hair_back_01	hair.back	波波头	bob cut	24	-15.62	7.20	31.24	29.71		
 hair_back_02	hair.back	A 字斜切短发	angled A-line bob	24	-15.62	7.20	31.24	31.81		
 hair_back_03	hair.back	外翘短发	flipped hair	24	-19.52	7.20	39.05	27.81		
@@ -92,13 +92,13 @@ hair_tie_10	hair.tie	鱼骨辫	fishtail braid with ribbon	70	9.37	34.00	6.26	27.
 hair_tie_11	hair.tie	双丸子头	double bun	22	-17.50	-1.50	35.00	12.01		
 hair_tie_12	hair.tie	双发环	hair rings	22	-16.00	-5.50	32.00	15.35		
 hair_tie_13	hair.tie	插簪盘发	messy bun with hair stick	22	-9.00	-6.50	18.00	19.23		
-hair_ahoge_01	hair.ahoge	一根呆毛	ahoge	85	-2.92	1.00	5.84	8.00		
-hair_ahoge_02	hair.ahoge	问号呆毛	question-mark ahoge	85	-3.60	-1.50	7.19	10.50		
-hair_ahoge_03	hair.ahoge	闪电呆毛	zigzag ahoge	85	-3.29	-1.50	6.58	10.50		
-hair_ahoge_04	hair.ahoge	心形呆毛	heart ahoge	85	-5.27	-0.50	10.53	9.50		
-hair_ahoge_05	hair.ahoge	双触角	antenna hair	85	-9.50	-2.00	19.00	11.00		
-hair_ahoge_06	hair.ahoge	猫耳状翘发	cat-ear hair tufts	85	-12.50	0.00	25.00	11.00		
-hair_ahoge_07	hair.ahoge	睡乱	messy bedhead hair	85	-11.00	-0.50	22.00	11.00		
+hair_ahoge_01	hair.ahoge	一根呆毛	ahoge	80	-2.92	2.50	5.84	8.00		
+hair_ahoge_02	hair.ahoge	问号呆毛	question-mark ahoge	80	-3.60	0.00	7.19	10.50		
+hair_ahoge_03	hair.ahoge	闪电呆毛	zigzag ahoge	80	-3.29	0.00	6.58	10.50		
+hair_ahoge_04	hair.ahoge	心形呆毛	heart ahoge	80	-5.27	1.00	10.53	9.50		
+hair_ahoge_05	hair.ahoge	双触角	antenna hair	80	-9.50	-0.50	19.00	11.00		
+hair_ahoge_06	hair.ahoge	猫耳状翘发	cat-ear hair tufts	80	-12.00	-1.00	24.00	12.50		
+hair_ahoge_07	hair.ahoge	睡乱	messy bedhead hair	80	-11.00	-0.50	22.00	12.00		
 eyes_shape_01	eyes.shape	杏眼	almond-shaped eyes	62	-9.54	23.24	19.02	7.31		
 eyes_shape_02	eyes.shape	圆眼	round eyes	62	-9.66	23.48	19.32	7.07		
 eyes_shape_03	eyes.shape	吊眼	upturned eyes	62	-10.21	23.90	20.41	6.82		
@@ -142,22 +142,22 @@ face_glasses_06	face.glasses	墨镜	sunglasses	68	-12.34	23.09	24.67	8.02	#2B243
 face_glasses_07	face.glasses	护目镜	goggles	68	-14.00	22.30	28.00	9.61		
 face_glasses_08	face.glasses	眼罩	eyepatch	68	-11.66	22.76	23.31	9.28	#2B2438	
 face_glasses_09	face.glasses	口罩	mask over mouth	68	-14.50	27.41	29.00	11.19		
-face_glasses_10	face.glasses	半脸面具	half mask	68	-13.05	19.21	12.50	17.58	#FFF3E0	
-face_ear_01	face.ear	耳钉	stud earrings	88	-15.97	33.00	31.94	3.12	#E0B84C	
-face_ear_02	face.ear	圆环耳环	hoop earrings	88	-17.50	33.00	35.00	8.33	#E0B84C	
-face_ear_03	face.ear	流苏耳坠	tassel earrings	88	-16.83	33.00	33.67	11.33	#D64550	
-face_ear_04	face.ear	水滴耳坠	teardrop earrings	88	-16.73	33.00	33.47	8.67	#7CC7F2	
-face_ear_05	face.ear	十字耳坠	cross earrings	88	-16.97	33.00	33.93	10.20	#B8C4D6	
-face_ear_06	face.ear	珍珠耳环	pearl earrings	88	-16.62	33.00	33.25	6.38	#FFF3E0	
+face_glasses_10	face.glasses	半脸面具	half mask	61	-12.60	20.30	13.20	17.80	#FFF3E0	
+face_ear_01	face.ear	耳钉	stud earrings	88	-15.96	33.00	31.93	3.12	#E0B84C	pair=12.87
+face_ear_02	face.ear	圆环耳环	hoop earrings	88	-17.50	33.00	35.00	8.33	#E0B84C	pair=11.33
+face_ear_03	face.ear	流苏耳坠	tassel earrings	88	-16.83	33.00	33.67	11.33	#D64550	pair=12.00
+face_ear_04	face.ear	水滴耳坠	teardrop earrings	88	-16.73	33.00	33.47	8.67	#7CC7F2	pair=12.07
+face_ear_05	face.ear	十字耳坠	cross earrings	88	-16.97	33.00	33.93	10.20	#B8C4D6	pair=11.87
+face_ear_06	face.ear	珍珠耳环	pearl earrings	88	-16.62	33.00	33.24	6.38	#FFF3E0	pair=12.18
 face_ear_07	face.ear	单边耳坠	single earring	88	-16.53	33.00	4.27	13.00	#E0B84C	
-face_ear_08	face.ear	耳骨夹	ear cuff	88	-16.93	27.00	5.07	7.00	#E0B84C	
-face_ear_09	face.ear	尖耳朵	pointy ears	83	-21.46	23.50	42.92	9.23	#FCE8DA	
-face_ear_10	face.ear	猫耳	cat ears	26	-13.53	-1.50	27.06	14.44		
-face_ear_11	face.ear	狐耳	fox ears	26	-13.97	-3.00	27.94	16.50		
-face_ear_12	face.ear	兔耳	rabbit ears	26	-10.71	-8.00	21.42	19.61		
-face_ear_13	face.ear	犬耳	dog ears	87	-19.06	10.00	38.12	18.71		
-face_ear_14	face.ear	龙角	dragon horns	26	-13.83	-5.00	27.67	17.00	#E0B84C	
-face_ear_15	face.ear	恶魔角	demon horns	26	-13.75	-1.50	27.50	14.72	#2B2438	
+face_ear_08	face.ear	耳骨夹	ear cuff	88	-17.13	26.50	5.07	5.50	#E0B84C	
+face_ear_09	face.ear	尖耳朵	pointy ears	83	-21.46	23.50	42.92	9.23	#FCE8DA	pair=12.54
+face_ear_10	face.ear	猫耳	cat ears	26	-13.54	-1.50	27.09	14.44		pair=4.88
+face_ear_11	face.ear	狐耳	fox ears	26	-13.96	-3.00	27.93	16.50		pair=4.87
+face_ear_12	face.ear	兔耳	rabbit ears	26	-10.71	-8.00	21.42	19.61		pair=3.29
+face_ear_13	face.ear	犬耳	dog ears	87	-19.06	10.00	38.12	18.71		pair=10.94
+face_ear_14	face.ear	龙角	dragon horns	26	-13.83	-5.00	27.67	17.00	#E0B84C	pair=5.17
+face_ear_15	face.ear	恶魔角	demon horns	26	-13.74	-1.50	27.49	14.72	#2B2438	pair=5.89
 neck_01	neck.kind	领带	necktie	56	-5.76	36.40	11.51	18.50		
 neck_02	neck.kind	领结	bowtie	56	-5.50	38.00	11.00	5.42		
 neck_03	neck.kind	丝带领结	neck ribbon	56	-6.50	37.40	13.00	13.62		
@@ -172,7 +172,7 @@ neck_11	neck.kind	珍珠项链	pearl necklace	56	-7.25	36.60	14.50	10.48	#FFF3E0
 neck_12	neck.kind	狗牌	dog tags	56	-6.25	36.60	12.50	15.52	#B8C4D6	
 neck_13	neck.kind	胸针	brooch	56	-3.00	38.60	6.00	6.00	#D64550	
 neck_14	neck.kind	浮雕胸针	cameo brooch	56	-2.78	38.40	5.55	8.00	#E0B84C	
-neck_15	neck.kind	怀表	pocket watch on chain	56	-2.50	39.00	12.00	14.04	#E0B84C	
+neck_15	neck.kind	怀表	pocket watch on chain	56	-1.55	39.00	9.50	11.12	#E0B84C	
 neck_16	neck.kind	勋章	medals on chest	56	0.85	41.50	9.50	7.39	#E0B84C	
 neck_17	neck.kind	金色绶带	gold aiguillette	56	-1.50	37.60	13.00	14.80	#E0B84C	
 neck_18	neck.kind	徽章	badge pin	56	2.90	41.50	5.40	5.55		
@@ -182,83 +182,83 @@ neck_21	neck.kind	耳机挂颈	headphones around neck	58	-10.50	29.50	21.00	16.6
 neck_22	neck.kind	名牌	name tag	56	1.60	42.50	7.60	3.51	#FFF3E0	
 neck_23	neck.kind	胸花	corsage	56	2.10	40.60	7.00	6.85	#F8C6BC	
 neck_24	neck.kind	铃铛	neck bell	56	-6.75	37.00	13.50	9.22	#D64550	
-outer_01	outer.kind	双排扣风衣	double-breasted trench coat with storm flaps	52	-23.84	36.97	47.67	26.12		
-outer_02	outer.kind	长大衣	long wool overcoat	52	-23.84	36.77	47.67	32.24		split
-outer_03	outer.kind	牛角扣大衣	duffel coat	52	-23.84	33.60	47.67	27.55		
-outer_04	outer.kind	西装外套	tailored blazer	52	-23.84	36.87	47.67	16.43		split
-outer_05	outer.kind	燕尾服	tailcoat	52	-23.84	36.88	47.67	14.67		split
-outer_06	outer.kind	学院外套	school blazer with crest	52	-23.84	37.18	47.67	16.12		split
-outer_07	outer.kind	皮夹克	leather jacket	52	-23.84	36.97	47.67	14.69		
-outer_08	outer.kind	飞行夹克	shearling flight jacket	52	-23.84	36.56	47.67	16.63		split
-outer_09	outer.kind	牛仔外套	denim jacket	52	-23.84	36.56	47.67	15.61		split
-outer_10	outer.kind	棒球外套	varsity jacket	52	-23.84	36.87	47.67	15.92		split
-outer_11	outer.kind	冲锋衣	techwear windbreaker	52	-23.84	33.60	47.67	22.96		
-outer_12	outer.kind	派克大衣	fur-hooded parka	52	-23.84	31.16	47.67	30.31		
-outer_13	outer.kind	羽绒服	puffer jacket	52	-23.84	35.03	47.67	19.29		split
-outer_14	outer.kind	连帽卫衣	oversized hoodie	52	-23.84	32.48	47.67	25.31		
-outer_15	outer.kind	开衫	knit cardigan	52	-23.84	36.36	47.67	20.82		
-outer_16	outer.kind	白大褂	white lab coat	52	-23.84	36.77	47.67	26.33		split
-outer_17	outer.kind	军礼服外套	military dress jacket with gold braid	52	-23.84	35.13	47.67	18.78		split
-outer_18	outer.kind	军大衣	military greatcoat	52	-23.84	36.97	47.67	32.86		
-outer_19	outer.kind	肩披风	capelet	52	-20.00	36.60	40.00	16.02		
+outer_01	outer.kind	双排扣风衣	double-breasted trench coat with storm flaps	52	-24.60	36.67	49.20	27.58		arms
+outer_02	outer.kind	长大衣	long wool overcoat	52	-24.60	36.67	49.20	33.33		split arms
+outer_03	outer.kind	牛角扣大衣	duffel coat	52	-24.60	33.30	49.20	29.11		arms
+outer_04	outer.kind	西装外套	tailored blazer	52	-24.60	36.77	49.20	17.88		split arms
+outer_05	outer.kind	燕尾服	tailcoat	52	-24.60	36.56	49.20	15.76		split arms
+outer_06	outer.kind	学院外套	school blazer with crest	52	-24.60	36.87	49.20	17.68		split arms
+outer_07	outer.kind	皮夹克	leather jacket	52	-24.60	36.67	49.20	16.25		arms
+outer_08	outer.kind	飞行夹克	shearling flight jacket	52	-24.60	36.46	49.20	16.04		split arms
+outer_09	outer.kind	牛仔外套	denim jacket	52	-24.60	36.26	49.20	17.07		split arms
+outer_10	outer.kind	棒球外套	varsity jacket	52	-24.60	36.77	49.20	16.76		split arms
+outer_11	outer.kind	冲锋衣	techwear windbreaker	52	-24.60	33.50	49.20	23.80		arms
+outer_12	outer.kind	派克大衣	fur-hooded parka	52	-24.60	31.06	49.20	30.74		arms
+outer_13	outer.kind	羽绒服	puffer jacket	52	-24.60	34.93	49.20	19.51		split arms
+outer_14	outer.kind	连帽卫衣	oversized hoodie	52	-24.60	32.38	49.20	25.43		arms
+outer_15	outer.kind	开衫	knit cardigan	52	-24.60	36.06	49.20	22.27		arms
+outer_16	outer.kind	白大褂	white lab coat	52	-24.60	36.67	49.20	27.88		split arms
+outer_17	outer.kind	军礼服外套	military dress jacket with gold braid	52	-24.60	34.83	49.20	20.33		split arms
+outer_18	outer.kind	军大衣	military greatcoat	52	-24.60	36.87	49.20	33.13		arms
+outer_19	outer.kind	肩披风	capelet	52	-20.00	36.60	40.00	15.02		
 outer_20	outer.kind	长斗篷	long hooded cloak	52	-18.00	32.40	36.00	37.10		
-outer_21	outer.kind	毛皮披肩	fur shoulder mantle	52	-21.00	35.60	42.00	17.45		split
-outer_22	outer.kind	魔法师长袍	wide-sleeved mage robe	52	-25.00	35.60	50.00	33.40		
-outer_23	outer.kind	羽织	haori	52	-23.84	36.56	47.67	25.31		
-outer_24	outer.kind	千早	chihaya robe	52	-23.84	37.20	47.67	24.00		
-outer_25	outer.kind	褙子	long straight-collar beizi	52	-23.84	36.77	47.67	28.47		
-outer_26	outer.kind	大袖衫	wide-sleeved hanfu outer robe	52	-24.77	36.77	49.53	32.55		
-outer_27	outer.kind	新中式短褂	mandarin-collar jacket with frog buttons	52	-23.84	35.54	47.67	18.06		
-outer_28	outer.kind	金属肩甲	metal pauldrons	52	-21.00	36.40	42.00	19.08		
-outer_29	outer.kind	半身板甲	half-plate armor	52	-23.84	35.54	47.67	21.53		
+outer_21	outer.kind	毛皮披肩	fur shoulder mantle	52	-21.00	35.60	42.00	17.43		split
+outer_22	outer.kind	魔法师长袍	wide-sleeved mage robe	52	-25.00	35.60	50.00	33.40		arms
+outer_23	outer.kind	羽织	haori	52	-24.60	36.46	49.20	25.33		loose arms
+outer_24	outer.kind	千早	chihaya robe	52	-24.60	37.08	49.20	24.51		loose arms
+outer_25	outer.kind	褙子	long straight-collar beizi	52	-24.60	36.67	49.20	30.74		arms
+outer_26	outer.kind	大袖衫	wide-sleeved hanfu outer robe	52	-24.60	36.67	49.20	32.58		loose arms
+outer_27	outer.kind	新中式短褂	mandarin-collar jacket with frog buttons	52	-24.60	35.44	49.20	19.72		arms
+outer_28	outer.kind	金属肩甲	metal pauldrons	52	-21.00	36.40	42.00	19.34		
+outer_29	outer.kind	半身板甲	half-plate armor	52	-24.60	35.44	49.20	22.68		arms
 outer_30	outer.kind	皮甲	studded leather armor	52	-12.00	36.60	24.00	19.00		
 outer_31	outer.kind	战术背心	plate carrier vest	52	-11.00	37.00	22.00	18.00		
 outer_32	outer.kind	机械外骨骼	mechanical exoskeleton frame	52	-27.00	36.60	54.00	23.00		
-inner_01	inner.kind	白衬衫	white collared shirt	30	-23.84	36.46	47.67	18.57		
-inner_02	inner.kind	荷叶边衬衫	ruffled blouse	30	-23.84	35.54	47.67	19.59		
-inner_03	inner.kind	蕾丝高领衫	high-neck lace blouse	30	-23.84	35.13	47.67	19.80		
-inner_04	inner.kind	高领毛衣	turtleneck sweater	30	-23.84	34.62	47.67	20.61		
-inner_05	inner.kind	针织衫	knit sweater	30	-23.84	36.87	47.67	19.29		
-inner_06	inner.kind	T 恤	t-shirt	30	-16.86	36.87	33.72	16.33		
-inner_07	inner.kind	条纹衫	striped shirt	30	-23.84	36.77	47.67	17.96		
-inner_08	inner.kind	Polo 衫	polo shirt	30	-16.86	36.36	33.72	17.35		
-inner_09	inner.kind	马甲配衬衫	waistcoat over collared shirt	30	-23.84	36.46	47.67	18.78		
-inner_10	inner.kind	针织背心	sweater vest over shirt	30	-23.84	36.36	47.67	17.76		
-inner_11	inner.kind	水手服	sailor uniform top	30	-23.84	36.97	47.67	18.37		
-inner_12	inner.kind	学院制服	school uniform	30	-23.84	36.97	47.67	18.16		
-inner_13	inner.kind	道袍	kosode	30	-23.84	36.36	47.67	20.10		
-inner_14	inner.kind	交领上襦	crossed-collar hanfu top	30	-23.84	35.75	47.67	20.20		
-inner_15	inner.kind	旗袍	qipao	42	-16.86	35.61	33.72	26.15		
-inner_16	inner.kind	和服	kimono	42	-23.84	36.26	47.67	33.74		
-inner_17	inner.kind	连衣裙	one-piece dress	42	-17.44	37.58	34.88	27.76		
+inner_01	inner.kind	白衬衫	white collared shirt	30	-23.60	36.86	47.20	18.73		
+inner_02	inner.kind	荷叶边衬衫	ruffled blouse	30	-23.60	36.14	47.20	19.75		
+inner_03	inner.kind	蕾丝高领衫	high-neck lace blouse	30	-23.60	35.53	47.20	19.95		
+inner_04	inner.kind	高领毛衣	turtleneck sweater	30	-23.60	35.02	47.20	20.67		
+inner_05	inner.kind	针织衫	knit sweater	30	-23.60	37.27	47.20	19.44		
+inner_06	inner.kind	T 恤	t-shirt	30	-16.86	37.47	33.72	15.97		
+inner_07	inner.kind	条纹衫	striped shirt	30	-23.60	37.37	47.20	18.01		
+inner_08	inner.kind	Polo 衫	polo shirt	30	-16.86	36.96	33.72	16.99		
+inner_09	inner.kind	马甲配衬衫	waistcoat over collared shirt	30	-23.60	37.06	47.20	18.73		
+inner_10	inner.kind	针织背心	sweater vest over shirt	30	-23.60	36.96	47.20	17.71		
+inner_11	inner.kind	水手服	sailor uniform top	30	-23.60	37.37	47.20	18.52		
+inner_12	inner.kind	学院制服	school uniform	30	-23.60	37.37	47.20	18.22		
+inner_13	inner.kind	道袍	kosode	30	-23.60	36.96	47.20	20.05		loose
+inner_14	inner.kind	交领上襦	crossed-collar hanfu top	30	-23.60	36.35	47.20	21.38		
+inner_15	inner.kind	旗袍	qipao	42	-16.86	36.21	33.72	26.15		
+inner_16	inner.kind	和服	kimono	42	-23.60	36.86	47.20	33.14		loose
+inner_17	inner.kind	连衣裙	one-piece dress	42	-17.44	38.18	34.88	27.91		
 inner_18	inner.kind	礼服长裙	formal evening gown	42	-16.00	39.40	32.00	30.60		
-inner_19	inner.kind	哥特洋装	gothic lolita dress	42	-18.37	36.05	36.74	30.61		
-inner_20	inner.kind	女仆装	classic long maid dress	42	-18.37	37.48	36.74	32.52		
-inner_21	inner.kind	修女服	nun habit	42	-23.84	36.87	47.67	33.13		
-inner_22	inner.kind	护士服	nurse uniform	42	-16.86	36.36	33.72	28.37		
-inner_23	inner.kind	手术服	surgical scrubs	30	-16.86	36.36	33.72	18.47		
-inner_24	inner.kind	军装上衣	military uniform tunic	30	-23.84	35.13	47.67	21.63		
-inner_25	inner.kind	作战服	combat shirt	30	-23.84	35.64	47.67	20.20		
-inner_26	inner.kind	连体工装	utility coveralls	30	-23.84	36.46	47.67	33.54		
-inner_27	inner.kind	驾驶服	pilot suit	30	-23.84	35.34	47.67	34.66		
-inner_28	inner.kind	运动服	track jacket	30	-23.84	35.44	47.67	20.20		
-gloves_01	gloves.kind	白手套	white gloves	46	-30.99	39.01	61.98	7.59	#FFF3E0	
-gloves_02	gloves.kind	皮手套	leather gloves	46	-30.99	39.01	61.98	7.59	#8A5A35	
-gloves_03	gloves.kind	露指手套	fingerless gloves	46	-28.62	38.32	57.24	8.97		
-gloves_04	gloves.kind	长手套	elbow gloves	46	-30.99	38.83	61.98	7.93		
-gloves_05	gloves.kind	蕾丝手套	lace gloves	46	-30.99	38.23	61.98	9.14	#FFF3E0	
-gloves_06	gloves.kind	针织手套	knit mittens	46	-30.99	37.89	61.98	9.83		
-gloves_07	gloves.kind	机械手甲	mechanical gauntlets	54	-31.01	38.32	62.02	8.97		
-gloves_08	gloves.kind	金属护手	metal gauntlets	54	-31.01	36.94	62.02	11.72	#B8C4D6	
-gloves_09	gloves.kind	皮护腕	leather bracers	54	-23.62	38.40	47.24	8.79	#8A5A35	
-gloves_10	gloves.kind	绷带缠手	bandaged hands	46	-30.99	37.28	61.98	11.03	#FFF3E0	
-gloves_11	gloves.kind	手表	wristwatch	54	-24.80	38.32	6.40	8.97		
-gloves_12	gloves.kind	手镯	bracelet	54	-23.62	38.13	47.24	9.33	#E0B84C	
-gloves_13	gloves.kind	手链	chain bracelet	54	-24.75	39.00	6.29	10.00	#E0B84C	
-gloves_14	gloves.kind	戒指	rings	54	-30.00	40.94	60.00	3.71	#E0B84C	
-gloves_15	gloves.kind	臂章	armband	54	-16.30	38.50	4.60	8.60		
-gloves_16	gloves.kind	袖箍	sleeve garters	54	-15.39	38.80	30.78	8.00	#B8C4D6	
-gloves_17	gloves.kind	机械义手	prosthetic mechanical arm	54	7.85	38.32	23.50	8.97		
+inner_19	inner.kind	哥特洋装	gothic lolita dress	42	-18.37	36.76	36.74	30.67		
+inner_20	inner.kind	女仆装	classic long maid dress	42	-18.37	38.18	36.74	31.82	#FFF3E0	
+inner_21	inner.kind	修女服	nun habit	42	-23.60	37.47	47.20	32.53		
+inner_22	inner.kind	护士服	nurse uniform	42	-16.86	36.96	33.72	28.01		
+inner_23	inner.kind	手术服	surgical scrubs	30	-16.86	36.96	33.72	18.11		
+inner_24	inner.kind	军装上衣	military uniform tunic	30	-23.60	35.53	47.20	21.79		
+inner_25	inner.kind	作战服	combat shirt	30	-23.60	36.04	47.20	20.36		
+inner_26	inner.kind	连体工装	utility coveralls	30	-23.60	36.86	47.20	33.14		
+inner_27	inner.kind	驾驶服	pilot suit	30	-23.60	35.73	47.20	34.27		
+inner_28	inner.kind	运动服	track jacket	30	-23.60	36.04	47.20	19.85		
+gloves_01	gloves.kind	白手套	white gloves	46	-30.70	38.91	61.40	7.78	#FFF3E0	pair=21.64
+gloves_02	gloves.kind	皮手套	leather gloves	46	-30.70	39.00	61.40	7.60	#8A5A35	pair=19.95
+gloves_03	gloves.kind	露指手套	fingerless gloves	46	-28.60	38.17	57.20	8.59		pair=22.48
+gloves_04	gloves.kind	长手套	elbow gloves	46	-30.70	39.00	61.40	7.60		pair=15.37
+gloves_05	gloves.kind	蕾丝手套	lace gloves	46	-30.70	38.12	61.40	9.37	#FFF3E0	pair=21.03
+gloves_06	gloves.kind	针织手套	knit mittens	46	-30.70	37.90	61.40	8.93		pair=22.01
+gloves_07	gloves.kind	机械手甲	mechanical gauntlets	54	-30.70	37.42	61.40	10.16		pair=12.71
+gloves_08	gloves.kind	金属护手	metal gauntlets	54	-30.70	37.54	61.40	11.00	#B8C4D6	pair=16.91
+gloves_09	gloves.kind	皮护腕	leather bracers	54	-24.40	37.80	48.80	9.80	#8A5A35	pair=15.75
+gloves_10	gloves.kind	绷带缠手	bandaged hands	46	-30.70	39.00	61.40	10.03	#FFF3E0	pair=15.98
+gloves_11	gloves.kind	手表	wristwatch	54	-24.80	39.00	6.40	7.40		
+gloves_12	gloves.kind	手镯	bracelet	54	-23.90	37.59	47.80	10.23	#E0B84C	pair=20.25
+gloves_13	gloves.kind	手链	chain bracelet	54	-24.08	39.00	4.97	10.00	#E0B84C	
+gloves_14	gloves.kind	戒指	rings	54	-30.00	40.94	60.00	3.71	#E0B84C	pair=23.93
+gloves_15	gloves.kind	臂章	armband	54	-17.50	37.90	5.00	9.60		
+gloves_16	gloves.kind	袖箍	sleeve garters	54	-16.40	37.62	32.80	10.16	#B8C4D6	pair=13.01
+gloves_17	gloves.kind	机械义手	prosthetic mechanical arm	54	7.65	37.90	23.50	9.80		
 hold_01	hold.kind	书	holding book	95	20.50	42.00	12.00	15.11		
 hold_02	hold.kind	雨伞	holding umbrella	95	21.93	39.00	10.13	31.00		
 hold_03	hold.kind	油纸伞	holding oil-paper umbrella	95	11.00	23.22	25.00	23.78		
@@ -313,76 +313,76 @@ back_14	back.kind	九条狐尾	multiple fox tails	10	-33.00	26.81	66.00	37.19
 back_15	back.kind	龙尾	dragon tail	10	4.82	41.00	27.37	28.00		
 back_16	back.kind	背旗	decorative back pennants	10	-29.00	8.61	62.00	48.39		
 back_17	back.kind	悬浮武器	floating weapons behind	10	-33.00	11.00	66.00	49.58	#B8C4D6	
-waist_01	waist.kind	皮腰带	leather belt	48	-9.75	48.40	19.50	3.12		
-waist_02	waist.kind	宽腰封	wide obi sash	48	-9.56	46.00	19.12	8.00		
-waist_03	waist.kind	束腰	waist cinch corset over clothes	48	-9.62	44.50	19.25	10.50		
-waist_04	waist.kind	链条	waist chain	48	-10.00	48.40	20.00	9.31	#B8C4D6	
-waist_05	waist.kind	腰包	belt pouch	48	-10.19	48.40	20.38	8.12		
-waist_06	waist.kind	工具腰带	tool belt	48	-10.00	48.40	20.00	8.67	#8A5A35	
-waist_07	waist.kind	药瓶挂带	potion-vial belt	48	-9.75	48.40	19.50	7.56	#8A5A35	
-waist_08	waist.kind	枪套	hip holster	48	-9.75	48.40	19.50	13.00	#8A5A35	
-waist_09	waist.kind	剑鞘	sword sheath at hip	48	-9.75	48.40	23.50	19.25		
-waist_10	waist.kind	蝴蝶结腰带	ribbon sash	48	-10.75	48.40	21.50	8.50		
-waist_11	waist.kind	流苏腰饰	tassel waist ornament	48	-9.34	48.40	18.69	13.00		
-waist_12	waist.kind	玉佩	jade pendant at waist	48	-9.34	48.40	18.69	16.38	#3FA37C	
-waist_13	waist.kind	卷轴筒	scroll case	48	-11.00	48.40	22.00	7.56	#8A5A35	
-waist_14	waist.kind	怀表链	watch chain at waist	48	-9.22	48.40	18.44	9.62	#E0B84C	
-bottom_01	bottom.kind	百褶短裙	pleated skirt	44	-13.40	48.40	26.79	11.85		
-bottom_02	bottom.kind	百褶长裙	long pleated skirt	44	-12.57	48.40	25.15	20.22		
-bottom_03	bottom.kind	格子裙	plaid skirt	44	-12.09	48.40	24.18	14.02		
-bottom_04	bottom.kind	A 字裙	A-line skirt	44	-12.54	48.40	25.07	14.84		
-bottom_05	bottom.kind	铅笔裙	pencil skirt	44	-8.50	48.40	17.00	15.11		
-bottom_06	bottom.kind	蓬蓬裙	layered frilled skirt	44	-13.88	48.40	27.76	15.00		
-bottom_07	bottom.kind	荷叶边长裙	tiered ruffled long skirt	44	-14.03	48.40	28.06	18.32		
-bottom_08	bottom.kind	不对称裙摆	asymmetrical hem skirt	44	-12.72	48.40	25.45	20.71		
-bottom_09	bottom.kind	马面裙	pleated mamianqun skirt	44	-13.13	48.40	26.27	19.78		
-bottom_10	bottom.kind	行灯袴	high-waisted hakama skirt	44	-12.09	45.50	24.18	20.33		
-bottom_11	bottom.kind	围裙	apron over skirt	44	-12.76	47.00	25.52	15.22		
-bottom_12	bottom.kind	西裤	tailored trousers	34	-9.63	48.40	19.25	18.91		
-bottom_13	bottom.kind	阔腿裤	wide-leg trousers	34	-13.43	48.40	26.87	19.24		
-bottom_14	bottom.kind	牛仔裤	denim jeans	34	-9.78	48.40	19.55	18.32		
-bottom_15	bottom.kind	工装裤	cargo pants	34	-11.87	48.40	23.73	17.93		
-bottom_16	bottom.kind	短裤	shorts	34	-9.93	48.40	19.85	10.33		
-bottom_17	bottom.kind	背带裤	suspender trousers	44	-9.48	43.40	18.96	22.50		
-bottom_18	bottom.kind	马裤	riding breeches	34	-12.09	48.40	24.18	17.45		
-bottom_19	bottom.kind	灯笼裤	puffy knickerbockers	34	-12.39	48.40	24.78	12.28		
-bottom_20	bottom.kind	机能裤	techwear pants with straps	34	-11.38	48.40	22.76	18.32		
-bottom_21	bottom.kind	腿甲	armored greaves	34	-9.03	50.00	18.06	17.83		
-legs_01	legs.kind	短袜	ankle socks	28	-7.13	61.62	14.27	5.38		
-legs_02	legs.kind	白色中筒袜	white crew socks	28	-6.95	59.00	13.90	9.00	#FFF3E0	
-legs_03	legs.kind	堆堆袜	loose socks	28	-8.17	59.26	16.34	8.74		
-legs_04	legs.kind	及膝袜	kneehighs	28	-7.13	55.93	14.27	13.07		
-legs_05	legs.kind	过膝袜	over-kneehighs	28	-7.68	52.63	15.37	16.37		
-legs_06	legs.kind	裤袜	pantyhose	28	-7.20	51.05	14.39	17.95		
-legs_07	legs.kind	条纹袜	striped thighhighs	28	-7.44	52.63	14.88	16.37		
-legs_08	legs.kind	菱格袜	argyle socks	28	-7.38	55.51	14.76	13.49		
-legs_09	legs.kind	蕾丝边袜	lace-trimmed socks	28	-7.38	59.94	14.76	7.06		
-legs_10	legs.kind	左右不对称	asymmetrical legwear	28	-7.35	52.63	14.70	16.37		
-legs_11	legs.kind	绷带	bandaged leg	28	0.09	56.05	7.62	12.95	#FFF3E0	
-legs_12	legs.kind	护膝	knee pads	36	-7.50	55.77	15.00	6.23		
-legs_13	legs.kind	护腿	leg warmers	36	-7.44	57.20	14.88	9.30		
-shoes_01	shoes.kind	乐福鞋	loafers	40	-9.06	65.69	18.12	6.11		
-shoes_02	shoes.kind	玛丽珍鞋	mary janes	40	-9.12	65.38	18.24	6.42		
-shoes_03	shoes.kind	牛津鞋	oxford shoes	40	-8.82	64.91	17.65	6.89		
-shoes_04	shoes.kind	系带短靴	lace-up ankle boots	40	-8.76	60.85	17.53	10.95		
-shoes_05	shoes.kind	长靴	knee boots	40	-8.47	56.80	16.94	15.00		
-shoes_06	shoes.kind	马丁靴	combat boots	40	-9.29	60.06	18.59	11.74		
-shoes_07	shoes.kind	马靴	riding boots	40	-9.06	56.80	18.12	15.00		
-shoes_08	shoes.kind	厚底鞋	platform shoes	40	-9.59	64.01	19.18	7.79		
-shoes_09	shoes.kind	高跟鞋	high heels	40	-8.71	64.17	17.41	7.63		
-shoes_10	shoes.kind	高跟短靴	high heel ankle boots	40	-8.41	60.80	16.82	11.00		
-shoes_11	shoes.kind	运动鞋	sneakers	40	-9.47	63.01	18.94	8.79		
-shoes_12	shoes.kind	帆布鞋	canvas shoes	40	-8.71	59.69	17.41	12.11		
-shoes_13	shoes.kind	凉鞋	sandals	40	-9.00	65.01	18.00	6.79		
-shoes_14	shoes.kind	木屐	geta	40	-8.76	64.27	17.53	7.53	#8A5A35	
-shoes_15	shoes.kind	草履	zouri	40	-8.76	65.59	17.53	6.21		
-shoes_16	shoes.kind	绣花鞋	embroidered cloth shoes	40	-8.88	65.59	17.76	6.21		
-shoes_17	shoes.kind	云头履	traditional upturned-toe shoes	40	-10.00	64.96	20.00	6.84		
-shoes_18	shoes.kind	芭蕾舞鞋	ballet slippers	40	-8.71	61.30	17.41	10.50		
-shoes_19	shoes.kind	雨靴	rubber boots	40	-9.65	59.30	19.29	12.50		
-shoes_20	shoes.kind	毛绒靴	fur-trimmed boots	40	-10.12	59.48	20.24	12.32		
-shoes_21	shoes.kind	铁靴	armored boots	40	-9.12	56.80	18.24	15.00		
-shoes_22	shoes.kind	机械靴	mechanical boots	40	-9.94	59.30	19.88	12.50		
+waist_01	waist.kind	皮腰带	leather belt	48	-9.50	48.20	19.00	3.12	#8A5A35	
+waist_02	waist.kind	宽腰封	wide obi sash	48	-9.50	46.20	19.00	7.50		
+waist_03	waist.kind	束腰	waist cinch corset over clothes	48	-9.56	44.60	19.12	10.50		
+waist_04	waist.kind	链条	waist chain	48	-10.12	48.20	19.74	9.31	#B8C4D6	
+waist_05	waist.kind	腰包	belt pouch	48	-9.50	48.20	19.73	8.12		
+waist_06	waist.kind	工具腰带	tool belt	48	-9.56	48.20	19.12	9.00	#8A5A35	
+waist_07	waist.kind	药瓶挂带	potion-vial belt	48	-9.50	48.20	19.00	7.56	#8A5A35	
+waist_08	waist.kind	枪套	hip holster	48	-9.50	48.20	19.00	13.00	#8A5A35	
+waist_09	waist.kind	剑鞘	sword sheath at hip	48	-9.50	48.20	22.90	19.25		
+waist_10	waist.kind	蝴蝶结腰带	ribbon sash	48	-9.50	48.20	20.95	8.50		
+waist_11	waist.kind	流苏腰饰	tassel waist ornament	48	-9.50	48.20	19.06	13.00		
+waist_12	waist.kind	玉佩	jade pendant at waist	48	-9.50	48.20	19.06	16.38	#3FA37C	
+waist_13	waist.kind	卷轴筒	scroll case	48	-9.50	48.20	21.44	7.56	#8A5A35	
+waist_14	waist.kind	怀表链	watch chain at waist	48	-14.38	48.20	26.19	9.62	#E0B84C	
+bottom_01	bottom.kind	百褶短裙	pleated skirt	41	-14.95	48.20	29.49	11.85		
+bottom_02	bottom.kind	百褶长裙	long pleated skirt	41	-14.17	48.20	27.93	20.22		
+bottom_03	bottom.kind	格子裙	plaid skirt	41	-13.07	48.20	26.15	14.02		
+bottom_04	bottom.kind	A 字裙	A-line skirt	41	-14.05	48.20	28.10	14.84		
+bottom_05	bottom.kind	铅笔裙	pencil skirt	41	-9.20	48.20	18.40	15.11		
+bottom_06	bottom.kind	蓬蓬裙	layered frilled skirt	41	-15.56	48.20	31.11	15.00		
+bottom_07	bottom.kind	荷叶边长裙	tiered ruffled long skirt	41	-15.87	48.20	31.74	18.32		
+bottom_08	bottom.kind	不对称裙摆	asymmetrical hem skirt	41	-13.07	48.20	26.36	20.71		
+bottom_09	bottom.kind	马面裙	pleated mamianqun skirt	41	-13.49	48.20	26.99	19.78		
+bottom_10	bottom.kind	行灯袴	high-waisted hakama skirt	41	-12.42	45.30	24.84	20.33		
+bottom_11	bottom.kind	围裙	apron over skirt	44	-13.56	47.00	27.12	15.22		
+bottom_12	bottom.kind	西裤	tailored trousers	34	-9.34	48.20	18.69	19.40		
+bottom_13	bottom.kind	阔腿裤	wide-leg trousers	41	-12.94	48.20	25.87	21.20		
+bottom_14	bottom.kind	牛仔裤	denim jeans	34	-9.27	48.20	18.54	19.40		
+bottom_15	bottom.kind	工装裤	cargo pants	34	-10.60	48.20	21.20	19.40		
+bottom_16	bottom.kind	短裤	shorts	34	-9.71	48.20	19.42	10.33		
+bottom_17	bottom.kind	背带裤	suspender trousers	34	-8.94	43.40	17.89	24.20		
+bottom_18	bottom.kind	马裤	riding breeches	34	-11.29	48.20	22.58	19.40		
+bottom_19	bottom.kind	灯笼裤	puffy knickerbockers	34	-11.57	48.20	23.14	12.28		
+bottom_20	bottom.kind	机能裤	techwear pants with straps	34	-10.06	48.20	21.92	19.40		
+bottom_21	bottom.kind	腿甲	armored greaves	36	-9.20	50.50	18.40	17.50		
+legs_01	legs.kind	短袜	ankle socks	28	-7.30	64.22	14.60	4.78		pair=0.50
+legs_02	legs.kind	白色中筒袜	white crew socks	28	-7.30	60.00	14.60	9.00	#FFF3E0	pair=0.53
+legs_03	legs.kind	堆堆袜	loose socks	28	-7.80	60.26	15.60	8.74		pair=0.37
+legs_04	legs.kind	及膝袜	kneehighs	28	-7.30	55.93	14.60	13.07		pair=0.51
+legs_05	legs.kind	过膝袜	over-kneehighs	28	-7.30	52.63	14.60	16.37		pair=0.51
+legs_06	legs.kind	裤袜	pantyhose	28	-7.40	50.00	14.80	19.00		pair=0.35
+legs_07	legs.kind	条纹袜	striped thighhighs	28	-7.30	52.63	14.60	16.37		pair=0.51
+legs_08	legs.kind	菱格袜	argyle socks	28	-7.30	55.51	14.60	13.49		pair=0.51
+legs_09	legs.kind	蕾丝边袜	lace-trimmed socks	28	-7.30	62.72	14.60	6.28		pair=0.50
+legs_10	legs.kind	左右不对称	asymmetrical legwear	28	0.50	52.63	6.80	16.37		
+legs_11	legs.kind	绷带	bandaged leg	28	0.50	56.05	6.80	12.95	#FFF3E0	
+legs_12	legs.kind	护膝	knee pads	36	-8.20	55.77	16.40	6.23		pair=0.42
+legs_13	legs.kind	护腿	leg warmers	36	-8.00	57.20	16.00	9.30		pair=0.40
+shoes_01	shoes.kind	乐福鞋	loafers	40	-8.30	65.69	16.60	6.11		pair=0.37
+shoes_02	shoes.kind	玛丽珍鞋	mary janes	40	-8.30	65.38	16.60	6.42		pair=0.37
+shoes_03	shoes.kind	牛津鞋	oxford shoes	40	-8.30	64.91	16.60	6.89		pair=0.37
+shoes_04	shoes.kind	系带短靴	lace-up ankle boots	40	-8.30	60.85	16.60	10.95		pair=0.37
+shoes_05	shoes.kind	长靴	knee boots	40	-7.90	56.80	15.80	15.00		pair=0.35
+shoes_06	shoes.kind	马丁靴	combat boots	40	-8.30	60.06	16.60	11.74		pair=0.37
+shoes_07	shoes.kind	马靴	riding boots	40	-7.90	56.80	15.80	15.00		pair=0.35
+shoes_08	shoes.kind	厚底鞋	platform shoes	40	-8.30	64.01	16.60	7.79		pair=0.37
+shoes_09	shoes.kind	高跟鞋	high heels	40	-7.60	64.17	15.20	7.63		pair=0.53
+shoes_10	shoes.kind	高跟短靴	high heel ankle boots	40	-8.30	60.80	16.60	11.00		pair=0.36
+shoes_11	shoes.kind	运动鞋	sneakers	40	-8.30	63.01	16.60	8.79		pair=0.37
+shoes_12	shoes.kind	帆布鞋	canvas shoes	40	-8.30	59.69	16.60	12.11		pair=0.37
+shoes_13	shoes.kind	凉鞋	sandals	40	-8.30	65.01	16.60	6.79		pair=0.37
+shoes_14	shoes.kind	木屐	geta	40	-8.30	64.27	16.60	7.53	#8A5A35	pair=0.37
+shoes_15	shoes.kind	草履	zouri	40	-8.30	65.59	16.60	6.21		pair=0.42
+shoes_16	shoes.kind	绣花鞋	embroidered cloth shoes	40	-8.30	65.59	16.60	6.21		pair=0.37
+shoes_17	shoes.kind	云头履	traditional upturned-toe shoes	40	-8.30	64.96	16.60	6.84		pair=0.35
+shoes_18	shoes.kind	芭蕾舞鞋	ballet slippers	40	-8.30	61.30	16.60	10.50		pair=0.38
+shoes_19	shoes.kind	雨靴	rubber boots	40	-8.30	59.30	16.60	12.50		pair=0.35
+shoes_20	shoes.kind	毛绒靴	fur-trimmed boots	40	-8.30	59.48	16.60	12.32		pair=0.38
+shoes_21	shoes.kind	铁靴	armored boots	40	-7.90	56.80	15.80	15.00		pair=0.38
+shoes_22	shoes.kind	机械靴	mechanical boots	40	-8.30	59.30	16.60	12.50		pair=0.36
 behind_01	hat.kind	兜帽	hood up	12	-20.00	5.00	40.00	36.00		
 behind_02	hat.kind	头纱	veil	12	-21.00	5.00	42.00	47.00		
 behind_03	hat.kind	修女头巾	nun coif and veil	12	-20.50	5.00	41.00	41.00		

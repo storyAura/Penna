@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/harness/attachment.dart';
 import '../../../core/harness/chat_peek.dart';
 import '../../../core/harness/maker/character_design.dart';
 import '../../../core/harness/maker/maker_parts.dart';
@@ -11,6 +12,9 @@ import '../../../l10n/l10n.dart';
 
 /// 撤销最多记几步;最多同时搭几个角色。
 const _maxUndo = 100, makerMax = 20;
+
+/// 自己放的参考图最多几张(加上小人那张,正好是一条消息能带的)。
+const makerRefs = maxAttachments - 1;
 
 /// 打字时连着改同一样东西,这么久之内算同一步撤销。
 const _typingGap = Duration(seconds: 1);
@@ -44,9 +48,15 @@ class MakerBoard extends ChangeNotifier {
   Map<String, List<MakerShot>> _shots = {};
   Map<String, MakerSaved> _saved = {};
 
+  /// 写英文描述时给 Agent 看的参考图,按角色 id;也不进撤销。
+  Map<String, List<Attachment>> _refs = {};
+
   /// 打开的是哪一格;看的是设定还是搭配(都不存盘)。
   String _part = 'base';
   bool _showing = false;
+
+  /// 正在挑、正在挪的那一件(`hat.kind#2`);没点过是 null。
+  String? _item;
 
   /// 提示词写成英文句子(否则写标签)。
   bool _nl = false;
@@ -80,6 +90,33 @@ class MakerBoard extends ChangeNotifier {
   MakerShot? shot(String kind) =>
       shots.where((s) => s.kind == kind).firstOrNull;
   MakerSaved? get saved => _saved[design.id];
+  List<Attachment> get refs => _refs[design.id] ?? const [];
+
+  /// 写英文描述时带不带小人现在的样子;模型看不了图时用户会关掉。
+  bool get sendFigure => isOpen('figure', usual: true);
+
+  /// 选中的那一件;还没戴上的不算。
+  String? get item => design.picks.containsKey(_item) ? _item : null;
+
+  /// 能戴好几件的 [dim] 里正在挑哪一件:选中的,或点了「再加一个」还空着的;没点过是第一件。
+  String itemOf(String dim) {
+    final worn = wornOf(design.picks, dim);
+    return [...worn, _next(dim)].contains(_item)
+        ? _item!
+        : worn.firstOrNull ?? dim;
+  }
+
+  /// 选词栏里的 [dim] 这一项写到哪个键上:颜色跟着正在挑的那一件。
+  String keyOf(String dim) {
+    final kind = dim.replaceFirst('.color', '.kind');
+    if (!makerMany.contains(kind)) return dim;
+    return kind == dim ? itemOf(kind) : colorKey(itemOf(kind))!;
+  }
+
+  String _next(String dim) {
+    final n = wornOf(design.picks, dim).length + 1;
+    return n == 1 ? dim : '$dim#$n';
+  }
 
   /// 眼前这个角色的「[kind]」还有几张没出完。
   int drawing(String kind) => _drawing['${design.id}/$kind'] ?? 0;
@@ -90,11 +127,30 @@ class MakerBoard extends ChangeNotifier {
   String nameOf(int i) =>
       _designs[i].name.isEmpty ? tr('角色 {0}', [i + 1]) : _designs[i].name;
 
-  void openPart(String id) {
+  /// 打开一格;[item] 是点中的那一件,它那一项收着就展开。
+  void openPart(String id, {String? item}) {
     _part = id;
     _showing = false;
+    _item = item;
+    if (item == null) return notifyListeners();
+    fold({baseDim(item): true});
+  }
+
+  /// 换一件来改。
+  void editItem(String item) {
+    _item = item;
     notifyListeners();
   }
+
+  /// 「再加一个」:接下来选的词算新的一件。
+  void addItem(String dim) => editItem(_next(dim));
+
+  void removeItem(String item) =>
+      _put(design.withPicks({item: null, ?colorKey(item): null}));
+
+  /// 挪一件([fit] 是 null 就放回原处);拖着不放算一步撤销。
+  void moveItem(String item, MakerFit? fit) =>
+      _put(design.withFit(item, fit), typing: 'fit $item');
 
   void show(bool on) {
     _showing = on;
@@ -114,6 +170,7 @@ class MakerBoard extends ChangeNotifier {
   void select(int i) {
     if (i == _at) return;
     _at = i;
+    _item = null;
     _typing = null;
     _revision++;
     _changed();
@@ -136,12 +193,27 @@ class MakerBoard extends ChangeNotifier {
   }
 
   /// 选一个词;再点一下同一个就是取消。
-  void pick(String dim, MakerPick? value) =>
-      _put(design.withPicks({dim: design.picks[dim] == value ? null : value}));
+  void pick(String dim, MakerPick? value) {
+    final key = keyOf(dim);
+    if (makerMany.contains(dim)) _item = key;
+    _put(design.withPicks({key: design.picks[key] == value ? null : value}));
+  }
 
   /// 清空一格。
-  void clearPart(MakerPart part) =>
-      _put(design.withPicks({for (final d in part.dims) d.id: null}));
+  void clearPart(MakerPart part) => _put(
+    design.withPicks({
+      for (final key in design.picks.keys)
+        if (partOfDim(key) == part) key: null,
+    }),
+  );
+
+  void addRef(Attachment image) => _setRefs([...refs, image]);
+  void removeRef(int i) => _setRefs([...refs]..removeAt(i));
+
+  void _setRefs(List<Attachment> images) {
+    _refs = {..._refs, design.id: List.unmodifiable(images)};
+    _changed();
+  }
 
   void setText(String key, String value) =>
       _put(design.copyWith(texts: {...design.texts, key: value}), typing: key);
@@ -305,15 +377,16 @@ class MakerBoard extends ChangeNotifier {
       for (final part in makerParts)
         if ([
               for (final dim in part.dims)
-                if (d.picks[dim.id] case final p?)
-                  '${dim.id} ${dim.name}=${one(p)}',
+                for (final MapEntry(:key, value: p) in d.picks.entries)
+                  if (baseDim(key) == dim.id)
+                    '$key ${dim.name}=${one(p)}${_place(d.fits[key])}',
             ]
             case final set when set.isNotEmpty)
           '- ${part.name}:${set.join(';')}',
     ];
     final empty = [
       for (final part in makerParts)
-        if (!part.dims.any((x) => d.picks.containsKey(x.id))) part.name,
+        if (!d.picks.keys.any((k) => partOfDim(k) == part)) part.name,
     ];
     final texts = [
       for (final MapEntry(:key, :value) in makerTexts.entries)
@@ -332,9 +405,30 @@ class MakerBoard extends ChangeNotifier {
     ].join('\n\n');
   }
 
+  /// 挪过的一件在哪,写成给 Agent 看的一句。
+  static String _place(MakerFit? f) {
+    if (f == null) return '';
+    String n(double v) => v.abs().toStringAsFixed(v.abs() < 3 ? 1 : 0);
+    final how = [
+      if (f.flip) '换到身子另一边',
+      if (f.x.abs() >= 0.5) '往画面${f.x > 0 ? '右' : '左'} ${n(f.x)} 格',
+      if (f.y.abs() >= 0.5) '往${f.y > 0 ? '下' : '上'} ${n(f.y)} 格',
+      if ((f.size - 1).abs() >= 0.05) '大小 ${n(f.size)} 倍',
+      if (f.turn.abs() >= 3) '${f.turn > 0 ? '顺' : '逆'}时针转 ${n(f.turn)} 度',
+    ];
+    return how.isEmpty ? '' : '(挪过:${how.join('、')})';
+  }
+
   // ── 存盘 ──
 
   Timer? _saveTimer;
+
+  /// 参考图复制一份放在「文档\Penna\maker_refs\」。
+  late final _files = dir == null
+      ? null
+      : AttachmentFiles(
+          Directory('${dir!.path}${Platform.pathSeparator}maker_refs'),
+        );
 
   File? get _file => dir == null
       ? null
@@ -368,6 +462,11 @@ class MakerBoard extends ChangeNotifier {
                     for (final s in value)
                       {'kind': s.kind, 'prompt': s.prompt, 'images': s.images},
                   ],
+            },
+            'refs': {
+              for (final MapEntry(:key, :value) in _refs.entries)
+                if (kept.contains(key) && value.isNotEmpty)
+                  key: [for (final a in value) _files!.put(a)],
             },
             'saved': {
               for (final MapEntry(:key, :value) in _saved.entries)
@@ -407,6 +506,13 @@ class MakerBoard extends ChangeNotifier {
                 ),
           ]),
       };
+      final refs = {
+        for (final MapEntry(:key, :value)
+            in (j['refs'] as Map<String, dynamic>? ?? const {}).entries)
+          key: List<Attachment>.unmodifiable([
+            for (final a in value as List) ?_files!.get(a),
+          ]),
+      };
       final saved = {
         for (final MapEntry(:key, :value)
             in (j['saved'] as Map<String, dynamic>? ?? const {}).entries)
@@ -424,6 +530,8 @@ class MakerBoard extends ChangeNotifier {
           '$key': value == true,
       });
       _shots = shots;
+      _refs = refs;
+      _files!.sweep();
       _saved = saved;
     } on Object {
       // 读不了就从空白开始;文件先改名留底,不让下一次保存把它盖掉。

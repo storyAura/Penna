@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/harness/attachment.dart';
 import '../../../core/harness/maker/character_design.dart';
 import '../../../data/services/character_store.dart';
 import '../../../data/services/config_service.dart';
@@ -17,6 +18,7 @@ import '../studio/chat_pane.dart';
 import '../studio/right_bar.dart';
 import '../studio/studio_view_model.dart';
 import 'maker_board.dart';
+import 'maker_doll_paint.dart';
 import 'maker_figure.dart';
 import 'maker_picker.dart';
 import 'maker_prompter.dart';
@@ -76,10 +78,34 @@ class _MakerWorkbenchState extends State<MakerWorkbench> {
 
   void _ask(String text) => _report(widget.chat.send(text));
 
+  /// 写英文时交给 Agent 照着看的图:小人现在的样子,和用户放的参考图。
+  Future<List<Attachment>> _pictures() async => [
+    if (board.sendFigure)
+      Attachment.image(
+        name: makerPicture,
+        mime: 'image/png',
+        bytes: await dollPicture(board.design),
+      ),
+    ...board.refs,
+  ];
+
+  Future<void> _describe() async {
+    final images = await _pictures();
+    if (!mounted) return;
+    _report(
+      widget.chat.send(
+        images.isEmpty ? tr('把现在的搭配写成一段英文描述') : tr('照参考图,把现在的搭配写成一段英文描述'),
+        attachments: images,
+      ),
+    );
+  }
+
   /// 还什么都没选时不出图:没有东西可写。
-  void _askShots(List<String> kinds) => board.design.picks.isEmpty
-      ? _report(tr('先选几样'))
-      : _report(widget.chat.askShots(kinds));
+  Future<void> _askShots(List<String> kinds) async {
+    if (board.design.picks.isEmpty) return _report(tr('先选几样'));
+    final images = board.nl ? await _pictures() : const <Attachment>[];
+    if (mounted) _report(widget.chat.askShots(kinds, images));
+  }
 
   Future<void> _draw(String kind, String prompt) async {
     board.show(true);
@@ -305,7 +331,7 @@ class _MakerWorkbenchState extends State<MakerWorkbench> {
                     flex: 3,
                     child: TourSpot(
                       'maker.prompter',
-                      child: MakerPrompter(board: board, onAsk: _ask),
+                      child: MakerPrompter(board: board, onDescribe: _describe),
                     ),
                   ),
                 ],
@@ -394,7 +420,10 @@ class _MakerWorkbenchState extends State<MakerWorkbench> {
     tooltip: tr('写好提示词再出图'),
     position: PopupMenuPosition.under,
     onSelected: (kind) {
-      if (kind.isNotEmpty) return _askShots([kind]);
+      if (kind.isNotEmpty) {
+        _askShots([kind]);
+        return;
+      }
       final d = board.design;
       final text = board.nl && d.nl.isNotEmpty ? d.nl : makerTags(d);
       if (text.isEmpty) return _report(tr('先选几样'));

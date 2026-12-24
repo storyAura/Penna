@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -8,7 +10,8 @@ import '../studio/design_card.dart';
 
 /// 一件素材(`assets/maker/art.tsv` 的一行,`tool/make_maker_art.py` 生成):图、是哪个词、
 /// 第几层(数字小的在后面)、摆在哪。[main] 是整件都是固定颜色时换颜色该换的那个色;
-/// [split] 的前襟从正中分得开;[cap] 是帽子,这条线以上的头发不画。
+/// [split] 的前襟从正中分得开;[cap] 是扣在头上的帽子,高过它的头发不画;[arms] 的袖子
+/// 盖得住里面那件的;[loose] 是宽袖;[near] 不是空的就是左右一对,内沿离正中这么远。
 typedef DollArt = ({
   String file,
   String dim,
@@ -18,7 +21,10 @@ typedef DollArt = ({
   Rect box,
   Color? main,
   bool split,
-  double? cap,
+  bool cap,
+  bool arms,
+  bool loose,
+  double? near,
 });
 
 List<DollArt> parseDollArt(String tsv) => List.unmodifiable([
@@ -38,12 +44,13 @@ List<DollArt> parseDollArt(String tsv) => List.unmodifiable([
             double.parse(r[8]),
           ),
           main: r.length > 9 ? makerHex(r[9]) : null,
-          split: r.length > 10 && r[10].contains('split'),
-          cap: r.length > 10
-              ? double.tryParse(
-                  RegExp(r'cap=([\d.]+)').firstMatch(r[10])?.group(1) ?? '',
-                )
-              : null,
+          split: r.last.contains('split'),
+          cap: r.last.contains('cap'),
+          arms: r.last.contains('arms'),
+          loose: r.last.contains('loose'),
+          near: double.tryParse(
+            RegExp(r'pair=([\d.]+)').firstMatch(r.last)?.group(1) ?? '',
+          ),
         ),
 ]);
 
@@ -93,7 +100,15 @@ Set<String> _bits(String zh, String en) {
 
 /// 选的词是哪一件。词库里的照原样找;自己写的、Agent 写的(「哑光炭灰头盔」)找共同的字词
 /// 最多的那件,大家都有的词(「手套」)分量小。一点不像的是 null。
-String? closestArt(Iterable<DollArt> all, MakerPick pick) {
+String? closestArt(List<DollArt> all, MakerPick pick) => _closest.putIfAbsent(
+  '${all.firstOrNull?.dim} ${pick.zh} ${pick.en}',
+  () => _likest(all, pick),
+);
+
+/// 找过的记着:拖着饰品走时每一格都要重搭。
+final _closest = <String, String?>{};
+
+String? _likest(List<DollArt> all, MakerPick pick) {
   if (pick.en == noWord) return null;
   for (final a in all) {
     if (a.zh == pick.zh || (pick.en.isNotEmpty && a.en == pick.en)) return a.zh;
@@ -118,12 +133,15 @@ String? closestArt(Iterable<DollArt> all, MakerPick pick) {
 
 /// 小人身上的一块:代码画的身体([path]),或一件素材([art])。
 class DollPiece {
-  const DollPiece({
+  DollPiece({
     required this.part,
     required this.layer,
     required this.box,
     this.path,
     this.art,
+    this.item,
+    this.fit = makerFit0,
+    this.clip,
     this.color,
     this.recolor = false,
     this.flat = false,
@@ -141,6 +159,13 @@ class DollPiece {
   final Rect box;
   final Path? path;
   final DollArt? art;
+
+  /// 能挪的一件的键(`hat.kind#2`)和它挪到了哪。
+  final String? item;
+  final MakerFit fit;
+
+  /// 只画这里面的(穿了外套时里面那件的袖子不画)。
+  final Path? clip;
 
   /// 染成什么颜色;素材没有时照原样画。
   final Color? color;
@@ -164,14 +189,57 @@ class DollPiece {
   final Color? alt;
   final Path? altClip;
 
-  /// 换没换东西看它。
+  /// 换衣服时一起换的:一格里的东西,第二件起各算各的。
+  String get id => item != null && item!.contains('#') ? item! : part;
+
+  /// 换没换东西看它;只挪了位置不算。
   String get look =>
       '${art?.file} ${color?.toARGB32()} ${alt?.toARGB32()} $box';
+
+  /// 一张图画成几块:从图的 [from] 到 [to](横着,0–1),原来占 [box],再照 [move] 摆过去。
+  /// 左右一对、又挪过的,两边各一块,往两边一起挪。
+  late final List<({double from, double to, Rect box, Matrix4 move})> stamps =
+      fit == makerFit0
+      ? [(from: 0, to: 1, box: box, move: Matrix4.identity())]
+      : art?.near == null
+      ? [(from: 0, to: 1, box: box, move: _move(box.center, fit))]
+      : [
+          for (final right in [false, true])
+            (
+              from: right ? 0.5 : 0,
+              to: right ? 1 : 0.5,
+              box: right
+                  ? Rect.fromLTRB(0, box.top, box.right, box.bottom)
+                  : Rect.fromLTRB(box.left, box.top, 0, box.bottom),
+              move: _move(
+                Offset(
+                  (right ? 1 : -1) * (art!.near! + box.right) / 2,
+                  box.center.dy,
+                ),
+                right
+                    ? fit
+                    : (
+                        x: -fit.x,
+                        y: fit.y,
+                        size: fit.size,
+                        turn: -fit.turn,
+                        flip: false,
+                      ),
+              ),
+            ),
+        ];
+
+  /// 绕自己的中心 [c] 放大、转、挪;换到另一边的先照身子正中翻过去。
+  static Matrix4 _move(Offset c, MakerFit f) =>
+      Matrix4.translationValues((f.flip ? -c.dx : c.dx) + f.x, c.dy + f.y, 0)
+        ..rotateZ(f.turn * math.pi / 180)
+        ..scaleByDouble(f.flip ? -f.size : f.size, f.size, 1, 1)
+        ..translateByDouble(-c.dx, -c.dy, 0, 1);
 }
 
 /// 照选好的词搭出小人,从后往前排好。没选的地方是白身子。
 class Doll {
-  Doll(CharacterDesign design, List<DollArt> arts) : _picks = design.picks {
+  Doll(this._design, List<DollArt> arts) {
     for (final a in arts) {
       (_arts[a.dim] ??= []).add(a);
     }
@@ -187,29 +255,28 @@ class Doll {
 
   /// 图还没读好时的空位。
   static final none = Doll._none();
-  Doll._none() : _picks = const {};
-
-  /// 帽子压着,头发从这条线以下才画。
-  late final cap = _of('hat.kind').map((a) => a.cap).nonNulls.firstOrNull;
+  Doll._none() : _design = const CharacterDesign(id: '');
 
   static int byLayer(DollPiece a, DollPiece b) => a.layer.compareTo(b.layer);
 
-  final Map<String, MakerPick> _picks;
+  final CharacterDesign _design;
+  late final _picks = _design.picks;
   final _arts = <String, List<DollArt>>{};
   final pieces = <DollPiece>[];
 
-  /// 每一格现在的样子:哪些格换了东西,比它就知道。
+  /// 每一格([DollPiece.id])现在的样子:哪些换了东西,比它就知道。
   late final Map<String, String> looks = {
-    for (final part in {for (final p in pieces) p.part})
-      part: [
+    for (final id in {for (final p in pieces) p.id})
+      id: [
         for (final p in pieces)
-          if (p.part == part) p.look,
+          if (p.id == id) p.look,
       ].join('|'),
   };
 
-  /// [dim] 选中的素材(要分前后两片的有两张);没选、不戴、没有图的是空的。
-  List<DollArt> _of(String dim, {String? otherwise}) {
-    final all = _arts[dim] ?? const <DollArt>[], pick = _picks[dim];
+  /// [key] 选中的素材(要分前后两片的有两张);没选、不戴、没有图的是空的。
+  List<DollArt> _of(String key, {String? otherwise}) {
+    final dim = baseDim(key);
+    final all = _arts[dim] ?? const <DollArt>[], pick = _picks[key];
     final zh = pick == null
         ? otherwise
         : pick.en == noWord
@@ -255,7 +322,7 @@ class Doll {
 
   /// 身子:皮肤打底,没选衣服的地方盖一层白的。
   void _body() {
-    final inner = _of('inner.kind'), long = inner.any((a) => a.box.bottom > 62);
+    final inner = _of('inner.kind'), long = inner.any((a) => a.box.bottom > 60);
     _shape('legs', 26, _box(-7, 50, -0.7, 69, 2), color: _skin, mirror: true);
     if (!_picks.containsKey('legs.kind')) {
       _shape('legs', 27, _box(-7, 52, -0.7, 69, 2), mirror: true);
@@ -277,7 +344,7 @@ class Doll {
       color: _skin,
       mirror: true,
     );
-    _shape('inner', 28, _box(-8, 38, 8, 54, 3), color: _skin);
+    _shape('inner', 28, _box(-7.4, 38, 7.4, 54, 3), color: _skin);
     if (inner.isEmpty) {
       _shape('inner', 29, _box(-25, 39, -7, 46, 2.8), mirror: true);
       _shape('inner', 30, _box(-8, 38, 8, 54, 3));
@@ -287,21 +354,54 @@ class Doll {
     }
   }
 
+  /// 袖子盖住的地方以外:正中的身子;[skirt] 是连袖子以下的裙摆。
+  static Path _torso({required bool skirt}) => Path()
+    ..addPolygon([
+      const Offset(-10.6, 0),
+      const Offset(10.6, 0),
+      const Offset(10.6, 47),
+      Offset(skirt ? 15 : 10.6, 52),
+      Offset(skirt ? 22 : 10.6, 90),
+      Offset(skirt ? -22 : -10.6, 90),
+      Offset(skirt ? -15 : -10.6, 52),
+      const Offset(-10.6, 47),
+    ], true);
+
+  /// 只画露在外面的那部分:外套盖住的袖子、塞进长靴的裤腿不画。
+  Path? _shows(String part, DollArt a) {
+    if (part == 'inner' && _of('outer.kind').any((o) => o.arms)) {
+      return _torso(skirt: !a.loose);
+    }
+    final trousers =
+        (part == 'bottom' || part == 'inner') &&
+        a.layer < 40 &&
+        a.box.bottom > 60;
+    final boots = _of('shoes.kind').firstOrNull?.box.top ?? 99;
+    return trousers && boots < 62
+        ? (Path()..addRect(Rect.fromLTRB(-60, 0, 60, boots + 2)))
+        : null;
+  }
+
   void _wear(String part) {
-    final picked = _hex('$part.color');
     final open = _says('outer.wear', 'open|敞|开');
-    for (final a in _of('$part.kind')) {
-      pieces.add(
-        DollPiece(
-          part: part,
-          layer: a.layer,
-          box: a.box,
-          art: a,
-          color: picked ?? _plain,
-          recolor: picked != null,
-          gap: a.split ? (open ? 4.2 : 1.6) : 0,
-        ),
-      );
+    for (final key in wornOf(_picks, '$part.kind')) {
+      final picked = _hex(colorKey(key)!);
+      for (final a in _of(key)) {
+        pieces.add(
+          DollPiece(
+            part: part,
+            layer: a.layer,
+            box: a.box,
+            art: a,
+            item: makerMany.contains('$part.kind') ? key : null,
+            fit: _design.fitOf(key),
+            clip: _shows(part, a),
+            color: picked ?? _plain,
+            recolor: picked != null,
+            gap: a.split ? (open ? 4.2 : 1.6) : 0,
+          ),
+        );
+      }
     }
   }
 
@@ -360,7 +460,7 @@ class Doll {
       ..._of('hair.side', otherwise: '公主切'),
       ..._of('hair.bangs', otherwise: '齐刘海'),
       ..._of('hair.tie'),
-      if (cap == null) ..._of('hair.ahoge'),
+      ..._of('hair.ahoge'),
     ]) {
       add(a);
     }
@@ -425,19 +525,27 @@ class Doll {
     );
     final hair = _hex('hair.color') ?? PennaColors.slate400;
     final iris = _hex('eyes.color') ?? PennaColors.slate400;
-    void add(String part, DollArt a, Color? color, {Path? clip, Color? alt}) =>
-        pieces.add(
-          DollPiece(
-            part: part,
-            layer: a.layer,
-            box: a.box,
-            art: a,
-            color: color,
-            flat: part == 'eyes' && _says('eyes.pupil', 'empty|无高光'),
-            alt: alt,
-            altClip: clip,
-          ),
-        );
+    void add(
+      String part,
+      DollArt a,
+      Color? color, {
+      Path? clip,
+      Color? alt,
+      String? item,
+    }) => pieces.add(
+      DollPiece(
+        part: part,
+        layer: a.layer,
+        box: a.box,
+        art: a,
+        item: item,
+        fit: item == null ? makerFit0 : _design.fitOf(item),
+        color: color,
+        flat: part == 'eyes' && _says('eyes.pupil', 'empty|无高光'),
+        alt: alt,
+        altClip: clip,
+      ),
+    );
     // 异色瞳换右眼,渐变瞳换下半截。
     final (Color? second, Path? where) = switch (_picks['eyes.pupil']) {
       _? when _says('eyes.pupil', 'heterochromia|异色') => (
@@ -465,19 +573,18 @@ class Doll {
     )) {
       add('face', a, Color.lerp(hair, _ink, 0.35));
     }
-    for (final a in _of('face.mark')) {
-      add('face', a, null);
-    }
-    for (final a in _of('face.glasses')) {
-      add(
-        'face',
-        a,
-        a.zh == '口罩' ? const Color(0xFFF4F6F9) : const Color(0xFF7B8794),
-      );
-    }
-    for (final a in _of('face.ear')) {
+    for (final (dim, color) in [
+      ('face.mark', null),
+      ('face.glasses', const Color(0xFF7B8794)),
       // 兽耳跟头发一个颜色。
-      add('face', a, _hex('hair.color') ?? PennaColors.slate100);
+      ('face.ear', _hex('hair.color') ?? PennaColors.slate100),
+    ]) {
+      for (final key in wornOf(_picks, dim)) {
+        for (final a in _of(key)) {
+          final mask = a.zh == '口罩';
+          add('face', a, mask ? const Color(0xFFF4F6F9) : color, item: key);
+        }
+      }
     }
   }
 }
