@@ -74,6 +74,11 @@ class _MakerFigureState extends State<MakerFigure>
   Map<String, MakerPick>? _picks;
   Map<String, MakerFit>? _fits;
 
+  /// 正在选哪一格;挡着它、画成半透明的那几件(恢复时还要慢慢变回来,留着上一次的)。
+  String? _open, _measured;
+  Set<String> _faded = const {};
+  bool _peek = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -94,16 +99,26 @@ class _MakerFigureState extends State<MakerFigure>
 
   /// 换成眼前搭的样子:图先备好,再换上。[again] 是换了配色,没换衣服也重搭。
   Future<void> _dress({bool again = false}) async {
-    final design = widget.board.design;
+    final board = widget.board, design = board.design;
+    final open = board.showing ? null : board.part.id;
     bool same() =>
-        identical(design.picks, _picks) && identical(design.fits, _fits);
+        identical(design.picks, _picks) &&
+        identical(design.fits, _fits) &&
+        open == _open;
     if (!again && same()) return;
     _picks = design.picks;
     _fits = design.fits;
+    _open = open;
     final images = DollImages.shared;
-    final next = Doll(design, await images.arts(), poses: await images.poses());
+    final arts = await images.arts(), poses = await images.poses();
+    // 拖着饰品走时不重新量谁挡着谁,免得一会儿淡一会儿不淡。
+    final still = _drag != null && _measured == open;
+    var next = Doll(design, arts, poses: poses, whole: open);
     await images.ready(next);
     if (!mounted || !same()) return;
+    final faded = open == null || still ? _faded : DollView.covers(next, open);
+    final peek = still ? _peek : open != null && faded.isNotEmpty;
+    if (!peek) next = Doll(design, arts, poses: poses);
     final before = _doll;
     final parts = before == null || _id != design.id
         ? const <String>[]
@@ -120,6 +135,9 @@ class _MakerFigureState extends State<MakerFigure>
     final time = Motion.of(context, dollTime(parts.length));
     setState(() {
       _doll = next;
+      _peek = peek;
+      _measured = open;
+      if (peek) _faded = faded;
       _id = design.id;
       _change = parts.isEmpty || time == Duration.zero
           ? null
@@ -136,7 +154,7 @@ class _MakerFigureState extends State<MakerFigure>
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final board = widget.board;
-      final view = DollView(_doll ?? Doll.none, box.biggest);
+      final view = DollView(_doll ?? Doll.none, box.biggest, faded: _faded);
       final armTop = view.y(dollArm.$1), armLow = view.y(dollArm.$2);
       final wide = (box.maxWidth / 2 - view.unit * 32).clamp(88.0, 190.0);
       Widget column(
@@ -195,13 +213,21 @@ class _MakerFigureState extends State<MakerFigure>
                   onPanUpdate: (e) => _pull(e.delta / view.unit),
                   onPanEnd: (_) => _drag = null,
                   onPanCancel: () => _drag = null,
-                  child: CustomPaint(
-                    painter: DollPainter(
-                      view,
-                      open: board.showing ? null : board.item ?? board.part.id,
-                      hover: _hover,
-                      change: _change,
-                      time: _time,
+                  child: TweenAnimationBuilder(
+                    tween: Tween(end: _peek ? 1.0 : 0.0),
+                    duration: Motion.of(context, Motion.base),
+                    builder: (_, veil, _) => CustomPaint(
+                      size: Size.infinite,
+                      painter: DollPainter(
+                        view,
+                        open: board.showing
+                            ? null
+                            : board.item ?? board.part.id,
+                        hover: _hover,
+                        change: _change,
+                        time: _time,
+                        veil: veil,
+                      ),
                     ),
                   ),
                 ),

@@ -73,6 +73,7 @@ class CharacterDesign {
     this.nl = '',
     this.nlOld = false,
     this.texts = const {},
+    this.aside = const {},
   });
 
   final String id;
@@ -83,6 +84,11 @@ class CharacterDesign {
 
   /// 设定的几段字,键见 [makerTexts]。
   final Map<String, String> texts;
+
+  /// 穿「全身」时换下来的内搭、下装,和选下装时换下来的「全身」:脱掉它就穿回去
+  /// (2026-12-24 用户反馈「清空全身后不恢复」)。
+  // ponytail: 只记在内存里,重开软件就忘了;要跨次记得再写进 toJson。
+  final Map<String, MakerPick> aside;
 
   String text(String key) => texts[key] ?? '';
   String get name => text('name').trim();
@@ -106,6 +112,7 @@ class CharacterDesign {
     String? nl,
     bool? nlOld,
     Map<String, String>? texts,
+    Map<String, MakerPick>? aside,
   }) => CharacterDesign(
     id: id,
     picks: picks == null ? this.picks : Map.unmodifiable(picks),
@@ -113,6 +120,7 @@ class CharacterDesign {
     nl: nl ?? this.nl,
     nlOld: nlOld ?? this.nlOld,
     texts: texts == null ? this.texts : Map.unmodifiable(texts),
+    aside: aside == null ? this.aside : Map.unmodifiable(aside),
   );
 
   /// 挪一件;给 null 是放回原处。
@@ -126,8 +134,9 @@ class CharacterDesign {
   );
 
   /// 换掉几项(null 是清空);搭配变了,写好的英文描述就旧了。画面那几项不算。
-  /// 换成另一件东西的,挪过的位置作废。穿上「全身」的一件,没一起选的内搭、下装脱掉
-  /// (之后再加的内搭穿在它里面);再选下装,「全身」的脱掉。
+  /// 换成另一件东西的,挪过的位置作废。穿上「全身」的一件,没一起选的内搭、下装换下来
+  /// (没袖子的裙子里面看得见内搭,留着;之后再加的内搭也穿在里面);再选下装,「全身」的换下来。
+  /// 换下来的收在 [aside],脱掉顶替它的那件就穿回去。
   CharacterDesign withPicks(Map<String, MakerPick?> change) {
     final next = {...picks}, moved = {...fits};
     var look = false;
@@ -149,8 +158,12 @@ class CharacterDesign {
     bool puts(String part) =>
         !picks.containsKey('$part.kind') &&
         (change['$part.kind'] ?? _none).en != noWord;
+    final dress = change['dress.kind'];
     final off = puts('dress')
-        ? const ['inner', 'bottom']
+        ? [
+            if (!_sleeveless.hasMatch('${dress!.en} ${dress.zh}')) 'inner',
+            'bottom',
+          ]
         : puts('bottom')
         ? const ['dress']
         : const <String>[];
@@ -166,12 +179,48 @@ class CharacterDesign {
       if (!key.startsWith('scene.')) look = true;
     }
     makerMany.followedBy(makerMix).forEach(closeUp);
-    return copyWith(
+    String partOf(String key) => key.split('.').first;
+    // 这次自己选了、或明说不要的格,原来收着的那件不要了。
+    final kept = {
+      for (final MapEntry(:key, :value) in aside.entries)
+        if (!change.containsKey('${partOf(key)}.kind')) key: value,
+      for (final MapEntry(:key, :value) in picks.entries)
+        if (off.contains(partOf(key)) && !next.containsKey(key)) key: value,
+    };
+    final done = copyWith(
       picks: next,
       fits: moved,
       nlOld: nlOld || look && nl.isNotEmpty,
+      aside: kept,
     );
+    bool gone(String part) =>
+        picks.containsKey('$part.kind') && !next.containsKey('$part.kind');
+    // 脱掉了「全身」的,内搭、下装穿回去;自己脱掉下装的,「全身」的穿回去。
+    final back = {
+      for (final MapEntry(:key, :value) in kept.entries)
+        if (switch (partOf(key)) {
+              'dress' => gone('bottom') && !off.contains('bottom'),
+              _ => gone('dress'),
+            } &&
+            !next.containsKey('${partOf(key)}.kind'))
+          key: value,
+    };
+    return back.isEmpty
+        ? done
+        : done
+              .copyWith(
+                aside: {
+                  for (final MapEntry(:key, :value) in kept.entries)
+                    if (!back.containsKey(key)) key: value,
+                },
+              )
+              .withPicks(back);
   }
+
+  /// 没袖子的「全身」:里面的内搭看得见。
+  static final _sleeveless = RegExp(
+    r'\b(sundress|pinafore|halter|sleeveless|camisole|jumper dress)\b|吊带|背心裙|挂脖|无袖',
+  );
 
   static const MakerPick _none = (zh: '', en: noWord, hex: '');
 

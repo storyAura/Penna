@@ -103,7 +103,10 @@ extension _DollPosing on Doll {
         case 'gloves' || 'inner' || 'dress' || 'outer':
           final sleeves = p.part == 'outer'
               ? a!.arms || a.box.width > 44
-              : p.part == 'gloves' || !covered || p.path != null;
+              : p.part == 'gloves' ||
+                    !covered ||
+                    p.part == whole ||
+                    p.path != null;
           final legs = steps && (a?.legs ?? false);
           if (p.part == 'gloves' &&
               a != null &&

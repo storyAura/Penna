@@ -281,6 +281,20 @@ def run(line):
     return (int(i[0]), int(i[-1]) + 1) if len(i) else None
 
 
+# 褶裙的褶子之间是镂空的(百褶短裙、百褶长裙、和风短裙、百迭裙)。
+FOLDS = {"bottom_01", "bottom_02", "bottom_40", "bottom_41"}
+
+
+def lining(im):
+    """褶子之间垫一层深色,里面的衬衫、腿、袜子才不会从缝里漏出来;下摆留一点高低。"""
+    a = np.array(im)
+    under = np.zeros_like(a)
+    for y in range(int(im.height * 0.97)):
+        if at := run(a[y, :, 3] > 128):
+            under[y, at[0] + 1 : at[1] - 1] = (138, 138, 138, 255)
+    return Image.alpha_composite(Image.fromarray(under), im)
+
+
 def warp(im, xs, ys):
     """照 (图上的像素, 小人身上的格) 一一对应的点把图拉过去,点和点之间匀着拉。返回(图, x, y, 宽, 高)。"""
     (px, gx), (py, gy) = zip(*xs), zip(*ys)
@@ -563,6 +577,8 @@ def main():
             o = {**base, **own.get(i, {})}
             cell = got[i]
             im = cell.crop(solid(cell).getbbox())
+            if f"{name}_{i:02d}" in FOLDS:
+                im = lining(im)
             if o.get("on") == "mouth":
                 im = rim(im, 5)
             im, x, y, w, h = fit(im, cell, o)

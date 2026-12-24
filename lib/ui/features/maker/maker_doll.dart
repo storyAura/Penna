@@ -297,12 +297,14 @@ class DollPiece {
 }
 
 /// 照选好的词搭出小人,从后往前排好。没选的地方是白身子。给了 [poses] 才照「画面」那一格
-/// 摆姿势、转视线;不给就平举着手看前面(衣服看得最清楚)。
+/// 摆姿势、转视线;不给就平举着手看前面(衣服看得最清楚)。[whole] 那一格整件都画,
+/// 被别的盖住的地方也不省(见 [DollView.covers])。
 class Doll {
   Doll(
     this._design,
     List<DollArt> arts, {
     Map<String, DollPose> poses = const {},
+    this.whole,
   }) {
     for (final a in arts) {
       (_arts[a.dim] ??= []).add(a);
@@ -339,11 +341,15 @@ class Doll {
 
   /// 图还没读好时的空位。
   static final none = Doll._none();
-  Doll._none() : _design = const CharacterDesign(id: ''), looks = const {};
+  Doll._none()
+    : _design = const CharacterDesign(id: ''),
+      looks = const {},
+      whole = null;
 
   static int byLayer(DollPiece a, DollPiece b) => a.layer.compareTo(b.layer);
 
   final CharacterDesign _design;
+  final String? whole;
   late final _picks = _design.picks;
   final _arts = <String, List<DollArt>>{};
   final pieces = <DollPiece>[];
@@ -458,8 +464,9 @@ class Doll {
       const Offset(-10.6, 47),
     ], true);
 
-  /// 只画露在外面的那部分:外套盖住的袖子、塞进长靴的裤腿不画。
+  /// 只画露在外面的那部分:外套盖住的袖子、塞进靴子的裤腿和袜子不画。
   Path? _shows(String part, DollArt a) {
+    if (part == whole) return null;
     final body = part == 'inner' || part == 'dress';
     if (body && _of('outer.kind').any((o) => o.arms)) {
       return _torso(skirt: a.loose == null);
@@ -476,7 +483,7 @@ class Doll {
     final trousers =
         (part == 'bottom' || body) && a.layer < 40 && a.box.bottom > 60;
     final boots = _of('shoes.kind').firstOrNull?.box.top ?? 99;
-    return trousers && boots < 62
+    return (trousers || part == 'legs') && boots < 62
         ? (Path()..addRect(Rect.fromLTRB(-60, 0, 60, boots + 2)))
         : null;
   }

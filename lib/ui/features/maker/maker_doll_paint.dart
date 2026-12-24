@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/harness/maker/character_design.dart';
+import '../../../core/harness/maker/maker_parts.dart';
 import '../../core/motion.dart';
 import '../../core/theme.dart';
 import 'maker_doll.dart';
@@ -220,8 +221,8 @@ class DollImages {
 
 /// 小人摆在 [size] 里的哪儿、点到了哪一格。
 class DollView {
-  /// [alone] 是旁边没有名牌,只画人。
-  DollView(this.doll, Size size, {bool alone = false})
+  /// [alone] 是旁边没有名牌,只画人;[faded] 是画成半透明的那几件([covers])。
+  DollView(this.doll, Size size, {bool alone = false, this.faded = const {}})
     : unit = [
         size.width / dollSize.width,
         size.height / dollSize.height,
@@ -231,6 +232,75 @@ class DollView {
       mid = size.width / 2;
 
   final Doll doll;
+  final Set<String> faded;
+
+  static String _key(DollPiece p) => p.item ?? p.part;
+  bool veiled(DollPiece p) => p.art != null && faded.contains(_key(p));
+
+  /// 正半透明着(不是正在变回来)。
+  bool fades(DollPiece p) => doll.whole != null && veiled(p);
+
+  /// 穿在里面、会被别的衣服盖住的几格。
+  static const _under = {
+    'inner',
+    'dress',
+    'bottom',
+    'legs',
+    'shoes',
+    'waist',
+    'gloves',
+    'neck',
+    'face',
+  };
+
+  /// 选 [part] 时挡着它的是哪几件:有一件被别的衣服盖住一半以上才算,不然看不见自己在选什么
+  /// (2026-12-24 用户反馈「有时候看不到袜子」「内搭这些也是」)。[doll] 要是 `whole: part` 的。
+  static Set<String> covers(Doll doll, String part) {
+    final mine = [
+      for (final p in doll.pieces)
+        if (p.part == part && p.art != null) p,
+    ];
+    if (!_under.contains(part) || mine.isEmpty) return const {};
+    final view = DollView(doll, dollSize, alone: true);
+    final area = mine
+        .map((p) {
+          final box = p.stamps
+              .map((s) => MatrixUtils.transformRect(s.move, s.box))
+              .reduce((a, b) => a.expandToInclude(b));
+          return p.pose == null ? box : MatrixUtils.transformRect(p.pose!, box);
+        })
+        .reduce((a, b) => a.expandToInclude(b));
+    final all = <String, int>{}, hidden = <String, int>{};
+    final over = <String, Map<String, int>>{};
+    for (var y = area.top; y < area.bottom; y += 0.8) {
+      for (var x = area.left; x < area.right; x += 0.8) {
+        final above = <String>{};
+        for (final p in doll.pieces.reversed) {
+          if (!view._on(p, Offset(x, y))) continue;
+          // 被身子、头发挡着的,别的衣服变透明也看不见。
+          if (p.art == null) break;
+          final key = _key(p);
+          if (p.part == part) {
+            all[key] = (all[key] ?? 0) + 1;
+            if (above.isEmpty) break;
+            hidden[key] = (hidden[key] ?? 0) + 1;
+            for (final a in above) {
+              (over[key] ??= {}).update(a, (n) => n + 1, ifAbsent: () => 1);
+            }
+            break;
+          }
+          if (!makerPartById[p.part]!.wear) break;
+          above.add(key);
+        }
+      }
+    }
+    return {
+      for (final MapEntry(:key, value: n) in all.entries)
+        if ((hidden[key] ?? 0) > n * 0.5)
+          for (final MapEntry(key: cover, value: m) in over[key]!.entries)
+            if (m > n * 0.08) cover,
+    };
+  }
 
   /// 一格多少像素;小人正中在哪。
   final double unit, mid;
@@ -238,9 +308,15 @@ class DollView {
   double y(double v) => (v - dollTop) * unit;
   Offset _to(Offset p) => Offset((p.dx - mid) / unit, p.dy / unit + dollTop);
 
-  /// 点到了哪一块、哪一格。
-  DollPiece? at(Offset p) =>
-      doll.pieces.reversed.where((s) => _on(s, _to(p))).firstOrNull;
+  /// 点到了哪一块、哪一格;半透明的底下正是在选的那一格时,算点到底下的。
+  DollPiece? at(Offset p) {
+    final hits = doll.pieces.reversed.where((s) => _on(s, _to(p)));
+    final top = hits.firstOrNull;
+    if (top == null || !fades(top)) return top;
+    final under = hits.where((s) => !fades(s)).firstOrNull;
+    return under?.art != null && under!.part == doll.whole ? under : top;
+  }
+
   String? hit(Offset p) => at(p)?.part;
 
   bool _on(DollPiece p, Offset seen) {
@@ -308,8 +384,14 @@ Duration dollTime(int parts) => Motion.wear + dollGap(parts) * (parts - 1);
 /// 小人:素材一层层贴上去(2026-12-24 用户出的图),身子是代码画的软积木。
 /// 换了东西时新的那件弹上去,人跟着轻轻一跳。
 class DollPainter extends CustomPainter {
-  DollPainter(this.view, {this.open, this.hover, this.change, this.time})
-    : super(repaint: time);
+  DollPainter(
+    this.view, {
+    this.open,
+    this.hover,
+    this.change,
+    this.time,
+    this.veil = 1,
+  }) : super(repaint: time);
 
   final DollView view;
 
@@ -317,6 +399,9 @@ class DollPainter extends CustomPainter {
   final String? open, hover;
   final DollChange? change;
   final Animation<double>? time;
+
+  /// 挡着的那几件淡到了几成(0 是还没淡)。
+  final double veil;
 
   /// 帽子挡掉头发的地方;正在戴帽子时,帽子快落下来才挡。
   List<Path> _cap = const [];
@@ -410,7 +495,9 @@ class DollPainter extends CustomPainter {
 
   void _put(Canvas canvas, DollPiece p, double t) {
     if (p.path case final path?) return _block(canvas, p, path);
-    if (t >= 1) return _art(canvas, p, Paint());
+    final solid = view.veiled(p) ? 1 - 0.82 * veil : 1.0;
+    final ink = Paint()..color = Colors.black.withValues(alpha: solid);
+    if (t >= 1) return _art(canvas, p, ink);
     final e = Motion.pop.transform(t), rest = 1 - e, c = p.box.center;
     canvas.save();
     switch (p.part) {
@@ -440,7 +527,8 @@ class DollPainter extends CustomPainter {
           ..translate(-c.dx, -c.dy);
     }
     final seen = (t * 4).clamp(0.0, 1.0);
-    _art(canvas, p, Paint()..color = Colors.black.withValues(alpha: seen));
+    ink.color = Colors.black.withValues(alpha: seen * solid);
+    _art(canvas, p, ink);
     canvas.restore();
   }
 
@@ -574,6 +662,7 @@ class DollPainter extends CustomPainter {
     void mask() {
       for (final p in view.doll.pieces) {
         final mine = lit(p);
+        if (!mine && view.fades(p)) continue;
         final paint = Paint()
           ..blendMode = mine ? BlendMode.srcOver : BlendMode.dstOut;
         if (mine && p.path == null) {
@@ -621,6 +710,8 @@ class DollPainter extends CustomPainter {
       old.view.unit != view.unit ||
       old.view.mid != view.mid ||
       old.open != open ||
+      old.veil != veil ||
+      !setEquals(old.view.faded, view.faded) ||
       old.hover != hover ||
       old.change != change;
 }

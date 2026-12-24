@@ -823,13 +823,64 @@ void main() {
     expect(find.byType(Image), findsNWidgets(18));
   });
 
-  test('全身的一件顶内搭和下装;再选下装就脱掉;旧存档里放在内搭的搬过来', () {
+  test('选被盖住的那一格时,挡着它的变半透明,点得到底下的;不挡的不动', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    MakerPick of(String dim, String zh) => _word(dim, (w) => w.zh == zh);
+    Future<(Doll, Set<String>)> peek(
+      String part,
+      Map<String, String> on,
+    ) async {
+      final doll = Doll(
+        const CharacterDesign(id: '1').withPicks({
+          for (final MapEntry(:key, :value) in on.entries) key: of(key, value),
+        }),
+        arts,
+        poses: await DollImages.shared.poses(),
+        whole: part,
+      );
+      await DollImages.shared.ready(doll);
+      return (doll, DollView.covers(doll, part));
+    }
+
+    final (doll, faded) = await peek('legs', {
+      'dress.kind': '连衣裙',
+      'legs.kind': '过膝袜',
+      'shoes.kind': '长靴',
+    });
+    expect(faded, {'dress', 'shoes'});
+    final view = DollView(doll, dollSize, alone: true, faded: faded);
+    final knee = Offset(view.mid - 4 * view.unit, view.y(60));
+    expect(view.at(knee)!.part, 'legs');
+    expect(DollView(doll, dollSize, alone: true).at(knee)!.part, 'dress');
+
+    final shorts = {'bottom.kind': '百褶短裙', 'legs.kind': '白色中筒袜'};
+    expect((await peek('legs', {...shorts, 'shoes.kind': '乐福鞋'})).$2, isEmpty);
+    expect((await peek('face', {'hat.kind': '耳机', 'face.ear': '耳骨夹'})).$2, {
+      'hat.kind',
+    });
+  });
+
+  test('全身的一件顶内搭和下装;脱掉就穿回去;旧存档里放在内搭的搬过来', () {
     MakerPick of(String dim, String zh) => _word(dim, (w) => w.zh == zh);
     final shirt = of('inner.kind', '白衬衫'), pants = of('bottom.kind', '西裤');
     final before = const CharacterDesign(id: '1')
         .withPicks({'inner.kind': shirt, 'bottom.kind': pants});
-    final on = before.withPicks({'dress.kind': of('dress.kind', '背心裙')});
+    final on = before.withPicks({'dress.kind': of('dress.kind', '连衣裙')});
     expect(on.picks.keys, ['dress.kind']);
+    // 脱掉它,换下来的穿回去;明说不要的、自己另选了的不回来。
+    expect(on.withPicks({'dress.kind': null}).picks, before.picks);
+    expect(on.withPicks({'dress.kind': null, 'inner.kind': null}).picks.keys, [
+      'bottom.kind',
+    ]);
+    final skirt = of('bottom.kind', '百褶短裙');
+    final swapped = on.withPicks({'bottom.kind': skirt});
+    expect(swapped.picks, {'inner.kind': shirt, 'bottom.kind': skirt});
+    expect(swapped.withPicks({'bottom.kind': null}).picks, on.picks);
+    // 没袖子的裙子里面看得见衬衫,先选后选都穿在里面。
+    expect(
+      before.withPicks({'dress.kind': of('dress.kind', '吊带裙')}).picks.keys,
+      unorderedEquals(['dress.kind', 'inner.kind']),
+    );
     // 之后再加的衬衫穿在里面,换一件全身的也不脱。
     final both = on.withPicks({'inner.kind': shirt}).withPicks({
       'dress.kind': of('dress.kind', '吊带裙'),
