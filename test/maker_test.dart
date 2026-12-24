@@ -133,7 +133,11 @@ void main() {
     for (final d in [for (final p in makerParts) ...p.dims]) {
       if (!dims.contains(d.id)) continue;
       for (final w in _words[d.words]!) {
-        if (w.en == noWord || drawn.contains(w.zh)) continue;
+        if (w.en == noWord) continue;
+        if (drawn.contains(w.zh)) {
+          expect(arts.singleWhere((a) => a.zh == w.zh).file, '-');
+          continue;
+        }
         final own = arts.where((a) => a.dim == d.id && a.zh == w.zh);
         expect(own, isNotEmpty, reason: '${d.id} ${w.zh}');
         for (final a in own) {
@@ -241,11 +245,94 @@ void main() {
     for (final a in arts.where((a) => a.dim == 'waist.kind')) {
       expect(a.box.left, lessThan(-9.4), reason: a.zh);
     }
-    for (final a in arts.where((a) => a.dim == 'shoes.kind')) {
+    for (final a in arts.where((a) => a.dim == 'shoes.kind' && a.file != '-')) {
       expect(a.near, inInclusiveRange(0, 2), reason: a.zh);
       expect(a.box.right, closeTo(8, 0.5), reason: a.zh);
       expect(a.box.bottom, closeTo(71.8, 0.1), reason: a.zh);
     }
+  });
+
+  Doll dressed(Map<String, String> picks) => Doll(
+    CharacterDesign(
+      id: '1',
+      picks: {
+        for (final MapEntry(:key, :value) in picks.entries)
+          key: _word(key, (w) => w.zh == value),
+      },
+    ),
+    arts,
+  );
+
+  test('瞳孔落在每种眼型的眼珠里;没有图的瞳孔不会错配成别的', () {
+    for (final shape in _words['eyes.shape']!) {
+      final ball = arts
+          .where((a) => a.zh == shape.zh)
+          .map((a) => a.spot)
+          .nonNulls
+          .firstOrNull;
+      for (final w in _words['eyes.pupil']!) {
+        final pupils = dressed({'eyes.shape': shape.zh, 'eyes.pupil': w.zh})
+            .pieces
+            .where((p) => p.art?.dim == 'eyes.pupil')
+            .toList();
+        final none = ball == null || w.en == noWord || drawn.contains(w.zh);
+        expect(pupils.length, none ? 0 : 2, reason: '${shape.zh} ${w.zh}');
+        for (final p in pupils) {
+          final off = Offset(p.box.center.dx.abs(), p.box.center.dy);
+          expect((off - ball!.at).distance, lessThan(0.01));
+          expect(p.box.longestSide / 2, lessThan(ball.r * 1.1));
+        }
+      }
+    }
+  });
+
+  test('虎牙长在嘴上:换哪种表情都碰得到嘴,不会被刘海上面的嘴盖住', () {
+    for (final look in _words['face.look']!) {
+      final all = dressed({'face.look': look.zh, 'face.mark': '虎牙'}).pieces;
+      final fang = all.indexWhere((p) => p.art?.zh == '虎牙');
+      final mouth = all.indexWhere((p) => p.art?.zh == look.zh);
+      expect(fang, greaterThan(mouth), reason: look.zh);
+      expect(all[fang].box.top, inInclusiveRange(31, 34), reason: look.zh);
+      expect(all[fang].box.bottom, lessThan(36.5), reason: look.zh);
+    }
+  });
+
+  test('全身的一件顶内搭和下装;再选下装就脱掉;旧存档里放在内搭的搬过来', () {
+    MakerPick of(String dim, String zh) => _word(dim, (w) => w.zh == zh);
+    final shirt = of('inner.kind', '白衬衫'), pants = of('bottom.kind', '西裤');
+    final before = const CharacterDesign(id: '1')
+        .withPicks({'inner.kind': shirt, 'bottom.kind': pants});
+    final on = before.withPicks({'dress.kind': of('dress.kind', '背心裙')});
+    expect(on.picks.keys, ['dress.kind']);
+    // 之后再加的衬衫穿在里面,换一件全身的也不脱。
+    final both = on.withPicks({'inner.kind': shirt}).withPicks({
+      'dress.kind': of('dress.kind', '吊带裙'),
+    });
+    expect(both.picks.keys, unorderedEquals(['dress.kind', 'inner.kind']));
+    expect(makerTags(both), contains('sundress'));
+    expect(both.withPicks({'bottom.kind': pants}).picks.keys, [
+      'inner.kind',
+      'bottom.kind',
+    ]);
+
+    final old = CharacterDesign.fromJson({
+      'id': '1',
+      'picks': {
+        'inner.kind': ['连衣裙', 'one-piece dress', ''],
+        'inner.color': ['红', 'red', '#D64550'],
+      },
+    });
+    expect(old.picks.keys, ['dress.kind', 'dress.color']);
+    // 名牌上颜色只写一遍。
+    expect(partSummary(makerPartById['dress']!, old.picks), '红连衣裙');
+    // 「dress shirt」是衬衫,不是裙子。
+    final kept = CharacterDesign.fromJson({
+      'id': '1',
+      'picks': {
+        'inner.kind': ['礼服衬衫', 'white dress shirt', ''],
+      },
+    });
+    expect(kept.picks.keys, ['inner.kind']);
   });
 
   MakerPick hat(String zh) => _word('hat.kind', (w) => w.zh == zh);

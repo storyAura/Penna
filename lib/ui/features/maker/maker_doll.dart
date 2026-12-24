@@ -12,6 +12,8 @@ import '../studio/design_card.dart';
 /// 第几层(数字小的在后面)、摆在哪。[main] 是整件都是固定颜色时换颜色该换的那个色;
 /// [split] 的前襟从正中分得开;[cap] 是扣在头上的帽子,高过它的头发不画;[arms] 的袖子
 /// 盖得住里面那件的;[loose] 是宽袖;[near] 不是空的就是左右一对,内沿离正中这么远。
+/// [spot] 是右眼的眼珠在哪、放得下多大的圆(眼型),或虎牙长在哪(表情);[on] 是跟着谁放:
+/// `mouth` 嘴、`lid` 上眼皮。[file] 是 `-` 的词没有图,由代码画。
 typedef DollArt = ({
   String file,
   String dim,
@@ -25,6 +27,8 @@ typedef DollArt = ({
   bool arms,
   bool loose,
   double? near,
+  ({Offset at, double r})? spot,
+  String on,
 });
 
 List<DollArt> parseDollArt(String tsv) => List.unmodifiable([
@@ -51,6 +55,15 @@ List<DollArt> parseDollArt(String tsv) => List.unmodifiable([
           near: double.tryParse(
             RegExp(r'pair=([\d.]+)').firstMatch(r.last)?.group(1) ?? '',
           ),
+          spot: switch (RegExp(r'spot=([\d.]+),([\d.]+),([\d.]+)')
+              .firstMatch(r.last)) {
+            final m? => (
+              at: Offset(double.parse(m[1]!), double.parse(m[2]!)),
+              r: double.parse(m[3]!),
+            ),
+            null => null,
+          },
+          on: RegExp(r'on=(\w+)').firstMatch(r.last)?.group(1) ?? '',
         ),
 ]);
 
@@ -75,6 +88,7 @@ const _anyway = {
   'neck.kind': '胸针',
   'outer.kind': '西装外套',
   'inner.kind': '白衬衫',
+  'dress.kind': '连衣裙',
   'gloves.kind': '针织手套',
   'hold.kind': '手提箱',
   'back.kind': '双肩包',
@@ -284,7 +298,7 @@ class Doll {
         : closestArt(all, pick) ?? _anyway[dim] ?? otherwise;
     return [
       for (final a in all)
-        if (a.zh == zh) a,
+        if (a.zh == zh && a.file != '-') a,
     ];
   }
 
@@ -322,7 +336,9 @@ class Doll {
 
   /// 身子:皮肤打底,没选衣服的地方盖一层白的。
   void _body() {
-    final inner = _of('inner.kind'), long = inner.any((a) => a.box.bottom > 60);
+    final inner = [..._of('inner.kind'), ..._of('dress.kind')];
+    final long =
+        _picks.containsKey('dress.kind') || inner.any((a) => a.box.bottom > 60);
     _shape('legs', 26, _box(-7, 50, -0.7, 69, 2), color: _skin, mirror: true);
     if (!_picks.containsKey('legs.kind')) {
       _shape('legs', 27, _box(-7, 52, -0.7, 69, 2), mirror: true);
@@ -369,13 +385,12 @@ class Doll {
 
   /// 只画露在外面的那部分:外套盖住的袖子、塞进长靴的裤腿不画。
   Path? _shows(String part, DollArt a) {
-    if (part == 'inner' && _of('outer.kind').any((o) => o.arms)) {
+    final body = part == 'inner' || part == 'dress';
+    if (body && _of('outer.kind').any((o) => o.arms)) {
       return _torso(skirt: !a.loose);
     }
     final trousers =
-        (part == 'bottom' || part == 'inner') &&
-        a.layer < 40 &&
-        a.box.bottom > 60;
+        (part == 'bottom' || body) && a.layer < 40 && a.box.bottom > 60;
     final boots = _of('shoes.kind').firstOrNull?.box.top ?? 99;
     return trousers && boots < 62
         ? (Path()..addRect(Rect.fromLTRB(-60, 0, 60, boots + 2)))
@@ -532,20 +547,28 @@ class Doll {
       Path? clip,
       Color? alt,
       String? item,
+      Rect? box,
+      int layer = 0,
     }) => pieces.add(
       DollPiece(
         part: part,
-        layer: a.layer,
-        box: a.box,
+        layer: math.max(a.layer, layer),
+        box: box ?? a.box,
         art: a,
         item: item,
         fit: item == null ? makerFit0 : _design.fitOf(item),
         color: color,
-        flat: part == 'eyes' && _says('eyes.pupil', 'empty|无高光'),
+        recolor: part == 'eyes' && color != null,
+        flat:
+            a.dim == 'eyes.shape' &&
+            a.layer != 62 &&
+            _says('eyes.pupil', 'empty|无高光'),
         alt: alt,
         altClip: clip,
       ),
     );
+    final shape = _of('eyes.shape', otherwise: '杏眼');
+    final ball = shape.firstOrNull?.spot;
     // 异色瞳换右眼,渐变瞳换下半截。
     final (Color? second, Path? where) = switch (_picks['eyes.pupil']) {
       _? when _says('eyes.pupil', 'heterochromia|异色') => (
@@ -554,23 +577,43 @@ class Doll {
       ),
       _? when _says('eyes.pupil', 'gradient|渐变') => (
         Color.lerp(iris, const Color(0xFFFFFFFF), 0.55),
-        Path()..addRect(const Rect.fromLTRB(-40, 27.6, 40, 60)),
+        Path()
+          ..addRect(Rect.fromLTRB(-40, (ball?.at.dy ?? 27.6) + 0.2, 40, 60)),
       ),
       _ => (null, null),
     };
-    final shape = _of('eyes.shape', otherwise: '杏眼');
+    // 眼珠、眼线和高光是两张,瞳孔夹在中间。
     for (final a in shape) {
-      add('eyes', a, iris, alt: second, clip: where);
+      a.layer == 62
+          ? add('eyes', a, iris, alt: second, clip: where)
+          : add('eyes', a, null);
     }
-    if (shape.firstOrNull?.zh != '眯眯眼') {
+    // 瞳孔照眼珠的位置和大小放;眯着的眼睛没有眼珠。
+    if (ball != null) {
+      // 眼珠颜色深的,瞳孔提亮才看得见。
+      final light = iris.computeLuminance() < 0.05
+          ? Color.lerp(iris, const Color(0xFFFFFFFF), 0.55)
+          : null;
       for (final a in _of('eyes.pupil')) {
-        add('eyes', a, null);
+        for (final side in [-1, 1]) {
+          add(
+            'eyes',
+            a,
+            light,
+            box: Rect.fromCenter(
+              center: Offset(side * ball.at.dx, ball.at.dy),
+              width: a.box.width * ball.r,
+              height: a.box.height * ball.r,
+            ),
+          );
+        }
       }
     }
-    for (final a in _of(
+    final look = _of(
       'face.look',
       otherwise: _says('face.mark', 'fang|虎牙') ? '露齿笑' : '微笑',
-    )) {
+    );
+    for (final a in look) {
       add('face', a, Color.lerp(hair, _ink, 0.35));
     }
     for (final (dim, color) in [
@@ -582,7 +625,21 @@ class Doll {
       for (final key in wornOf(_picks, dim)) {
         for (final a in _of(key)) {
           final mask = a.zh == '口罩';
-          add('face', a, mask ? const Color(0xFFF4F6F9) : color, item: key);
+          add(
+            'face',
+            a,
+            mask ? const Color(0xFFF4F6F9) : color,
+            item: key,
+            // 虎牙跟着嘴,眼影跟着上眼皮;嘴画在刘海上面的,牙也在上面。
+            box: switch (a.on) {
+              'mouth' => a.box.shift(
+                look.firstOrNull?.spot?.at ?? const Offset(1.1, 33),
+              ),
+              'lid' => a.box.translate(0, shape.firstOrNull?.box.top ?? 23.2),
+              _ => null,
+            },
+            layer: a.on == 'mouth' ? look.firstOrNull?.layer ?? 0 : 0,
+          );
         }
       }
     }

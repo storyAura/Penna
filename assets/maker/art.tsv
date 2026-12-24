@@ -99,30 +99,37 @@ hair_ahoge_04	hair.ahoge	心形呆毛	heart ahoge	80	-5.27	1.00	10.53	9.50
 hair_ahoge_05	hair.ahoge	双触角	antenna hair	80	-9.50	-0.50	19.00	11.00		
 hair_ahoge_06	hair.ahoge	猫耳状翘发	cat-ear hair tufts	80	-12.00	-1.00	24.00	12.50		
 hair_ahoge_07	hair.ahoge	睡乱	messy bedhead hair	80	-11.00	-0.50	22.00	12.00		
-eyes_shape_01	eyes.shape	杏眼	almond-shaped eyes	62	-9.54	23.24	19.02	7.31		
-eyes_shape_02	eyes.shape	圆眼	round eyes	62	-9.66	23.48	19.32	7.07		
-eyes_shape_03	eyes.shape	吊眼	upturned eyes	62	-10.21	23.90	20.41	6.82		
-eyes_shape_04	eyes.shape	下垂眼	droopy eyes	62	-9.78	23.72	19.57	6.82		
-eyes_shape_05	eyes.shape	狭长眼	narrow eyes	62	-10.08	25.11	20.17	4.05		
-eyes_shape_06	eyes.shape	半睁眼	half-closed eyes	62	-10.08	26.01	20.17	4.53		
-eyes_shape_07	eyes.shape	三白眼	sanpaku	62	-10.02	23.42	20.05	6.94		
-eyes_shape_08	eyes.shape	眯眯眼	closed eyes, narrow smile	62	-9.96	25.53	19.93	3.02		
-eyes_pupil_01	eyes.pupil	竖瞳	slit pupils	63	-6.88	24.81	13.77	4.59	#2B2438	
-eyes_pupil_02	eyes.pupil	十字瞳	cross-shaped pupils	63	-8.57	24.74	17.15	4.71	#2B2438	
-eyes_pupil_03	eyes.pupil	星形瞳	star-shaped pupils	63	-8.39	24.81	16.79	4.17	#2B2438	
-eyes_pupil_04	eyes.pupil	心形瞳	heart-shaped pupils	63	-8.45	25.05	16.91	3.99	#2B2438	
-eyes_pupil_05	eyes.pupil	花形瞳	flower-shaped pupils	63	-8.51	24.99	17.03	4.47	#2B2438	
-eyes_pupil_06	eyes.pupil	圆环瞳	ringed eyes	63	-8.57	24.74	17.15	4.71	#2B2438	
-face_look_01	face.look	淡淡的	expressionless	64	-9.66	20.03	19.32	13.47		
-face_look_02	face.look	微笑	light smile	64	-9.66	19.91	19.32	13.83		
-face_look_03	face.look	露齿笑	grin	64	-9.72	19.37	19.44	16.79		
-face_look_04	face.look	坏笑	smirk	64	-9.66	19.25	19.14	14.43		
-face_look_05	face.look	皱眉	frown	86	-9.66	18.95	19.32	15.76		
-face_look_06	face.look	害羞	blush, embarrassed	61	-10.33	19.25	20.65	14.73	#F8C6BC	
-face_look_07	face.look	惊讶	surprised, open mouth	64	-9.60	17.50	19.20	17.63		
-face_look_08	face.look	认真	serious	86	-9.66	22.39	19.32	11.17		
-face_look_09	face.look	挑眉	raised eyebrow	86	-9.66	17.14	19.20	16.73		
-face_look_10	face.look	困倦	sleepy	64	-9.66	19.85	19.32	16.06		
+eyes_shape_01	eyes.shape	杏眼	almond-shaped eyes	62	-9.54	23.24	19.02	7.31		spot=6.19,27.43,2.72
+eyes_lid_01	eyes.shape	杏眼	almond-shaped eyes	64	-9.54	23.24	19.02	7.31		spot=6.19,27.43,2.72
+eyes_shape_02	eyes.shape	圆眼	round eyes	62	-9.66	23.48	19.32	7.07		spot=6.19,27.49,3.00
+eyes_lid_02	eyes.shape	圆眼	round eyes	64	-9.66	23.48	19.32	7.07		spot=6.19,27.49,3.00
+eyes_shape_03	eyes.shape	吊眼	upturned eyes	62	-10.21	23.90	20.41	6.82		spot=6.49,28.04,2.31
+eyes_lid_03	eyes.shape	吊眼	upturned eyes	64	-10.21	23.90	20.41	6.82		spot=6.49,28.04,2.31
+eyes_shape_04	eyes.shape	下垂眼	droopy eyes	62	-9.78	23.72	19.57	6.82		spot=6.07,27.85,2.30
+eyes_lid_04	eyes.shape	下垂眼	droopy eyes	64	-9.78	23.72	19.57	6.82		spot=6.07,27.85,2.30
+eyes_shape_05	eyes.shape	狭长眼	narrow eyes	62	-10.08	25.11	20.17	4.05		spot=6.19,27.61,1.57
+eyes_lid_05	eyes.shape	狭长眼	narrow eyes	64	-10.08	25.11	20.17	4.05		spot=6.19,27.61,1.57
+eyes_shape_06	eyes.shape	半睁眼	half-closed eyes	62	-10.08	26.01	20.17	4.53		spot=6.19,28.76,1.57
+eyes_lid_06	eyes.shape	半睁眼	half-closed eyes	64	-10.08	26.01	20.17	4.53		spot=6.19,28.76,1.57
+eyes_shape_07	eyes.shape	三白眼	sanpaku	62	-10.02	23.42	20.05	6.94		spot=6.25,26.10,1.44
+eyes_lid_07	eyes.shape	三白眼	sanpaku	64	-10.02	23.42	20.05	6.94		spot=6.25,26.10,1.44
+eyes_lid_08	eyes.shape	眯眯眼	closed eyes, narrow smile	64	-9.96	25.53	19.93	3.02		
+eyes_pupil_01	eyes.pupil	竖瞳	slit pupils	63	-0.31	-1.07	0.62	2.15	#2B2438	
+eyes_pupil_02	eyes.pupil	十字瞳	cross-shaped pupils	63	-0.85	-0.85	1.69	1.69	#2B2438	
+eyes_pupil_03	eyes.pupil	星形瞳	star-shaped pupils	63	-0.75	-0.72	1.50	1.44	#2B2438	
+eyes_pupil_04	eyes.pupil	心形瞳	heart-shaped pupils	63	-0.78	-0.69	1.56	1.39	#2B2438	
+eyes_pupil_05	eyes.pupil	花形瞳	flower-shaped pupils	63	-0.79	-0.77	1.58	1.54	#2B2438	
+eyes_pupil_06	eyes.pupil	圆环瞳	ringed eyes	63	-0.85	-0.85	1.70	1.70	#2B2438	
+face_look_01	face.look	淡淡的	expressionless	64	-9.66	20.03	19.32	13.47		spot=1.00,33.02,0.00
+face_look_02	face.look	微笑	light smile	64	-9.66	19.91	19.32	13.83		spot=1.12,33.02,0.00
+face_look_03	face.look	露齿笑	grin	64	-9.72	19.37	19.44	16.79		spot=1.54,33.06,0.00
+face_look_04	face.look	坏笑	smirk	64	-9.66	19.25	19.14	14.43		spot=1.30,32.66,0.00
+face_look_05	face.look	皱眉	frown	86	-9.66	18.95	19.32	15.76		spot=1.30,33.50,0.00
+face_look_06	face.look	害羞	blush, embarrassed	61	-10.33	19.25	20.65	14.73	#F8C6BC	spot=1.18,33.44,0.00
+face_look_07	face.look	惊讶	surprised, open mouth	64	-9.60	17.50	19.20	17.63		spot=0.27,32.12,0.00
+face_look_08	face.look	认真	serious	86	-9.66	22.39	19.32	11.17		spot=1.36,33.08,0.00
+face_look_09	face.look	挑眉	raised eyebrow	86	-9.66	17.14	19.20	16.73		spot=1.06,33.20,0.00
+face_look_10	face.look	困倦	sleepy	64	-9.66	19.85	19.32	16.06		spot=0.28,31.28,0.00
 face_mark_01	face.mark	泪痣	mole under eye	65	7.45	32.85	1.50	1.50	#2B2438	
 face_mark_02	face.mark	唇下痣	mole under mouth	65	2.85	34.25	1.50	1.50	#2B2438	
 face_mark_03	face.mark	雀斑	freckles	65	-7.50	30.64	15.00	1.51	#8A5A35	
@@ -131,8 +138,8 @@ face_mark_05	face.mark	眼上伤疤	scar across eye	66	-7.90	20.10	3.40	13.00	#9
 face_mark_06	face.mark	脸贴创可贴	bandaid on face	65	5.90	30.97	5.40	4.07	#FFF3E0	
 face_mark_07	face.mark	眼下彩绘	facial paint under eye	65	-9.00	31.43	18.00	0.74	#D64550	
 face_mark_08	face.mark	额头纹印	forehead mark	87	-2.00	15.80	4.00	5.60	#D64550	
-face_mark_09	face.mark	红色眼影	red eyeshadow	65	-9.75	21.55	19.50	2.10	#D64550	
-face_mark_10	face.mark	虎牙	fang	66	0.85	32.48	1.70	1.85	#FFF3E0	
+face_mark_09	face.mark	红色眼影	red eyeshadow	65	-9.75	-1.60	19.50	2.10	#D64550	on=lid
+face_mark_10	face.mark	虎牙	fang	66	-0.85	0.00	1.70	1.75		on=mouth
 face_glasses_01	face.glasses	圆框眼镜	round eyewear	68	-12.10	22.25	24.19	9.70		
 face_glasses_02	face.glasses	黑框眼镜	black-framed eyewear	68	-12.28	22.55	24.55	9.10	#2B2438	
 face_glasses_03	face.glasses	半框眼镜	semi-rimless eyewear	68	-11.86	22.59	23.71	6.83		
@@ -228,20 +235,56 @@ inner_11	inner.kind	水手服	sailor uniform top	30	-23.60	37.37	47.20	18.52
 inner_12	inner.kind	学院制服	school uniform	30	-23.60	37.37	47.20	18.22		
 inner_13	inner.kind	道袍	kosode	30	-23.60	36.96	47.20	20.05		loose
 inner_14	inner.kind	交领上襦	crossed-collar hanfu top	30	-23.60	36.35	47.20	21.38		
-inner_15	inner.kind	旗袍	qipao	42	-16.86	36.21	33.72	26.15		
-inner_16	inner.kind	和服	kimono	42	-23.60	36.86	47.20	33.14		loose
-inner_17	inner.kind	连衣裙	one-piece dress	42	-17.44	38.18	34.88	27.91		
-inner_18	inner.kind	礼服长裙	formal evening gown	42	-16.00	39.40	32.00	30.60		
-inner_19	inner.kind	哥特洋装	gothic lolita dress	42	-18.37	36.76	36.74	30.67		
-inner_20	inner.kind	女仆装	classic long maid dress	42	-18.37	38.18	36.74	31.82	#FFF3E0	
-inner_21	inner.kind	修女服	nun habit	42	-23.60	37.47	47.20	32.53		
-inner_22	inner.kind	护士服	nurse uniform	42	-16.86	36.96	33.72	28.01		
+inner_15	dress.kind	旗袍	qipao	42	-16.86	36.21	33.72	26.15		
+inner_16	dress.kind	和服	kimono	42	-23.60	36.86	47.20	33.14		loose
+inner_17	dress.kind	连衣裙	one-piece dress	42	-17.44	38.18	34.88	27.91		
+inner_18	dress.kind	礼服长裙	formal evening gown	42	-21.00	38.60	42.00	31.40		
+inner_19	dress.kind	哥特洋装	gothic lolita dress	42	-18.37	36.76	36.74	30.67		
+inner_20	dress.kind	女仆装	classic long maid dress	42	-18.37	38.18	36.74	31.82		
+inner_21	dress.kind	修女服	nun habit	42	-23.60	37.47	47.20	32.53		
+inner_22	dress.kind	护士服	nurse uniform	42	-16.86	36.96	33.72	28.01		
 inner_23	inner.kind	手术服	surgical scrubs	30	-16.86	36.96	33.72	18.11		
 inner_24	inner.kind	军装上衣	military uniform tunic	30	-23.60	35.53	47.20	21.79		
 inner_25	inner.kind	作战服	combat shirt	30	-23.60	36.04	47.20	20.36		
-inner_26	inner.kind	连体工装	utility coveralls	30	-23.60	36.86	47.20	33.14		
-inner_27	inner.kind	驾驶服	pilot suit	30	-23.60	35.73	47.20	34.27		
+inner_26	dress.kind	连体工装	utility coveralls	31	-23.60	36.86	47.20	33.14		
+inner_27	dress.kind	驾驶服	pilot suit	31	-23.60	35.73	47.20	34.27		
 inner_28	inner.kind	运动服	track jacket	30	-23.60	36.04	47.20	19.85		
+dress_01	dress.kind	吊带裙	sundress	42	-13.70	36.80	27.40	24.20		
+dress_02	dress.kind	衬衫裙	belted button-up shirt dress	42	-23.60	36.45	47.20	24.75		
+dress_03	dress.kind	毛衣裙	turtleneck sweater dress	42	-23.60	35.33	47.20	25.97		
+dress_04	dress.kind	背心裙	pinafore dress	42	-13.10	37.60	26.20	23.40		
+dress_05	dress.kind	水手连衣裙	sailor dress	42	-19.36	36.96	38.72	24.24		
+dress_06	dress.kind	高腰娃娃裙	empire-waist babydoll dress	42	-16.20	37.40	32.40	24.20		
+dress_07	dress.kind	公主裙	puffy princess ball gown	42	-21.00	37.20	42.00	31.40		
+dress_08	dress.kind	鱼尾礼服	mermaid dress	42	-15.40	40.00	30.80	29.40		
+dress_09	dress.kind	婚纱	wedding dress	42	-23.60	37.57	47.20	31.79		
+dress_10	dress.kind	短款小礼服	strapless cocktail dress	42	-11.90	39.80	23.80	18.80		
+dress_11	dress.kind	前短后长礼服	high-low dress	42	-16.60	41.00	33.20	27.00		
+dress_12	dress.kind	垂褶长裙	draped peplos dress	42	-11.50	37.60	23.00	31.00		
+dress_13	dress.kind	甜美洛丽塔	sweet lolita dress	42	-17.10	36.60	34.20	24.80		
+dress_14	dress.kind	高领长裙	high-collar long dress	42	-23.60	35.63	47.20	33.52		
+dress_15	dress.kind	短款女仆装	short frilled maid dress	42	-16.20	36.60	32.40	21.80		
+dress_16	dress.kind	偶像演出服	idol stage costume	42	-14.90	37.60	29.80	20.20		
+dress_17	dress.kind	魔法少女装	magical girl outfit	42	-16.20	37.00	32.40	20.80		
+dress_18	dress.kind	魔女长裙	wide-sleeved witch dress	42	-23.60	37.57	47.20	30.77		loose
+dress_19	dress.kind	振袖	furisode	42	-23.60	37.57	47.20	30.87		loose
+dress_20	dress.kind	浴衣	yukata	42	-23.60	37.57	47.20	30.87		loose
+dress_21	dress.kind	巫女服	miko outfit, white kosode and hakama	42	-23.60	37.57	47.20	31.38		loose
+dress_22	dress.kind	齐胸襦裙	chest-high ruqun	42	-23.60	37.57	47.20	31.38		loose
+dress_23	dress.kind	圆领袍	round-collar hanfu robe	42	-23.60	37.57	47.20	30.77		loose
+dress_24	dress.kind	长衫	changpao	42	-23.60	35.63	47.20	32.50		
+dress_25	dress.kind	西装套装	formal suit with necktie and trousers	31	-23.60	36.96	47.20	30.97		
+dress_26	dress.kind	执事服	butler tailcoat suit	31	-23.60	36.96	47.20	30.97		
+dress_27	dress.kind	运动套装	matching track suit	31	-23.60	35.63	47.20	32.30		
+dress_28	dress.kind	睡衣套装	matching pajamas	31	-23.60	36.45	47.20	31.48		
+dress_29	dress.kind	武道服	dougi, martial arts uniform	31	-23.60	37.57	47.20	27.30		
+dress_30	dress.kind	神父袍	priest cassock	42	-23.60	35.63	47.20	33.11		
+dress_31	dress.kind	连体战斗服	armored combat bodysuit	31	-23.60	35.63	47.20	32.81		
+dress_32	dress.kind	赛车服	racing suit	31	-23.60	35.63	47.20	32.30		
+dress_33	dress.kind	宇航服	spacesuit	31	-23.60	35.33	47.20	33.11		
+dress_34	dress.kind	动物连体衣	animal kigurumi	31	-23.60	35.94	47.20	31.48		
+dress_35	dress.kind	背带连体裤	overalls over t-shirt	31	-19.36	37.57	38.72	30.36		
+dress_36	dress.kind	全套铠甲	full plate armor	31	-23.60	36.86	47.20	31.38		
 gloves_01	gloves.kind	白手套	white gloves	46	-30.70	38.91	61.40	7.78	#FFF3E0	pair=21.64
 gloves_02	gloves.kind	皮手套	leather gloves	46	-30.70	39.00	61.40	7.60	#8A5A35	pair=19.95
 gloves_03	gloves.kind	露指手套	fingerless gloves	46	-28.60	38.17	57.20	8.59		pair=22.48
@@ -348,6 +391,30 @@ bottom_18	bottom.kind	马裤	riding breeches	34	-11.29	48.20	22.58	19.40
 bottom_19	bottom.kind	灯笼裤	puffy knickerbockers	34	-11.57	48.20	23.14	12.28		
 bottom_20	bottom.kind	机能裤	techwear pants with straps	34	-10.06	48.20	21.92	19.40		
 bottom_21	bottom.kind	腿甲	armored greaves	36	-9.20	50.50	18.40	17.50		
+bottom_22	bottom.kind	迷你裙	miniskirt	41	-11.29	48.20	22.69	8.40		
+bottom_23	bottom.kind	伞裙	circle skirt	41	-17.39	48.20	34.78	14.80		
+bottom_24	bottom.kind	高腰裙	high-waist skirt	41	-12.92	45.30	25.84	15.60		
+bottom_25	bottom.kind	背带裙	suspender skirt	41	-13.00	36.80	26.00	23.20		
+bottom_26	bottom.kind	牛仔短裙	denim miniskirt	41	-11.92	48.20	23.84	9.00		
+bottom_27	bottom.kind	皮裙	leather skirt	41	-11.23	48.20	22.47	9.50		
+bottom_28	bottom.kind	蛋糕裙	tiered skirt	41	-16.88	48.20	33.77	11.80		
+bottom_29	bottom.kind	纱裙	layered tulle skirt	41	-16.50	48.20	33.00	14.40		
+bottom_30	bottom.kind	灯笼裙	bubble skirt	41	-14.69	48.20	29.38	11.60		
+bottom_31	bottom.kind	芭蕾裙	ballet tutu	41	-19.67	48.20	39.34	8.80		
+bottom_32	bottom.kind	蕾丝边裙	lace-trimmed skirt	41	-13.85	48.20	27.70	10.60		
+bottom_33	bottom.kind	圆点裙	polka dot skirt	41	-14.59	48.20	29.07	12.80		
+bottom_34	bottom.kind	鱼尾裙	long mermaid skirt	41	-14.25	48.20	28.51	21.10		
+bottom_35	bottom.kind	开衩长裙	long skirt with side slit	41	-12.02	48.20	24.03	20.60		
+bottom_36	bottom.kind	裹身裙	wrap skirt	41	-12.66	48.20	24.34	12.80		
+bottom_37	bottom.kind	排扣裙	button-front skirt	41	-13.49	48.20	26.99	12.80		
+bottom_38	bottom.kind	前短后长裙	high-low skirt	41	-15.53	48.20	31.16	19.20		
+bottom_39	bottom.kind	手帕裙摆	handkerchief hem skirt	41	-14.71	48.20	29.32	18.20		
+bottom_40	bottom.kind	和风短裙	hakama short skirt	41	-13.96	46.20	27.92	12.20		
+bottom_41	bottom.kind	百迭裙	finely pleated hanfu long skirt	41	-13.78	48.20	27.55	20.60		
+bottom_42	bottom.kind	机能短裙	techwear cargo skirt	41	-12.47	48.20	26.68	12.40		
+bottom_43	bottom.kind	铠甲战裙	armored skirt with faulds	41	-13.83	48.20	27.65	11.00		
+bottom_44	bottom.kind	前开拖尾裙	open-front overskirt	41	-17.28	48.20	34.56	21.00		
+bottom_45	bottom.kind	裤裙	culottes	41	-12.66	48.20	25.21	12.40		
 legs_01	legs.kind	短袜	ankle socks	28	-7.30	64.22	14.60	4.78		pair=0.50
 legs_02	legs.kind	白色中筒袜	white crew socks	28	-7.30	60.00	14.60	9.00	#FFF3E0	pair=0.53
 legs_03	legs.kind	堆堆袜	loose socks	28	-7.80	60.26	15.60	8.74		pair=0.37
@@ -388,3 +455,9 @@ behind_02	hat.kind	头纱	veil	12	-21.00	5.00	42.00	47.00
 behind_03	hat.kind	修女头巾	nun coif and veil	12	-20.50	5.00	41.00	41.00		
 behind_04	outer.kind	长斗篷	long hooded cloak	12	-23.00	37.00	46.00	34.00		
 behind_05	outer.kind	燕尾服	tailcoat	12	-12.50	48.00	25.00	21.00		
+-	hair.tie	披散	hair down	0	0	0	0	0		
+-	eyes.pupil	渐变瞳	gradient eyes	0	0	0	0	0		
+-	eyes.pupil	异色瞳	heterochromia	0	0	0	0	0		
+-	eyes.pupil	无高光	empty eyes	0	0	0	0	0		
+-	legs.kind	光腿	bare legs	0	0	0	0	0		
+-	shoes.kind	赤脚	barefoot	0	0	0	0	0		

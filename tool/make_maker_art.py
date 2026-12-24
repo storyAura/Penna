@@ -4,13 +4,15 @@
 
 - 大图 `hat_01-06.png`:1536×1024 的整数倍,横 3 竖 2,从左到右、从上到下,编号照词库里
   同一项的先后(「不戴」这类不算)。单张 `hat_03.png` 优先于大图里的那一件。
+- 「素材」里没有的,用旁边「占位」文件夹里同名的那张(程序画的样子);真图放进来就用真图。
 - 位置用「格」:小人正中是 x=0,头发顶 y=8,眼睛 y=27,手臂 y=39–46,腰 y=50,脚底 y=71。
 - 每张原图的比例都不一样,所以先在图上量出袖口、腰、开口、左右脚,再拉到同一组尺寸上(下面的常量):
   袖子一样粗、裤腰一样宽、鞋对着腿,怎么搭都接得上。
 - art.tsv 每行:文件 哪一项 中文 英文 层 x y 宽 高 主色 记号
   层:数字小的在后面。主色:整件都是固定颜色时,用户选了颜色就换掉这个颜色。
   记号:`split` 前襟从中间分开,`cap` 扣在头上的帽子(高过它的头发不画),`arms` 袖子盖得住里面那件的,`loose` 宽袖,
-  `pair=<x>` 左右一对,内沿离正中多远。
+  `pair=<x>` 左右一对,内沿离正中多远,`spot=<x>,<y>,<r>` 眼珠在哪、多大(眼型)或虎牙长在哪(表情),
+  `on=mouth` 跟着嘴放、`on=lid` 跟着上眼皮放(y 从那里算起)。文件是 `-` 的词没有图,由程序画。
 """
 
 import sys
@@ -19,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets/maker/art"
@@ -42,9 +44,13 @@ SKIP = {
 BEHIND = [("hat.kind", "兜帽"), ("hat.kind", "头纱"), ("hat.kind", "修女头巾"),
           ("outer.kind", "长斗篷"), ("outer.kind", "燕尾服")]
 
+# 画在「内搭」那几张图里、后来归进「全身」的:图的编号 → 词
+MOVED = {15: "旗袍", 16: "和服", 17: "连衣裙", 18: "礼服长裙", 19: "哥特洋装", 20: "女仆装", 21: "修女服",
+         22: "护士服", 26: "连体工装", 27: "驾驶服"}
+
 # 主要颜色数出来不对的:换颜色时该换的是这个(空的是只染灰色部分)
 MAIN = {"waist_12": "#3FA37C", "neck_14": "#E0B84C", "neck_15": "#E0B84C", "hold_08": "#E0B84C",
-        "hold_09": "", "hold_12": "", "hold_18": "", "hold_27": "", "eyes_shape_07": "", "eyes_shape_08": ""}
+        "hold_09": "", "hold_12": "", "hold_18": "", "hold_27": "", "eyes_shape_07": "", "face_mark_10": "", "inner_20": ""}
 
 FACE = dict(frame=16.56, at=(0, 27.1))
 
@@ -89,7 +95,8 @@ PLACE = {
         6: dict(w=24, h=12.5, b=11.5), 7: dict(w=22, h=12, b=11.5),
     }),
     "eyes_shape": ("eyes.shape", dict(layer=62, **FACE), {}),
-    "eyes_pupil": ("eyes.pupil", dict(layer=63, **FACE), {}),
+    # 眼珠里能放下的圆是 1,瞳孔占多大
+    "eyes_pupil": ("eyes.pupil", dict(layer=63, inside=0.84), {1: dict(inside=1.06)}),
     "face_look": ("face.look", dict(layer=64, **FACE), {
         # 皱眉、认真、挑眉的眉毛画在刘海上面;害羞的红晕在眼睛后面
         5: dict(layer=86), 6: dict(layer=61), 8: dict(layer=86), 9: dict(layer=86),
@@ -97,7 +104,7 @@ PLACE = {
     "face_mark": ("face.mark", dict(layer=65), {
         1: dict(w=1.5, cx=8.2, m=33.6), 2: dict(w=1.5, cx=3.6, m=35), 3: dict(w=15, m=31.4),
         4: dict(w=4, cx=9.2, m=32.4), 5: dict(h=13, cx=-6.2, m=26.6, layer=66), 6: dict(w=5.4, cx=8.6, m=33),
-        7: dict(w=18, m=31.8), 8: dict(w=4, m=18.6, layer=87), 9: dict(w=19.5, m=22.6), 10: dict(w=1.7, cx=1.7, m=33.4, layer=66),
+        7: dict(w=18, m=31.8), 8: dict(w=4, m=18.6, layer=87), 9: dict(w=19.5, b=0.5, on="lid"), 10: dict(w=1.7, h=1.75, t=0, layer=66, on="mouth"),
     }),
     "face_glasses": ("face.glasses", dict(layer=68, sx=16.7, m=27.1), {
         3: dict(sx=16.7, m=26), 5: dict(w=9.6, cx=6.4, t=22.4), 7: dict(w=28), 8: dict(sx=16.6, m=27.4),
@@ -130,7 +137,17 @@ PLACE = {
     "inner": ("inner.kind", dict(layer=30, body=INNER), {
         13: dict(loose=1), 15: dict(layer=42, sy=10.4), 16: dict(layer=42, loose=1, torso=10),
         **{i: dict(layer=42, torso=8.6) for i in (17, 19, 20, 21, 22)},
-        18: dict(layer=42, body=0, w=32, t=39.4, b=70),
+        18: dict(layer=42, body=0, w=42, t=38.6, b=70), 26: dict(layer=31), 27: dict(layer=31),
+    }),
+    # 裙装在下装外面,连裤的在下装里面;没袖子、泡泡袖的照宽和上下沿摆
+    "dress": ("dress.kind", dict(layer=42, body=INNER, torso=8.6), {
+        1: dict(body=0, w=27.4, t=36.8, b=61), 4: dict(body=0, w=26.2, t=37.6, b=61), 6: dict(body=0, w=32.4, t=37.4, b=61.6),
+        7: dict(body=0, w=42, t=37.2, b=68.6), 8: dict(body=0, w=30.8, t=40, b=69.4), 10: dict(body=0, w=23.8, t=39.8, b=58.6),
+        11: dict(body=0, w=33.2, t=41, b=68), 12: dict(body=0, w=23, t=37.6, b=68.6),
+        13: dict(body=0, w=34.2, t=36.6, b=61.4), 15: dict(body=0, w=32.4, t=36.6, b=58.4),
+        16: dict(body=0, w=29.8, t=37.6, b=57.8), 17: dict(body=0, w=32.4, t=37, b=57.8),
+        **{i: dict(loose=1, torso=8.8) for i in (18, 19, 20, 21, 22, 23)},
+        **{i: dict(layer=31, torso=9) for i in (25, 26, 27, 28, 29, 31, 32, 33, 34, 35, 36)},
     }),
     "gloves": ("gloves.kind", dict(layer=46, pair=1, hand=HAND, out=30.7), {
         3: dict(out=28.6), 7: dict(layer=54, hand=(38.4, 47.0)), 8: dict(layer=54),
@@ -163,7 +180,11 @@ PLACE = {
     # 长裤都到脚踝;裙子在连衣裙里面
     "bottom": ("bottom.kind", dict(layer=41, waist=WAIST, sy=18.4, t=48.2), {
         **{i: dict(layer=34, b=67.6) for i in (12, 14, 15, 18, 20)}, 13: dict(b=69.4), 16: dict(layer=34), 19: dict(layer=34),
-        10: dict(t=45.3), 11: dict(layer=44, t=47), 17: dict(layer=34, waist=0, sx=14.2, t=43.4, b=67.6), 21: dict(layer=36, t=50.5, b=68),
+        10: dict(t=45.3), 11: dict(layer=44, t=47),
+        # 第四批的裙子:下摆到哪都写明,图画多大都行
+        **{i: dict(b=b) for i, b in zip(range(22, 46), (
+            56.6, 63, 60.9, 60, 57.2, 57.7, 60, 62.6, 59.8, 57, 58.8, 61, 69.3, 68.8, 61, 61, 67.4, 66.4, 58.4, 68.8, 60.6, 59.2, 69.2, 60.6))},
+        24: dict(t=45.3, b=60.9), 25: dict(waist=0, w=26, t=36.8, b=60), 40: dict(t=46.2, b=58.4), 17: dict(layer=34, waist=0, sx=14.2, t=43.4, b=67.6), 21: dict(layer=36, t=50.5, b=68),
     }),
     "legs": ("legs.kind", dict(layer=28, pair=1, span=LEG, sy=21.5, b=69), {
         1: dict(sy=18), 2: dict(sy=19), 3: dict(sy=19, span=(0.35, 7.8)), 6: dict(span=(0.35, 7.4), t=50),
@@ -186,22 +207,28 @@ def words():
     for line in (ROOT / "assets/maker/words.tsv").read_text("utf-8").splitlines():
         r = line.split("\t")
         if line and line[0] != "#" and len(r) > 3 and r[3] != "-" and (r[0], r[2]) not in SKIP:
-            out.setdefault(r[0], []).append((r[2], r[3]))
+            out.setdefault(r[0], []).append((r[0], r[2], r[3]))
+    # 图的编号照画的时候的先后,不照现在归在哪一格。
+    whole = {zh: (dim, zh, en) for dim, zh, en in out["dress.kind"]}
+    rest = iter(out["inner.kind"])
+    out["inner.kind"] = [whole[MOVED[i]] if i in MOVED else next(rest) for i in range(1, len(MOVED) + len(out["inner.kind"]) + 1)]
+    out["dress.kind"] = [w for w in out["dress.kind"] if w[1] not in MOVED.values()]
     return out
 
 
 def cells(src, name, count):
     """一类的每一件:裁成格子那么大的图。"""
     got = {}
-    for f in sorted(src.glob(f"{name}_[0-9][0-9]-[0-9][0-9].png")):
-        first = int(f.stem[-5:-3])
-        im = Image.open(f).convert("RGBA")
-        cw, ch = im.width // 3, im.height // 2
-        for i in range(int(f.stem[-2:]) - first + 1):
-            x, y = i % 3 * cw, i // 3 * ch
-            got[first + i] = im.crop((x, y, x + cw, y + ch))
-    for f in src.glob(f"{name}_[0-9][0-9].png"):
-        got[int(f.stem[-2:])] = Image.open(f).convert("RGBA")
+    for folder in (src.parent / "占位", src):
+        for f in sorted(folder.glob(f"{name}_[0-9][0-9]-[0-9][0-9].png")):
+            first = int(f.stem[-5:-3])
+            im = Image.open(f).convert("RGBA")
+            cw, ch = im.width // 3, im.height // 2
+            for i in range(int(f.stem[-2:]) - first + 1):
+                x, y = i % 3 * cw, i // 3 * ch
+                got[first + i] = im.crop((x, y, x + cw, y + ch))
+        for f in folder.glob(f"{name}_[0-9][0-9].png"):
+            got[int(f.stem[-2:])] = Image.open(f).convert("RGBA")
     missing = [i for i in range(1, count + 1) if i not in got or not got[i].getbbox()]
     if missing:
         sys.exit(f"{name} 缺第 {missing} 件")
@@ -348,6 +375,12 @@ def fit(im, cell, o):
         s, (cx, cy) = o["frame"], o["at"]
         x, y = cx + (box[0] - cell.width / 2) / s, cy + (box[1] - cell.height / 2) / s
         return warp(im, [(0, x), (w, x + w / s)], [(0, y), (h, y + h / s)])
+    if "inside" in o:  # 瞳孔:左右一样,只留一只,照外接圆的大小缩到 1
+        one = im.crop((w // 2, 0, w, h))
+        one = one.crop(solid(one).getbbox())
+        a = np.argwhere(np.asarray(one)[..., 3] > 128) - (np.array(one.size[::-1]) - 1) / 2
+        k = o["inside"] / np.hypot(*a.T).max()
+        return one, -one.width / 2 * k, -one.height / 2 * k, one.width * k, one.height * k
     if o.get("body"):
         return clothes(im, o)
     if o.get("pair") and not o.get("one"):
@@ -383,6 +416,84 @@ def fit(im, cell, o):
     return warp(im, [(0, x), (w, x + wide)], [(0, top), (h, bottom)])
 
 
+def ink(a):
+    """每个点有多黑(眼线)、是不是米白、是不是灰。"""
+    top, low = a[..., :3].max(-1), a[..., :3].min(-1)
+    seen = a[..., 3] > 128
+    dark = np.clip((190 - top) / (190 - 60), 0, 1)
+    gray = seen & (top - low <= 0.06 * top) & (top > 150)
+    return dark, seen & ~gray & (top > 235), gray
+
+
+def spot(on, x, y, w, h):
+    """[on] 这一块里放得下的最大的圆:中心、半径(格)。一样大的挑最靠近正中的。"""
+    ys, xs = np.nonzero(on)
+    cut = np.pad(on, 1)
+    edge = np.argwhere(~cut & (np.roll(cut, 1, 0) | np.roll(cut, -1, 0) | np.roll(cut, 1, 1) | np.roll(cut, -1, 1))) - 1
+    sx, sy = w / on.shape[1], h / on.shape[0]
+    far = np.min(np.hypot((ys[:, None] - edge[:, 0]) * sy, (xs[:, None] - edge[:, 1]) * sx), 1)
+    off = np.hypot((ys - ys.mean()) * sy, (xs - xs.mean()) * sx)
+    i = np.argmin(np.where(far > far.max() * 0.94, off, 99))
+    return x + (xs[i] + 0.5) * sx, y + (ys[i] + 0.5) * sy, far[i]
+
+
+def eyes(im, x, y, w, h):
+    """眼睛拆成两层,瞳孔夹在中间:眼珠(高光补成灰的)、眼线加高光。返回(眼珠, 眼线, 右眼的眼珠在哪)。"""
+    a = np.asarray(im).astype(float)
+    dark, cream, gray = ink(a)
+    if not gray.any():
+        return None, im, None
+    shine = cream.copy()
+    if cream.sum() > gray.sum() * 0.8:  # 三白眼:眼珠左右两边的是眼白,不是高光
+        shine[:] = False
+        for half in (slice(0, im.width // 2), slice(im.width // 2, None)):
+            for r in range(im.height):
+                got = run(gray[r, half])
+                if got:
+                    shine[r, half][got[0]:got[1]] = cream[r, half][got[0]:got[1]]
+    soft = Image.fromarray(shine.astype("uint8") * 255)
+    wide = np.asarray(soft.filter(ImageFilter.MaxFilter(5))) > 0
+    base = a.copy()
+    # 高光压着眼线的那一截,照另一只眼睛补上。
+    other = (np.asarray(dark[:, ::-1]) > 0.5) & (a[:, ::-1, 3] > 128)
+    base[wide & (dark < 0.3)] = (200, 200, 200, 255)
+    base[wide & other] = (43, 36, 56, 255)
+    lid = np.zeros_like(a)
+    lid[..., :3] = (43, 36, 56)
+    lid[..., 3] = dark * a[..., 3]
+    lid[shine] = (255, 243, 224, 255)
+    ball = (gray | wide) & (dark < 0.3)
+    ball[:, :im.width // 2] = False
+    back = lambda v: Image.fromarray(v.round().astype("uint8"))
+    return back(base), back(lid), spot(ball, x, y, w, h)
+
+
+def fang(im, x, y, w, h):
+    """虎牙长在哪:嘴的右半边;张着嘴的从上沿(有牙的从牙的下沿)往下,闭着的从嘴缝往下。"""
+    a = np.asarray(im).astype(int)
+    lip = (np.abs(a[..., :3] - (217, 143, 134)).sum(-1) < 60) & (a[..., 3] > 128)
+    teeth = ink(a)[1]
+    gx, gy = x + (np.arange(im.width) + 0.5) * w / im.width, y + (np.arange(im.height) + 0.5) * h / im.height
+    lip[(gy < 30.5)[:, None] | (np.abs(gx) > 5)[None]] = False
+    right = gx[np.flatnonzero(lip.any(0))[-1]]
+    col = np.argmin(abs(gx - right * 0.5))
+    top, end = run(lip[:, col])
+    if teeth[top:end, col].any():
+        return gx[col], gy[top + run(teeth[top:end, col])[1]] - 0.35, 0
+    if gy[end - 1] - gy[top] > 1.6:
+        return right * 0.2, gy[top] + 0.1, 0
+    return gx[col], gy[end - 1] - 0.45, 0
+
+
+def rim(im, n):
+    """描一圈嘴唇的颜色,不然米白的牙在皮肤上看不见。"""
+    im = ImageOps.expand(im, n)
+    edge = im.getchannel("A").filter(ImageFilter.MaxFilter(n * 2 - 1)).filter(ImageFilter.GaussianBlur(1))
+    out = Image.new("RGBA", im.size, (217, 143, 134, 0))
+    out.putalpha(edge)
+    return Image.alpha_composite(out, im)
+
+
 def main():
     src = Path(sys.argv[1])
     lib = words()
@@ -391,12 +502,14 @@ def main():
         f.unlink()
     rows, todo = [], []
     for name, (dim, base, own) in PLACE.items():
-        items = lib[dim] if dim else [(zh, dict(lib[d])[zh]) for d, zh in BEHIND]
+        items = lib[dim] if dim else [next(w for w in lib[d] if w[1] == zh) for d, zh in BEHIND]
         got = cells(src, name, len(items))
-        for i, (zh, en) in enumerate(items, 1):
+        for i, (dim, zh, en) in enumerate(items, 1):
             o = {**base, **own.get(i, {})}
             cell = got[i]
             im = cell.crop(solid(cell).getbbox())
+            if o.get("on") == "mouth":
+                im = rim(im, 5)
             im, x, y, w, h = fit(im, cell, o)
             if name == "hold":  # 别伸到旁边的名牌上
                 x = min(x, 36 - w)
@@ -411,16 +524,32 @@ def main():
             if o.get("body") and name == "outer":
                 flags.append("arms")
             file = f"{name}_{i:02d}"
-            todo.append((im, OUT / f"{file}.webp"))
-            rows.append([file, dim or BEHIND[i - 1][0], zh, en, o["layer"], *(f"{v:.2f}" for v in (x, y, w, h)),
-                         MAIN.get(file, main_color(im)), " ".join(flags)])
+            if "on" in o:
+                flags.append(f"on={o['on']}")
+            layers = [(file, im, o["layer"])]
+            at = None
+            if name == "eyes_shape":
+                ball, lid, at = eyes(im, x, y, w, h)
+                # 先写眼珠;眼线在瞳孔上面
+                layers = [(f, m, z) for f, m, z in ((file, ball, 62), (f"eyes_lid_{i:02d}", lid, 64)) if m]
+            elif name == "face_look":
+                at = fang(im, x, y, w, h)
+            if at:
+                flags.append("spot=%.2f,%.2f,%.2f" % at)
+            for file, im, layer in layers:
+                todo.append((im, OUT / f"{file}.webp"))
+                rows.append([file, dim, zh, en, layer, *(f"{v:.2f}" for v in (x, y, w, h)),
+                             "" if name == "eyes_shape" else MAIN.get(file, main_color(im)), " ".join(flags)])
+    # 没有图的词也写上:别的词才不会错配过来(「无高光」配成「圆环瞳」)。
+    every = [line.split("\t") for line in (ROOT / "assets/maker/words.tsv").read_text("utf-8").splitlines()]
+    rows += [["-", r[0], r[2], r[3], 0, 0, 0, 0, 0, "", ""] for r in every if len(r) > 2 and (r[0], r[2]) in SKIP]
     with ThreadPoolExecutor() as pool:
         list(pool.map(lambda t: t[0].save(t[1], lossless=True, quality=50, method=4), todo))
     head = "# 小人的素材:由 tool/make_maker_art.py 生成,别手改。文件 哪一项 中文 英文 层 x y 宽 高 主色 记号"
     (ROOT / "assets/maker/art.tsv").write_text(
         "\n".join([head, *("\t".join(map(str, r)) for r in rows)]) + "\n", "utf-8", newline="\n")
     size = sum(f.stat().st_size for f in OUT.glob("*.webp"))
-    print(f"{len(rows)} 件,{size / 1024:.0f} KB")
+    print(f"{len(todo)} 张,{size / 1024:.0f} KB")
 
 
 if __name__ == "__main__":

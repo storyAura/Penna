@@ -15,8 +15,8 @@ import 'maker_doll_paint.dart';
 
 /// 人旁边的名牌,从上到下:手臂上面几块、手臂下面几块。
 const _left = (
-  ['base', 'hat', 'hair', 'gloves'],
-  ['outer', 'inner', 'waist', 'bottom'],
+  ['base', 'hat', 'hair', 'gloves', 'outer'],
+  ['inner', 'dress', 'waist', 'bottom'],
 );
 const _right = (
   ['scene', 'eyes', 'face', 'neck'],
@@ -30,6 +30,7 @@ const _order = [
   'hair',
   'legs',
   'inner',
+  'dress',
   'bottom',
   'waist',
   'shoes',

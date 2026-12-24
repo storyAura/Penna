@@ -679,20 +679,56 @@ inner.kind		水手服	sailor uniform top
 inner.kind		学院制服	school uniform
 inner.kind		道袍	kosode
 inner.kind		交领上襦	crossed-collar hanfu top
-inner.kind		旗袍	qipao
-inner.kind		和服	kimono
-inner.kind		连衣裙	one-piece dress
-inner.kind		礼服长裙	formal evening gown
-inner.kind		哥特洋装	gothic lolita dress
-inner.kind		女仆装	classic long maid dress
-inner.kind		修女服	nun habit
-inner.kind		护士服	nurse uniform
 inner.kind		手术服	surgical scrubs
 inner.kind		军装上衣	military uniform tunic
 inner.kind		作战服	combat shirt
-inner.kind		连体工装	utility coveralls
-inner.kind		驾驶服	pilot suit
 inner.kind		运动服	track jacket
+dress.kind	连衣裙	连衣裙	one-piece dress
+dress.kind	连衣裙	吊带裙	sundress
+dress.kind	连衣裙	衬衫裙	belted button-up shirt dress
+dress.kind	连衣裙	毛衣裙	turtleneck sweater dress
+dress.kind	连衣裙	背心裙	pinafore dress
+dress.kind	连衣裙	水手连衣裙	sailor dress
+dress.kind	连衣裙	高腰娃娃裙	empire-waist babydoll dress
+dress.kind	礼服	礼服长裙	formal evening gown
+dress.kind	礼服	哥特洋装	gothic lolita dress
+dress.kind	礼服	公主裙	puffy princess ball gown
+dress.kind	礼服	鱼尾礼服	mermaid dress
+dress.kind	礼服	婚纱	wedding dress
+dress.kind	礼服	短款小礼服	strapless cocktail dress
+dress.kind	礼服	前短后长礼服	high-low dress
+dress.kind	礼服	垂褶长裙	draped peplos dress
+dress.kind	礼服	甜美洛丽塔	sweet lolita dress
+dress.kind	礼服	高领长裙	high-collar long dress
+dress.kind	职业	女仆装	classic long maid dress
+dress.kind	职业	修女服	nun habit
+dress.kind	职业	护士服	nurse uniform
+dress.kind	职业	短款女仆装	short frilled maid dress
+dress.kind	职业	偶像演出服	idol stage costume
+dress.kind	职业	魔法少女装	magical girl outfit
+dress.kind	职业	魔女长裙	wide-sleeved witch dress
+dress.kind	东方	旗袍	qipao
+dress.kind	东方	和服	kimono
+dress.kind	东方	振袖	furisode
+dress.kind	东方	浴衣	yukata
+dress.kind	东方	巫女服	miko outfit, white kosode and hakama
+dress.kind	东方	齐胸襦裙	chest-high ruqun
+dress.kind	东方	圆领袍	round-collar hanfu robe
+dress.kind	东方	长衫	changpao
+dress.kind	套装	西装套装	formal suit with necktie and trousers
+dress.kind	套装	执事服	butler tailcoat suit
+dress.kind	套装	运动套装	matching track suit
+dress.kind	套装	睡衣套装	matching pajamas
+dress.kind	套装	武道服	dougi, martial arts uniform
+dress.kind	套装	神父袍	priest cassock
+dress.kind	连体	连体工装	utility coveralls
+dress.kind	连体	驾驶服	pilot suit
+dress.kind	连体	连体战斗服	armored combat bodysuit
+dress.kind	连体	赛车服	racing suit
+dress.kind	连体	宇航服	spacesuit
+dress.kind	连体	动物连体衣	animal kigurumi
+dress.kind	连体	背带连体裤	overalls over t-shirt
+dress.kind	连体	全套铠甲	full plate armor
 gloves.kind		不戴	-
 gloves.kind		白手套	white gloves
 gloves.kind		皮手套	leather gloves
@@ -782,27 +818,51 @@ waist.kind		流苏腰饰	tassel waist ornament
 waist.kind		玉佩	jade pendant at waist
 waist.kind		卷轴筒	scroll case
 waist.kind		怀表链	watch chain at waist
-bottom.kind		百褶短裙	pleated skirt
-bottom.kind		百褶长裙	long pleated skirt
-bottom.kind		格子裙	plaid skirt
-bottom.kind		A 字裙	A-line skirt
-bottom.kind		铅笔裙	pencil skirt
-bottom.kind		蓬蓬裙	layered frilled skirt
-bottom.kind		荷叶边长裙	tiered ruffled long skirt
-bottom.kind		不对称裙摆	asymmetrical hem skirt
-bottom.kind		马面裙	pleated mamianqun skirt
-bottom.kind		行灯袴	high-waisted hakama skirt
-bottom.kind		围裙	apron over skirt
-bottom.kind		西裤	tailored trousers
-bottom.kind		阔腿裤	wide-leg trousers
-bottom.kind		牛仔裤	denim jeans
-bottom.kind		工装裤	cargo pants
-bottom.kind		短裤	shorts
-bottom.kind		背带裤	suspender trousers
-bottom.kind		马裤	riding breeches
-bottom.kind		灯笼裤	puffy knickerbockers
-bottom.kind		机能裤	techwear pants with straps
-bottom.kind		腿甲	armored greaves
+bottom.kind	裙子	百褶短裙	pleated skirt
+bottom.kind	裙子	百褶长裙	long pleated skirt
+bottom.kind	裙子	格子裙	plaid skirt
+bottom.kind	裙子	A 字裙	A-line skirt
+bottom.kind	裙子	铅笔裙	pencil skirt
+bottom.kind	裙子	蓬蓬裙	layered frilled skirt
+bottom.kind	裙子	荷叶边长裙	tiered ruffled long skirt
+bottom.kind	裙子	不对称裙摆	asymmetrical hem skirt
+bottom.kind	裙子	马面裙	pleated mamianqun skirt
+bottom.kind	裙子	行灯袴	high-waisted hakama skirt
+bottom.kind	裙子	围裙	apron over skirt
+bottom.kind	裤子	西裤	tailored trousers
+bottom.kind	裤子	阔腿裤	wide-leg trousers
+bottom.kind	裤子	牛仔裤	denim jeans
+bottom.kind	裤子	工装裤	cargo pants
+bottom.kind	裤子	短裤	shorts
+bottom.kind	裤子	背带裤	suspender trousers
+bottom.kind	裤子	马裤	riding breeches
+bottom.kind	裤子	灯笼裤	puffy knickerbockers
+bottom.kind	裤子	机能裤	techwear pants with straps
+bottom.kind	裤子	腿甲	armored greaves
+bottom.kind	裙子	迷你裙	miniskirt
+bottom.kind	裙子	伞裙	circle skirt
+bottom.kind	裙子	高腰裙	high-waist skirt
+bottom.kind	裙子	背带裙	suspender skirt
+bottom.kind	裙子	牛仔短裙	denim miniskirt
+bottom.kind	裙子	皮裙	leather skirt
+bottom.kind	裙子	蛋糕裙	tiered skirt
+bottom.kind	裙子	纱裙	layered tulle skirt
+bottom.kind	裙子	灯笼裙	bubble skirt
+bottom.kind	裙子	芭蕾裙	ballet tutu
+bottom.kind	裙子	蕾丝边裙	lace-trimmed skirt
+bottom.kind	裙子	圆点裙	polka dot skirt
+bottom.kind	裙子	鱼尾裙	long mermaid skirt
+bottom.kind	裙子	开衩长裙	long skirt with side slit
+bottom.kind	裙子	裹身裙	wrap skirt
+bottom.kind	裙子	排扣裙	button-front skirt
+bottom.kind	裙子	前短后长裙	high-low skirt
+bottom.kind	裙子	手帕裙摆	handkerchief hem skirt
+bottom.kind	裙子	和风短裙	hakama short skirt
+bottom.kind	裙子	百迭裙	finely pleated hanfu long skirt
+bottom.kind	裙子	机能短裙	techwear cargo skirt
+bottom.kind	裙子	铠甲战裙	armored skirt with faulds
+bottom.kind	裙子	前开拖尾裙	open-front overskirt
+bottom.kind	裙子	裤裙	culottes
 legs.kind		光腿	bare legs
 legs.kind		短袜	ankle socks
 legs.kind		白色中筒袜	white crew socks

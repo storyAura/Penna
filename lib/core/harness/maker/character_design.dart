@@ -19,6 +19,23 @@ MakerFit clampFit(MakerFit f) => (
   flip: f.flip,
 );
 
+/// 连衣裙、制服、连体衣这种一件顶全身的,归「全身」那一格:2026-12-24 以前它们放在「内搭」里,
+/// Agent 也会写错格。
+Map<String, MakerPick?> _whole(Map<String, MakerPick?> picks) {
+  final on = picks['inner.kind'];
+  if (on == null || picks['dress.kind'] != null) return picks;
+  final whole = RegExp(
+    r'\b(dress|gown|qipao|cheongsam|kimono|yukata|habit|nurse uniform|'
+    r'coveralls|jumpsuit|bodysuit|pilot suit)\b(?! shirt)|连衣裙|连体|旗袍|和服',
+  ).hasMatch('${on.en.toLowerCase()} ${on.zh}');
+  return !whole
+      ? picks
+      : {
+          for (final MapEntry(:key, :value) in picks.entries)
+            key.replaceFirst('inner.', 'dress.'): value,
+        };
+}
+
 /// 正在搭的一个角色。[picks] 是每一项选了什么(键是 [MakerDim] 的 id,第二件起带 `#2`);
 /// [fits] 是挪过位置的那几件;
 /// [nl] 是 Agent 写的英文描述,[nlOld] 是写好之后又改过搭配;
@@ -84,7 +101,8 @@ class CharacterDesign {
   );
 
   /// 换掉几项(null 是清空);搭配变了,写好的英文描述就旧了。画面那几项不算。
-  /// 换成另一件东西的,挪过的位置作废。
+  /// 换成另一件东西的,挪过的位置作废。穿上「全身」的一件,没一起选的内搭、下装脱掉
+  /// (之后再加的内搭穿在它里面);再选下装,「全身」的脱掉。
   CharacterDesign withPicks(Map<String, MakerPick?> change) {
     final next = {...picks}, moved = {...fits};
     var look = false;
@@ -103,7 +121,20 @@ class CharacterDesign {
       }
     }
 
-    for (final MapEntry(:key, :value) in change.entries) {
+    bool puts(String part) =>
+        !picks.containsKey('$part.kind') &&
+        (change['$part.kind'] ?? _none).en != noWord;
+    final off = puts('dress')
+        ? const ['inner', 'bottom']
+        : puts('bottom')
+        ? const ['dress']
+        : const <String>[];
+    final all = {
+      for (final part in off)
+        for (final d in makerPartById[part]!.dims) d.id: null,
+      ...change,
+    };
+    for (final MapEntry(:key, :value) in all.entries) {
       if (partOfDim(key) == null || next[key] == value) continue;
       if (value?.zh != next[key]?.zh) moved.remove(key);
       value == null ? next.remove(key) : next[key] = value;
@@ -116,6 +147,8 @@ class CharacterDesign {
       nlOld: nlOld || look && nl.isNotEmpty,
     );
   }
+
+  static const MakerPick _none = (zh: '', en: noWord, hex: '');
 
   Map<String, Object> toJson() => {
     'id': id,
@@ -134,12 +167,14 @@ class CharacterDesign {
 
   factory CharacterDesign.fromJson(Map<String, dynamic> j) => CharacterDesign(
     id: '${j['id']}',
-    picks: Map.unmodifiable({
-      for (final MapEntry(:key, :value)
-          in (j['picks'] as Map? ?? const {}).entries)
-        if (partOfDim('$key') != null && value is List && value.length == 3)
-          '$key': (zh: '${value[0]}', en: '${value[1]}', hex: '${value[2]}'),
-    }),
+    picks: Map.unmodifiable(
+      _whole({
+        for (final MapEntry(:key, :value)
+            in (j['picks'] as Map? ?? const {}).entries)
+          if (partOfDim('$key') != null && value is List && value.length == 3)
+            '$key': (zh: '${value[0]}', en: '${value[1]}', hex: '${value[2]}'),
+      }).cast<String, MakerPick>(),
+    ),
     fits: Map.unmodifiable({
       for (final MapEntry(:key, :value)
           in (j['fits'] as Map? ?? const {}).entries)
@@ -210,6 +245,12 @@ String partSummary(MakerPart part, Map<String, MakerPick> picks) {
   final words = <String>[];
   var alone = '';
   for (final d in part.dims) {
+    // 穿戴的颜色跟着款式写;还没挑款式的只写颜色。
+    if (d.swatch && part.wear) {
+      final c = picks[d.id];
+      if (c != null) alone = makerLabel(c.zh, c.en);
+      continue;
+    }
     for (final key in wornOf(picks, d.id)) {
       final label = makerLabel(picks[key]!.zh, picks[key]!.en);
       final color = switch (picks[colorKey(key)]) {
@@ -219,11 +260,6 @@ String partSummary(MakerPart part, Map<String, MakerPick> picks) {
       // Agent 爱把颜色也写进款式里(「冷灰加固数据箱」):不写两遍。
       final gap = RegExp(r'[a-zA-Z]$').hasMatch(color) ? ' ' : '';
       words.add(label.contains(color) ? label : '$color$gap$label');
-    }
-    // 穿戴的颜色跟着款式写;还没挑款式的只写颜色。
-    if (d.swatch && part.wear) {
-      final c = picks[d.id];
-      if (c != null) alone = makerLabel(c.zh, c.en);
     }
   }
   return words.isEmpty ? alone : words.join(' · ');
@@ -323,7 +359,7 @@ applyDesignReply(
   final j = decodeAgentJson(json);
   if (j is! Map) return null;
   String str(Object? v) => v is String ? v.trim() : '';
-  final change = <String, MakerPick?>{};
+  var change = <String, MakerPick?>{};
   if (j['slots'] case final Map slots) {
     for (final MapEntry(:key, :value) in slots.entries) {
       final dim = '$key';
@@ -350,6 +386,7 @@ applyDesignReply(
       );
     }
   }
+  change = _whole(change);
   var next = design.withPicks(change);
   final moved = <String>{};
   if (j['fits'] case final Map fits) {

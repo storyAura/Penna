@@ -101,6 +101,7 @@ final makerParts = List<MakerPart>.unmodifiable([
   _wear('neck', '颈和胸前'),
   _wear('outer', '外套', more: [_dim('outer.wear', '穿法')]),
   _wear('inner', '内搭'),
+  _wear('dress', '全身'),
   _wear('gloves', '手'),
   _wear('hold', '手里拿的'),
   _wear('back', '背后'),

@@ -63,7 +63,7 @@ Color dollTone(Color c, int gray) {
 }
 
 /// 给一件素材上色([px] 是没有预乘的 RGBA,返回预乘好的):灰色照 [color] 染,有颜色的不动;
-/// 给了 [main] 就连这个固定颜色(和它的深浅)一起换;[flat] 时眼睛的高光也染掉。
+/// 给了 [main] 就连这个固定颜色(和它的深浅)一起换;[flat] 时眼睛的高光去掉。
 Uint8List dyeDoll(
   Uint8List px,
   Color? color, {
@@ -87,6 +87,7 @@ Uint8List dyeDoll(
     final a = px[i + 3];
     if (a == 0) continue;
     var r = px[i], g = px[i + 1], b = px[i + 2];
+    if (flat && b > 200) continue;
     if (color != null) {
       final top = math.max(1, math.max(r, math.max(g, b)));
       final vivid = (top - math.min(r, math.min(g, b))) / top;
@@ -99,8 +100,6 @@ Uint8List dyeDoll(
             (g / top - mg / mMax).abs() +
             (b / top - mb / mMax).abs();
         if (off < 0.14) (share, gray) = (1.0, 200 * top ~/ mMax);
-      } else if (flat && vivid < 0.16 && top > 240) {
-        (share, gray) = (1.0, 200);
       }
       if (share > 0) {
         final k = math.min(gray, 255) * 3;
