@@ -434,7 +434,7 @@ class _MakerWorkbenchState extends State<MakerWorkbench> {
       final d = board.design;
       final text = board.nl && d.nl.isNotEmpty ? d.nl : makerTags(d);
       if (text.isEmpty) return _report(tr('先选几样'));
-      _draw(makerShots.first, text);
+      _draw(makerShots.first, board.fixed(text));
     },
     itemBuilder: (_) => [
       for (final k in makerShots)

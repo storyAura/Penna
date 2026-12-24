@@ -64,7 +64,8 @@ extension StudioMaker on StudioViewModel {
         '写了它就不用再写 inner 和 bottom(程序会空出来),里面要露出衬衫时才另写 inner;帽子、背后、手里拿的合适才配。不要每格都塞满花样,记忆点三处就够。\n'
         '- 用户说「某一格你来挑」时只改那一格。\n'
         '- nl 是一段英文:先长相,再从头到脚的衣服,只写人本身,不写背景、动作、构图。用户要描述时才写;'
-        '已有描述、这次又改了搭配的,顺手重写。\n'
+        '已有描述、这次又改了搭配的,顺手重写。出图提示词写成英文句子时,没有描述或描述旧了就在同一条里先写 nl;'
+        '每条 prompt 里长相和衣服那几句都照 nl 抄,几张图才是同一个人。\n'
         '- shots 是出图提示词,kind 只能是:${makerShots.join('、')}。照上面「五种图」的做法写,'
         '再照「照设定画」把【设定】里的背景故事、性格、口癖、配色画进去(同一条里新写了设定就照新的;设定空着就照身份、气质和搭配写)。'
         'idea 用用户的语言写这张图从设定里取了什么:两三样,分号隔开,四十个字以内,写了的 prompt 里必须真的有。'
@@ -74,10 +75,13 @@ extension StudioMaker on StudioViewModel {
         '- 用户说「写设定和背景故事」时写齐 name(已有就不改)、title、story(两三句,有一个没解开的结)、'
         'personality、catchphrase、palette,用用户的语言。\n'
         '- 用户附了图、要照图搭时,把看到的填进各格。\n'
-        '- 写 nl 或英文句子的提示词时附了图的,先看图再写:$makerPicture 是搭好的方块小人,照它写每件东西的款式、大小、颜色、'
-        '左右和戴在哪(tilted on the left side of the head 这种;画面左边是角色的右边,写清楚是哪边),'
-        '不写方块、积木、Q 版的画法和张开双臂的姿势;其余的是用户给的参考图,'
-        '版型、面料、纹样、配件的位置照图写细。图和选好的词对不上时以选好的词为准。\n'
+        '- 写 nl 或英文句子的提示词时附了图的,先看图再写:$makerPicture 是搭好的方块小人,照它写每件东西的款式和颜色,'
+        '不写方块、积木、Q 版的画法和张开双臂的姿势;刘海底边的缺口、衣服边上的灰是积木的厚度,也不写;其余的是用户给的参考图,'
+        '版型、面料、纹样照图写细。图和选好的词对不上时以选好的词为准。\n'
+        '- 【写死的几句】是程序照小人量的:头发到哪、每件小东西戴在画面哪一边、多高、多大。nl 和每条 prompt 都要一字不改地带上这几句:'
+        '英文句子写在讲头发和头饰的地方,标签接在最后;设定表接在「正面和每个小像都一样」这种话后面。'
+        '别处不再说头发多长、不再说它们戴在哪,也不写 her right side、her left side:两种说法打架,头发会变长,帽子会换边。'
+        '已有的提示词是照旧样子写的,发长和位置别抄它的。\n'
         '- 正文用一两句说做了什么,不要把每一格或提示词在正文里再抄一遍。不写 <draft>。你看不到出好的图,不要描述它。';
   }
 
@@ -129,7 +133,14 @@ extension StudioMaker on StudioViewModel {
     String? id,
   }) async {
     final board = maker!, to = id ?? board.design.id;
-    final base = comfySize;
+    // 画面方向照工作流时 [comfySize] 是空的:照样要把设定表换成横的。插件出图的尺寸归它自己管。
+    final base = comfy.backendSnapshot?.call() != null
+        ? null
+        : comfySize ??
+              switch (comfy.workflow) {
+                final wf? => latentSize(wf),
+                null => null,
+              };
     board.setDrawing(to, kind, 1);
     final done = await comfy.generate(
       prompt,

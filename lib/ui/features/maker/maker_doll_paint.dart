@@ -134,6 +134,9 @@ class DollImages {
       .then((tsv) => _all = parseDollArt(tsv));
   List<DollArt> _all = const [];
 
+  /// 已经读好的(打开这一页就读);还没读是空的。
+  List<DollArt> get loaded => _all;
+
   /// 每个姿势的关节;眼前的小人照它摆,给 Agent 看的那张不摆。
   Future<Map<String, DollPose>> poses() => _poses ??= rootBundle
       .loadString('assets/maker/poses.json')

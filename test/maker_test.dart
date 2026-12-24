@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:penna/core/harness/attachment.dart';
+import 'package:penna/core/harness/comfyui.dart';
 import 'package:penna/core/harness/maker/character_design.dart';
 import 'package:penna/core/harness/maker/maker_parts.dart';
 import 'package:penna/core/harness/providers/llm_http.dart';
@@ -21,6 +22,7 @@ import 'package:penna/ui/features/maker/maker_figure.dart';
 import 'package:penna/ui/features/maker/maker_page.dart';
 import 'package:penna/ui/features/maker/maker_picker.dart';
 import 'package:penna/ui/features/maker/maker_setting.dart';
+import 'package:penna/ui/features/maker/maker_where.dart';
 import 'package:penna/ui/features/studio/design_card.dart';
 import 'package:penna/ui/features/studio/studio_view_model.dart';
 
@@ -480,6 +482,83 @@ void main() {
     expect(again.shot('精二立绘')!.idea, '');
     expect(again.shot('精二立绘')!.images, ['a.png']);
     again.flush();
+  });
+
+  test('头发到哪、小件戴在画面哪一边照小人量,写成固定的几句', () async {
+    final arts = await DollImages.shared.arts();
+    MakerPick word(String dim, String zh) => _word(dim, (w) => w.zh == zh);
+    final d = CharacterDesign(
+      id: '1',
+      picks: {
+        'hair.back': word('hair.back', '浮空散开'),
+        'face.ear': word('face.ear', '狐耳'),
+        'hat.kind': word('hat.kind', '蝴蝶结'),
+        'hat.color': (zh: '白', en: 'white', hex: '#F8FAFC'),
+        'hat.kind#2': word('hat.kind', '小礼帽'),
+        'neck.kind': word('neck.kind', '十字架项链'),
+        'waist.kind': word('waist.kind', '怀表链'),
+        'hold.kind': word('hold.kind', '书'),
+      },
+      fits: {'hat.kind': (x: -18.6, y: 3.2, size: 0.88, turn: 0, flip: false)},
+    );
+    const hair =
+        'The hair is shoulder-length: its longest ends stop at the shoulders.';
+    const hat =
+        'On the right side of the picture, the mini top hat is worn on top of the head, '
+        'partly covering the fox ear on that side, tilted to the right, '
+        'about half as wide as the head.';
+    expect(fixedLook(d, arts), [
+      hair,
+      'On the left side of the picture, the white hair bow is pinned high on the front of the hair, '
+          'above the bangs, just below the fox ear on that side, about half as wide as the head.',
+      hat,
+      'On the right side of the picture, the book is in the hand.',
+    ]);
+    // 换到另一边,左右和歪的方向一起换。
+    final other = fixedLook(
+      d.withFit('hat.kind#2', (x: 0, y: 0, size: 1, turn: 0, flip: true)),
+      arts,
+    );
+    expect(
+      other[2],
+      hat
+          .replaceAll('right side', 'left side')
+          .replaceAll('the right,', 'the left,'),
+    );
+    // 选了长短照选的;腰带挪歪了,半身图里也不写。
+    final long = d
+        .withPicks({'hair.length': word('hair.length', '到腰')})
+        .withFit('waist.kind', (x: 9, y: 0, size: 1, turn: 0, flip: false));
+    expect(fixedLook(long, arts).first, contains('reach the waist'));
+    expect(fixedLook(long, arts).join(), contains('is worn at the waist'));
+    expect(
+      fixedLook(long, arts, bust: true).join(),
+      isNot(contains('at the waist')),
+    );
+    expect(fixedLook(const CharacterDesign(id: '2'), arts), isEmpty);
+
+    // Agent 漏了的补上,已经不对的去掉,写着的不重复。
+    expect(withFixed('1girl, solo', [hair]), '1girl, solo. $hair');
+    expect(
+      withFixed('A girl. $hair She smiles.', [hair]),
+      'A girl. $hair She smiles.',
+    );
+    expect(
+      withFixed('A girl. $hair She smiles.', [hat], [hair]),
+      'A girl. She smiles. $hat',
+    );
+
+    final board = MakerBoard(words: _words);
+    d.picks.forEach(board.pick);
+    board.applyReply(
+      '<character-design>{"nl": "A girl.", '
+      '"shots": [{"kind": "白底立绘", "prompt": "1girl, white background"}]}'
+      '</character-design>',
+    );
+    expect(board.agentView(), contains('【写死的几句】\n$hair'));
+    expect(board.design.nl, startsWith('A girl. $hair'));
+    expect(board.shot('白底立绘')!.prompt, contains(hair));
+    expect(board.fixed('1girl'), contains(hat));
   });
 
   testWidgets('设定页:页签换着看哪种图;点旧图看旧图,又出了新的回去看新的;档案直接改', (tester) async {
@@ -978,6 +1057,38 @@ void main() {
       expect(s.width * s.height / (1024 * 1024), closeTo(1, 0.12));
       expect(s.width > s.height, kind == '设定表');
     }
+  });
+
+  test('画面方向照工作流时,设定表也换成横的出', () async {
+    final config = _config();
+    config.update(
+      config.config.copyWith(
+        comfy:
+            const ComfySettings(
+                  // 没人听的端口:只看排进队列的尺寸,不真的出图。
+                  servers: [
+                    (id: comfyLocalId, name: '', url: 'http://127.0.0.1:1'),
+                  ],
+                )
+                .putFlow((
+                  id: 'f',
+                  name: 'f',
+                  text: jsonEncode(defaultWorkflow('m.safetensors')),
+                ))
+                .copyWith(flowId: 'f'),
+      ),
+    );
+    final vm = StudioViewModel(
+      config: config,
+      skills: tempSkills(),
+      maker: MakerBoard(words: _words),
+      streamChat: (_) => const Stream.empty(),
+    );
+    final sheet = vm.drawShot('设定表', '1girl');
+    final size = vm.comfy.jobs.first.size!;
+    expect(size.width, greaterThan(size.height));
+    expect((await sheet).error, isNotNull);
+    vm.dispose();
   });
 
   test('撤销、几个角色、存盘再读回来;图不随撤销丢', () async {

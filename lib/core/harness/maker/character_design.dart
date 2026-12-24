@@ -361,18 +361,29 @@ String partSummary(MakerPart part, Map<String, MakerPick> picks) {
 /// 提词器上的一小段:字、出自哪一格。
 typedef MakerChunk = ({String text, String part});
 
+/// 一项的英文。还没翻成英文的(自己打的字)先照原样写,看得见缺哪里;明说不要的是空串。
+String _said(MakerPick? pick) => switch (pick) {
+  null => '',
+  (zh: _, en: noWord, hex: _) => '',
+  (:final zh, en: '', hex: _) => zh,
+  (zh: _, :final en, hex: _) => en,
+};
+
+/// 戴着的一件([key] 如 `hat.kind#2`)连颜色的英文。
+String wornWords(Map<String, MakerPick> picks, String key) {
+  final kind = _said(picks[key]), color = _said(picks[colorKey(key)]);
+  return kind.isEmpty || color.isEmpty || kind.contains(color)
+      ? kind
+      : kind.startsWith('holding ')
+      ? 'holding $color ${kind.substring(8)}'
+      : '$color $kind';
+}
+
 /// 把选好的拼成标签,一格接一格。「画面」那格不算角色,不拼;选了「一套」、还没有任何衣服时
 /// 先写那一套的衣服。
 List<MakerChunk> tagChunks(CharacterDesign design) {
   final picks = design.picks;
-  // 还没翻成英文的(自己打的字)先照原样写,看得见缺哪里。
-  String said(MakerPick? pick) => switch (pick) {
-    null => '',
-    (zh: _, en: noWord, hex: _) => '',
-    (:final zh, en: '', hex: _) => zh,
-    (zh: _, :final en, hex: _) => en,
-  };
-  String word(String dim) => said(picks[dim]);
+  String word(String dim) => _said(picks[dim]);
   final chunks = <MakerChunk>[];
   void add(String part, String text) {
     if (text.trim().isNotEmpty) chunks.add((text: text.trim(), part: part));
@@ -384,7 +395,7 @@ List<MakerChunk> tagChunks(CharacterDesign design) {
   for (final part in makerParts) {
     if (part.loose) continue;
     if (part.id == 'eyes') {
-      for (final tag in _eyeTags(picks, said)) {
+      for (final tag in _eyeTags(picks, _said)) {
         add(part.id, tag);
       }
       continue;
@@ -411,13 +422,8 @@ List<MakerChunk> tagChunks(CharacterDesign design) {
       continue;
     }
     for (final key in wornOf(picks, '${part.id}.kind')) {
-      final kind = word(key), color = word(colorKey(key)!);
-      if (kind.isEmpty) continue;
-      final item = color.isEmpty || kind.contains(color)
-          ? kind
-          : kind.startsWith('holding ')
-          ? 'holding $color ${kind.substring(8)}'
-          : '$color $kind';
+      final item = wornWords(picks, key);
+      if (item.isEmpty) continue;
       final how = word('${part.id}.wear');
       add(part.id, how.contains('{o}') ? how.replaceAll('{o}', item) : item);
       if (!how.contains('{o}')) add(part.id, how);

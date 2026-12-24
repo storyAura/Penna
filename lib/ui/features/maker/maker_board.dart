@@ -10,6 +10,8 @@ import '../../../core/harness/chat_peek.dart';
 import '../../../core/harness/maker/character_design.dart';
 import '../../../core/harness/maker/maker_parts.dart';
 import '../../../l10n/l10n.dart';
+import 'maker_doll_paint.dart';
+import 'maker_where.dart';
 
 /// 撤销最多记几步;最多同时搭几个角色。
 const _maxUndo = 100, makerMax = 20;
@@ -307,6 +309,12 @@ class MakerBoard extends ChangeNotifier {
   CharacterDesign? designOf(String? id) =>
       id == null ? design : _designs.where((d) => d.id == id).firstOrNull;
 
+  List<String> _fixed(CharacterDesign d, {bool bust = false}) =>
+      fixedLook(d, DollImages.shared.loaded, bust: bust);
+
+  /// 提词器里的字直接出图时,也带上头发多长、小件戴在哪。
+  String fixed(String text) => withFixed(text, _fixed(design));
+
   /// 回复里的 `<character-design>` 放进角色 [id](说话时眼前的那个,用户可能已经换到别的了)。
   /// 没有标签、那个角色已经删了返回 null;[note] 是记在回复上的话,[draw] 是现在就该出的几张图。
   ({String note, List<MakerShot> draw})? applyReply(
@@ -321,12 +329,27 @@ class MakerBoard extends ChangeNotifier {
       return (note: tr('角色设计读不了,没放上'), draw: const <MakerShot>[]);
     }
     final parts = {for (final d in r.dims) partOfDim(d)!.name};
-    if (r.design != design) _put(r.design);
-    for (final s in r.shots) {
+    // Agent 照的是改之前的那几句。
+    String fix(String text, {bool bust = false}) =>
+        withFixed(text, _fixed(r.design, bust: bust), _fixed(design));
+    final next = r.design.nl == design.nl
+        ? r.design
+        : r.design.copyWith(nl: fix(r.design.nl));
+    if (next != design) _put(next);
+    final shots = [
+      for (final s in r.shots)
+        (
+          kind: s.kind,
+          idea: s.idea,
+          prompt: fix(s.prompt, bust: s.kind == '半身立绘'),
+          images: s.images,
+        ),
+    ];
+    for (final s in shots) {
       _setShot(design.id, s.kind, idea: s.idea, prompt: s.prompt);
     }
     final draw = [
-      for (final s in r.shots)
+      for (final s in shots)
         // 先问再去掉:写了提示词的不管这次出不出,都不再等。
         if (asked.remove('${design.id}/${s.kind}') || r.draw) s,
     ];
@@ -440,6 +463,8 @@ class MakerBoard extends ChangeNotifier {
       '【眼前的角色】${lines.isEmpty ? '还什么都没选。' : '\n${lines.join('\n')}'}',
       if (empty.isNotEmpty) '还空着的格:${empty.join('、')}',
       if (texts.isNotEmpty) '【设定】\n${texts.join('\n')}',
+      if (_fixed(d) case final fixed when fixed.isNotEmpty)
+        '【写死的几句】\n${fixed.join('\n')}',
       if (d.nl.isNotEmpty)
         '【英文描述】${d.nlOld ? '(写好以后又改过搭配,已经旧了)' : ''}\n${d.nl}',
       for (final s in shotsOf(d.id))
