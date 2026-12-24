@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:penna/data/services/config_service.dart';
 import 'package:penna/ui/core/theme.dart';
 import 'package:penna/ui/features/maker/maker_board.dart';
 import 'package:penna/ui/features/maker/maker_doll.dart';
+import 'package:penna/ui/features/maker/maker_doll_paint.dart';
 import 'package:penna/ui/features/maker/maker_figure.dart';
 import 'package:penna/ui/features/maker/maker_page.dart';
 import 'package:penna/ui/features/maker/maker_picker.dart';
@@ -120,39 +122,102 @@ void main() {
     );
   });
 
-  test('方块人:词库里每个款式都搭得出来;点头发、鞋、手里的东西找得到那一格', () {
-    const size = Size(740, 620);
-    for (final part in makerParts) {
-      for (final d in part.dims) {
-        for (final w in _words[d.words]!) {
-          final doll = Doll(
-            const CharacterDesign(id: '1')
-                .withPicks({d.id: (zh: w.zh, en: w.en, hex: w.hex)}),
+  // 程序自己画、没有图的。
+  const drawn = {'披散', '渐变瞳', '异色瞳', '无高光', '光腿', '赤脚'};
+  final arts = parseDollArt(File('assets/maker/art.tsv').readAsStringSync());
+
+  test('方块人的素材:词库里每个款式都有自己的图,没有出框的', () {
+    final dims = {for (final a in arts) a.dim};
+    for (final d in [for (final p in makerParts) ...p.dims]) {
+      if (!dims.contains(d.id)) continue;
+      for (final w in _words[d.words]!) {
+        if (w.en == noWord || drawn.contains(w.zh)) continue;
+        final own = arts.where((a) => a.dim == d.id && a.zh == w.zh);
+        expect(own, isNotEmpty, reason: '${d.id} ${w.zh}');
+        for (final a in own) {
+          expect(File('assets/maker/art/${a.file}.webp').existsSync(), isTrue);
+          expect(
+            a.box.top >= dollTop &&
+                a.box.bottom <= dollTop + dollSize.height &&
+                a.box.left >= -36 &&
+                a.box.right <= 36,
+            isTrue,
+            reason: '${a.file} ${a.box}',
           );
-          for (final s in doll.shapes) {
-            final b = s.path.getBounds();
-            expect(b.isEmpty, isFalse, reason: '${d.id} ${w.zh}');
-            // 不画出框:左右 32 格,上面 5 格、下面 74 格。
-            expect(b.left >= -32 && b.right <= 32, isTrue, reason: w.zh);
-            expect(b.top >= -5 && b.bottom <= 74, isTrue, reason: w.zh);
-          }
         }
       }
     }
-    final view = DollView(
-      Doll(
-        const CharacterDesign(
-          id: '1',
-        ).withPicks({'hold.kind': (zh: '提灯', en: 'holding lantern', hex: '')}),
-      ),
-      size,
+  });
+
+  test('词库里没有的词找最像的一件;一点不像的用这一格的默认款', () {
+    String? close(String dim, String zh, [String en = '']) =>
+        closestArt(arts.where((a) => a.dim == dim), (zh: zh, en: en, hex: ''));
+    expect(close('hat.kind', '哑光炭灰头盔', 'matte charcoal helmet'), '头盔');
+    expect(
+      close('gloves.kind', '曜石黑露指战术手套', 'fingerless tactical gloves'),
+      '露指手套',
     );
+    expect(close('bottom.kind', '石板灰多袋束脚工装裤', 'cargo pants'), '工装裤');
+    expect(close('legs.kind', '米灰罗纹中筒袜', 'ribbed crew socks'), '白色中筒袜');
+    expect(close('back.kind', '深炭灰斜挎硬壳信使包', 'messenger bag'), '斜挎包');
+    expect(close('hair.tie', '低马尾', 'low ponytail'), '低束发');
+    expect(close('hat.kind', '不戴', noWord), isNull);
+    expect(close('hold.kind', '呀', 'zzz'), isNull);
+    final doll = Doll(
+      const CharacterDesign(id: '1')
+          .withPicks({'hold.kind': (zh: '呀', en: 'zzz', hex: '')}),
+      arts,
+    );
+    expect(doll.looks['hold'], contains('hold_'));
+  });
+
+  test('方块人:灰的染成选的颜色、有颜色的不动;点头发、鞋、手里的东西找得到那一格', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final px = Uint8List.fromList([
+      ...[200, 200, 200, 255],
+      ...[214, 69, 80, 255],
+      ...[162, 162, 162, 255],
+      ...[200, 200, 200, 0],
+    ]);
+    final dyed = dyeDoll(px, const Color(0xFF4C7BD9));
+    expect(dyed.sublist(0, 4), [0x4C, 0x7B, 0xD9, 255]);
+    expect(dyed.sublist(4, 8), [214, 69, 80, 255]);
+    expect(dyed[8], lessThan(0x4C));
+    expect(dyed.sublist(12), [0, 0, 0, 0]);
+    // 整件都是固定颜色的,选了颜色就换掉那个颜色。
+    final red = dyeDoll(
+      px,
+      const Color(0xFF4C7BD9),
+      main: const Color(0xFFD64550),
+    );
+    expect(red.sublist(4, 8), [0x4C, 0x7B, 0xD9, 255]);
+
+    const size = Size(740, 620);
+    const before = CharacterDesign(id: '1');
+    final doll = Doll(
+      before.withPicks({
+        'hold.kind': (zh: '提灯', en: 'holding lantern', hex: ''),
+        'shoes.kind': (zh: '乐福鞋', en: 'loafers', hex: ''),
+      }),
+      arts,
+    );
+    // 换了哪几格:没动的格不会跟着弹。
+    final old = Doll(before, arts).looks;
+    expect(
+      {
+        for (final id in {...old.keys, ...doll.looks.keys})
+          if (old[id] != doll.looks[id]) id,
+      },
+      {'hold', 'shoes'},
+    );
+    await DollImages.shared.ready(doll);
+    final view = DollView(doll, size);
     Offset at(double x, double y) =>
         Offset(size.width / 2 + x * view.unit, view.y(y));
     expect(view.hit(at(0, 10)), 'hair');
     expect(view.hit(at(-6, 28)), 'eyes');
     expect(view.hit(at(-4, 69)), 'shoes');
-    expect(view.hit(at(26, 52)), 'hold');
+    expect(view.hit(at(26, 58)), 'hold');
     expect(view.hit(at(-26, 60)), isNull);
   });
 
@@ -210,11 +275,14 @@ void main() {
     board.add();
     expect(board.designs, hasLength(2), reason: '空白的不再加');
     board.setText('name', '乙');
+    board.fold({'hair.tie': true, 'list': false});
     board.flush();
     final again = MakerBoard(dir: dir, words: _words);
     await again.load();
     expect(again.index, 1);
     expect(again.design.name, '乙');
+    expect(again.isOpen('hair.tie', usual: false), isTrue);
+    expect(again.isOpen('list', usual: true), isFalse);
     again.select(0);
     expect(again.design.picks['hair.color'], hair);
     expect(again.shots.single.images, ['a.png']);
@@ -313,6 +381,24 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(makerTags(board.design), hat.en);
+    // 项多的格平时只展开第一项,点标题展开别的;部位清单也收得起来,都跟着存盘。
+    board.openPart('hair');
+    await tester.pumpAndSettle();
+    final fringe = find.descendant(
+      of: find.byType(MakerPicker),
+      matching: find.text(_words['hair.bangs']!.first.zh),
+    );
+    expect(fringe, findsNothing);
+    await tester.tap(find.text('刘海'));
+    await tester.pumpAndSettle();
+    expect(fringe, findsOneWidget);
+    await tester.tap(find.byTooltip('全部收起'));
+    await tester.pumpAndSettle();
+    expect(fringe, findsNothing);
+    expect(find.byTooltip('全部展开'), findsOneWidget);
+    await tester.tap(find.byTooltip('部位清单'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MakerPartList), findsNothing);
     // 没名字、没长相时不存。
     await tester.tap(find.text('存进角色库'));
     await tester.pumpAndSettle();

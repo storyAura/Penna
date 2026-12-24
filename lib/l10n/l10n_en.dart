@@ -2613,4 +2613,7 @@ const en = <String, String>{
   '从头搭一个角色。点小人身上哪一处,就换哪一处:发色、瞳色、外套、鞋……': 'Build a character from scratch. Click any part of the figure to change it: hair color, eye color, coat, shoes and more.',
   '点词、点颜色选上,再点一次取消,也可以自己写。选好的随时拼进下方的提词器。': 'Click a word or color to pick it, click again to clear it, or write your own. Picks are joined in the prompter below.',
   '说一句想要的样子,Agent 配好全套;顶栏可以出立绘、写设定和背景,再存进角色库。': 'Describe the look and the Agent completes it. From the top bar, generate character art, write the profile and story, then save to characters.',
+  '部位清单': 'Parts',
+  '全部收起': 'Collapse all',
+  '全部展开': 'Expand all',
 };

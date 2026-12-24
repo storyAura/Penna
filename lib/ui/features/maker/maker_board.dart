@@ -51,6 +51,9 @@ class MakerBoard extends ChangeNotifier {
   /// 提示词写成英文句子(否则写标签)。
   bool _nl = false;
 
+  /// 用户展开或收起过的:选词栏的一项(项 id)、左边的部位清单(`list`);没动过的照默认。
+  Map<String, bool> _open = const {};
+
   /// 用户点了「出图」、等 Agent 写提示词的图(`角色 id/哪一种`);写来就出。
   final asked = <String>{};
 
@@ -63,6 +66,7 @@ class MakerBoard extends ChangeNotifier {
   MakerPart get part => makerPartById[_part]!;
   bool get showing => _showing;
   bool get nl => _nl;
+  bool isOpen(String id, {required bool usual}) => _open[id] ?? usual;
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
   bool get full => _designs.length >= makerMax;
@@ -99,6 +103,11 @@ class MakerBoard extends ChangeNotifier {
 
   void setNl(bool on) {
     _nl = on;
+    _changed();
+  }
+
+  void fold(Map<String, bool> open) {
+    _open = Map.unmodifiable({..._open, ...open});
     _changed();
   }
 
@@ -351,6 +360,7 @@ class MakerBoard extends ChangeNotifier {
             'designs': [for (final d in _designs) d.toJson()],
             'at': _at,
             'nl': _nl,
+            'open': _open,
             'shots': {
               for (final MapEntry(:key, :value) in _shots.entries)
                 if (kept.contains(key))
@@ -408,6 +418,11 @@ class MakerBoard extends ChangeNotifier {
       if (designs.isNotEmpty) _designs = List.unmodifiable(designs);
       _at = (j['at'] is int ? j['at'] as int : 0).clamp(0, _designs.length - 1);
       _nl = j['nl'] == true;
+      _open = Map.unmodifiable({
+        for (final MapEntry(:key, :value)
+            in (j['open'] as Map? ?? const {}).entries)
+          '$key': value == true,
+      });
       _shots = shots;
       _saved = saved;
     } on Object {

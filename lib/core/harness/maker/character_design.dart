@@ -115,9 +115,11 @@ String partSummary(MakerPart part, Map<String, MakerPick> picks) {
   }
   if (words.isEmpty) return color;
   final gap = RegExp(r'[a-zA-Z]$').hasMatch(color) ? ' ' : '';
-  final none = picks[part.dims.first.id]?.en == noWord;
+  // Agent 爱把颜色也写进款式里(「冷灰加固数据箱」):不写两遍。
+  final bare =
+      picks[part.dims.first.id]?.en == noWord || words.first.contains(color);
   return [
-    '${none ? '' : '$color$gap'}${words.first}',
+    '${bare ? '' : '$color$gap'}${words.first}',
     ...words.skip(1),
   ].join(' · ');
 }

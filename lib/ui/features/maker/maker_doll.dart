@@ -1,5 +1,4 @@
-import 'dart:math' as math;
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/harness/maker/character_design.dart';
@@ -7,526 +6,478 @@ import '../../../core/harness/maker/maker_parts.dart';
 import '../../core/theme.dart';
 import '../studio/design_card.dart';
 
-/// 小人身上的一块:属于哪一格、形状、颜色。[fine] 是眼睛嘴巴这种小东西,没有厚度。
-/// [bare] 是还没选,画成白的。
-typedef DollShape = ({
-  String part,
-  Path path,
-  Color color,
-  bool fine,
-  bool bare,
+/// 一件素材(`assets/maker/art.tsv` 的一行,`tool/make_maker_art.py` 生成):图、是哪个词、
+/// 第几层(数字小的在后面)、摆在哪。[main] 是整件都是固定颜色时换颜色该换的那个色;
+/// [split] 的前襟从正中分得开;[cap] 是帽子,这条线以上的头发不画。
+typedef DollArt = ({
+  String file,
+  String dim,
+  String zh,
+  String en,
+  int layer,
+  Rect box,
+  Color? main,
+  bool split,
+  double? cap,
 });
 
-const _skin = Color(0xFFFCE8DA), _ink = Color(0xFF2B2438);
+List<DollArt> parseDollArt(String tsv) => List.unmodifiable([
+  for (final line in tsv.split('\n'))
+    if (line.isNotEmpty && !line.startsWith('#'))
+      if (line.trimRight().split('\t') case final r)
+        (
+          file: r[0],
+          dim: r[1],
+          zh: r[2],
+          en: r[3],
+          layer: int.parse(r[4]),
+          box: Rect.fromLTWH(
+            double.parse(r[5]),
+            double.parse(r[6]),
+            double.parse(r[7]),
+            double.parse(r[8]),
+          ),
+          main: r.length > 9 ? makerHex(r[9]) : null,
+          split: r.length > 10 && r[10].contains('split'),
+          cap: r.length > 10
+              ? double.tryParse(
+                  RegExp(r'cap=([\d.]+)').firstMatch(r[10])?.group(1) ?? '',
+                )
+              : null,
+        ),
+]);
+
+const _skin = Color(0xFFFCE8DA), _blush = Color(0xFFF8C6BC);
+const _ink = Color(0xFF2B2438);
+
+/// 深色界面里,还没选的地方是浅灰的人台(`card` 那么黑看不清)。
+const _blank = Color(0xFFCBD2DC);
 
 /// 选了款式、没选颜色时用的灰。
 const _plain = Color(0xFFB9C3D0);
 
-/// 小人占的地方(格子数),连头顶的帽子、脚下的影子。
-const dollSize = Size(64, 79);
+/// 小人占的地方(格子数),连头顶的帽子、脚下的影子;最上面是 [dollTop]。
+const dollSize = Size(68, 85), dollTop = -11.0;
 
 /// 手臂的上沿、下沿:名牌按它分上下两截。
 const dollArm = (39.0, 46.0);
 
-/// 照选好的词搭出圆角方块小人,从后往前排好。款式只分几种大样子,由英文里的字认。
-// ponytail: 九百多个词共用这十几种形状;要更像就给词库加一列「形状」。
-class Doll {
-  Doll(CharacterDesign design) : _picks = design.picks {
-    _back();
-    _hairBack();
-    _legs();
-    _torso();
-    _arms();
-    _outer();
-    _neck();
-    _head();
-    _hairFront();
-    _earrings();
-    _hat();
-    _hold();
+/// 词库里没有像的时候,这一格先画成哪一件。
+const _anyway = {
+  'hat.kind': '毡帽',
+  'neck.kind': '胸针',
+  'outer.kind': '西装外套',
+  'inner.kind': '白衬衫',
+  'gloves.kind': '针织手套',
+  'hold.kind': '手提箱',
+  'back.kind': '双肩包',
+  'waist.kind': '皮腰带',
+  'bottom.kind': '西裤',
+  'legs.kind': '及膝袜',
+  'shoes.kind': '系带短靴',
+};
+
+final _small = RegExp(r'^(holding|with|and|on|over|in|of|the|a|to|at)$');
+
+/// 一个词拆成能比的小块:英文一个个单词,中文两个字两个字、加上最后一个字。
+Set<String> _bits(String zh, String en) {
+  final han = zh.replaceAll(RegExp(r'[^\u4e00-\u9fff]'), '');
+  return {
+    for (final w in en.toLowerCase().split(RegExp('[^a-z]+')))
+      if (w.length > 1 && !_small.hasMatch(w))
+        w.endsWith('s') && w.length > 3 ? w.substring(0, w.length - 1) : w,
+    for (var i = 0; i + 1 < han.length; i++) han.substring(i, i + 2),
+    if (han.isNotEmpty) '${han[han.length - 1]}.',
+  };
+}
+
+/// 选的词是哪一件。词库里的照原样找;自己写的、Agent 写的(「哑光炭灰头盔」)找共同的字词
+/// 最多的那件,大家都有的词(「手套」)分量小。一点不像的是 null。
+String? closestArt(Iterable<DollArt> all, MakerPick pick) {
+  if (pick.en == noWord) return null;
+  for (final a in all) {
+    if (a.zh == pick.zh || (pick.en.isNotEmpty && a.en == pick.en)) return a.zh;
   }
+  // 「低马尾」照字面最像「低双马尾」,其实是束成一把的。
+  if (RegExp('低马尾|low ponytail').hasMatch('${pick.zh} ${pick.en}')) {
+    return '低束发';
+  }
+  final arts = {for (final a in all) a.zh: _bits(a.zh, a.en)};
+  final mine = _bits(pick.zh, pick.en);
+  String? best;
+  var most = 0.0;
+  for (final MapEntry(:key, :value) in arts.entries) {
+    var score = 0.0;
+    for (final bit in value.intersection(mine)) {
+      score += 1 / arts.values.where((b) => b.contains(bit)).length;
+    }
+    if (score > most) (best, most) = (key, score);
+  }
+  return best;
+}
+
+/// 小人身上的一块:代码画的身体([path]),或一件素材([art])。
+class DollPiece {
+  const DollPiece({
+    required this.part,
+    required this.layer,
+    required this.box,
+    this.path,
+    this.art,
+    this.color,
+    this.recolor = false,
+    this.flat = false,
+    this.bare = false,
+    this.fine = false,
+    this.gap = 0,
+    this.slice,
+    this.alt,
+    this.altClip,
+  });
+
+  /// 点它打开哪一格。
+  final String part;
+  final int layer;
+  final Rect box;
+  final Path? path;
+  final DollArt? art;
+
+  /// 染成什么颜色;素材没有时照原样画。
+  final Color? color;
+
+  /// 用户选了颜色:整件固定颜色的也要换。
+  final bool recolor;
+
+  /// 眼睛不要高光。
+  final bool flat;
+
+  /// 还没选的白身子;脸红这种没有厚度的。
+  final bool bare, fine;
+
+  /// 前襟从正中往两边拉开多少。
+  final double gap;
+
+  /// 拉长时只拉这个高度(0–1)附近的一小段,上下不变形。
+  final double? slice;
+
+  /// 第二种颜色,画在 [altClip] 里(挑染、渐变)。
+  final Color? alt;
+  final Path? altClip;
+
+  /// 换没换东西看它。
+  String get look =>
+      '${art?.file} ${color?.toARGB32()} ${alt?.toARGB32()} $box';
+}
+
+/// 照选好的词搭出小人,从后往前排好。没选的地方是白身子。
+class Doll {
+  Doll(CharacterDesign design, List<DollArt> arts) : _picks = design.picks {
+    for (final a in arts) {
+      (_arts[a.dim] ??= []).add(a);
+    }
+    _body();
+    _hair();
+    _face();
+    for (final part in makerParts) {
+      if (part.wear) _wear(part.id);
+    }
+    // 同一层的照放的先后(自带的 sort 不保证)。
+    mergeSort(pieces, compare: byLayer);
+  }
+
+  /// 图还没读好时的空位。
+  static final none = Doll._none();
+  Doll._none() : _picks = const {};
+
+  /// 帽子压着,头发从这条线以下才画。
+  late final cap = _of('hat.kind').map((a) => a.cap).nonNulls.firstOrNull;
+
+  static int byLayer(DollPiece a, DollPiece b) => a.layer.compareTo(b.layer);
 
   final Map<String, MakerPick> _picks;
-  final shapes = <DollShape>[];
+  final _arts = <String, List<DollArt>>{};
+  final pieces = <DollPiece>[];
 
-  String _en(String dim) => _picks[dim]?.en ?? '';
-  bool _has(String dim, String words) => RegExp(words).hasMatch(_en(dim));
+  /// 每一格现在的样子:哪些格换了东西,比它就知道。
+  late final Map<String, String> looks = {
+    for (final part in {for (final p in pieces) p.part})
+      part: [
+        for (final p in pieces)
+          if (p.part == part) p.look,
+      ].join('|'),
+  };
 
-  /// 选了、又不是「不戴」这类。
-  bool _on(String part) {
-    final p = _picks['$part.kind'];
-    return p != null && p.en != noWord;
+  /// [dim] 选中的素材(要分前后两片的有两张);没选、不戴、没有图的是空的。
+  List<DollArt> _of(String dim, {String? otherwise}) {
+    final all = _arts[dim] ?? const <DollArt>[], pick = _picks[dim];
+    final zh = pick == null
+        ? otherwise
+        : pick.en == noWord
+        ? null
+        : closestArt(all, pick) ?? _anyway[dim] ?? otherwise;
+    return [
+      for (final a in all)
+        if (a.zh == zh) a,
+    ];
   }
 
-  Color? _color(String part) =>
-      makerHex(_picks['$part.color']?.hex) ?? (_on(part) ? _plain : null);
-
-  void _add(String part, Path path, Color? color, {bool fine = false}) =>
-      shapes.add((
-        part: part,
-        path: path,
-        color: color ?? PennaColors.card,
-        fine: fine,
-        bare: color == null,
-      ));
+  Color? _hex(String dim) => makerHex(_picks[dim]?.hex);
+  bool _says(String dim, String words) =>
+      RegExp(words).hasMatch('${_picks[dim]?.en} ${_picks[dim]?.zh}');
 
   static Path _box(double x0, double y0, double x1, double y1, double r) =>
       Path()..addRRect(RRect.fromLTRBR(x0, y0, x1, y1, Radius.circular(r)));
 
-  static Path _oval(double x0, double y0, double x1, double y1) =>
-      Path()..addOval(Rect.fromLTRB(x0, y0, x1, y1));
-
-  /// 圆角的多边形。
-  static Path _poly(List<(double, double)> points, double r) {
-    final p = [for (final (x, y) in points) Offset(x, y)];
-    final path = Path();
-    for (var i = 0; i < p.length; i++) {
-      final at = p[i], a = p[(i - 1) % p.length], b = p[(i + 1) % p.length];
-      Offset near(Offset to) =>
-          at + (to - at) * math.min(0.5, r / (to - at).distance);
-      final from = near(a), to = near(b);
-      i == 0 ? path.moveTo(from.dx, from.dy) : path.lineTo(from.dx, from.dy);
-      path.quadraticBezierTo(at.dx, at.dy, to.dx, to.dy);
-    }
-    return path..close();
-  }
-
-  static Path _join(Iterable<Path> paths) =>
-      paths.reduce((a, b) => Path.combine(PathOperation.union, a, b));
-
-  static Path _flip(Path p) =>
-      p.transform(Matrix4.diagonal3Values(-1, 1, 1).storage);
-
-  void _back() {
-    if (!_on('back')) return;
-    final c = _color('back');
-    if (_has('back.kind', 'wings')) {
-      final wing = _join([
-        _box(9, 25, 29, 33, 4),
-        _box(9, 31, 26, 38, 3.5),
-        _box(9, 36, 22, 52, 4),
-      ]);
-      _add('back', wing, c);
-      _add('back', _flip(wing), c);
-    } else if (_has('back.kind', 'tail')) {
-      _add(
-        'back',
-        _join([_box(5, 52, 17, 57, 2.5), _box(13, 44, 18, 57, 2.5)]),
-        c,
+  void _shape(
+    String part,
+    int layer,
+    Path path, {
+    Color? color,
+    bool fine = false,
+    bool mirror = false,
+  }) {
+    for (final p in [path, if (mirror) path.transform(_mirror)]) {
+      pieces.add(
+        DollPiece(
+          part: part,
+          layer: layer,
+          box: p.getBounds(),
+          path: p,
+          color: color ?? (PennaColors.isDark ? _blank : PennaColors.card),
+          bare: color == null,
+          fine: fine,
+        ),
       );
-    } else if (_has('back.kind', 'sword|quiver|weapons|pennants|case')) {
-      _add('back', _box(11, 24, 15, 58, 2), c);
-      _add('back', _box(8, 32, 18, 35, 1.5), c);
-    } else {
-      _add('back', _box(-11.5, 40, 11.5, 55, 4), c);
     }
   }
 
-  Color get _hairColor =>
-      makerHex(_picks['hair.color']?.hex) ?? PennaColors.slate100;
+  static final _mirror = Matrix4.diagonal3Values(-1, 1, 1).storage;
 
-  void _hairBack() {
-    final low = switch (_en('hair.length')) {
-      'very short hair' => 32.0,
-      'medium hair' => 44.0,
-      'long hair' => 55.0,
-      'absurdly long hair' => 66.0,
-      _ => 38.0,
-    };
-    _add('hair', _box(-15, 10, 15, low, 6), _hairColor);
-    if (_has('hair.tie', 'twintails|twin braids')) {
-      final high = _has('hair.tie', 'low|braids') ? 30.0 : 16.0;
-      final tail = _box(13, high, 21, high + 32, 4);
-      _add('hair', tail, _hairColor);
-      _add('hair', _flip(tail), _hairColor);
-    } else if (_has('hair.tie', 'ponytail|braid ')) {
-      _add('hair', _box(12, 14, 20, 48, 4), _hairColor);
-    } else if (_has('hair.tie', 'bun')) {
-      final bun = _box(6, 3, 15, 12, 4.5);
-      _add('hair', bun, _hairColor);
-      _add('hair', _flip(bun), _hairColor);
+  /// 身子:皮肤打底,没选衣服的地方盖一层白的。
+  void _body() {
+    final inner = _of('inner.kind'), long = inner.any((a) => a.box.bottom > 62);
+    _shape('legs', 26, _box(-7, 50, -0.7, 69, 2), color: _skin, mirror: true);
+    if (!_picks.containsKey('legs.kind')) {
+      _shape('legs', 27, _box(-7, 52, -0.7, 69, 2), mirror: true);
     }
-  }
-
-  void _legs() {
-    final boots = _has('shoes.kind', 'knee|riding|combat|rubber|armored');
-    final sock = !_on('legs')
-        ? 52.0
-        : _has('legs.kind', 'ankle|crew|loose|lace')
-        ? 62.0
-        : _has('legs.kind', 'kneehighs|argyle|warmers|pads')
-        ? 58.0
-        : 52.0;
-    final pants = _on('bottom') && !_has('bottom.kind', 'skirt|shorts|knicker');
-    for (final right in const [false, true]) {
-      Path side(Path p) => right ? _flip(p) : p;
-      _add('legs', side(_box(-7, 50, -0.7, 68, 2)), _skin);
-      if (!_has('legs.kind', 'bare')) {
-        _add('legs', side(_box(-7, sock, -0.7, 68, 2)), _color('legs'));
-      }
-      if (pants) {
-        _add('bottom', side(_box(-8, 50, -0.4, 66, 2)), _color('bottom'));
-      }
-      _add(
+    final bare = _says('shoes.kind', 'barefoot|赤脚|光脚');
+    if (bare || !_picks.containsKey('shoes.kind')) {
+      _shape(
         'shoes',
-        side(_box(-8.4, boots ? 59 : 65, -0.4, 71, 2.4)),
-        _has('shoes.kind', 'barefoot') ? _skin : _color('shoes'),
+        40,
+        _box(-8.4, 65, -0.4, 71, 2.4),
+        color: bare ? _skin : null,
+        mirror: true,
       );
     }
-  }
-
-  void _torso() {
-    _add('inner', _box(-8, 38, 8, 54, 3), _color('inner'));
-    final dress = _has('inner.kind', 'dress|gown|qipao|kimono|habit|kosode');
-    if (_has('bottom.kind', 'skirt') || dress && !_on('bottom')) {
-      final long = _has('bottom.kind', 'long|mamianqun|hakama') || dress;
-      _add(
-        _on('bottom') ? 'bottom' : 'inner',
-        _poly([
-          (-7.5, 50),
-          (7.5, 50),
-          (long ? 13 : 12, long ? 66 : 60),
-          (long ? -13 : -12, long ? 66 : 60),
-        ], 2.4),
-        _on('bottom') ? _color('bottom') : _color('inner'),
-      );
-    } else if (!_on('bottom') || _has('bottom.kind', 'shorts|knicker')) {
-      _add('bottom', _box(-8.4, 51, 8.4, 58, 2.6), _color('bottom'));
-    } else {
-      _add('bottom', _box(-8, 50, 8, 55, 2), _color('bottom'));
-    }
-    if (_on('waist')) {
-      _add('waist', _box(-8.8, 49.4, 8.8, 52.8, 1.4), _color('waist'));
-    }
-  }
-
-  void _arms() {
-    final bare = _has('outer.kind', 'vest|capelet|mantle|pauldrons');
-    final own = _on('outer') && !bare;
-    final sleeve = own ? _color('outer') : _color('inner');
-    for (final right in const [false, true]) {
-      Path side(Path p) => right ? _flip(p) : p;
-      _add(
-        'gloves',
-        side(_box(-30, 39.6, -22, 45.8, 2.8)),
-        _on('gloves') ? _color('gloves') : _skin,
-      );
-      _add(
-        'outer',
-        side(_box(-25, own ? 38.4 : 39, -7, own ? 46.8 : 46, 2.8)),
-        sleeve,
-      );
-    }
-  }
-
-  void _outer() {
-    if (!_on('outer')) return;
-    final c = _color('outer');
-    if (_has('outer.kind', 'capelet|mantle|pauldrons')) {
-      return _add(
-        'outer',
-        _poly([(-9, 37), (9, 37), (13.5, 48), (-13.5, 48)], 2.6),
-        c,
-      );
-    }
-    if (_has('outer.kind', 'vest|armor|hoodie')) {
-      return _add('outer', _box(-9, 38, 9, 52, 3), c);
-    }
-    final long = _has(
-      'outer.kind',
-      'coat|robe|cloak|haori|beizi|parka|chihaya',
+    _shape(
+      'gloves',
+      28,
+      _box(-30, 39.6, -7, 45.8, 2.8),
+      color: _skin,
+      mirror: true,
     );
-    final panel = _poly([
-      (-9.4, 38),
-      (-3, 38),
-      (-3.6, long ? 63 : 53.5),
-      (long ? -12 : -10, long ? 63 : 53.5),
-    ], 2.2);
-    _add('outer', panel, c);
-    _add('outer', _flip(panel), c);
-  }
-
-  void _neck() {
-    final c = _color('neck');
-    if (_has('neck.kind', 'scarf')) {
-      _add('neck', _box(-8, 36, 8, 41.5, 2.6), c);
-    } else if (_has('neck.kind', 'necktie|aiguillette|stethoscope')) {
-      _add(
-        'neck',
-        _poly([(-1.6, 39), (1.6, 39), (2.2, 49), (0, 51), (-2.2, 49)], 0.8),
-        c,
-      );
-    } else if (_has('neck.kind', 'bow|ribbon|cravat')) {
-      _add('neck', _box(-5, 38.6, -0.4, 43, 1.6), c);
-      _add('neck', _box(0.4, 38.6, 5, 43, 1.6), c);
-    } else if (_on('neck')) {
-      _add('neck', _box(-1.9, 39.6, 1.9, 43.4, 1.5), c);
+    _shape('inner', 28, _box(-8, 38, 8, 54, 3), color: _skin);
+    if (inner.isEmpty) {
+      _shape('inner', 29, _box(-25, 39, -7, 46, 2.8), mirror: true);
+      _shape('inner', 30, _box(-8, 38, 8, 54, 3));
+    }
+    if (!_picks.containsKey('bottom.kind') && !long) {
+      _shape('bottom', 34, _box(-8.4, 51, 8.4, 58, 2.6));
     }
   }
 
-  void _head() {
-    final face = _picks['face.ear']?.en ?? '';
-    if (face.contains(RegExp('cat|fox|dog|rabbit'))) {
-      final ear = _box(5, face.contains('rabbit') ? -3 : 3, 12, 16, 3);
-      _add('face', ear, _hairColor);
-      _add('face', _flip(ear), _hairColor);
-    } else if (face.contains('horn')) {
-      final horn = _poly([(7, 11), (10.5, 2), (12, 11)], 1);
-      _add('face', horn, _plain);
-      _add('face', _flip(horn), _plain);
-    }
-    _add('face', _box(-13, 13, 13, 37.4, 6.5), _skin);
-    void fine(String part, Path p, Color c) => _add(part, p, c, fine: true);
-    fine('face', _box(-10.6, 31, -7, 32.8, 0.9), const Color(0xFFF8C6BC));
-    fine('face', _box(7, 31, 10.6, 32.8, 0.9), const Color(0xFFF8C6BC));
-    final glasses = _picks['face.glasses']?.en ?? noWord;
-    final iris = makerHex(_picks['eyes.color']?.hex) ?? PennaColors.slate400;
-    for (final right in const [false, true]) {
-      Path side(Path p) => right ? _flip(p) : p;
-      final shade = glasses.contains('sunglasses');
-      if (glasses.contains(RegExp('eyewear|goggles|sunglasses'))) {
-        fine('face', side(_box(-10.4, 22.6, -2, 31.4, 2.6)), _ink);
-        fine(
-          'face',
-          side(_box(-9.5, 23.5, -2.9, 30.5, 1.9)),
-          shade ? _ink : Colors.white,
-        );
-      }
-      if (shade) continue;
-      fine('eyes', side(_box(-8.4, 23.6, -4, 30.4, 1.8)), iris);
-      fine('eyes', side(_box(-8.6, 23.4, -3.8, 24.6, 0.6)), _ink);
-      fine(
-        'eyes',
-        _box(right ? 4.6 : -7.8, 25.4, right ? 6.4 : -6, 27.4, 0.8),
-        Colors.white,
-      );
-    }
-    if (glasses.contains('mask')) {
-      _add('face', _box(-9, 30.4, 9, 37, 2.4), Colors.white);
-    } else {
-      fine('face', _box(-1.5, 32.8, 1.5, 34, 0.6), const Color(0xFFD98F86));
-    }
-  }
-
-  void _hairFront() {
-    final bangs = _en('hair.bangs');
-    const strands = 6, wide = 29.0 / strands;
-    final bare = bangs.contains(RegExp('forehead|slicked|pinned'));
-    final front = [
-      _box(-15, 8, 15, bare ? 17 : 19, 7),
-      for (final x in const [-15.0, 10.8])
-        _box(
-          x,
-          12,
-          x + 4.2,
-          _en('hair.length') == 'very short hair' ? 26 : 35,
-          2,
+  void _wear(String part) {
+    final picked = _hex('$part.color');
+    final open = _says('outer.wear', 'open|敞|开');
+    for (final a in _of('$part.kind')) {
+      pieces.add(
+        DollPiece(
+          part: part,
+          layer: a.layer,
+          box: a.box,
+          art: a,
+          color: picked ?? _plain,
+          recolor: picked != null,
+          gap: a.split ? (open ? 4.2 : 1.6) : 0,
         ),
-      if (!bare)
-        for (var i = 0; i < strands; i++)
-          _box(
-            -14.5 + wide * i,
-            12,
-            -14.5 + wide * (i + 1),
-            _drop(bangs, (i + 0.5) / strands, i.isEven),
-            1.8,
+      );
+    }
+  }
+
+  /// 头发到哪里。
+  static const _down = {
+    '耳上': 29.0,
+    '齐颈': 36.0,
+    '锁骨': 44.0,
+    '到腰': 55.0,
+    '过膝': 65.0,
+  };
+
+  /// 后面那片头发拉长时,从哪里拉开(0–1);没列的整片一起拉。
+  static const _stretch = {
+    '波波头': 0.55,
+    'A 字斜切短发': 0.5,
+    '外翘短发': 0.55,
+    '水母头': 0.72,
+    '瀑布直发': 0.6,
+    '左短右长': 0.5,
+  };
+
+  void _hair() {
+    final color = _hex('hair.color') ?? PennaColors.slate100;
+    final alt = _picks.containsKey('hair.dye') ? _hex('hair.dye2') : null;
+    final long = switch (_picks['hair.length']) {
+      final p? => _down[closestLength(p)],
+      null => null,
+    };
+    void add(DollArt a, {Rect? box, double? slice}) {
+      final at = box ?? a.box;
+      pieces.add(
+        DollPiece(
+          part: 'hair',
+          layer: a.layer,
+          box: at,
+          art: a,
+          color: color,
+          slice: slice,
+          alt: alt,
+          altClip: alt == null ? null : _dyed(a, at),
+        ),
+      );
+    }
+
+    final straight = long != null && long > 40;
+    for (final a in _of('hair.back', otherwise: straight ? '瀑布直发' : '波波头')) {
+      final b = a.box;
+      add(
+        a,
+        box: long == null ? b : Rect.fromLTRB(b.left, b.top, b.right, long),
+        slice: long != null && long > b.bottom ? _stretch[a.zh] : null,
+      );
+    }
+    for (final a in [
+      ..._of('hair.side', otherwise: '公主切'),
+      ..._of('hair.bangs', otherwise: '齐刘海'),
+      ..._of('hair.tie'),
+      if (cap == null) ..._of('hair.ahoge'),
+    ]) {
+      add(a);
+    }
+  }
+
+  /// 长度的词没有图,照意思找最近的一档。
+  static String closestLength(MakerPick p) {
+    final said = '${p.zh} ${p.en}'.toLowerCase();
+    bool has(String words) => RegExp(words).hasMatch(said);
+    if (has('膝|脚|踝|地|absurd|knee|floor|ankle')) return '过膝';
+    if (has('锁骨|肩|中|medium|shoulder|collar')) return '锁骨';
+    if (has('耳|寸|very short|pixie|ear|buzz')) return '耳上';
+    if (has('颈|短|颌|下巴|short|chin|neck|bob')) return '齐颈';
+    return '到腰';
+  }
+
+  /// 染第二种颜色的地方。
+  Path? _dyed(DollArt a, Rect box) {
+    final kind = '${_picks['hair.dye']?.en} ${_picks['hair.dye']?.zh}';
+    bool has(String words) => RegExp(words).hasMatch(kind);
+    const all = Rect.fromLTRB(-60, -60, 60, 90);
+    Path rect(Rect r) => Path()..addRect(r);
+    final back = a.dim == 'hair.back', bangs = a.dim == 'hair.bangs';
+    if (has('inner|内')) return back ? rect(all) : null;
+    if (has('split|half|对半|双拼')) {
+      return rect(const Rect.fromLTRB(0, -60, 60, 90));
+    }
+    if (has('tip|end|gradient|梢|尾|渐变')) {
+      return bangs
+          ? null
+          : rect(
+              all.intersect(
+                Rect.fromLTRB(-60, box.bottom - box.height * 0.32, 60, 90),
+              ),
+            );
+    }
+    if (has('halo|ring|光圈')) {
+      return bangs || back
+          ? rect(const Rect.fromLTRB(-60, 11, 60, 13.4))
+          : null;
+    }
+    // 一缕挑染:斜着的一条。
+    return back
+        ? null
+        : (Path()..addPolygon(const [
+            Offset(3.4, -10),
+            Offset(6.6, -10),
+            Offset(9.4, 60),
+            Offset(6.2, 60),
+          ], true));
+  }
+
+  void _face() {
+    _shape('face', 60, _box(-13, 13, 13, 37.4, 6.5), color: _skin);
+    _shape(
+      'face',
+      61,
+      _box(-10.8, 31, -7.2, 32.8, 0.9),
+      color: _blush,
+      fine: true,
+      mirror: true,
+    );
+    final hair = _hex('hair.color') ?? PennaColors.slate400;
+    final iris = _hex('eyes.color') ?? PennaColors.slate400;
+    void add(String part, DollArt a, Color? color, {Path? clip, Color? alt}) =>
+        pieces.add(
+          DollPiece(
+            part: part,
+            layer: a.layer,
+            box: a.box,
+            art: a,
+            color: color,
+            flat: part == 'eyes' && _says('eyes.pupil', 'empty|无高光'),
+            alt: alt,
+            altClip: clip,
           ),
-    ];
-    _add('hair', _join(front), _hairColor);
-    // 头发上的一道光。
-    if (_picks.containsKey('hair.color')) {
-      _add(
-        'hair',
-        _box(-9, 11.6, 2, 13.2, 0.8),
-        Color.lerp(_hairColor, Colors.white, 0.45),
-        fine: true,
-      );
-    }
-  }
-
-  /// 耳坠挂在侧发外面才看得见。
-  void _earrings() {
-    final ear = _en('face.ear');
-    if (!ear.contains(RegExp('earring|cuff'))) return;
-    for (final x in [-14.2, if (ear.contains('earrings')) 12.0]) {
-      _add(
-        'face',
-        _box(x, 32, x + 2.2, 37, 1),
-        const Color(0xFFE0B040),
-        fine: true,
-      );
-    }
-  }
-
-  /// 刘海的一缕垂到哪里([t] 从左到右 0–1)。
-  static double _drop(String bangs, double t, bool even) {
-    final off = (t - 0.5).abs() * 2;
-    bool has(String words) => bangs.contains(RegExp(words));
-    if (has('blunt|see-through')) return 22;
-    if (has('swept|side-parted|wave|asymm')) return 17 + 7 * t;
-    if (has('one eye')) return t > 0.5 ? 30 : 21;
-    if (has('over eyes')) return 27;
-    if (has('between|crossed')) return off < 0.4 ? 27 : 21;
-    if (has('parted|curtain|arched')) return 16 + 9 * off;
-    return even ? 22.5 : 20.5;
-  }
-
-  void _hat() {
-    if (!_on('hat')) return;
-    final c = _color('hat');
-    bool has(String words) => _has('hat.kind', words);
-    if (has(r'bow|ribbon|flower$|hairclip|stick|feather|fox mask|mini')) {
-      _add('hat', _box(-17, 9, -11.6, 16, 2.2), c);
-      _add('hat', _box(-10.4, 9, -5, 16, 2.2), c);
-      _add('hat', _box(-12.8, 10.6, -9.2, 14.4, 1.4), c);
-    } else if (has('halo')) {
-      _add(
-        'hat',
-        Path.combine(
-          PathOperation.difference,
-          _oval(-11, 0, 11, 6),
-          _oval(-8, 1.6, 8, 4.4),
-        ),
-        c,
-      );
-    } else if (has('crown')) {
-      _add(
-        'hat',
-        _poly([
-          (-9, 10),
-          (-10, 2),
-          (-4.5, 6),
-          (0, 0.5),
-          (4.5, 6),
-          (10, 2),
-          (9, 10),
-        ], 0.8),
-        c,
-      );
-    } else if (has('tiara|circlet|wreath|hairband|headdress|headphones')) {
-      _add('hat', _box(-15.8, 10, 15.8, 14.4, 2.2), c);
-    } else if (has('witch')) {
-      _add('hat', _poly([(-11, 10), (-3, -4.5), (5, -2.5), (11, 10)], 2), c);
-      _add('hat', _box(-21, 7.4, 21, 12.4, 2.4), c);
-    } else if (has('fedora|brim|straw|top hat|tricorne|sailor|deerstalker')) {
-      _add('hat', _box(-11.5, has('top hat') ? -4.5 : -2, 11.5, 11, 3), c);
-      _add('hat', _box(-20, 7.4, 20, 12.4, 2.4), c);
-    } else {
-      _add('hat', _box(-15.8, 4, 15.8, 16, 6.5), c);
-      if (has('baseball|peaked|newsboy')) {
-        _add('hat', _box(-12, 14, 12, 18, 2), c);
-      }
-    }
-  }
-
-  void _hold() {
-    if (!_on('hold')) return;
-    final c = _color('hold');
-    if (_has(
-      'hold.kind',
-      'sword|rapier|katana|polearm|scythe|staff|umbrella|bow|rifle|scepter',
-    )) {
-      _add('hold', _box(25.2, 20, 28, 66, 1.4), c);
-      _add('hold', _box(22.4, 16.5, 30.8, 24, 3), c);
-    } else {
-      _add('hold', _box(21.6, 46.4, 31, 56, 2.6), c);
-      _add('hold', _box(24, 43.6, 28.6, 47.4, 1.4), c);
-    }
-  }
-}
-
-/// 小人摆在 [size] 里的哪儿、点到了哪一格。
-class DollView {
-  DollView(this.doll, Size size)
-    : unit = [
-        size.width / dollSize.width,
-        size.height / dollSize.height,
-        // 窄的时候人小一点,两边的名牌才放得下。
-        math.max((size.width - 180) / 42, size.width / 90),
-      ].reduce(math.min),
-      _mid = size.width / 2;
-
-  final Doll doll;
-  final double unit, _mid;
-
-  double y(double v) => (v + 5) * unit;
-  Offset _to(Offset p) => Offset((p.dx - _mid) / unit, p.dy / unit - 5);
-
-  String? hit(Offset p) => doll.shapes.reversed
-      .where((s) => s.path.contains(_to(p)))
-      .firstOrNull
-      ?.part;
-}
-
-/// 软积木的画法(2026-12-23 用户挑的样稿 B):每块底下垫一层深色当厚度,上沿一道高光。
-class DollPainter extends CustomPainter {
-  const DollPainter(this.view, {this.open, this.hover});
-
-  final DollView view;
-
-  /// 打开的那一格、鼠标底下的那一格:描一圈蓝边。
-  final String? open, hover;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas
-      ..save()
-      ..translate(view._mid, view.unit * 5)
-      ..scale(view.unit)
-      ..drawRRect(
-        RRect.fromLTRBR(-15, 69.4, 15, 72.6, const Radius.circular(1.6)),
-        Paint()..color = PennaColors.slate500.withValues(alpha: 0.12),
-      );
-    for (final s in view.doll.shapes) {
-      if (!s.fine) {
-        canvas.drawPath(
-          s.path.shift(const Offset(0, 1.1)),
-          Paint()..color = Color.lerp(s.color, _ink, s.bare ? 0.13 : 0.24)!,
         );
+    // 异色瞳换右眼,渐变瞳换下半截。
+    final (Color? second, Path? where) = switch (_picks['eyes.pupil']) {
+      _? when _says('eyes.pupil', 'heterochromia|异色') => (
+        iris.r > iris.b ? const Color(0xFF38BDF8) : const Color(0xFFEAB308),
+        Path()..addRect(const Rect.fromLTRB(0, 0, 40, 60)),
+      ),
+      _? when _says('eyes.pupil', 'gradient|渐变') => (
+        Color.lerp(iris, const Color(0xFFFFFFFF), 0.55),
+        Path()..addRect(const Rect.fromLTRB(-40, 27.6, 40, 60)),
+      ),
+      _ => (null, null),
+    };
+    final shape = _of('eyes.shape', otherwise: '杏眼');
+    for (final a in shape) {
+      add('eyes', a, iris, alt: second, clip: where);
+    }
+    if (shape.firstOrNull?.zh != '眯眯眼') {
+      for (final a in _of('eyes.pupil')) {
+        add('eyes', a, null);
       }
-      canvas.drawPath(s.path, Paint()..color = s.color);
-      if (s.fine) continue;
-      canvas.drawPath(
-        Path.combine(
-          PathOperation.difference,
-          s.path,
-          s.path.shift(const Offset(0, 0.9)),
-        ),
-        Paint()..color = Colors.white.withValues(alpha: 0.3),
+    }
+    for (final a in _of(
+      'face.look',
+      otherwise: _says('face.mark', 'fang|虎牙') ? '露齿笑' : '微笑',
+    )) {
+      add('face', a, Color.lerp(hair, _ink, 0.35));
+    }
+    for (final a in _of('face.mark')) {
+      add('face', a, null);
+    }
+    for (final a in _of('face.glasses')) {
+      add(
+        'face',
+        a,
+        a.zh == '口罩' ? const Color(0xFFF4F6F9) : const Color(0xFF7B8794),
       );
     }
-    if (hover != open) _light(canvas, hover, 0.10, 1.4);
-    _light(canvas, open, 0.14, 2.2);
-    canvas.restore();
-  }
-
-  /// 把一格露在外面的部分整个描一圈蓝边。
-  void _light(Canvas canvas, String? part, double fill, double line) {
-    if (part == null) return;
-    var seen = Path();
-    for (final s in view.doll.shapes) {
-      seen = Path.combine(
-        s.part == part ? PathOperation.union : PathOperation.difference,
-        seen,
-        s.path,
-      );
+    for (final a in _of('face.ear')) {
+      // 兽耳跟头发一个颜色。
+      add('face', a, _hex('hair.color') ?? PennaColors.slate100);
     }
-    canvas
-      ..drawPath(
-        seen,
-        Paint()..color = PennaColors.primary.withValues(alpha: fill),
-      )
-      ..drawPath(
-        seen,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = line / view.unit
-          ..color = PennaColors.primary,
-      );
   }
-
-  @override
-  bool shouldRepaint(DollPainter old) =>
-      old.view != view || old.open != open || old.hover != hover;
 }

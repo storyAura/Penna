@@ -24,6 +24,12 @@ abstract final class Motion {
   /// 新块入场。
   static const enter = Cubic(0.22, 1, 0.36, 1);
 
+  /// 换上一件东西:冲过头一点再弹回来(只给角色创作工作台的小人用)。
+  static const pop = Cubic(0.34, 1.56, 0.64, 1);
+
+  /// 小人换上一件要多久。
+  static const wear = Duration(milliseconds: 460);
+
   /// 退场:起步就走、越走越快,和入场一减一加。
   static const leave = Cubic(0.4, 0, 1, 1);
 

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/harness/maker/character_design.dart';
 import '../../../core/harness/maker/maker_parts.dart';
 import '../../../l10n/l10n.dart';
+import '../../core/motion.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../studio/design_card.dart';
@@ -58,11 +59,20 @@ class MakerPartList extends StatelessWidget {
   );
 }
 
-/// 打开的那一格:一项一项往下排,词点了就选上、再点取消;颜色是色点;每项都能自己写。
+/// 打开的那一格:一项一项往下排,点标题收起、展开;词点了就选上、再点取消;颜色是色点;
+/// 每项都能自己写。项多的格(头发、整体……)平时只展开第一项。
 class MakerPicker extends StatefulWidget {
-  const MakerPicker({super.key, required this.board, required this.onAsk});
+  const MakerPicker({
+    super.key,
+    required this.board,
+    required this.onAsk,
+    this.onList,
+  });
 
   final MakerBoard board;
+
+  /// 收起、展开左边的部位清单;地方太窄、本来就放不下时是 null。
+  final VoidCallback? onList;
 
   /// 「让 Agent 挑」:把这句话发给右边的 Agent。
   final ValueChanged<String> onAsk;
@@ -75,17 +85,28 @@ class _MakerPickerState extends State<MakerPicker> {
   /// 分了组的词(一套、身份……)眼前看的是哪一组,按项记。
   final _group = <String, String>{};
 
+  bool _isOpen(MakerDim dim) {
+    final dims = widget.board.part.dims;
+    return widget.board.isOpen(
+      dim.id,
+      usual: dims.length < 4 || dim == dims.first,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final board = widget.board, part = board.part;
+    final open = part.dims.any(_isOpen);
     final any = part.dims.any((d) => board.design.picks.containsKey(d.id));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 8, 4),
+          padding: EdgeInsets.fromLTRB(widget.onList == null ? 14 : 6, 8, 6, 4),
           child: Row(
             children: [
+              if (widget.onList case final onList?)
+                _icon(Icons.view_sidebar_outlined, tr('部位清单'), onList),
               Expanded(
                 child: Text(
                   tr(part.name),
@@ -101,13 +122,19 @@ class _MakerPickerState extends State<MakerPicker> {
                 tr('让 Agent 挑'),
                 () => widget.onAsk(tr('「{0}」这一格你来挑', [tr(part.name)])),
               ),
+              if (part.dims.length > 1)
+                _icon(
+                  open ? Icons.unfold_less : Icons.unfold_more,
+                  open ? tr('全部收起') : tr('全部展开'),
+                  () => board.fold({for (final d in part.dims) d.id: !open}),
+                ),
             ],
           ),
         ),
         Expanded(
           child: ListView(
             key: PageStorageKey('maker.${part.id}'),
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
             children: [for (final d in part.dims) _dim(d)],
           ),
         ),
@@ -123,7 +150,99 @@ class _MakerPickerState extends State<MakerPicker> {
         onPressed: onTap,
       );
 
+  Widget _icon(IconData icon, String tip, VoidCallback onTap) => IconButton(
+    tooltip: tip,
+    iconSize: 16,
+    visualDensity: VisualDensity.compact,
+    color: PennaColors.slate500,
+    icon: Icon(icon),
+    onPressed: onTap,
+  );
+
+  /// 一项的标题:名字、选了什么、箭头;整行点得到。
+  Widget _head(MakerDim dim, bool open) {
+    final picked = widget.board.design.picks[dim.id];
+    final color = dim.swatch ? makerHex(picked?.hex) : null;
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => widget.board.fold({dim.id: !open}),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        child: Row(
+          children: [
+            AnimatedRotation(
+              turns: open ? 0.25 : 0,
+              duration: Motion.of(context, Motion.base),
+              curve: Motion.expand,
+              child: Icon(
+                Icons.chevron_right,
+                size: 16,
+                color: PennaColors.slate400,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              tr(dim.name),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: open ? PennaColors.slate700 : PennaColors.slate500,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: picked == null
+                  ? const SizedBox.shrink()
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (color != null) ...[
+                          MakerDot(color: color, size: 10),
+                          const SizedBox(width: 5),
+                        ],
+                        Flexible(
+                          child: Text(
+                            makerLabel(picked.zh, picked.en),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: PennaColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _dim(MakerDim dim) {
+    final open = _isOpen(dim);
+    final time = Motion.of(context, Motion.base);
+    final body = open ? _words(dim) : const SizedBox(width: double.infinity);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _head(dim, open),
+        // 减少动画时时长是 0,AnimatedSize 会在排版中途报错:直接换。
+        if (time == Duration.zero)
+          body
+        else
+          AnimatedSize(
+            duration: time,
+            curve: Motion.expand,
+            alignment: Alignment.topCenter,
+            child: body,
+          ),
+      ],
+    );
+  }
+
+  Widget _words(MakerDim dim) {
     final board = widget.board;
     final picked = board.design.picks[dim.id];
     final all = board.words[dim.words] ?? const <MakerWord>[];
@@ -136,19 +255,10 @@ class _MakerPickerState extends State<MakerPicker> {
     ];
     MakerPick of(MakerWord w) => (zh: w.zh, en: w.en, hex: w.hex);
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(6, 2, 6, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            tr(dim.name),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: PennaColors.slate500,
-            ),
-          ),
-          const SizedBox(height: 6),
           if (groups.length > 1) ...[
             Wrap(
               spacing: 10,

@@ -250,14 +250,16 @@ class _MakerWorkbenchState extends State<MakerWorkbench> {
     ),
   );
 
-  /// 清单 + 选词 + 方块人和提词器;地方窄时收起清单(人身上和两边的名牌每一格都点得到)。
+  /// 清单 + 选词 + 方块人和提词器;清单能收起,地方窄时自动收(人身上和两边的名牌每一格都点得到)。
   Widget _bench() => LayoutBuilder(
     builder: (context, box) {
       final side = BorderSide(color: PennaColors.border);
+      final fits = box.maxWidth > _listWidth + _pickerWidth + 380;
+      final list = board.isOpen('list', usual: true);
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (box.maxWidth > _listWidth + _pickerWidth + 380)
+          if (fits && list)
             Container(
               width: _listWidth,
               decoration: BoxDecoration(
@@ -274,7 +276,11 @@ class _MakerWorkbenchState extends State<MakerWorkbench> {
             ),
             child: TourSpot(
               'maker.picker',
-              child: MakerPicker(board: board, onAsk: _ask),
+              child: MakerPicker(
+                board: board,
+                onAsk: _ask,
+                onList: fits ? () => board.fold({'list': !list}) : null,
+              ),
             ),
           ),
           Expanded(

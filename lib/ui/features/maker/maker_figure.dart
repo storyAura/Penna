@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../../../core/harness/maker/character_design.dart';
 import '../../../core/harness/maker/maker_parts.dart';
 import '../../../l10n/l10n.dart';
+import '../../core/motion.dart';
 import '../../core/theme.dart';
 import '../studio/design_card.dart';
 import 'maker_board.dart';
 import 'maker_doll.dart';
+import 'maker_doll_paint.dart';
 
 /// 人旁边的名牌,从上到下:手臂上面几块、手臂下面几块。
 const _left = (
@@ -18,7 +20,25 @@ const _right = (
   ['hold', 'back', 'legs', 'shoes'],
 );
 
-/// 中间的方块人(2026-12-23 用户定的:类似方块人那样):颜色、长短、裙裤跟着选的词变;
+/// 一次换好几格时的先后。
+const _order = [
+  'eyes',
+  'face',
+  'hair',
+  'legs',
+  'inner',
+  'bottom',
+  'waist',
+  'shoes',
+  'gloves',
+  'outer',
+  'neck',
+  'back',
+  'hat',
+  'hold',
+];
+
+/// 中间的方块人(2026-12-24 换成用户出的素材):颜色、款式跟着选的词变,换上时弹一下;
 /// 点身上哪一块、或点旁边的名牌,就打开那一格。
 class MakerFigure extends StatefulWidget {
   const MakerFigure({super.key, required this.board});
@@ -29,14 +49,77 @@ class MakerFigure extends StatefulWidget {
   State<MakerFigure> createState() => _MakerFigureState();
 }
 
-class _MakerFigureState extends State<MakerFigure> {
+class _MakerFigureState extends State<MakerFigure>
+    with SingleTickerProviderStateMixin {
   String? _hover;
+
+  /// 图都备好了的小人;正在换上的那几格。
+  Doll? _doll;
+  DollChange? _change;
+  late final _time = AnimationController(vsync: this)
+    ..addStatusListener((s) {
+      if (s.isCompleted && mounted) setState(() => _change = null);
+    });
+
+  /// 眼前画的是哪个角色、照哪些词搭的。
+  String? _id;
+  Map<String, MakerPick>? _picks;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _dress(again: true);
+  }
+
+  @override
+  void didUpdateWidget(MakerFigure old) {
+    super.didUpdateWidget(old);
+    _dress();
+  }
+
+  @override
+  void dispose() {
+    _time.dispose();
+    super.dispose();
+  }
+
+  /// 换成眼前搭的样子:图先备好,再换上。[again] 是换了配色,没换衣服也重搭。
+  Future<void> _dress({bool again = false}) async {
+    final design = widget.board.design;
+    if (!again && identical(design.picks, _picks)) return;
+    _picks = design.picks;
+    final images = DollImages.shared;
+    final next = Doll(design, await images.arts());
+    await images.ready(next);
+    if (!mounted || !identical(_picks, design.picks)) return;
+    final before = _doll, same = _id == design.id;
+    final parts = before == null || !same
+        ? const <String>[]
+        : [
+            // 从里往外、从下往上穿。
+            for (final id in _order)
+              if (before.looks[id] != next.looks[id]) id,
+          ];
+    final time = Motion.of(context, dollTime(parts.length));
+    setState(() {
+      _doll = next;
+      _id = design.id;
+      _change = parts.isEmpty || time == Duration.zero
+          ? null
+          : (before: before!, parts: parts);
+    });
+    if (_change != null) {
+      _time
+        ..duration = time
+        ..forward(from: 0);
+    }
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final board = widget.board;
-      final view = DollView(Doll(board.design), box.biggest);
+      final view = DollView(_doll ?? Doll.none, box.biggest);
       final armTop = view.y(dollArm.$1), armLow = view.y(dollArm.$2);
       final wide = (box.maxWidth / 2 - view.unit * 32).clamp(88.0, 190.0);
       Widget column(
@@ -88,6 +171,8 @@ class _MakerFigureState extends State<MakerFigure> {
                     view,
                     open: board.showing ? null : board.part.id,
                     hover: _hover,
+                    change: _change,
+                    time: _time,
                   ),
                 ),
               ),
