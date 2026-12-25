@@ -102,25 +102,23 @@ extension StudioChat on StudioViewModel {
     }
     final drafts = [
       for (final d in all)
-        if (!d.delete) d,
+        if (d.writes) d,
     ];
-    final gone = [
+    final edits = [
       for (final d in all)
-        if (d.delete && d.complete) d.page,
+        if (!d.writes && d.complete) d,
     ];
     // 照自检的意见改的:还是那张画,直接写进成稿。
     final fixing = _answeringReview;
     final page = fixing ? null : draftPageFor(drafts, ask);
-    if (page != null) _note(tr('另一张画,放到了新的一页'));
-    // 一条回复可以有好几份,各去各的页;删页、新开页、起名、采纳在操作记录里合成一笔。
+    if (page != null) _note(movedDraftNote(page));
+    // 一条回复可以有好几份,各去各的页;删页、挪页、新开页、起名、采纳在操作记录里合成一笔。
     // 写着时已经放上的那几份不再放;它们写到的页算在这条回复里。
     final early = _earlyDrafts;
     final written = <int>{..._earlyWritten};
     final problems = asAgentStep(written, () {
       if (fixing) acceptForReview(drafts);
-      final deleted = gone.isEmpty ? null : deleteDraftPages(gone);
-      if (deleted?.note case final note?) _note(note);
-      if (deleted?.problem case final why?) _note(tr('页没删掉:{0}', [why]));
+      if (edits.isNotEmpty) editDraftPages(edits).forEach(_note);
       final problems = [
         for (final draft in drafts.skip(early))
           if (draft.complete)
@@ -149,7 +147,7 @@ extension StudioChat on StudioViewModel {
 
   /// 回复还在写:前面已经写完、标了 `page` 的成稿先放到各自的页上(2026-12-10 用户要求)。
   /// 没标 `page` 的(可能要按「另一张画」新开页)、选了段讨论的、只给看的、照自检改的、
-  /// 这条回复里有删页的,都等说完再由 [_deliverDraft] 一起放。
+  /// 这条回复里有删页、挪页的,都等说完再由 [_deliverDraft] 一起放。
   // ponytail: 写到一半才出现的删页标签,删页时按的页码已经算上了先放的页;遇到了改成删页先做。
   void _deliverEarly() {
     if (_messages.length < 2) return;
@@ -162,7 +160,7 @@ extension StudioChat on StudioViewModel {
     }
     final text = cleanReplyPrompts(splitThinking(_messages.last.text).rest);
     final all = splitDrafts(splitNewSkill(text).prose).drafts;
-    if (all.any((d) => d.delete)) return;
+    if (all.any((d) => !d.writes)) return;
     final ready = [
       for (final d
           in all
@@ -195,7 +193,7 @@ extension StudioChat on StudioViewModel {
   /// [safePage],改放到新的一页时在回复上记一句。
   String? _checkedPage(AgentDraft draft, ChatMessage ask, Set<int> written) {
     final page = safePage(draft, ask, written);
-    if (page != draft.page) _note(tr('另一张画,放到了新的一页'));
+    if (page != draft.page) _note(movedDraftNote(page));
     return page;
   }
 

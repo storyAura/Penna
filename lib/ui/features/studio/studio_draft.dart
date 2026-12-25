@@ -46,11 +46,14 @@ extension StudioDraft on StudioViewModel {
   /// (2026-11-24 用户反馈:提小修改时自动出图有时只出了改的那几段)。
   String proposedPromptOf(int page) => _proposed(page, labels: false);
 
-  /// [proposedPromptOf] 带分段标注的样子(〔译〕行去掉),出图插件按标注拆(NovelAI 拆角色提示词)。
-  String proposedDraftOf(int page) => _proposed(
-    page,
-    labels: true,
-  ).split('\n').where((l) => !l.startsWith(zhMark)).join('\n');
+  /// [proposedPromptOf] 带分段标注的样子(〔译〕行去掉),出图插件按标注拆(NovelAI 拆角色提示词);
+  /// 一个人分成几段写的并回一段(见 [joinPeople])。
+  String proposedDraftOf(int page) => joinPeople(
+    _proposed(
+      page,
+      labels: true,
+    ).split('\n').where((l) => !l.startsWith(zhMark)).join('\n'),
+  );
 
   /// 和 [prompt] 一字不差的那一页带标注的样子;找不到(区域控制的 JSON、对话里写的)是 null。
   // ponytail: 按全文在各页里找,同一条提示词在好几页时取第一页;要精确时让出图单子带上页。

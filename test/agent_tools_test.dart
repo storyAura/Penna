@@ -1559,13 +1559,25 @@ void main() {
     expect(anime.first.systemPrompt, animePreset.systemPrompt);
     expect(anime.first.temperature, 0.5);
     expect(anime.first.systemPrompt, contains('不缩成角色名'));
-    expect(anime.first.systemPrompt, contains('3. 互动'));
+    expect(anime.first.systemPrompt, contains('3. 【互动】'));
+    // 一个人拆成四段,不再挤在一段【角色】里(2026-12-25 用户反馈)。
+    for (final label in ['外貌', '服装', '动作', '神态']) {
+      expect(anime.first.systemPrompt, contains('- 【$label】只写'));
+    }
     expect(anime.first.systemPrompt, contains('正面躺在床上侧着头'));
     // 用户照着第 3 版原文另建的 Preset(id 不一样)也换。
     expect(
       AppConfig.fromJson({
         'presets': [preset('custom-1', animePromptV3)],
         'presetsVersion': 5,
+      }).presets.single.systemPrompt,
+      animePreset.systemPrompt,
+    );
+    // 第 4 版(用户的「故事」就是照它另建的)也换。
+    expect(
+      AppConfig.fromJson({
+        'presets': [preset('custom-1', animePromptV4)],
+        'presetsVersion': 6,
       }).presets.single.systemPrompt,
       animePreset.systemPrompt,
     );

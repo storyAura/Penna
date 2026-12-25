@@ -326,11 +326,11 @@ class SideChat extends ChangeNotifier {
     final all = showOnly ? const <AgentDraft>[] : parsed;
     final drafts = [
       for (final d in all)
-        if (!d.delete) d,
+        if (d.writes) d,
     ];
-    final gone = [
+    final edits = [
       for (final d in all)
-        if (d.delete && d.complete) d.page,
+        if (!d.writes && d.complete) d,
     ];
     // 照自检的意见改的:还是那张画,直接写进成稿。
     final fixing = StudioImageCheck.answersReview(_messages);
@@ -338,7 +338,7 @@ class SideChat extends ChangeNotifier {
     if (page != null) {
       _update(
         (m) => m.copyWith(
-          toolSummary: [?m.toolSummary, tr('另一张画,放到了新的一页')].join(' · '),
+          toolSummary: [?m.toolSummary, main.movedDraftNote(page)].join(' · '),
         ),
       );
     }
@@ -350,18 +350,14 @@ class SideChat extends ChangeNotifier {
     // 写了页码、那一页却是另一张画:放到新的一页(见 safePage)。
     String? checked(AgentDraft d, ChatMessage ask) {
       final page = main.safePage(d, ask, written);
-      if (page != d.page) notes.add(tr('另一张画,放到了新的一页'));
+      if (page != d.page) notes.add(main.movedDraftNote(page));
       return page;
     }
 
     final problems = main.asAgentStep(written, () {
       if (fixing) main.acceptForReview(drafts);
-      // 删页和主聊天一样(见 deleteDraftPages)。
-      final deleted = gone.isEmpty ? null : main.deleteDraftPages(gone);
-      if (deleted?.note case final note?) notes.add(note);
-      if (deleted?.problem case final why?) {
-        notes.add(tr('页没删掉:{0}', [why]));
-      }
+      // 删页、挪页和主聊天一样(见 editDraftPages)。
+      if (edits.isNotEmpty) notes.addAll(main.editDraftPages(edits));
       final problems = [
         for (final d in drafts)
           if (d.complete)

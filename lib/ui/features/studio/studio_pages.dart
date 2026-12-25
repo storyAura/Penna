@@ -23,6 +23,9 @@ DraftPage _newPage(
   queued: const [],
 );
 
+/// 标签上写的「另起一个系列」。
+const _newSeriesPage = '新系列';
+
 const DraftPage _blankPage = (
   series: 0,
   name: '',
@@ -384,33 +387,6 @@ extension StudioPages on StudioViewModel {
       if (i == 0 || _pages[i - 1].series != p.series) p.series,
   ];
 
-  /// Agent 写的 `<draft page="N" delete></draft>`:删掉本系列的这几页([pages] 是标签上的页码,
-  /// 按删之前数;null 是眼前这页)。先把页码都换成下标再一起删,删一页不会挪动后面的页码。
-  /// 有一个页码对不上就都不删。[problem] 是删不了的原因,[note] 是删了哪几页。
-  // ponytail: 同一条回复里又删又写时,写的页码按删之后数(先删再写)。
-  ({String? problem, String? note}) deleteDraftPages(Iterable<String?> pages) {
-    final mine = [
-      for (final (i, p) in _pages.indexed)
-        if (p.series == series) i,
-    ];
-    final at = <int>{};
-    final numbers = <int>{};
-    for (final page in pages) {
-      final n = page == null ? pageNumber(_page) : int.tryParse(page.trim());
-      if (n == null || n < 1 || n > mine.length) {
-        return (problem: tr('没有第 {0} 页', [page ?? '']), note: null);
-      }
-      at.add(mine[n - 1]);
-      numbers.add(n);
-    }
-    final problem = removePages(at);
-    if (problem != null) return (problem: problem, note: null);
-    return (
-      problem: null,
-      note: tr('删除了第 {0} 页', [(numbers.toList()..sort()).join(tr('、'))]),
-    );
-  }
-
   /// 一次删掉好几个系列(批量管理);删不了返回原因。
   String? removeSeriesMany(Iterable<int> ids) {
     for (final s in ids.toList()) {
@@ -497,6 +473,7 @@ extension StudioPages on StudioViewModel {
   String? draftPageFor(List<AgentDraft> drafts, ChatMessage ask) {
     final done = drafts.where((d) => d.complete).toList();
     if (done.length != 1 || done.first.page != null) return null;
+    if (_namesNewSeries(done.first, ask, const {})) return _newSeriesPage;
     // 比时间不比对象:重新回复时这条消息会多存一份回复,对象换了。
     if (layoutOnly || ask.quote != null || ask.time == _newPageFor?.time) {
       return null;
@@ -510,8 +487,10 @@ extension StudioPages on StudioViewModel {
   /// (2026-12-15 用户反馈:要新的一页,Agent 却写成 `<draft replace page="5">`,原来那页没了;
   /// 叫它恢复,又把别的系列的第 5 页写了回来)。用户点名要改那一页的照办;
   /// [written] 是这条回复写过的页,不查。
+  /// 要的是新系列却写成了已有的页码时返回 [_newSeriesPage](见 [_namesNewSeries])。
   // ponytail: 重新回复时又写错页码会再开一页,不去找上次开的那页。
   String? safePage(AgentDraft draft, ChatMessage ask, Set<int> written) {
+    if (_namesNewSeries(draft, ask, written)) return _newSeriesPage;
     final n = int.tryParse(draft.page ?? '');
     final mine = [
       for (final (i, p) in _pages.indexed)
@@ -524,6 +503,33 @@ extension StudioPages on StudioViewModel {
         ? '新'
         : draft.page;
   }
+
+  /// [draft] 是另一个系列的开头,却没写 `page="新系列"`:它报的系列名和眼前这个系列的对不上,
+  /// 用户又说了要新系列,或者第 1 页的页名也换了。照页码放会一页页盖到眼前的系列上
+  /// (2026-12-25 用户反馈:「开个新系列,先写 20p」,Agent 写成 `page="1" series="另一个名字"`,
+  /// 新的 20 页叠在了旧的 7 页上)。[written] 是这条回复写过的页:后面几页跟着第一页走。
+  bool _namesNewSeries(AgentDraft draft, ChatMessage ask, Set<int> written) {
+    final title = draft.series?.trim() ?? '';
+    if (layoutOnly || title.isEmpty || ask.quote != null) return false;
+    if (draft.page?.contains('系列') ?? false) return false;
+    final here = _seriesNames[series]?.trim();
+    if (title == here) return false;
+    final first = pages.firstWhere((p) => p.series == series);
+    if (promptsOf(series).isEmpty) return false;
+    final n = int.tryParse(draft.page ?? '');
+    if (asksForNewSeries(ask.text)) return n == 1 || written.isEmpty;
+    final name = draft.name?.trim() ?? '';
+    return here != null &&
+        n == 1 &&
+        name.isNotEmpty &&
+        first.name.isNotEmpty &&
+        name != first.name &&
+        !asksToChangePage(ask.text);
+  }
+
+  /// 没照标签上写的页放时([draftPageFor]、[safePage] 换了地方),记在回复上的那一句。
+  String movedDraftNote(String? page) =>
+      page == _newSeriesPage ? tr('另起了一个系列') : tr('另一张画,放到了新的一页');
 
   /// [draft] 放到第 [at] 页会不会把那张画换成另一张:整篇重写(或写了好几段),用词又换了大半;
   /// 发了新参考图、还给它起了别的名字,也算(同一个姿势换角色,用词大多还在)。

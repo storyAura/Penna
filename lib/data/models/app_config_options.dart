@@ -549,7 +549,8 @@ bool isFactoryPreset(String id) => factoryPresets.any((p) => p.id == id);
 /// 第 4 版(2026-11-26):「动漫风格」一字没改过的换成新写法([animePreset])。
 /// 第 5 版(同一天):「动漫风格」换成分段的第 3 版,第 2 版没改过的也换。
 /// 第 6 版(2026-11-29):「动漫风格」第 4 版(朝向写全);用户照着旧版原文另建的 Preset 也换。
-const _presetsVersion = 6;
+/// 第 7 版(2026-12-25):「动漫风格」第 5 版(一个人拆成外貌、服装、动作、神态四段)。
+const _presetsVersion = 7;
 
 /// 退役的内置 Preset 当时的系统提示:旧设置里一字没改的才删,改过的是用户的东西,留着。
 const _retiredPresetPrompts = <String, String>{
@@ -573,7 +574,7 @@ List<AgentPreset> _upgradePresets(List<AgentPreset> saved, num from) => [
   for (final p in saved)
     if (_retiredPresetPrompts[p.id] != p.systemPrompt)
       // 改过的是用户的东西,留着;温度这些照用户调过的。
-      from < 6 && _oldAnimePrompts.contains(p.systemPrompt)
+      from < 7 && _oldAnimePrompts.contains(p.systemPrompt)
           ? p.copyWith(systemPrompt: animePreset.systemPrompt)
           : p,
 ];

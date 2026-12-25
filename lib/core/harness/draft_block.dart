@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+part 'draft_merge.dart';
+
 /// 新成稿里的一段:[label] 是这段写的是什么(没标就是空串),
 /// [zh] 是这段的中文对照(没有就是空串)。
 typedef DraftSection = ({String label, String text, String zh});
@@ -14,6 +16,7 @@ class AgentDraft {
     this.series,
     this.replace = false,
     this.delete = false,
+    this.move,
   });
 
   final List<DraftSection> sections;
@@ -21,6 +24,14 @@ class AgentDraft {
   /// `<draft page="N" delete></draft>`:删掉这一页(2026-11-23 用户反馈:以前没有删页的写法,
   /// 叫 Agent 删一页,它只能把那页的段都写空,结果是清空页面)。
   final bool delete;
+
+  /// `<draft page="1-20" move="新系列" series="名字"></draft>`:把这几页原样挪走,内容一个字不动
+  /// (2026-12-25 用户反馈:以前没有挪页的写法,叫 Agent 把 20 页挪到新系列,它把 20 页重写了一遍)。
+  /// 写的是「新系列」或已有的系列名;不是挪页时为 null。
+  final String? move;
+
+  /// 这份是要写进成稿的;删页、挪页的不是。
+  bool get writes => !delete && move == null;
 
   /// `<draft replace>`:整篇重写,放进去时整篇换掉,没写到的旧段都删掉(不按标注并进去)。
   final bool replace;
@@ -92,6 +103,53 @@ bool asksToChangePage(String ask) =>
       r'(?:(?<!更)新|另|单独|單獨|再[开開加写寫来來]|多[开開加写寫来來]|new|another).{0,4}(?:页|頁|ページ|page)',
       caseSensitive: false,
     ).hasMatch(ask);
+
+/// 用户这句话说了要另起一个系列。
+bool asksForNewSeries(String ask) => RegExp(
+  r'(?:新|另).{0,4}(?:系列|シリーズ)|(?:new|another)\s+series',
+  caseSensitive: false,
+).hasMatch(ask);
+
+/// 标签上写的页码,可以是一页、几页、一段:`3`、`1,3,5-7`、`全部`。[count] 是一共几页;
+/// 有一个对不上就返回 null。
+Set<int>? pageNumbers(String page, int count) {
+  if (RegExp(r'^(?:全部|all)$', caseSensitive: false).hasMatch(page.trim())) {
+    return {for (var n = 1; n <= count; n++) n};
+  }
+  final out = <int>{};
+  final parts = page
+      .replaceAllMapped(RegExp(r'\s*(?:[-–—~～]|到|至)\s*'), (_) => '-')
+      .split(RegExp(r'[,，、\s]+'))
+      .where((p) => p.isNotEmpty);
+  for (final part in parts) {
+    final ends = [for (final n in part.split('-')) int.tryParse(n) ?? 0];
+    if (ends.length > 2 || ends.first < 1 || ends.last > count) return null;
+    if (ends.last < ends.first) return null;
+    for (var n = ends.first; n <= ends.last; n++) {
+      out.add(n);
+    }
+  }
+  return out.isEmpty ? null : out;
+}
+
+/// 几个页码写成给人看的样子:三页以上连着的缩成一段,`1-20`、`2、3`。
+String pageRanges(Iterable<int> numbers, String separator) {
+  final all = numbers.toList()..sort();
+  final out = <String>[];
+  for (var i = 0; i < all.length;) {
+    var j = i;
+    while (j + 1 < all.length && all[j + 1] == all[j] + 1) {
+      j++;
+    }
+    if (j - i >= 2) {
+      out.add('${all[i]}-${all[j]}');
+    } else {
+      out.addAll([for (var k = i; k <= j; k++) '${all[k]}']);
+    }
+    i = j + 1;
+  }
+  return out.join(separator);
+}
 
 /// 行首的分段标注,例如「【主体】」。里面没有字的是 [freeMark]。
 final _label = RegExp(r'^【([^】\n]{0,12})】[ \t]*', multiLine: true);
@@ -238,34 +296,6 @@ String cleanReplyPrompts(String reply) {
       );
 }
 
-/// 这份成稿并进 [current] 后,旧的段一段都不会留下:同标注的全写了,或它本身就是另写的一整篇(见 [_wholeNew])。
-bool rewritesAllSections(String current, String draft) {
-  final old = _labels(current);
-  final fresh = sectionSpans(draft);
-  return (old.isNotEmpty &&
-          {for (final s in fresh) s.label}.containsAll(old)) ||
-      _wholeNew(old, fresh);
-}
-
-Set<String> _labels(String text) => {
-  for (final s in sectionSpans(text))
-    if (s.label.isNotEmpty) s.label,
-};
-
-/// 没带 replace 的成稿什么时候仍算另写的一整篇:它一个标注都没有,
-/// 或者标注和成稿 [old] 一个都对不上、段数又不比成稿少(至少两段)。
-/// 只来了一两段新标注是往后接:2026-12-09 用户反馈说「每页加上我的画风」,
-/// 以前「标注全对不上就整篇重写」把每页都换成了只剩【画风】一段。整篇重写要靠 `<draft replace>`。
-bool _wholeNew(Set<String> old, List<SectionSpan> fresh) {
-  final labels = {
-    for (final s in fresh)
-      if (s.label.isNotEmpty) s.label,
-  };
-  if (labels.isEmpty) return true;
-  return labels.intersection(old).isEmpty &&
-      labels.length >= (old.length < 2 ? 2 : old.length);
-}
-
 final _wordOrHan = RegExp(r'[a-z]{5,}|[一-鿿]{2,}');
 final _han = RegExp(r'[一-鿿]');
 
@@ -342,68 +372,6 @@ List<SectionSpan> sectionSpans(String text) {
         m.end,
         i + 1 < marks.length ? marks[i + 1].start - 1 : text.length,
       ),
-  ];
-}
-
-/// 把 Agent 给的 [draft] 并进成稿的一栏文字 [current],按标注对号入座:
-/// 标注相同的段换成新的,没见过的标注接在最后,只写了标注、后面留空的段删掉,
-/// [draft] 里没提到的段原样保留。[draft] 是另写的一整篇时(见 [_wholeNew])直接用它。
-String mergeSections(String current, String draft) {
-  final old = sectionSpans(current);
-  final fresh = sectionSpans(draft);
-  if (_wholeNew(_labels(current), fresh)) return draft;
-  final out = [
-    // 一个标注都没有的普通文字切不出段,整栏当一段留着。
-    if (old.isEmpty && current.trim().isNotEmpty) (label: '', text: current),
-    for (final s in old)
-      (label: s.label, text: current.substring(s.start, s.end)),
-  ];
-  for (final s in fresh) {
-    final empty = draft.substring(s.textStart, s.end).trim().isEmpty;
-    final at = s.label.isEmpty ? -1 : out.indexWhere((o) => o.label == s.label);
-    final piece = (label: s.label, text: draft.substring(s.start, s.end));
-    if (at < 0) {
-      if (!empty) out.add(piece);
-    } else if (empty) {
-      out.removeAt(at);
-    } else {
-      out[at] = piece;
-    }
-  }
-  return out.map((o) => o.text).join('\n');
-}
-
-/// 成稿被固定区隔成几栏时用的 [mergeSections]:[draft] 里的每一段去它标注所在的那一栏,
-/// 哪一栏都没有的新标注接在最后一栏后面。返回每一栏并好之后的文字,没被提到的栏原样返回。
-/// 和 [mergeSections] 一样,[draft] 是另写的一整篇时:第一栏换成 [draft],其余清空。
-List<String> mergeAcross(List<String> columns, String draft) {
-  final labels = [for (final c in columns) _labels(c)];
-  if (_wholeNew({for (final l in labels) ...l}, sectionSpans(draft))) {
-    return [draft, for (var i = 1; i < columns.length; i++) ''];
-  }
-  // 每一栏分到的那几段;-1 是哪一栏都没有的新标注。
-  final mine = <int, List<String>>{};
-  for (final s in sectionSpans(draft)) {
-    final owner = labels.indexWhere((l) => l.contains(s.label));
-    // 只写了标注、后面留空是"删掉这段",找不到主人的就没有可删的。
-    if (owner < 0 && draft.substring(s.textStart, s.end).trim().isEmpty) {
-      continue;
-    }
-    mine.putIfAbsent(owner, () => []).add(draft.substring(s.start, s.end));
-  }
-  final extra = mine[-1]?.join('\n');
-  return [
-    for (final (i, c) in columns.indexed)
-      switch ((mine[i], i == columns.length - 1 ? extra : null)) {
-        (null, null) => c,
-        // 这一栏没有要换的段,只是来了新的:接在后面。
-        (null, final added?) => c.trim().isEmpty ? added : '$c\n$added',
-        // 固定区后面那一栏是以换行开头的,并完要留着:
-        // 不然这栏第一段的标注就不在行首了,换行也丢了。
-        (final own?, final added) =>
-          c.substring(0, c.length - c.trimLeft().length) +
-              mergeSections(c, [...own, ?added].join('\n')),
-      },
   ];
 }
 
@@ -562,20 +530,22 @@ String _withoutPartial(String text, String tag) {
         .trim()
         .split(RegExp(r'\s+'));
     final delete = flags.contains('delete');
-    if (sections.isNotEmpty || end < 0 || delete) {
-      final attrs = {
-        for (final a in _attr.allMatches(open[1] ?? '')) a[1]!: a[2]!.trim(),
-      };
+    final attrs = {
+      for (final a in _attr.allMatches(open[1] ?? '')) a[1]!: a[2]!.trim(),
+    };
+    final move = attrs['move'];
+    if (sections.isNotEmpty || end < 0 || delete || move != null) {
       drafts.add(
         AgentDraft(
-          // 删页的里面写了什么都不算。
-          sections: delete ? const [] : sections,
+          // 删页、挪页的里面写了什么都不算。
+          sections: delete || move != null ? const [] : sections,
           complete: end >= 0,
           page: attrs['page'],
           name: attrs['name'],
           series: attrs['series'],
           replace: flags.contains('replace'),
           delete: delete,
+          move: move,
         ),
       );
     }

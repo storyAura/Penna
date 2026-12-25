@@ -378,10 +378,10 @@ class ChatMessageView extends StatelessWidget {
     final shown = splitDrafts(asked.prose, tag: showPromptTag);
     final views = shown.drafts;
     final split = splitDrafts(shown.prose);
-    // 删页的不画卡片:删了哪几页记在回复的工具记录上。
+    // 删页、挪页的不画卡片:动了哪几页记在回复的工具记录上。
     final drafts = [
       for (final d in split.drafts)
-        if (!d.delete) d,
+        if (d.writes) d,
     ];
     final deletes = split.drafts.length > drafts.length;
     // 有成稿卡片时,正文里照成稿格式抄的那几行是重复的,只在卡片里显示(用户反馈:没在部件里)。
