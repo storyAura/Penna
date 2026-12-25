@@ -14,17 +14,6 @@ class _ShotsColumn extends StatelessWidget {
 
   final _CharacterDialogState s;
 
-  Widget _image(String path, {double? cache}) {
-    final image = Image.file(
-      File(path),
-      fit: BoxFit.contain,
-      cacheWidth: cache?.round(),
-      errorBuilder: (_, _, _) =>
-          Icon(Icons.broken_image_outlined, color: PennaColors.slate400),
-    );
-    return s._drawn.contains(path) ? BlurVeil(child: image) : image;
-  }
-
   Attachment _saved(String path) => Attachment.saved(
     name: File(path).uri.pathSegments.last,
     file: path,
@@ -60,7 +49,7 @@ class _ShotsColumn extends StatelessWidget {
                 ),
               ],
             )
-          : _image(shots.first.path, cache: 600),
+          : s._shotImage(shots.first.path, cache: 600),
     );
     return InkWell(
       borderRadius: BorderRadius.circular(8),
@@ -94,7 +83,7 @@ class _ShotsColumn extends StatelessWidget {
               ),
             ),
             clipBehavior: Clip.antiAlias,
-            child: _image(s._shots[i].path, cache: 96),
+            child: s._shotImage(s._shots[i].path, cache: 96),
           ),
           Positioned(
             top: 0,
@@ -167,127 +156,6 @@ class _ShotsColumn extends StatelessWidget {
                   )
                 : const Icon(Icons.brush_outlined, size: 16),
             label: Text(s._drawing.contains(-1) ? tr('正在出图') : tr('试出一张')),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// 窗口右上:和 AI 聊着改(聊过的几轮在上面),右边挑特征和服装写成 Tag 还是 NL。
-class _AssistBar extends StatelessWidget {
-  const _AssistBar(this.s);
-
-  final _CharacterDialogState s;
-
-  Widget _bubble(String text, {required bool mine}) => Align(
-    alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-    child: Container(
-      constraints: const BoxConstraints(maxWidth: 520),
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: mine ? PennaColors.primaryBg : PennaColors.slate50,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: mine ? PennaColors.primaryBorder : PennaColors.border,
-        ),
-      ),
-      child: SelectableText(
-        text,
-        contextMenuBuilder: pennaTextMenu,
-        style: TextStyle(fontSize: 12.5, color: PennaColors.slate700),
-      ),
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final busy = s._busy;
-    final talk = s._talk;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (talk.isNotEmpty)
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 200),
-            // 倒着排:最新的一轮贴着输入框,往上翻看前面的。
-            child: ListView(
-              reverse: true,
-              shrinkWrap: true,
-              children: [
-                for (final t in talk.reversed) ...[
-                  _bubble(t.reply, mine: false),
-                  _bubble(t.ask, mine: true),
-                ],
-              ],
-            ),
-          ),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: s._ask,
-                contextMenuBuilder: pennaTextMenu,
-                enabled: busy == null,
-                onSubmitted: (_) => s._write(),
-                style: const TextStyle(fontSize: 13),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: s._talk.isEmpty
-                      ? tr('一句话设定,或说要怎么改')
-                      : tr('接着说要怎么改'),
-                  prefixIcon: Icon(
-                    Icons.auto_awesome_outlined,
-                    size: 16,
-                    color: PennaColors.primary,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Tooltip(
-              message: tr('特征和服装的写法'),
-              child: Row(
-                children: [
-                  PennaChip(
-                    label: 'Tag',
-                    selected: !s._nl,
-                    onTap: () => s._setNl(false),
-                  ),
-                  const SizedBox(width: 4),
-                  PennaChip(
-                    label: 'NL',
-                    selected: s._nl,
-                    onTap: () => s._setNl(true),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            FilledButton(
-              onPressed: busy == null ? s._write : null,
-              child: Text(tr('AI 帮写')),
-            ),
-          ],
-        ),
-        if (busy != null) ...[
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              const SizedBox.square(
-                dimension: 12,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                busy,
-                style: TextStyle(fontSize: 12, color: PennaColors.slate500),
-              ),
-            ],
           ),
         ],
       ],

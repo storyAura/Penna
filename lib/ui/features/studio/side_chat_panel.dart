@@ -151,7 +151,8 @@ class _SidePanel extends StatefulWidget {
   State<_SidePanel> createState() => _SidePanelState();
 }
 
-class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
+class _SidePanelState extends State<_SidePanel>
+    with AttachmentInput<_SidePanel> {
   final _input = TextEditingController();
   final _focus = FocusNode();
 
@@ -159,11 +160,11 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
   final _editAsk = ValueNotifier(0);
 
   @override
-  ConfigService get _config => widget.config;
+  bool get compressAttachments => widget.config.config.compressImages;
   @override
-  FocusNode get _inputFocus => _focus;
+  FocusNode get inputFocus => _focus;
   @override
-  void _onImage(Attachment a) => widget.pane.widget.onImage?.call(a);
+  void onImage(Attachment a) => widget.pane.widget.onImage?.call(a);
 
   @override
   void initState() {
@@ -180,10 +181,10 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
   }
 
   void _send() {
-    final problem = widget.chat.send(_input.text, attachments: _attachments);
+    final problem = widget.chat.send(_input.text, attachments: attachments);
     if (problem != null) return showToast(context, problem, warn: true);
     _input.clear();
-    setState(() => _attachments = const []);
+    setState(() => attachments = const []);
   }
 
   /// 快捷操作:和主聊天一样接在输入框末尾,不替换已有的字。
@@ -195,22 +196,6 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
       selection: TextSelection.collapsed(offset: next.length),
     );
     _focus.requestFocus();
-  }
-
-  /// Enter 发送,Shift+Enter 换行;输入法选字时不拦。Ctrl+V 能贴图片和文件。
-  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
-    _pasteOn(event);
-    final isEnter =
-        event is! KeyUpEvent &&
-        (event.logicalKey == LogicalKeyboardKey.enter ||
-            event.logicalKey == LogicalKeyboardKey.numpadEnter);
-    if (!isEnter ||
-        HardwareKeyboard.instance.isShiftPressed ||
-        _input.value.composing.isValid) {
-      return KeyEventResult.ignored;
-    }
-    if (event is KeyDownEvent) _send();
-    return KeyEventResult.handled;
   }
 
   @override
@@ -477,7 +462,7 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
       onAddSkill: pane._addSkill,
       onAdoptLayout: pane._adoptLayout,
       onFindArt: pane._findArt,
-      onReuseAttachment: _reuse,
+      onReuseAttachment: reuseAttachment,
       comfy: vm.comfy,
       soul: vm.soulOn ? vm.soul : null,
       onGenerate: (prompt) => chat.generateReply(row.message, prompt: prompt),
@@ -539,29 +524,15 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
             ),
             const SizedBox(height: 10),
           ],
-          _ComposerFrame(
+          ComposerFrame(
             focus: _focus,
             dragging: false,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_attachments.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6, right: 8),
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final (i, a) in _attachments.indexed)
-                          AttachmentChip(
-                            attachment: a,
-                            onRemove: () => _removeAttachment(i),
-                          ),
-                      ],
-                    ),
-                  ),
+                attachmentChips(),
                 Focus(
-                  onKeyEvent: _onKey,
+                  onKeyEvent: (_, e) => sendOnEnter(e, _input, _send),
                   child: TextField(
                     controller: _input,
                     focusNode: _focus,
@@ -571,7 +542,7 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
                     contextMenuBuilder: (context, state) => pennaTextMenu(
                       context,
                       state,
-                      onPaste: _pasteAttachments,
+                      onPaste: pasteAttachments,
                     ),
                     decoration: InputDecoration(
                       isDense: true,
@@ -588,10 +559,10 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
                       offset: const Offset(-6, 0),
                       child: IconButton(
                         tooltip: tr('添加图片或文本文件'),
-                        onPressed: _pickFiles,
+                        onPressed: pickAttachments,
                         color: PennaColors.slate500,
                         icon: const Icon(Icons.attach_file, size: 17),
-                        style: _roundButton,
+                        style: composerButton,
                       ),
                     ),
                     Transform.translate(
@@ -612,7 +583,7 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
                           streaming ? Icons.stop : Icons.arrow_upward,
                           size: 16,
                         ),
-                        style: _roundButton.copyWith(
+                        style: composerButton.copyWith(
                           backgroundColor: WidgetStatePropertyAll(
                             PennaColors.text,
                           ),
@@ -631,12 +602,6 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
       ),
     );
   }
-
-  static final _roundButton = IconButton.styleFrom(
-    minimumSize: const Size.square(28),
-    padding: EdgeInsets.zero,
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-  );
 
   /// 思考强度(和主聊天是同一个设置)、副聊天自己的 Preset(2026-11-29 用户要求,不选就跟主聊天)。
   /// 放不下时思考强度只留图标,Preset 的名字截短。

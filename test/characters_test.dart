@@ -449,12 +449,88 @@ void main() {
         {'Name': '小白'},
         '再短一点',
         nl: true,
-        history: [(ask: '银发猫耳', reply: '改了:特征')],
+        history: [(ask: '银发猫耳', reply: '改了:特征', files: const [])],
       );
       expect(m, contains('【之前的对话】\n用户:银发猫耳\n你:改了:特征'));
       expect(m, contains('【写法】NL'));
       expect(m, endsWith('【用户的话】\n再短一点'));
-      expect(characterAssistMessage({}, 'x'), isNot(contains('之前的对话')));
+      final plain = characterAssistMessage({}, 'x');
+      expect(plain, isNot(contains('之前的对话')));
+      expect(plain, isNot(contains('【图】')));
+    });
+
+    Attachment pic(String name, int byte) => Attachment.image(
+      name: name,
+      mime: 'image/png',
+      bytes: Uint8List.fromList([byte]),
+    );
+
+    test('左边的图、前几轮附的、这次附的按先后交出去,话里写明各是什么', () async {
+      final seen = <LlmRequest>[];
+      final vm = _studio([
+        '<character>{"Traits": "1girl"}</character>',
+      ], seen: seen);
+      addTearDown(vm.dispose);
+      final patch = await vm.assistCharacter(
+        {'Name': '小白'},
+        '看图填',
+        shots: [pic('封面', 1)],
+        files: [
+          pic('全身.png', 3),
+          const Attachment.text(name: '设定.txt', text: '她怕水'),
+        ],
+        history: [
+          (ask: '先看这张', reply: '好', files: [pic('旧.png', 2)]),
+        ],
+      );
+      expect((patch.fields['traits'], patch.blind), ('1girl', false));
+      expect(seen.single.images[1]!.map((i) => i.bytes.single), [1, 2, 3]);
+      final said = seen.single.messages[1]['content']!;
+      expect(said, contains('1. 封面\n2. 用户之前附的「旧.png」\n3. 用户这次附的「全身.png」'));
+      expect(said, contains('<file name="设定.txt">\n她怕水\n</file>'));
+      expect(said, contains('用户:先看这张(附了「旧.png」)'));
+    });
+
+    test('模型看不了图:自动带的去掉再问一次,用户自己附的不悄悄丢', () async {
+      final service = tempConfig();
+      service.update(
+        service.config.putLlm(
+          const LlmProfile(id: 'a', name: 'A', baseUrl: 'http://a', model: 'm'),
+        ),
+      );
+      final seen = <LlmRequest>[];
+      var status = 400;
+      final vm = StudioViewModel(
+        config: service,
+        streamChat: (req) {
+          seen.add(req);
+          return req.images.isEmpty
+              ? Stream.value('<character>{"Traits": "1girl"}</character>')
+              : Stream.error(LlmException('不收', status: status));
+        },
+      );
+      addTearDown(vm.dispose);
+      final patch = await vm.assistCharacter({}, '银发', shots: [pic('封面', 1)]);
+      expect((patch.fields['traits'], patch.blind), ('1girl', true));
+      expect(seen.length, 2);
+      expect(seen.last.messages[1]['content'], contains('【图】没有带上'));
+      await expectLater(
+        vm.assistCharacter(
+          {},
+          '照这张',
+          shots: [pic('封面', 1)],
+          files: [pic('b', 2)],
+        ),
+        throwsA(isA<LlmException>()),
+      );
+      expect(seen.length, 3);
+      // 限流不是看不了图:照实报错,不去掉图重来。
+      status = 429;
+      await expectLater(
+        vm.assistCharacter({}, '银发', shots: [pic('封面', 1)]),
+        throwsA(isA<LlmException>()),
+      );
+      expect(seen.length, 4);
     });
   });
 

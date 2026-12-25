@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' show min;
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
@@ -15,19 +16,24 @@ import '../../../data/services/character_store.dart';
 import '../../../data/services/config_service.dart';
 import '../../core/gallery.dart';
 import '../../core/native_drop.dart';
+import '../../core/scroll_strip.dart';
 import '../../core/smooth_scroll.dart';
 import '../../core/standing_art.dart';
 import '../../core/blur_veil.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../settings/settings_sections.dart';
+import '../studio/attachment_input.dart';
+import '../studio/attachment_view.dart';
 import '../studio/image_viewer.dart';
+import '../studio/markdown_text.dart';
 import 'official_art_dialog.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';
 
 part 'character_cards.dart';
 part 'character_dialog.dart';
+part 'character_dialog_assist.dart';
 part 'character_dialog_parts.dart';
 
 /// 内置角色一次最多列出几个。
@@ -262,6 +268,7 @@ class _CharactersPageState extends State<CharactersPage> {
         draw: widget.draw,
         versions: widget.config?.config.artVersions ?? 1,
         nl: widget.config?.config.characterNl ?? false,
+        compress: widget.config?.config.compressImages ?? true,
         onNl: (v) {
           final c = widget.config;
           c?.update(c.config.copyWith(characterNl: v));

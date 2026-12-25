@@ -116,6 +116,11 @@ class Attachment {
   }();
 }
 
+/// 把一个文本附件包成带边界的一段,放进发给模型的话里。
+String fileBlock(String name, String text) =>
+    '<file name="${name.replaceAll('"', "'")}">\n'
+    '${text.replaceAll('</file>', '</ file>')}\n</file>';
+
 /// 把对话里的附件存成文件(工作台存盘时用):[dir] 里每个附件一个文件,
 /// 文件名是内容的 SHA-1,所以同一张图只存一份。存盘的 JSON 里只记文件名。
 // ponytail: 存盘时在界面线程里同步算哈希、写文件(一张最多 10 MB,只算一次);
@@ -210,10 +215,11 @@ class AttachmentException implements Exception {
   String toString() => message;
 }
 
-/// 大图缩小、转成有损 WebP。不够大、是动图、解不开、转完反而更大时原样返回。
+/// 大图缩小、转成有损 WebP。不够大、压过了、是动图、解不开、转完反而更大时原样返回。
 Future<Attachment> compressImage(Attachment a) async {
   final bytes = a.bytes;
   if (bytes == null || bytes.length <= compressAboveBytes) return a;
+  if (a.compressed) return a;
   if (a.mime == 'image/gif') return a;
   // 解码和编码都很费时,放到另一个线程,窗口不卡。
   final out = await Isolate.run(() => _toWebP(bytes));

@@ -107,11 +107,6 @@ const _maxLocalCalls = 2;
 /// 一条回复最多转给区域控制几页(一个 `<ask-layout>` 一页)。
 const _maxAsks = 6;
 
-/// 把一个文本附件包成带边界的一段,做法同 [_skillBlock]。
-String _fileBlock(String name, String text) =>
-    '<file name="${name.replaceAll('"', "'")}">\n'
-    '${text.replaceAll('</file>', '</ file>')}\n</file>';
-
 /// 每段对照译文的语言(见 `AppConfig.glossLanguage`):写进要求里的名字和例句。
 const _glossLanguages = {
   'zh': (name: '简体中文', example: ['一尊巨大的白色天使雕像,纹理如脉络,翅膀收拢……', '高窗射入的低角度硬光……']),

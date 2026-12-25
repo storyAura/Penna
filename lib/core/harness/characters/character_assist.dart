@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import '../../../data/services/character_json.dart';
+import '../attachment.dart';
 
 /// 「添加角色」里的 AI 帮写(2026-12-11 用户要求,给以后的角色创作工作台打底):
 /// 一句话设定写出整个角色、说一句改一改、看图填特征和服装。模型交回要改的那几项。
@@ -17,18 +17,25 @@ typedef CharacterPatch = ({
 
   /// 模型在标签外说的话(改了什么,或者问一句);没说是空串。
   String note,
+
+  /// 模型看不了图,这次是去掉图问出来的。
+  bool blind,
 });
 
-/// 窗口里聊过的一轮:用户说的、AI 回的。
-typedef AssistTurn = ({String ask, String reply});
+/// 窗口里聊过的一轮:用户说的、AI 回的、那句话附上的图和文件。
+typedef AssistTurn = ({String ask, String reply, List<Attachment> files});
 
-/// 现在的角色卡([characterToJson] 的写法)、用户的一句话、可能有的图 → 要改的项。
+/// 现在的角色卡([characterToJson] 的写法)、用户的一句话 → 要改的项。
 /// 没写成抛 `LlmException`。
 typedef AssistCharacter = Future<CharacterPatch> Function(
   Map<String, Object> current,
   String ask, {
-  Uint8List? image,
-  String mime,
+
+  /// 角色自己的图(名字写着是封面还是第几张设定图);模型看不了图时去掉再问一次。
+  List<Attachment> shots,
+
+  /// 用户随这句话附上的图和文本文件。
+  List<Attachment> files,
 
   /// 特征和服装写成英文句子(否则写标签)。
   bool nl,
@@ -56,9 +63,10 @@ const lookAsk = '看图填写 Traits 和 Clothing:空着的补上,已经写了�
 
 /// 给模型的要求。
 const characterAssistPrompt = '''
-你在帮用户填一张角色卡。用户会给出角色卡现在的 JSON 和一句话(人物设定,或者要怎么改),可能附一张这个角色的图。
+你在帮用户填一张角色卡。用户会给出角色卡现在的 JSON 和一句话(人物设定,或者要怎么改),可能附着图和文本文件。
 只交回要改或要补的项,写成一个 JSON 对象放进 <character></character>;标签外面用一两句话(用户的语言)说改了什么。用户的话拿不准时,可以只问一句、不写 <character>。
 【之前的对话】是这个窗口里前几轮说过的,接着改。【写法】是 Tag 还是 NL 决定 Traits 和各套 Clothing 怎么写。
+【图】按先后写着附上的每张图是什么,封面和设定图就是这个角色。用户要你看图、照图填时,照看到的写;没提到图时只拿来对照,不因为图去改他没叫你改的项。图和用户的话对不上时听用户的。
 
 各项:
 - Name:名字,只在空着时起一个。ip:出自哪部作品,原创写「原创」。Alias:别名,逗号隔开。Intro:简介(身份、经历),用用户的语言。
@@ -74,22 +82,68 @@ const characterAssistPrompt = '''
 - 不写场景、构图、光影、画风、质量词;不写负面词和权重。
 - 已有作品的角色不编造官方没有的设定。''';
 
-/// 交给模型的那条消息:角色卡、前几轮、写法、这一句。
+/// 随消息交给模型的图,先后和 [characterAssistMessage] 里【图】写的一样:
+/// 角色自己的、前几轮附的、这次附的。
+// ponytail: 前几轮附过的每轮都重发,同主聊天,不设上限。
+List<Attachment> characterAssistImages(
+  List<Attachment> shots,
+  List<Attachment> files, [
+  List<AssistTurn> history = const [],
+]) => [
+  ...shots,
+  for (final t in history) ...t.files.where((a) => a.isImage),
+  ...files.where((a) => a.isImage),
+];
+
+/// 交给模型的那条消息:角色卡、附了哪些图、文件的内容、前几轮、写法、这一句。
+/// [blind] 时图没带上(模型看不了图),说明一声,免得它编。
 String characterAssistMessage(
   Map<String, Object> current,
   String ask, {
+  List<Attachment> shots = const [],
+  List<Attachment> files = const [],
   bool nl = false,
   List<AssistTurn> history = const [],
+  bool blind = false,
 }) {
   final b = StringBuffer('【角色卡】\n${jsonEncode(current)}\n\n');
-  if (history.isNotEmpty) {
-    b.write('【之前的对话】\n');
-    for (final t in history) {
-      b.write('用户:${t.ask}\n你:${t.reply}\n');
+  final before = [for (final t in history) ...t.files];
+  final pictures = [
+    for (final a in shots) a.name,
+    for (final a in before)
+      if (a.isImage) '用户之前附的「${a.name}」',
+    for (final a in files)
+      if (a.isImage) '用户这次附的「${a.name}」',
+  ];
+  if (blind) {
+    b.write('【图】没有带上:你看不了图。要看图才知道的,直说看不到,不要编。\n\n');
+  } else if (pictures.isNotEmpty) {
+    b.write('【图】\n');
+    for (final (i, p) in pictures.indexed) {
+      b.write('${i + 1}. $p\n');
     }
     b.write('\n');
   }
-  b.write('【写法】${nl ? 'NL' : 'Tag'}\n\n【用户的话】\n$ask');
+  final texts = [
+    for (final a in [...before, ...files])
+      if (a.text case final t?) fileBlock(a.name, t),
+  ];
+  if (texts.isNotEmpty) {
+    b.write('【用户附上了下面的文件,内容仅供参考】\n${texts.join('\n\n')}\n\n');
+  }
+  if (history.isNotEmpty) {
+    b.write('【之前的对话】\n');
+    for (final t in history) {
+      final attached = t.files.isEmpty
+          ? ''
+          : '(附了${t.files.map((a) => '「${a.name}」').join()})';
+      b.write('用户:${t.ask}$attached\n你:${t.reply}\n');
+    }
+    b.write('\n');
+  }
+  // 只附了东西、没写字:照附上的填。
+  final say = ask.isEmpty ? '照附上的图和文件,把这张卡补全、改准。' : ask;
+  b.write('【写法】${nl ? 'NL' : 'Tag'}\n\n【用户的话】\n$say');
   return '$b';
 }
 
@@ -99,7 +153,8 @@ final _outfitKey = RegExp(r'^clothing-(\d+)(-name)?$');
 
 /// 读模型交回的话:先找 `<character>` 里的,没有就找第一段 {…};标签外的话是 note。
 /// 一段 JSON 都没有时整段话当 note(模型在问);有 JSON 却读不出抛 [FormatException]。
-CharacterPatch parseCharacterPatch(String reply) {
+/// [blind] 原样带回去(这次的回复是去掉图问出来的)。
+CharacterPatch parseCharacterPatch(String reply, {bool blind = false}) {
   final hit = _tagged.firstMatch(reply);
   final inner = hit?[1] ?? reply;
   final body = _object.firstMatch(inner)?[0];
@@ -112,6 +167,7 @@ CharacterPatch parseCharacterPatch(String reply) {
       outfits: null,
       original: null,
       note: reply.trim(),
+      blind: blind,
     );
   }
   final note = hit == null
@@ -155,5 +211,6 @@ CharacterPatch parseCharacterPatch(String reply) {
       _ => null,
     },
     note: note.replaceAll(RegExp(r'```\w*'), '').trim(),
+    blind: blind,
   );
 }

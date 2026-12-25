@@ -717,7 +717,7 @@ extension StudioContext on StudioViewModel {
   String _withReferences(ChatMessage message, Set<String> alreadySent) {
     final files = [
       for (final a in message.attachments)
-        if (a.text != null) _fileBlock(a.name, a.text!),
+        if (a.text != null) fileBlock(a.name, a.text!),
     ];
     // 文件是用户从外面拿来的文字:和 Skill 一样标清边界。
     final text = [

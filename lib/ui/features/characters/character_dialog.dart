@@ -57,7 +57,7 @@ Future<CharacterImage?> readCharacterImage(
 typedef _Outfit = ({int key, String name, String prompt});
 
 /// 添加或修改一个角色(2026-12-11 用户要求改成能创作的样子,给以后的角色创作工作台打底):
-/// 左边是封面和几张设定图(看图填表、试出一张),右边是 AI 帮写和各项。
+/// 左边是封面和几张设定图(看图填表、试出一张),中间是各项,右边整栏是 AI 帮写。
 class _CharacterDialog extends StatefulWidget {
   const _CharacterDialog({
     required this.store,
@@ -70,6 +70,7 @@ class _CharacterDialog extends StatefulWidget {
     this.versions = 1,
     this.nl = false,
     this.onNl,
+    this.compress = true,
   });
 
   final CharacterStore store;
@@ -93,11 +94,15 @@ class _CharacterDialog extends StatefulWidget {
   final bool nl;
   final ValueChanged<bool>? onNl;
 
+  /// 附给 AI 的大图先压缩(`AppConfig.compressImages`)。
+  final bool compress;
+
   @override
   State<_CharacterDialog> createState() => _CharacterDialogState();
 }
 
-class _CharacterDialogState extends State<_CharacterDialog> {
+class _CharacterDialogState extends State<_CharacterDialog>
+    with AttachmentInput<_CharacterDialog> {
   late final _f = {
     'name': widget.entry.name,
     'ip': widget.entry.ip,
@@ -126,8 +131,8 @@ class _CharacterDialogState extends State<_CharacterDialog> {
   /// 试出来的图(罩 [BlurVeil])。
   final _drawn = <String>{};
 
-  /// 正拖着文件悬在窗口上。
-  var _over = false;
+  /// 正拖着文件悬在窗口上(放进设定图)、悬在右边那栏上(附给 AI)。
+  var _over = false, _overChat = false;
   var _saving = false, _failed = false;
 
   /// 正在试出图的:-1 是默认服装,别的是那套服装的 key。
@@ -136,18 +141,42 @@ class _CharacterDialogState extends State<_CharacterDialog> {
   /// AI 正在做什么;没在做是 null。
   String? _busy;
 
+  /// 正在压缩刚放进来的大图。和 [_busy] 分开记:AI 写着时也能放图。
+  var _packing = false;
+
   /// AI 改了的、等用户挑的几项;没有是 null。
   List<_Change>? _review;
 
   /// 每项挑了第几个(-1 是保留原来的)。
   final _picks = <String, int>{};
   final _ask = TextEditingController();
+  final _askFocus = FocusNode();
+
+  /// 说了、还没等到回话的那句。
+  ({String ask, List<Attachment> files})? _pending;
+
+  /// 带给 AI 看的图里用户点过的:带还是不带(没点过的见 [_Assist._refs])。
+  final _refPick = <CharacterShot, bool>{};
+
+  /// 压好的图,见 [_Assist._artOf]。
+  final _arts = <CharacterShot, Attachment>{};
+
+  /// 表单滚到哪。
+  final _form = SmoothScrollController();
 
   /// AI 写特征和服装用句子还是标签。
   late var _nl = widget.nl;
 
   /// 这个窗口里和 AI 聊过的几轮(2026-12-17 用户要求能慢慢改),关窗就没了。
   final _talk = <AssistTurn>[];
+
+  @override
+  bool get compressAttachments => widget.compress;
+  @override
+  FocusNode get inputFocus => _askFocus;
+
+  /// 给零件文件里的扩展用(它们不能直接调 setState)。
+  void _redraw(VoidCallback change) => setState(change);
 
   void _setNl(bool v) {
     setState(() => _nl = v);
@@ -157,6 +186,8 @@ class _CharacterDialogState extends State<_CharacterDialog> {
   @override
   void dispose() {
     _ask.dispose();
+    _askFocus.dispose();
+    _form.dispose();
     super.dispose();
   }
 
@@ -327,11 +358,11 @@ class _CharacterDialogState extends State<_CharacterDialog> {
       final image = await readCharacterImage(
         context,
         path,
-        onCompress: () => setState(() => _busy = tr('正在压缩')),
+        onCompress: () => setState(() => _packing = true),
       );
       if (!mounted) return;
       setState(() {
-        _busy = null;
+        _packing = false;
         if (image != null) _shots = [..._shots, (path: path, fresh: image)];
       });
     }
@@ -362,6 +393,18 @@ class _CharacterDialogState extends State<_CharacterDialog> {
         if (j != i) x,
     ];
   });
+
+  /// 一张设定图;试出来的罩 [BlurVeil]。
+  Widget _shotImage(String path, {required int cache}) {
+    final image = Image.file(
+      File(path),
+      fit: BoxFit.contain,
+      cacheWidth: cache,
+      errorBuilder: (_, _, _) =>
+          Icon(Icons.broken_image_outlined, color: PennaColors.slate400),
+    );
+    return _drawn.contains(path) ? BlurVeil(child: image) : image;
+  }
 
   void _choose(String key, int i) => setState(() => _picks[key] = i);
 
@@ -403,174 +446,6 @@ class _CharacterDialogState extends State<_CharacterDialog> {
     }
   }
 
-  String _why(Object e) => e is LlmException ? e.message : '${e.runtimeType}';
-
-  /// 「AI 帮写」:照输入框里的一句话写或改。
-  Future<void> _write() async {
-    final ask = _ask.text.trim();
-    if (ask.isEmpty || _busy != null) return;
-    setState(() => _busy = tr('AI 正在写'));
-    try {
-      final patch = await widget.assist!(
-        characterToJson(_entry),
-        ask,
-        nl: _nl,
-        history: List.of(_talk),
-      );
-      if (!mounted) return;
-      _ask.clear();
-      final changed = _apply(patch, quiet: true);
-      final reply = patch.note.isNotEmpty
-          ? patch.note
-          : changed.isEmpty
-          ? tr('AI 没有改动')
-          : tr('改了:{0}', [changed.map(_fieldLabel).join('、')]);
-      setState(() => _talk.add((ask: ask, reply: reply)));
-    } on Object catch (e) {
-      if (!mounted) return;
-      showToast(context, tr('没写成:{0}', [_why(e)]), warn: true);
-    } finally {
-      if (mounted) setState(() => _busy = null);
-    }
-  }
-
-  /// 「看图填表」:封面交给模型填特征和默认服装,同时照 CHA 角色卡写「用户自定义」。
-  Future<void> _look() async {
-    if (_shots.isEmpty || _busy != null) return;
-    final shot = _shots.first;
-    final Uint8List bytes;
-    try {
-      bytes = Uint8List.fromList(
-        shot.fresh?.bytes ?? await File(shot.path).readAsBytes(),
-      );
-    } on FileSystemException {
-      if (mounted) showToast(context, tr('读不了这张图'), warn: true);
-      return;
-    }
-    if (!mounted) return;
-    final ext = shot.fresh?.ext ?? shot.path.split('.').last.toLowerCase();
-    final mime = imageMimes[ext] ?? 'image/png';
-    final name = _f['name']!.trim();
-    setState(() => _busy = tr('正在看图'));
-    String? why;
-    final patch = widget
-        .assist!(
-          characterToJson(_entry),
-          lookAsk,
-          image: bytes,
-          mime: mime,
-          nl: _nl,
-        )
-        .then<CharacterPatch?>(
-          (p) => p,
-          onError: (Object e) {
-            why = _why(e);
-            return null;
-          },
-        );
-    final describe = widget.describe;
-    final customs = describe == null
-        ? null
-        : describeArtVersions(
-            describe,
-            bytes,
-            mime,
-            name.isEmpty ? 'The character' : name,
-            _f['ip']!.trim(),
-            widget.versions.clamp(1, characterCardVariants),
-          );
-    final got = await patch;
-    final texts = await customs;
-    if (!mounted) return;
-    setState(() => _busy = null);
-    if (got == null && (texts?.texts.isEmpty ?? true)) {
-      return showToast(
-        context,
-        tr('没写成:{0}', [why ?? texts?.why ?? '']),
-        warn: true,
-      );
-    }
-    _apply(
-      got ?? (fields: const {}, outfits: null, original: null, note: ''),
-      customs: texts?.texts ?? const [],
-    );
-  }
-
-  /// 收下 AI 交回的改动:空着的直接填,已经写了的放进对比里让用户挑;
-  /// [customs] 是看图写的几版「用户自定义」。交回动了哪几项;[quiet] 时没改动也不提示。
-  List<String> _apply(
-    CharacterPatch patch, {
-    List<String> customs = const [],
-    bool quiet = false,
-  }) {
-    final changes = <_Change>[];
-    final filled = <String>[];
-    void offer(String key, List<String> options) {
-      final old = _f[key]!;
-      final fresh = [
-        for (final o in options.toSet())
-          if (o.trim().isNotEmpty && o.trim() != old.trim()) o.trim(),
-      ];
-      if (fresh.isEmpty) return;
-      if (old.trim().isEmpty && fresh.length == 1) {
-        _f[key] = fresh.single;
-        filled.add(key);
-      } else {
-        changes.add((key: key, old: old, options: fresh, outfits: null));
-      }
-    }
-
-    for (final MapEntry(:key, :value) in patch.fields.entries) {
-      if (key == 'custom' && customs.isNotEmpty) continue;
-      offer(key, [value]);
-    }
-    if (customs.isNotEmpty) offer('custom', customs);
-    if (patch.outfits case final list? when list.isNotEmpty) {
-      final next = [
-        for (final o in list) (key: _nextKey++, name: o.name, prompt: o.prompt),
-      ];
-      if (_outfits.every((o) => o.name.isEmpty && o.prompt.isEmpty)) {
-        _outfits = next;
-        filled.add('outfits');
-      } else {
-        changes.add((
-          key: 'outfits',
-          old: _outfitText(_outfits),
-          options: [_outfitText(next)],
-          outfits: next,
-        ));
-      }
-    }
-    setState(() {
-      if (patch.original == true) _original = true;
-      _picks.clear();
-      _review = changes.isEmpty ? null : changes;
-    });
-    if (changes.isEmpty && filled.isEmpty && !quiet) {
-      showToast(context, tr('AI 没有改动'));
-    }
-    return [...filled, for (final c in changes) c.key];
-  }
-
-  static String _outfitText(List<_Outfit> outfits) => [
-    for (final o in outfits)
-      o.name.isEmpty ? o.prompt : '${o.name}: ${o.prompt}',
-  ].join('\n');
-
-  /// 照挑的换上;-1 是保留原来的。
-  void _settle({required bool take}) => setState(() {
-    for (final c in take ? _review ?? const <_Change>[] : const <_Change>[]) {
-      final i = _picks[c.key] ?? 0;
-      if (i < 0) continue;
-      if (c.outfits case final o?) {
-        _outfits = o;
-      } else {
-        _f[c.key] = c.options[i];
-      }
-    }
-    _review = null;
-  });
-
   /// 设定那几格:标了原创或已经写了才显示。
   bool get _showPersona =>
       _original ||
@@ -579,7 +454,6 @@ class _CharacterDialogState extends State<_CharacterDialog> {
   Widget _fields() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (_review != null) ...[_ReviewPanel(this), const SizedBox(height: 12)],
       _field('name'),
       const SizedBox(height: 8),
       Row(
@@ -638,59 +512,125 @@ class _CharacterDialogState extends State<_CharacterDialog> {
     ],
   );
 
-  @override
-  Widget build(BuildContext context) {
+  /// 左边和中间:图片、表单,底下是取消和保存。[narrow] 时图叠在表单上面一起滚。
+  Widget _main({required bool narrow}) {
     final ready =
         _f['name']!.trim().isNotEmpty && _f['traits']!.trim().isNotEmpty;
-    final screen = MediaQuery.sizeOf(context);
-    final height = (screen.height * 0.85).clamp(420.0, 860.0);
-    final width = (screen.width * 0.8).clamp(820.0, 1080.0);
-    final dialog = PennaDropTarget(
-      onHover: (over) => setState(() => _over = over),
-      onDrop: (d) => _addFiles(d.files.map((f) => f.path)),
-      child: AlertDialog(
-        title: Text(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
           widget.id == null ? tr('添加角色') : tr('修改角色'),
-          style: const TextStyle(fontSize: 16),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
-        content: SizedBox(
-          width: width,
-          height: height,
+        const SizedBox(height: 14),
+        Expanded(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: 220,
-                child: SingleChildScrollView(child: _ShotsColumn(this)),
-              ),
-              const SizedBox(width: 20),
+              if (!narrow) ...[
+                SizedBox(
+                  width: 220,
+                  child: SingleChildScrollView(child: _ShotsColumn(this)),
+                ),
+                const SizedBox(width: 20),
+              ],
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (widget.assist != null) ...[
-                      _AssistBar(this),
-                      const SizedBox(height: 12),
+                child: SingleChildScrollView(
+                  controller: _form,
+                  // 右边让出滚动条的位置。
+                  padding: const EdgeInsets.only(right: 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_review != null) ...[
+                        _ReviewPanel(this),
+                        const SizedBox(height: 12),
+                      ],
+                      if (narrow) ...[
+                        _ShotsColumn(this),
+                        const SizedBox(height: 16),
+                      ],
+                      _fields(),
                     ],
-                    Expanded(child: SingleChildScrollView(child: _fields())),
-                  ],
+                  ),
                 ),
               ),
             ],
           ),
         ),
-        actions: [
-          if (_failed)
-            Text(tr('保存失败'), style: TextStyle(color: PennaColors.diffDelText)),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(tr('取消')),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            if (_failed)
+              Flexible(
+                child: Text(
+                  tr('保存失败'),
+                  style: TextStyle(color: PennaColors.diffDelText),
+                ),
+              ),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(tr('取消')),
+            ),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: ready && !_saving ? _save : null,
+              child: Text(tr('保存')),
+            ),
+            const SizedBox(width: 6),
+          ],
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const inset = 24.0;
+    final chat = widget.assist != null;
+    final screen = MediaQuery.sizeOf(context);
+    final width = min(screen.width - inset * 2, chat ? 1280.0 : 1000.0);
+    final side = chat ? (width * 0.3).clamp(280.0, 360.0) : 0.0;
+    final dialog = PennaDropTarget(
+      onHover: (over) => setState(() => _over = over),
+      onDrop: (d) => _addFiles(d.files.map((f) => f.path)),
+      child: AlertDialog(
+        insetPadding: const EdgeInsets.all(inset),
+        contentPadding: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        content: SizedBox(
+          width: width,
+          height: min(screen.height - inset * 2, 960),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 18, 10, 14),
+                  child: _main(narrow: width - side < 640),
+                ),
+              ),
+              if (chat) ...[
+                VerticalDivider(width: 1, color: PennaColors.border),
+                SizedBox(
+                  width: side,
+                  child: PennaDropTarget(
+                    onHover: (over) => setState(() => _overChat = over),
+                    onDrop: (d) => attachFiles(d.files.map((f) => f.path)),
+                    // 空白处也算这一栏,拖到哪都收得到。
+                    child: ColoredBox(
+                      color: PennaColors.card,
+                      child: _AssistPane(this),
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
-          TextButton(
-            onPressed: ready && !_saving ? _save : null,
-            child: Text(tr('保存')),
-          ),
-        ],
+        ),
       ),
     );
     return PopScope(

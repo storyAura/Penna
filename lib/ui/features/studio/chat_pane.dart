@@ -1,16 +1,13 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:desktop_drop/desktop_drop.dart';
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
-import 'package:pasteboard/pasteboard.dart';
 
 import '../../../core/harness/attachment.dart';
 import '../../../core/harness/context_meter.dart';
@@ -25,6 +22,7 @@ import '../../core/tour_spot.dart';
 import '../../core/widgets.dart';
 import '../characters/official_art_dialog.dart';
 import '../../../data/services/skill_store.dart';
+import 'attachment_input.dart';
 import 'attachment_view.dart';
 import 'chat_message_view.dart';
 import 'chat_tabs.dart';
@@ -41,7 +39,6 @@ part 'thinking_picker.dart';
 part 'chat_header.dart';
 part 'side_chat_panel.dart';
 part 'chat_ideas.dart';
-part 'chat_attachments.dart';
 
 // 模型菜单里两个不是模型的选项;真实模型 id 是纯数字,不会撞上。
 const _byOrder = '#order';
@@ -93,7 +90,7 @@ class ChatPane extends StatefulWidget {
   State<ChatPane> createState() => _ChatPaneState();
 }
 
-class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
+class _ChatPaneState extends State<ChatPane> with AttachmentInput<ChatPane> {
   final _scroll = SmoothScrollController();
 
   /// 已经播过弹入动画的消息序号;滚回视野时不再重播。
@@ -114,11 +111,11 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
   final _side = GlobalKey<_SidePanelState>();
 
   @override
-  ConfigService get _config => widget.config;
+  bool get compressAttachments => widget.config.config.compressImages;
   @override
-  FocusNode get _inputFocus => widget.inputFocus;
+  FocusNode get inputFocus => widget.inputFocus;
   @override
-  void _onImage(Attachment a) => widget.onImage?.call(a);
+  void onImage(Attachment a) => widget.onImage?.call(a);
 
   /// 拖进来的文件:落在副聊天的浮窗上就给它,否则给主聊天。
   void _drop(DropDoneDetails details) {
@@ -128,7 +125,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
         box != null &&
         box.hasSize &&
         box.size.contains(box.globalToLocal(details.globalPosition));
-    onSide ? _side.currentState!._attach(paths) : _attach(paths);
+    onSide ? _side.currentState!.attachFiles(paths) : attachFiles(paths);
   }
 
   List<UserSkill> get _allSkills => widget.vm.skills?.all ?? builtinSkillList;
@@ -158,7 +155,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
     final a = widget.attach!.value;
     if (a == null) return;
     widget.attach!.value = null;
-    _reuse(a);
+    reuseAttachment(a);
   }
 
   /// 现在看的这场对话的第一条消息;换了就是换了一场对话。
@@ -302,7 +299,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
     final problem = widget.vm.send(
       widget.input.text,
       skillIds: _mentioned,
-      attachments: _attachments,
+      attachments: attachments,
     );
     if (problem != null) {
       showToast(context, problem, warn: true);
@@ -313,7 +310,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
     _toBottom();
     setState(() {
       _mentioned = const [];
-      _attachments = const [];
+      attachments = const [];
     });
   }
 
@@ -428,19 +425,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
       widget.vm.stop();
       return KeyEventResult.handled;
     }
-    _pasteOn(event);
-    final isEnter =
-        event is! KeyUpEvent &&
-        (event.logicalKey == LogicalKeyboardKey.enter ||
-            event.logicalKey == LogicalKeyboardKey.numpadEnter);
-    if (!isEnter ||
-        HardwareKeyboard.instance.isShiftPressed ||
-        widget.input.value.composing.isValid) {
-      return KeyEventResult.ignored;
-    }
-    // 按住 Enter 不放时只发一次,也不往输入框里塞换行。
-    if (event is KeyDownEvent) _send();
-    return KeyEventResult.handled;
+    return sendOnEnter(event, widget.input, _send);
   }
 
   @override
@@ -508,7 +493,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
         onFindArt: _findArt,
         flowEdits: widget.vm,
         onOpenLayout: widget.onOpenLayout,
-        onReuseAttachment: _reuse,
+        onReuseAttachment: reuseAttachment,
         comfy: widget.vm.comfy,
         soul: widget.vm.soulOn ? widget.vm.soul : null,
         onGenerate: (prompt) =>
@@ -722,7 +707,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
             quickActions: widget.config.config.quickActions,
             onQuickAction: widget.onQuickAction,
             onKey: _onKey,
-            onPaste: _pasteAttachments,
+            onPaste: pasteAttachments,
             onSend: _send,
             onStop: widget.vm.isStreaming ? widget.vm.stop : null,
             picker: _mention == null
@@ -732,7 +717,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
                     selected: _mentionIndex,
                     onPick: _pickMention,
                   ),
-            onAttach: _pickFiles,
+            onAttach: pickAttachments,
             autoApprove: widget.config.config.autoApprove,
             onAutoApprove: (on) => widget.config.update(
               widget.config.config.copyWith(autoApprove: on),
@@ -765,10 +750,10 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
                   prefix: widget.vm.layoutOnly ? tr('块 · ') : tr('段 · '),
                   onRemove: () => widget.vm.quoteSection(null),
                 ),
-              for (final (i, attachment) in _attachments.indexed)
+              for (final (i, attachment) in attachments.indexed)
                 AttachmentChip(
                   attachment: attachment,
-                  onRemove: () => _removeAttachment(i),
+                  onRemove: () => removeAttachment(i),
                 ),
               for (final (i, name) in _namesOf(_mentioned).indexed)
                 MentionChip(
