@@ -11,7 +11,10 @@ typedef _Actions = ({
 /// 一条存档复制出去的文字和卡片上的预览文字。
 /// 提示词用干净的(放回成稿时才带分段标注);布局复制的是交出去的 MOSS JSON,
 /// 预览是尺寸、框数和整体描述。
-({String clean, String preview}) _texts(ArchiveEntry entry, _Actions actions) {
+({String clean, String preview}) _texts(
+  ArchiveEntry entry,
+  String Function(Layout) export,
+) {
   if (entry.kind == archiveStory) {
     final p = readMangaEntry(entry);
     final text = p == null ? '' : p.story.fullText;
@@ -33,7 +36,7 @@ typedef _Actions = ({
   final clean = entry.kind == archiveLayout
       ? layout == null
             ? ''
-            : actions.export(layout)
+            : export(layout)
       : stripSectionLabels(entry.text);
   final preview = layout == null
       ? clean
@@ -270,7 +273,7 @@ class _PageCard extends StatelessWidget {
                     entry.kind == archiveLayout ? tr('复制 JSON') : tr('复制'),
                     () => copyWithToast(
                       context,
-                      _texts(entry, actions).clean,
+                      _texts(entry, actions.export).clean,
                       tr('已复制'),
                     ),
                   ),
@@ -346,7 +349,7 @@ class _EntryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (:clean, :preview) = _texts(entry, actions);
+    final (:clean, :preview) = _texts(entry, actions.export);
     return PennaCard(
       padding: const EdgeInsets.all(8),
       child: Column(

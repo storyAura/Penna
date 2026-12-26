@@ -9,6 +9,7 @@ class _Properties extends StatelessWidget {
     required this.config,
     required this.store,
     required this.dict,
+    required this.onSwap,
     required this.onDiscuss,
     required this.onToDraft,
     required this.cardKey,
@@ -27,6 +28,9 @@ class _Properties extends StatelessWidget {
   /// 角色库:「我的」和内置的,填角色卡用。
   final CharacterStore? store;
   final CharacterDict? dict;
+
+  /// 换角色:本系列每一页一起换(见 `StudioLayoutCast.swapCharacter`)。
+  final void Function(String from, String to, String card) onSwap;
 
   /// 带着第几块去右边的对话里改。
   final ValueChanged<int> onDiscuss;
@@ -56,7 +60,7 @@ class _Properties extends StatelessWidget {
           child: ListenableBuilder(
             listenable: config,
             builder: (context, _) =>
-                _JsonCard(board: board, onToDraft: onToDraft),
+                _JsonCard(board: board, config: config, onToDraft: onToDraft),
           ),
         ),
         Expanded(
@@ -73,6 +77,7 @@ class _Properties extends StatelessWidget {
                     config: config,
                     store: store,
                     dict: dict,
+                    onSwap: onSwap,
                   ),
                   if (count > 0)
                     Padding(
@@ -134,6 +139,15 @@ Widget _fieldAction(IconData icon, String tip, VoidCallback? onTap) => Tooltip(
   ),
 );
 
+/// 描述里能插的变量:一个角色一个小按钮;卡分了部件的,点开挑是哪一件。
+Map<String, List<String>> _castVars(Layout l) => {
+  for (final MapEntry(key: name, value: card) in l.cast.entries)
+    name: [
+      if (card.contains('【'))
+        for (final p in castPieces(name, card)) p.variable,
+    ],
+};
+
 /// 复制这一格的内容;空着时点不动。
 Widget _copyAction(BuildContext context, String text) => _fieldAction(
   Icons.copy,
@@ -141,18 +155,29 @@ Widget _copyAction(BuildContext context, String text) => _fieldAction(
   text.trim().isEmpty ? null : () => copyWithToast(context, text, tr('已复制')),
 );
 
+/// 展开着朝上、收着朝下的小箭头,换的时候转过去。
+Widget _chevron(BuildContext context, bool open, {Color? color}) =>
+    AnimatedRotation(
+      turns: open ? 0.5 : 0,
+      duration: Motion.of(context, Motion.base),
+      curve: Motion.expand,
+      child: Icon(Icons.expand_more, size: 16, color: color),
+    );
+
 class _SummaryCard extends StatefulWidget {
   const _SummaryCard({
     required this.board,
     required this.config,
     required this.store,
     required this.dict,
+    required this.onSwap,
   });
 
   final LayoutBoard board;
   final ConfigService config;
   final CharacterStore? store;
   final CharacterDict? dict;
+  final void Function(String from, String to, String card) onSwap;
 
   @override
   State<_SummaryCard> createState() => _SummaryCardState();
@@ -164,16 +189,6 @@ class _SummaryCardState extends State<_SummaryCard> {
 
   LayoutBoard get board => widget.board;
   ConfigService get config => widget.config;
-
-  Future<void> _fromLibrary() async {
-    final cast = await _pickCast(
-      context,
-      cast: board.layout.cast,
-      store: widget.store,
-      dict: widget.dict,
-    );
-    if (cast != null) board.setCast(cast);
-  }
 
   @override
   Widget build(BuildContext context) => PennaCard(
@@ -198,17 +213,13 @@ class _SummaryCardState extends State<_SummaryCard> {
                 ),
                 Tooltip(
                   message: _open ? tr('收起') : tr('展开'),
-                  child: Icon(
-                    _open ? Icons.expand_less : Icons.expand_more,
-                    size: 16,
-                    color: PennaColors.slate500,
-                  ),
+                  child: _chevron(context, _open, color: PennaColors.slate500),
                 ),
               ],
             ),
           ),
         ),
-        if (_open) _fields(context),
+        Fold(open: _open, child: _fields(context)),
       ],
     ),
   );
@@ -242,24 +253,11 @@ class _SummaryCardState extends State<_SummaryCard> {
             onChanged: (v) => board.setSummary(style: v),
           ),
           const SizedBox(height: 10),
-          PennaField(
-            key: ValueKey('cast-$r'),
-            label: tr('角色卡'),
-            value: castText(l.cast),
-            minLines: 2,
-            maxLines: null,
-            action: Row(
-              children: [
-                _fieldAction(
-                  Icons.person_add_alt_outlined,
-                  tr('从角色库填'),
-                  _fromLibrary,
-                ),
-                _copyAction(context, castText(l.cast)),
-              ],
-            ),
-            hint: tr('一行一个 · 名字: 英文外貌和服装'),
-            onChanged: (v) => board.setCast(parseCastText(v)),
+          _CastCards(
+            board: board,
+            store: widget.store,
+            dict: widget.dict,
+            onSwap: widget.onSwap,
           ),
           const SizedBox(height: 10),
           PennaField(
@@ -268,7 +266,7 @@ class _SummaryCardState extends State<_SummaryCard> {
             value: l.caption,
             minLines: 3,
             maxLines: null,
-            vars: [...l.cast.keys],
+            vars: _castVars(l),
             action: _copyAction(context, l.caption),
             hint: tr('画面整体的场景'),
             onChanged: (v) => board.setSummary(caption: v),
@@ -332,6 +330,7 @@ class _BoxCard extends StatelessWidget {
     String tip,
     VoidCallback? onPressed, {
     bool on = false,
+    Widget? child,
   }) => IconButton(
     tooltip: tip,
     iconSize: 16,
@@ -342,97 +341,101 @@ class _BoxCard extends StatelessWidget {
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     ),
     color: on ? PennaColors.primary : null,
-    icon: Icon(icon),
+    icon: child ?? Icon(icon),
     onPressed: onPressed,
   );
 
   /// 折叠时那一行。[shown] 为假时这一块在画布上屏蔽着:名字变淡,眼睛是闭着的;
   /// 不写进提示词的再加一道删除线。
-  Widget _header(LayoutBox b, Color color, bool shown) => Row(
-    children: [
-      ReorderableDragStartListener(
-        index: index,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.grab,
-          child: Tooltip(
-            message: tr('拖动换前后'),
-            child: Icon(
-              Icons.drag_indicator,
-              size: 18,
-              color: PennaColors.slate400,
-            ),
-          ),
-        ),
-      ),
-      const SizedBox(width: 4),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        color: color,
-        child: Text(
-          '${index + 1}',
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: Colors.white,
-          ),
-        ),
-      ),
-      const SizedBox(width: 8),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              b.name.trim().isEmpty ? layoutLabelName(b.label) : b.name.trim(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: shown && !b.muted ? null : PennaColors.slate400,
-                decoration: b.muted ? TextDecoration.lineThrough : null,
+  Widget _header(BuildContext context, LayoutBox b, Color color, bool shown) =>
+      Row(
+        children: [
+          ReorderableDragStartListener(
+            index: index,
+            child: MouseRegion(
+              cursor: SystemMouseCursors.grab,
+              child: Tooltip(
+                message: tr('拖动换前后'),
+                child: Icon(
+                  Icons.drag_indicator,
+                  size: 18,
+                  color: PennaColors.slate400,
+                ),
               ),
             ),
-            Text(
-              layoutLayerName(b.layer),
-              style: TextStyle(fontSize: 11, color: PennaColors.slate500),
+          ),
+          const SizedBox(width: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            color: color,
+            child: Text(
+              '${index + 1}',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
             ),
-          ],
-        ),
-      ),
-      // 转到镜头外的块在画布上本来就看不见,眼睛闭着、点不动。
-      _icon(
-        shown ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-        b.offscreen
-            ? tr('在镜头外')
-            : shown
-            ? tr('在画布上屏蔽')
-            : tr('在画布上显示'),
-        b.offscreen ? null : () => board.setHidden(index, shown),
-      ),
-      _icon(
-        b.muted
-            ? Icons.speaker_notes_off_outlined
-            : Icons.speaker_notes_outlined,
-        b.muted ? tr('写进提示词') : tr('不写进提示词'),
-        () => board.setMuted(index, !b.muted),
-        on: b.muted,
-      ),
-      _icon(
-        b.locked ? Icons.lock : Icons.lock_open_outlined,
-        b.locked ? tr('解锁') : tr('锁定(画布上拖不动)'),
-        () => board.setLocked(index, !b.locked),
-        on: b.locked,
-      ),
-      _icon(
-        open ? Icons.expand_less : Icons.expand_more,
-        open ? tr('收起') : tr('展开'),
-        onToggle,
-      ),
-      _icon(Icons.chat_bubble_outline, tr('讨论'), onDiscuss),
-      _icon(Icons.close, tr('删除'), onDelete),
-    ],
-  );
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  b.name.trim().isEmpty
+                      ? layoutLabelName(b.label)
+                      : b.name.trim(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: shown && !b.muted ? null : PennaColors.slate400,
+                    decoration: b.muted ? TextDecoration.lineThrough : null,
+                  ),
+                ),
+                Text(
+                  layoutLayerName(b.layer),
+                  style: TextStyle(fontSize: 11, color: PennaColors.slate500),
+                ),
+              ],
+            ),
+          ),
+          // 转到镜头外的块在画布上本来就看不见,眼睛闭着、点不动。
+          _icon(
+            shown ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+            b.offscreen
+                ? tr('在镜头外')
+                : shown
+                ? tr('在画布上屏蔽')
+                : tr('在画布上显示'),
+            b.offscreen ? null : () => board.setHidden(index, shown),
+          ),
+          _icon(
+            b.muted
+                ? Icons.speaker_notes_off_outlined
+                : Icons.speaker_notes_outlined,
+            b.muted ? tr('写进提示词') : tr('不写进提示词'),
+            () => board.setMuted(index, !b.muted),
+            on: b.muted,
+          ),
+          _icon(
+            b.locked ? Icons.lock : Icons.lock_open_outlined,
+            b.locked ? tr('解锁') : tr('锁定(画布上拖不动)'),
+            () => board.setLocked(index, !b.locked),
+            on: b.locked,
+          ),
+          _icon(
+            Icons.expand_more,
+            open ? tr('收起') : tr('展开'),
+            onToggle,
+            child: _chevron(context, open),
+          ),
+          _icon(Icons.chat_bubble_outline, tr('讨论'), onDiscuss),
+          _icon(Icons.close, tr('删除'), onDelete),
+        ],
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -445,21 +448,18 @@ class _BoxCard extends StatelessWidget {
       child: PennaCard(
         padding: const EdgeInsets.fromLTRB(6, 4, 4, 4),
         borderColor: selected ? color : null,
-        child: AnimatedSize(
-          duration: Motion.base,
-          curve: Motion.swift,
-          alignment: Alignment.topCenter,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _header(b, color, board.shown(index)),
-              if (open)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
-                  child: _details(context, b, r),
-                ),
-            ],
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _header(context, b, color, board.shown(index)),
+            Fold(
+              open: open,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+                child: _details(context, b, r),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -569,7 +569,7 @@ class _BoxCard extends StatelessWidget {
         value: b.caption,
         minLines: 3,
         maxLines: null,
-        vars: [...board.layout.cast.keys],
+        vars: _castVars(board.layout),
         action: _copyAction(context, b.caption),
         focusNode: b.label == 'text' ? null : focus,
         onChanged: (v) => _edit((b) => b.copyWith(caption: v)),
@@ -582,9 +582,16 @@ class _BoxCard extends StatelessWidget {
 const _jsonMaxHeight = 240.0;
 
 class _JsonCard extends StatelessWidget {
-  const _JsonCard({required this.board, required this.onToDraft});
+  const _JsonCard({
+    required this.board,
+    required this.config,
+    required this.onToDraft,
+  });
 
   final LayoutBoard board;
+
+  /// 框的坐标怎么写存在设置里(所有布局共用)。
+  final ConfigService config;
   final VoidCallback onToDraft;
 
   /// 把剪贴板里的一份布局 JSON 换到画板上(别处写好的、带名字的都行)。
@@ -624,7 +631,28 @@ class _JsonCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tr('框的坐标'),
+                  style: TextStyle(fontSize: 11.5, color: PennaColors.slate500),
+                ),
+              ),
+              Tooltip(
+                message: tr('像素:从画布中心量,MOSS-Image 的写法\n比例:左上角 0,右下角 1000'),
+                child: SegmentSwitch(
+                  dense: true,
+                  items: [(false, tr('像素')), (true, tr('比例'))],
+                  selected: config.config.layoutRatio,
+                  onChanged: (v) =>
+                      config.update(config.config.copyWith(layoutRatio: v)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           // 一直在顶上:JSON 长了在自己的框里滚,不把下面各块挤没。
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: _jsonMaxHeight),

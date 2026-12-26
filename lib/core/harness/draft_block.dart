@@ -17,6 +17,10 @@ class AgentDraft {
     this.replace = false,
     this.delete = false,
     this.move,
+    this.copy = false,
+    this.from,
+    this.only = const {},
+    this.total,
   });
 
   final List<DraftSection> sections;
@@ -30,7 +34,20 @@ class AgentDraft {
   /// 写的是「新系列」或已有的系列名;不是挪页时为 null。
   final String? move;
 
-  /// 这份是要写进成稿的;删页、挪页的不是。
+  /// 写的是 `copy=` 不是 `move=`:复制一份过去,原来的页留着(2026-12-26 用户反馈:叫 Agent
+  /// 把这个系列的页复制到新系列,它把每一页重新写了一遍)。
+  final bool copy;
+
+  /// 从哪个系列拿页(`from="系列名"`,工作区里的、档案库里存着的都行);null 是眼前这个系列。
+  final String? from;
+
+  /// 复制时只要哪几段(`only="角色,画风"`,写分段标注);空的是整页。
+  final Set<String> only;
+
+  /// 这条回复一共要写几页(`total="20"`,写在第一份上),算进度用。
+  final int? total;
+
+  /// 这份是要写进成稿的;删页、挪页、复制页的不是。
   bool get writes => !delete && move == null;
 
   /// `<draft replace>`:整篇重写,放进去时整篇换掉,没写到的旧段都删掉(不按标注并进去)。
@@ -533,7 +550,7 @@ String _withoutPartial(String text, String tag) {
     final attrs = {
       for (final a in _attr.allMatches(open[1] ?? '')) a[1]!: a[2]!.trim(),
     };
-    final move = attrs['move'];
+    final move = attrs['move'] ?? attrs['copy'];
     if (sections.isNotEmpty || end < 0 || delete || move != null) {
       drafts.add(
         AgentDraft(
@@ -546,6 +563,13 @@ String _withoutPartial(String text, String tag) {
           replace: flags.contains('replace'),
           delete: delete,
           move: move,
+          copy: move != null && attrs['move'] == null,
+          from: attrs['from'],
+          total: int.tryParse(attrs['total'] ?? ''),
+          only: {
+            for (final l in (attrs['only'] ?? '').split(RegExp('[,，、]')))
+              if (l.trim().isNotEmpty) l.trim(),
+          },
         ),
       );
     }

@@ -138,6 +138,32 @@ class PopIn extends StatelessWidget {
   }
 }
 
+/// 折叠展开:内容跟着高度一起长出来、缩回去,收完才拿掉
+/// (2026-12-26 用户反馈:区域控制的展开没有过渡)。
+class Fold extends StatelessWidget {
+  const Fold({super.key, required this.open, required this.child});
+
+  final bool open;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(end: open ? 1 : 0),
+    duration: Motion.of(context, Motion.base),
+    curve: Motion.expand,
+    child: child,
+    builder: (_, t, child) => t == 0
+        ? const SizedBox(width: double.infinity)
+        : ClipRect(
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: t,
+              child: child,
+            ),
+          ),
+  );
+}
+
 /// 可选中的小药丸,用来代替 Material 自带的 Chip。
 class PennaChip extends StatelessWidget {
   const PennaChip({
@@ -433,6 +459,60 @@ Map<ContextMenuButtonType, (String, IconData)> get _menuItems => {
   ContextMenuButtonType.delete: (tr('删除'), Icons.delete_outline),
 };
 
+Widget _menuRow(String label, IconData icon, VoidCallback? run) => InkWell(
+  onTap: run,
+  borderRadius: BorderRadius.circular(6),
+  child: Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+    child: Row(
+      children: [
+        Icon(icon, size: 15, color: PennaColors.slate500),
+        const SizedBox(width: 10),
+        Text(label, style: TextStyle(fontSize: 13, color: PennaColors.text)),
+      ],
+    ),
+  ),
+);
+
+Widget _menuPanel(Offset anchor, List<Widget> rows) => CustomSingleChildLayout(
+  delegate: DesktopTextSelectionToolbarLayoutDelegate(anchor: anchor),
+  child: Material(
+    color: PennaColors.card,
+    elevation: 8,
+    shadowColor: const Color(0x330F172A),
+    clipBehavior: Clip.antiAlias,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(10),
+      side: BorderSide(color: PennaColors.border),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(4),
+      child: IntrinsicWidth(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 148),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: rows,
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+/// 能跨段选中的只读文字(`SelectionArea`)上的右键菜单,样子和 [pennaTextMenu] 一样。
+Widget pennaSelectionMenu(BuildContext context, SelectableRegionState state) {
+  final rows = [
+    for (final item in state.contextMenuButtonItems)
+      if (_menuItems[item.type] case (final label, final icon))
+        _menuRow(label, icon, item.onPressed),
+  ];
+  return rows.isEmpty
+      ? const SizedBox.shrink()
+      : _menuPanel(state.contextMenuAnchors.primaryAnchor, rows);
+}
+
 /// 文字上的右键菜单:系统那几项换成中文,样子和别处的弹出菜单一致。
 /// [extra] 是选中了文字才有的几项(名字、图标、要做的事),和系统那几项之间隔一条线。
 Widget pennaTextMenu(
@@ -441,25 +521,11 @@ Widget pennaTextMenu(
   List<(String, IconData, VoidCallback)> extra = const [],
   VoidCallback? onPaste,
 }) {
-  Widget row(String label, IconData icon, VoidCallback? run) => InkWell(
-    onTap: run,
-    borderRadius: BorderRadius.circular(6),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      child: Row(
-        children: [
-          Icon(icon, size: 15, color: PennaColors.slate500),
-          const SizedBox(width: 10),
-          Text(label, style: TextStyle(fontSize: 13, color: PennaColors.text)),
-        ],
-      ),
-    ),
-  );
   final system = [
     for (final item in state.contextMenuButtonItems)
       if (onPaste == null || item.type != ContextMenuButtonType.paste)
         if (_menuItems[item.type] case (final label, final icon))
-          (item.type, row(label, icon, item.onPressed)),
+          (item.type, _menuRow(label, icon, item.onPressed)),
   ];
   // 给了 [onPaste] 时「粘贴」总在:剪贴板里是图片、文件时系统那项不出现。
   if (onPaste != null && !state.widget.readOnly) {
@@ -468,7 +534,7 @@ Widget pennaTextMenu(
     );
     system.insert(at < 0 ? system.length : at, (
       ContextMenuButtonType.paste,
-      row(tr('粘贴'), Icons.content_paste, () {
+      _menuRow(tr('粘贴'), Icons.content_paste, () {
         state.pasteText(SelectionChangedCause.toolbar);
         onPaste();
       }),
@@ -477,45 +543,18 @@ Widget pennaTextMenu(
   final more = [
     if (!state.textEditingValue.selection.isCollapsed)
       for (final (label, icon, run) in extra)
-        row(label, icon, () {
+        _menuRow(label, icon, () {
           ContextMenuController.removeAny();
           run();
         }),
   ];
   if (system.isEmpty && more.isEmpty) return const SizedBox.shrink();
-  return CustomSingleChildLayout(
-    delegate: DesktopTextSelectionToolbarLayoutDelegate(
-      anchor: state.contextMenuAnchors.primaryAnchor,
-    ),
-    child: Material(
-      color: PennaColors.card,
-      elevation: 8,
-      shadowColor: const Color(0x330F172A),
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: PennaColors.border),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: IntrinsicWidth(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 148),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (_, item) in system) item,
-                if (system.isNotEmpty && more.isNotEmpty)
-                  Divider(height: 9, color: PennaColors.border),
-                ...more,
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
+  return _menuPanel(state.contextMenuAnchors.primaryAnchor, [
+    for (final (_, item) in system) item,
+    if (system.isNotEmpty && more.isNotEmpty)
+      Divider(height: 9, color: PennaColors.border),
+    ...more,
+  ]);
 }
 
 /// 问用户要一个名字。点「确定」返回文字(可以是空串),取消返回 null。
@@ -587,6 +626,17 @@ Future<String?> popMenu(
           child: Text(item, style: const TextStyle(fontSize: 13)),
         ),
     ],
+  );
+}
+
+/// [popMenu] 弹在 [anchor](一个按钮)的正下方,放不下时弹在它上面。
+Future<String?> popMenuUnder(BuildContext anchor, List<String> items) {
+  final box = anchor.findRenderObject()! as RenderBox;
+  return popMenu(
+    anchor,
+    box.localToGlobal(Offset(0, box.size.height + 2)),
+    items,
+    above: box.localToGlobal(Offset.zero).dy,
   );
 }
 

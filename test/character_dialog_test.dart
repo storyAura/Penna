@@ -21,6 +21,12 @@ final _chat = find.byWidgetPredicate(
       const {'一句话设定,或说要怎么改', '接着说要怎么改'}.contains(w.decoration?.hintText),
 );
 
+/// 第几套服装里的输入框:服装 1 是 -1,别的是它的编号;拆成几件的有好几个。
+Finder _outfit(int key) => find.descendant(
+  of: find.byKey(ValueKey('outfit-$key')),
+  matching: find.byType(TextField),
+);
+
 /// 真的读文件要让真时钟走几下,一步读写走一轮。
 Future<void> _io(WidgetTester tester) async {
   for (var i = 0; i < 8; i++) {
@@ -110,7 +116,7 @@ void main() {
     await tester.enterText(field('名字'), '保留草稿');
     await tester.enterText(field('作品'), '作品 A');
     await tester.enterText(field('特征'), 'blue hair');
-    await tester.enterText(field('默认服装'), 'blue dress');
+    await tester.enterText(_outfit(-1), 'blue dress');
     await tester.pump();
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
@@ -182,7 +188,7 @@ void main() {
     String text(String label) =>
         tester.widget<TextField>(field(label)).controller!.text;
     await tester.enterText(field('名字'), '小白');
-    await tester.enterText(field('默认服装'), 'school uniform');
+    await tester.enterText(_outfit(-1), 'school uniform');
     await tester.enterText(_chat, '银发猫耳女仆,冷淡');
     await tester.tap(find.byTooltip('发送'));
     await tester.pumpAndSettle();
@@ -191,9 +197,10 @@ void main() {
     // 聊过的一轮留在上面:用户说的、改了哪几项。
     expect(find.text('银发猫耳女仆,冷淡'), findsOneWidget);
     expect(find.textContaining('改了:'), findsOneWidget);
-    // 特征空着:直接填;默认服装写过了:等挑。
+    // 特征空着:直接填;服装 1 写过了:等挑。
     expect(text('特征'), '1girl, silver hair, cat ears');
-    expect(text('默认服装'), 'school uniform');
+    String worn() => tester.widget<TextField>(_outfit(-1)).controller!.text;
+    expect(worn(), 'school uniform');
     expect(find.text('AI 改了 1 项'), findsOneWidget);
     expect(
       find.byWidgetPredicate((w) => w is PennaField && w.label == '性格'),
@@ -201,7 +208,7 @@ void main() {
     );
     await tester.tap(find.text('换上选中的'));
     await tester.pumpAndSettle();
-    expect(text('默认服装'), 'maid dress');
+    expect(worn(), 'maid dress');
     // 换成 NL 接着说:带上前一轮。
     await tester.tap(find.text('NL'));
     await tester.enterText(_chat, '短一点');
@@ -272,7 +279,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('修改'));
+    await tester.tap(find.text('修改').last);
     await tester.pumpAndSettle();
     Future<void> say(String text) async {
       await tester.enterText(_chat, text);
@@ -451,7 +458,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('修改'));
+    await tester.tap(find.text('修改').last);
     await tester.pumpAndSettle();
     expect(find.text('NL'), findsOneWidget);
     expect(find.text('Tag'), findsNWidgets(2)); // 特征也标
@@ -468,5 +475,160 @@ void main() {
     expect(prompts, [
       '1girl, white hair, pajamas, slippers, full body, standing, white background',
     ]);
+  });
+
+  testWidgets('性别、年龄单独一格;服装拆成几件:加、改名、删,让 AI 拆;存的时候空的不要', (tester) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = CharacterStore();
+    addTearDown(store.dispose);
+    final asks = <String>[];
+    Future<CharacterPatch> assist(
+      Map<String, Object> current,
+      String ask, {
+      List<Attachment> shots = const [],
+      List<Attachment> files = const [],
+      bool nl = false,
+      List<AssistTurn> history = const [],
+    }) async {
+      asks.add('$ask|${current['Clothing']}');
+      return (
+        fields: {'clothing': '【上】white blouse 【下】navy skirt'},
+        outfits: null,
+        original: null,
+        note: '',
+        blind: false,
+      );
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: pennaTheme(),
+        home: Scaffold(
+          body: CharactersPage(store: store, dict: null, assist: assist),
+        ),
+      ),
+    );
+    Finder field(String label) => find.descendant(
+      of: find.byWidgetPredicate((w) => w is PennaField && w.label == label),
+      matching: find.byType(TextField),
+    );
+    Future<void> tap(Finder at) async {
+      await tester.ensureVisible(at);
+      await tester.pumpAndSettle();
+      await tester.tap(at);
+      await tester.pumpAndSettle();
+    }
+
+    String text(Finder at) => tester.widget<TextField>(at).controller!.text;
+    await tap(find.text('添加角色'));
+    await tester.enterText(field('名字'), '凛');
+    await tester.enterText(field('性别'), '1girl');
+    await tester.enterText(field('年龄'), 'young adult');
+    await tester.enterText(field('特征'), 'silver bob hair');
+    await tester.enterText(_outfit(-1), 'white blouse, navy skirt');
+    await tester.pumpAndSettle();
+
+    // 整段的让 AI 拆:替用户说一句,交回来的等挑。
+    await tap(find.text('部件'));
+    await tap(find.text('让 AI 拆开'));
+    expect(asks, ['把服装 1 拆成上、中、下|white blouse, navy skirt']);
+    await tap(find.text('换上选中的'));
+    expect(_outfit(-1), findsNWidgets(2));
+    expect(text(_outfit(-1).first), 'white blouse');
+    expect(text(_outfit(-1).last), 'navy skirt');
+
+    // 改一件、加一件自己起名的、加了没写字的。
+    await tester.enterText(_outfit(-1).last, 'navy skirt, 【boots');
+    await tester.pumpAndSettle();
+    await tap(find.text('部件'));
+    expect(find.text('让 AI 拆开'), findsNothing);
+    await tap(find.text('自己起名'));
+    await tester.enterText(field('部件名'), '帽子~');
+    await tap(find.text('确定'));
+    await tester.enterText(_outfit(-1).last, 'beret');
+    await tester.pumpAndSettle();
+    await tap(find.text('部件'));
+    await tap(find.text('中'));
+    expect(_outfit(-1), findsNWidgets(4));
+
+    // 新增一套:先起名;第一次加部件,原来的字归到那一件。
+    await tap(find.text('新增服装'));
+    await tester.enterText(field('服装名'), '雨衣');
+    await tap(find.text('确定'));
+    expect(find.text('服装 2 · 雨衣'), findsOneWidget);
+    await tester.enterText(_outfit(0), 'clear raincoat');
+    await tester.pumpAndSettle();
+    await tap(find.text('部件').last);
+    await tap(find.text('全身'));
+    expect(text(_outfit(0)), 'clear raincoat');
+    // 部件点名字改名、删掉。
+    await tap(find.text('帽子'));
+    await tap(find.text('改名').last);
+    await tester.enterText(field('部件名'), '头饰');
+    await tap(find.text('确定'));
+    expect(find.text('头饰'), findsOneWidget);
+    await tap(find.text('服装 1'));
+    await tester.enterText(field('服装名'), '水手服');
+    await tap(find.text('确定'));
+
+    await tap(find.text('保存'));
+    final card = store.cards.single;
+    expect((card.persona.gender, card.persona.age), ('1girl', 'young adult'));
+    expect(card.clothingName, '水手服');
+    expect(card.clothing, '【上】white blouse 【下】navy skirt, boots 【头饰】beret');
+    expect(card.outfits, [(name: '雨衣', prompt: '【全身】clear raincoat')]);
+    // 列表里、复制出去的是接好的一整条。
+    expect(
+      fullPromptOf(card),
+      '1girl, young adult, silver bob hair, white blouse, navy skirt, boots, beret',
+    );
+    expect(find.text(fullPromptOf(card), findRichText: true), findsOneWidget);
+
+    await tap(find.text('修改').last);
+    await tap(find.text('头饰'));
+    await tap(find.text('删除').last);
+    expect(find.text('头饰'), findsNothing);
+    await tap(find.text('保存'));
+    expect(store.cards.single.clothing, isNot(contains('beret')));
+  });
+
+  testWidgets('「通用」一直列在「我的」最上面:只有几套衣服,不用写特征,不算一个角色', (tester) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = CharacterStore()..put(name: '凛', prompt: '1girl');
+    addTearDown(store.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: pennaTheme(),
+        home: Scaffold(body: CharactersPage(store: store, dict: null)),
+      ),
+    );
+    expect(find.text('通用服装'), findsOneWidget);
+    expect(find.text('谁都能穿的衣服'), findsOneWidget);
+    await tester.tap(find.text('修改').first);
+    await tester.pumpAndSettle();
+    expect(find.text('特征'), findsNothing);
+    await tester.enterText(_outfit(-1), 'plain white robe');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('服装 1'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '浴袍');
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(store.cards.map((c) => c.name), ['通用', '凛']);
+    expect(find.text('浴袍'), findsOneWidget);
+    expect(find.text('1 个'), findsOneWidget);
+    // 再改还是同一张。
+    await tester.tap(find.text('修改').first);
+    await tester.pumpAndSettle();
+    expect(find.text('服装 1 · 浴袍'), findsOneWidget);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(store.cards, hasLength(2));
   });
 }

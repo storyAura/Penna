@@ -182,6 +182,8 @@ class _MakerWorkbenchState extends State<MakerWorkbench> {
       ].where((t) => t.isNotEmpty).join('\n'),
       custom: d.nl,
       persona: (
+        gender: card?.persona.gender ?? '',
+        age: card?.persona.age ?? '',
         original: true,
         personality: d.text('personality'),
         catchphrase: d.text('catchphrase'),

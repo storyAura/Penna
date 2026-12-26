@@ -1,7 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:penna/core/harness/draft_block.dart';
+import 'package:penna/core/harness/layout.dart';
 import 'package:penna/core/harness/providers/openai_provider.dart';
 import 'package:penna/data/models/app_config.dart';
+import 'package:penna/data/services/archive_store.dart';
+import 'package:penna/ui/features/layout/layout_board.dart';
 import 'package:penna/ui/features/studio/side_chat.dart';
 import 'package:penna/ui/features/studio/studio_view_model.dart';
 
@@ -111,6 +116,143 @@ void main() {
     );
     expect(_layout(bad), {'甲': 'p1 p2 p3 p4 p5', '乙': 'q1 q2'});
     expect(bad.messages.last.toolSummary, contains('没有第 4-9 页'));
+  });
+
+  test('拆出复制页的标签:从哪拿、只要哪几段', () {
+    final d = splitDrafts(
+      '<draft page="1-3" copy="新系列" from="乙" only="角色, 画风" series="丙"></draft>',
+    ).drafts.single;
+    expect((d.move, d.copy, d.from, d.writes), ('新系列', true, '乙', false));
+    expect(d.only, {'角色', '画风'});
+    expect(
+      splitDrafts('<draft page="1" move="乙"></draft>').drafts.single.copy,
+      isFalse,
+    );
+    const page = '【画面】a\n【小绿·外貌】b\n〔译〕乙\n【小绿·服装】c\n【场景】d';
+    expect(pickSections(page, {'小绿'}), '【小绿·外貌】b\n〔译〕乙\n【小绿·服装】c');
+    expect(pickSections(page, {'场景', '服装'}), '【小绿·服装】c\n【场景】d');
+  });
+
+  test('复制到新系列:程序照搬,原来的页留着,一步能撤回', () async {
+    final vm = await _ask(
+      '好。<draft page="2-4" copy="新系列" series="丙"></draft>',
+      ask: '把第 2 到 4 页复制到新系列',
+    );
+    expect(_layout(vm), {'甲': 'p1 p2 p3 p4 p5', '乙': 'q1 q2', '丙': 'p2 p3 p4'});
+    // 眼前换到了复制出来的第一页。
+    expect((vm.seriesName(vm.series), vm.finalPrompt), ('丙', 'p2'));
+    expect(vm.messages.last.toolSummary, contains('第 2-4 页复制到了「丙」'));
+    vm.undo();
+    expect(_layout(vm), {'甲': 'p1 p2 p3 p4 p5', '乙': 'q1 q2'});
+  });
+
+  test('复制完同一条回复里接着改:写在复制出来的页上,不用再确认,原来的不动', () async {
+    final vm = await _ask(
+      '<draft page="全部" copy="新系列" series="丙"></draft>'
+      '<draft page="1" series="丙">【主体】n1</draft>'
+      '<draft page="5">【画风】ink</draft>',
+      ask: '复制到新系列,第一页换个角色',
+    );
+    expect(_layout(vm), {
+      '甲': 'p1 p2 p3 p4 p5',
+      '乙': 'q1 q2',
+      '丙': 'n1 p2 p3 p4 p5\nink',
+    });
+    expect(vm.pages.every((p) => p.pending == null), isTrue);
+  });
+
+  test('没复制成时,后面写的不会落到原来的页上', () async {
+    final vm = await _ask(
+      '<draft page="4-9" copy="新系列"></draft>'
+      '<draft replace page="1">【主体】n1</draft>',
+    );
+    expect(_layout(vm), {'甲': 'p1 p2 p3 p4 p5', '乙': 'q1 q2'});
+    expect(vm.pages.every((p) => p.pending == null), isTrue);
+    expect(vm.messages.last.toolSummary, contains('页没复制:没有第 4-9 页'));
+  });
+
+  test('从别的系列、档案库里拿;复制、挪、删写在一起时页码都按动手之前数', () async {
+    final vm = await _ask(
+      '<draft page="2" copy="甲" from="乙"></draft>'
+      '<draft page="1" move="乙"></draft>'
+      '<draft page="5" delete></draft>',
+    );
+    expect(_layout(vm), {'甲': 'p2 p3 p4 q2', '乙': 'q1 q2 p1'});
+
+    final store = ArchiveStore()
+      ..addPages([
+        (title: '第 1 页 · 海边', text: '【主体】s1\n【画风】ink'),
+        (title: '第 2 页', text: '【主体】s2'),
+      ], category: '存着的');
+    final from = await _ask(
+      '<draft page="全部" copy="新系列" from="存着的" series="丙" only="画风"></draft>',
+      setUp: (vm) {
+        _twoSeries(vm);
+        vm.archive = store;
+      },
+    );
+    // 第 2 条没有【画风】,跳过。
+    expect(_layout(from)['丙'], 'ink');
+    expect(from.pageName, '海边');
+    expect(store.entries, hasLength(2));
+  });
+
+  test('区域控制也能照搬整页,再在复制出来的那页上局部改', () async {
+    final board = LayoutBoard();
+    final vm = StudioViewModel(
+      config: tempConfig()
+        ..update(
+          const AppConfig().putLlm(
+            const LlmProfile(
+              id: '1',
+              name: 'A',
+              baseUrl: 'http://x',
+              model: 'm',
+            ),
+          ),
+        ),
+      layout: board,
+      layoutOnly: true,
+      streamChat: (r) => Stream.value(
+        '<draft page="全部" copy="新系列" series="丙"></draft>'
+        '<edit-layout page="2">[{"op":"set","at":"b2","caption":"new"}]</edit-layout>',
+      ),
+    );
+    for (final n in [1, 2]) {
+      if (n > 1) vm.addPage();
+      board.replace(
+        Layout(
+          width: 832,
+          height: 1216,
+          boxes: [
+            LayoutBox(
+              left: 0,
+              top: 0,
+              right: 100 * n,
+              bottom: 200,
+              name: 'b$n',
+              caption: 'old',
+            ),
+          ],
+        ),
+      );
+    }
+    vm.renameSeries(vm.series, '甲');
+    vm.openPage(0);
+    vm.send('整个系列复制一份,第二页改一下');
+    await pumpEventQueue();
+    List<String> boxes(String series) => [
+      for (final p in vm.pages)
+        if (vm.seriesName(p.series) == series)
+          for (final b in Layout.fromJson(
+            jsonDecode(p.blocks.map((b) => b.text).join())
+                as Map<String, dynamic>,
+          ).boxes)
+            '${b.name} ${b.right} ${b.caption}',
+    ];
+    expect(boxes('甲'), ['b1 100 old', 'b2 200 old']);
+    expect(boxes('丙'), ['b1 100 old', 'b2 200 new']);
+    expect(vm.messages.last.toolSummary, contains('第 1、2 页复制到了「丙」'));
   });
 
   test('副聊天也能挪页;系统提示里教了怎么写', () async {

@@ -26,12 +26,16 @@ const _defaultSizes = <LayoutSize>[
 /// Agent 写的 `<layout>` 也放到这里(见 `studio_chat.dart` 的 `_deliverLayout`)。
 class LayoutBoard extends ChangeNotifier {
   /// [dir] 为 null 时不存盘(测试用)。
-  LayoutBoard({this.dir, this.quality});
+  LayoutBoard({this.dir, this.quality, this.ratio});
 
   final Directory? dir;
 
   /// 交出去的 JSON 开头加的质量词(读设置里的 `layoutQuality`);null 是不加。
   final String Function()? quality;
+
+  /// 框的坐标按画面比例写(读设置里的 `layoutRatio`);null 是按像素。
+  final bool Function()? ratio;
+  bool get byRatio => ratio?.call() ?? false;
 
   Layout _layout = const Layout();
   List<LayoutSize> _sizes = List.unmodifiable(_defaultSizes);
@@ -67,9 +71,9 @@ class LayoutBoard extends ChangeNotifier {
   int get revision => _revision;
   String get json => exportJson(_layout);
 
-  /// [l] 交出去的样子:官方坐标,caption 前面带上质量词和画风。
+  /// [l] 交出去的样子:官方坐标(或按比例,见 [byRatio]),caption 前面带上质量词和画风。
   String exportJson(Layout l) =>
-      mossLayoutJson(l, quality: quality?.call() ?? '');
+      mossLayoutJson(l, quality: quality?.call() ?? '', ratio: byRatio);
   bool get threeD => _threeD;
 
   /// 光影预览:3D 视图里开着灯光时,按灯光给体块和画布上明暗(灯光面板里切换,不存盘)。
@@ -96,22 +100,20 @@ class LayoutBoard extends ChangeNotifier {
     return a;
   }
 
-  /// 告诉模型画布尺寸和现有的布局,它写 `<layout>` 时坐标才对得上。
+  /// 角色卡刚被改(属性栏里改、Agent 写的)时原来的样子,取走就没了;没改过是 null。
+  /// 整个换掉的([replace])不算:同系列别的页不该跟着换。
+  Map<String, String>? takeCast() {
+    final was = _castWas;
+    _castWas = null;
+    return was;
+  }
+
+  Map<String, String>? _castWas;
+
+  /// 告诉模型画布尺寸和现有布局的目录(见 [layoutOutline]),它写 `<layout>` 时坐标才对得上。
+  /// 描述的原文不在里面:用户说到哪一部分,程序才附上哪一部分(`StudioLayoutParts`)。
   String get prompt {
     final l = _layout;
-    String pct(int v, int side) => '${(v * 100 / side).round()}%';
-    // 换成占画布的几成,模型不用自己算坐标也知道每块在哪、多大、和谁挨着。
-    final where = [
-      for (final (i, b) in l.boxes.indexed)
-        '${i + 1}. ${b.name.isEmpty ? '(没起名)' : b.name}'
-            '(${b.label},${_layerNames[b.layer]}):'
-            '${b.offscreen
-                ? '转到镜头外了,不在 JSON 里,不用管它'
-                : b.muted
-                ? '用户先关掉了它:画面里不要它,不在 JSON 里,描述里也不要提;程序替他留着,不用写回来'
-                : '横向 ${pct(b.left, l.width)}–${pct(b.right, l.width)},'
-                      '纵向 ${pct(b.top, l.height)}–${pct(b.bottom, l.height)}'}',
-    ].join('\n');
     final shape = l.width > l.height
         ? '横构图'
         : l.width < l.height
@@ -119,27 +121,29 @@ class LayoutBoard extends ChangeNotifier {
         : '方图';
     return '【布局画板】画布 ${l.width}×${l.height}(宽×高,$shape)。'
         'bbox 从左上角量,写成 [x_min, y_min, x_max, y_max],'
-        'x 从 0 到 ${l.width},y 从 0 到 ${l.height};换成官方坐标由程序来做。'
-        'bbox 是这块画布上的像素,不要写成 0–1000 的比例坐标。'
+        '${byRatio ? '按画面比例写:0 是左边和顶上,1000 是右边和底下,"bbox_coord_space" 写 "ref1000"。'
+                  '技能里说的画布像素、"abs",这次都换成这种比例(<edit-layout> 和 shape 的顶点也是);'
+                  '只有 <perspective> 的点还写画布像素。' : 'x 从 0 到 ${l.width},y 从 0 到 ${l.height};换成官方坐标由程序来做。'
+                  'bbox 是这块画布上的像素,不要写成 0–1000 的比例坐标。'}'
         '<layout> 的 width / height 只有两种写法:照抄 ${l.width}×${l.height};'
         '用户要横竖对调(说了横构图、竖构图,或参考图和画布一横一竖)时写 ${l.height}×${l.width},'
         '程序会把画布对调,bbox 按对调后的尺寸写。别的尺寸和比例不要写,画布尺寸由用户在顶栏定;'
         '参考图只参考画面内容和横竖,不照它的比例改画布。'
         '${_fixesNote()}'
-        '${l.isEmpty ? '现在是空的。' : '下面是画板此刻的样子:用户可能刚拖过框、改过字或类别,'
-                  '一切以这里为准,上文对话里的旧布局不算数'
+        '${l.isEmpty ? '现在是空的。' : '下面是画板此刻的目录:有哪几部分、各在哪、描述写了多长,描述的原文不在这里。'
+                  '用户可能刚拖过框、改过字或类别,一切以这里为准,上文对话里的旧布局不算数'
                   '(你以前写的布局在上文里已省略,只留了一句说明)。'
                   '这次要改布局:只动几处的写 <edit-layout>(见技能里「局部改」),没写到的程序原样留着;'
-                  '要整个重排、或大半的块都要改时,才把完整的 JSON 写进 <layout>。'
+                  '要整个重排、或大半的块都要改时,才把完整的 JSON 写进 <layout>:'
+                  '描述不用改的块只写名字、不写 caption,程序接上原来那段;整体描述不用改时也不写。'
                   '没让你动的框,bbox 照这里原样抄,label、meta、canvas 也照抄;'
                   '画风(summary.style)定了就不用写,程序沿用;用户要换画风时才写新的。'
                   'name 是用户给这一块起的名字,他说"把某某挪到……"指的就是它;'
                   '你写的时候照样带着 name,新加的块也起一个两到六个字的中文名。\n'
                   '各块按前后排:1 在最前面,越往后越靠后,重叠时前面的盖住后面的;'
                   'items 也照这个先后写(前景、中景、后景依次),要调前后就换它们的先后;'
-                  '只换前后、改名字、换前中后景时写 <layers> 就够了。'
-                  '各块在画布上的范围(从左上角量,0% 是左边或顶上):\n$where\n'
-                  '<current-layout>\n${mossLayoutJson(l, draft: true)}\n</current-layout>'}'
+                  '只换前后、改名字、换前中后景时写 <layers> 就够了。\n'
+                  '${layoutOutline(l, ratio: byRatio)}'}'
         '\n\n${l.perspective?.describe(l.width, l.height) ?? '【透视辅助】现在关着。'}'
         '\n\n${describeCamera(l, threeD: _threeD)}'
         '\n\n${describeLighting(l.lighting, l.camera)}'
@@ -161,6 +165,7 @@ class LayoutBoard extends ChangeNotifier {
     String? action,
   }) {
     if (action != null) _action = action;
+    if (!identical(layout.cast, _layout.cast)) _castWas = _layout.cast;
     _fixes = const [];
     _refit = null;
     final boxes = stacked(layout.boxes);
@@ -357,6 +362,15 @@ class LayoutBoard extends ChangeNotifier {
 
   /// 换掉本系列的角色卡(属性栏里改、同系列新开一页时接上)。
   void setCast(Map<String, String> cast) => _set(_layout.copyWith(cast: cast));
+
+  /// [from] 换成 [to] 的 [card](见 [swapCast]);同一个角色换一张卡时两个名字一样。
+  void swapCharacter(String from, String to, String card) => _set(
+    swapCast(_layout, from, to, card),
+    rebuild: true,
+    action: from == to
+        ? tr('更新了「{0}」的角色卡', [from])
+        : tr('「{0}」换成「{1}」', [from, to]),
+  );
 
   /// 开 / 关 3D 视图。打开时还没有体块的块先按图层猜一个(之后可以让 Agent 估)。
   ///
@@ -584,6 +598,8 @@ class LayoutBoard extends ChangeNotifier {
   void replace(Layout layout) {
     _selected = null;
     _described = layout.camera;
+    _castWas = null;
+    _layout = layout;
     _set(layout, rebuild: true);
   }
 
@@ -602,13 +618,14 @@ class LayoutBoard extends ChangeNotifier {
     final old = _layout;
     if (keep != LayoutKeep.none) return _applyOnly(read, keep);
     // 镜头是用户转的,JSON 里没有它:留着,Agent 写的框就是从这个镜头看到的。
-    // 画风定了之后 Agent 不再写(要换画风才写),没写就沿用。
+    // 画风定了之后 Agent 不再写(要换画风才写),没写就沿用;整体描述没写也是没改。
     final parsed = layoutToVars(
       read.layout.copyWith(
         camera: old.camera,
         style: read.layout.style.trim().isEmpty ? old.style : null,
-        // 角色卡同理;Agent 只写新加的或改的那几张,盖在原来的上面。
-        cast: {...old.cast, ...read.layout.cast},
+        caption: read.layout.caption.trim().isEmpty ? old.caption : null,
+        // 角色卡同理;Agent 只写新加的或改的那几张(分了部件的只写改的那几件)。
+        cast: mergeCast(old.cast, read.layout.cast),
         lighting: old.lighting,
       ),
     );

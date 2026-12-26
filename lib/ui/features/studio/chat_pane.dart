@@ -14,8 +14,10 @@ import '../../../core/harness/context_meter.dart';
 import '../../../core/harness/draft_block.dart';
 import '../../../data/models/app_config.dart';
 import '../../../data/services/config_service.dart';
+import '../../../data/services/usage_store.dart';
 import '../../core/scroll_strip.dart';
 import '../../core/native_drop.dart';
+import '../../core/nav_pages.dart' show openNavPage;
 import '../../core/smooth_scroll.dart';
 import '../../core/theme.dart';
 import '../../core/tour_spot.dart';
@@ -26,6 +28,7 @@ import 'attachment_input.dart';
 import 'attachment_view.dart';
 import 'chat_message_view.dart';
 import 'chat_tabs.dart';
+import 'generate_buttons.dart' show generateSeries;
 import 'mention.dart';
 import 'option_pick.dart' show PickItem;
 import 'side_chat.dart';
@@ -39,6 +42,7 @@ part 'thinking_picker.dart';
 part 'chat_header.dart';
 part 'side_chat_panel.dart';
 part 'chat_ideas.dart';
+part 'chat_pane_cards.dart';
 
 // 模型菜单里两个不是模型的选项;真实模型 id 是纯数字,不会撞上。
 const _byOrder = '#order';
@@ -321,45 +325,6 @@ class _ChatPaneState extends State<ChatPane> with AttachmentInput<ChatPane> {
         if (s.id == id) s.name,
   ];
 
-  /// [replacing] 是这条回复讨论的那一段成稿;为 null 表示换整篇。
-  void _adoptDraft(AgentDraft draft, String? replacing) {
-    final problem = widget.vm.placeDraft(
-      draft.text,
-      page: draft.page,
-      replacing: replacing,
-      replace: draft.replace,
-    );
-    showToast(context, problem ?? tr('已放到左侧'), warn: problem != null);
-  }
-
-  /// 回复里的找立绘卡片:按名字找到角色,弹窗挑图存进角色库(实验性功能「找官方立绘」
-  /// 开着才给,关着时卡片不画)。
-  Future<bool> Function(String name)? get _findArt =>
-      !widget.config.config.officialArt
-      ? null
-      : (name) async {
-          final vm = widget.vm;
-          final store = vm.characters;
-          final target = findArtTarget(name, store, vm.characterDict);
-          if (store == null || target == null) {
-            showToast(context, tr('角色库里没有「{0}」', [name]), warn: true);
-            return false;
-          }
-          return findOfficialArt(
-            context,
-            store: store,
-            config: widget.config,
-            describe: vm.describeCharacterArt,
-            card: target.card,
-            hit: target.hit,
-          );
-        };
-
-  void _adoptLayout(String json) {
-    final ok = widget.vm.adoptLayout(json);
-    showToast(context, ok ? tr('已放到布局画板') : tr('布局读不了'), warn: !ok);
-  }
-
   /// 把回复里新写的 Skill 加进(或替换进)用户的 Skills。
   Future<void> _addSkill(String text) async {
     final store = widget.vm.skills;
@@ -374,25 +339,6 @@ class _ChatPaneState extends State<ChatPane> with AttachmentInput<ChatPane> {
     // 卡片上的状态是照着 Skills 列表算的,加完要重画一次。
     setState(() {});
     showToast(context, problem ?? tr('已加入 Skills'), warn: problem != null);
-  }
-
-  DraftStatus _draftStatus(String text) {
-    final vm = widget.vm;
-    // 成稿可能送到了同系列的别的页,所以这个系列的每一页都看一眼。
-    // 只改了其中几段的成稿是并进去的,所以按行看它在不在,而不是找整段。
-    final mine = vm.pages.where((p) => p.series == vm.series);
-    bool waiting(DraftPage p) => containsLines(
-      [?p.pending, ...p.queued].map((d) => d.added).join('\n'),
-      text,
-    );
-    if (mine.any((p) => p.pending != null && waiting(p))) {
-      return DraftStatus.pending;
-    }
-    return mine.any(
-          (p) => containsLines(p.blocks.map((b) => b.text).join(), text),
-        )
-        ? DraftStatus.applied
-        : DraftStatus.ready;
   }
 
   void _continue() {
@@ -498,6 +444,9 @@ class _ChatPaneState extends State<ChatPane> with AttachmentInput<ChatPane> {
         soul: widget.vm.soulOn ? widget.vm.soul : null,
         onGenerate: (prompt) =>
             widget.vm.generateReply(message, prompt: prompt),
+        onAdoptDrafts: _adoptDrafts,
+        onGenerateDrafts: _generateDrafts,
+        ask: askBefore(messages, i),
         streaming: widget.vm.isStreaming && last,
         onRetry: !widget.vm.isStreaming && last && !message.fromUser
             ? _retry

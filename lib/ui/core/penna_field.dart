@@ -1,8 +1,10 @@
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
+import 'motion.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -24,6 +26,7 @@ class PennaField extends StatefulWidget {
     this.vars,
   });
 
+  /// 空的不留名字那一行(前面已经有别的东西写着它是什么)。
   final String label;
 
   /// 接在名字后面的小标记(角色窗口里的 Tag / NL)。
@@ -44,8 +47,9 @@ class PennaField extends StatefulWidget {
   final int? maxLines;
   final int? minLines;
 
-  /// 能写进去的变量名(不为 null 时 `{{名字}}` 标蓝),框底下各一个小按钮,点了插在光标那里。
-  final List<String>? vars;
+  /// 能写进去的变量(不为 null 时变量标蓝):框底下一个名字一个小按钮,点了把 `{{名字}}` 插在
+  /// 光标那里;后面还列着别的写法(`{凛~特征}`)的,点开挑一个。
+  final Map<String, List<String>>? vars;
 
   @override
   State<PennaField> createState() => _PennaFieldState();
@@ -65,8 +69,12 @@ class _PennaFieldState extends State<PennaField> {
   /// 收着时露几行;多出不到两行的不收,省得只藏一两行。
   static const _folded = 6;
 
-  /// 现在的字在 [width] 宽的框里要不要收。
-  bool _long(BuildContext context, double width) {
+  /// 现在的字在 [width] 宽的框里排出来,最多看 [lines] 行:放不放得下、框要多高。
+  ({bool more, double height}) _measure(
+    BuildContext context,
+    double width, [
+    int? lines,
+  ]) {
     final text = TextPainter(
       text: TextSpan(
         text: _controller.text,
@@ -74,12 +82,12 @@ class _PennaFieldState extends State<PennaField> {
       ),
       textDirection: TextDirection.ltr,
       textScaler: MediaQuery.textScalerOf(context),
-      maxLines: _folded + 2,
+      maxLines: lines,
       // 框里左右各空 10,光标占 3。
     )..layout(maxWidth: math.max(0, width - 23));
-    final long = text.didExceedMaxLines;
+    final out = (more: text.didExceedMaxLines, height: text.height + 20);
     text.dispose();
-    return long;
+    return out;
   }
 
   /// 收起后回到这一格的开头,不然一下子滑到很后面的格子去。
@@ -90,6 +98,8 @@ class _PennaFieldState extends State<PennaField> {
       if (mounted) {
         Scrollable.ensureVisible(
           context,
+          duration: Motion.of(context, Motion.base),
+          curve: Motion.expand,
           alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
         );
       }
@@ -116,14 +126,21 @@ class _PennaFieldState extends State<PennaField> {
     }
   }
 
-  /// 把 `{{name}}` 插在光标那里(选中了字就换掉);没点过这个框时接在最后。
-  void _insert(String name) {
+  /// 点了 [name] 的小按钮([chip] 是它的位置):只有一种写法直接插,有几种的先弹菜单挑。
+  Future<void> _pickVar(BuildContext chip, String name) async {
+    final all = ['{{$name}}', ...widget.vars![name]!];
+    final pick = all.length == 1 ? all.single : await popMenuUnder(chip, all);
+    if (pick != null && mounted) _insert(pick);
+  }
+
+  /// 把变量插在光标那里(选中了字就换掉);没点过这个框时接在最后。
+  void _insert(String variable) {
     final text = _controller.text;
     final at = _controller.selection.isValid
         ? _controller.selection
         : TextSelection.collapsed(offset: text.length);
     final gap = at.start > 0 && !RegExp(r'\s$').hasMatch(at.textBefore(text));
-    final piece = '${gap ? ' ' : ''}{{$name}}';
+    final piece = '${gap ? ' ' : ''}$variable';
     _controller.value = TextEditingValue(
       text: text.replaceRange(at.start, at.end, piece),
       selection: TextSelection.collapsed(offset: at.start + piece.length),
@@ -186,10 +203,15 @@ class _PennaFieldState extends State<PennaField> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              _open ? Icons.expand_less : Icons.expand_more,
-              size: 14,
-              color: PennaColors.primary,
+            AnimatedRotation(
+              turns: _open ? 0.5 : 0,
+              duration: Motion.of(context, Motion.base),
+              curve: Motion.expand,
+              child: Icon(
+                Icons.expand_more,
+                size: 14,
+                color: PennaColors.primary,
+              ),
             ),
             const SizedBox(width: 2),
             Text(
@@ -213,25 +235,28 @@ class _PennaFieldState extends State<PennaField> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Text(
-              widget.label,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: PennaColors.slate500,
+        if (widget.label.isNotEmpty) ...[
+          Row(
+            children: [
+              Text(
+                widget.label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: PennaColors.slate500,
+                ),
               ),
-            ),
-            if (widget.badge case final b?) ...[const SizedBox(width: 6), b],
-            if (widget.action case final a?) ...[const Spacer(), a],
-          ],
-        ),
-        const SizedBox(height: 4),
+              if (widget.badge case final b?) ...[const SizedBox(width: 6), b],
+              if (widget.action case final a?) ...[const Spacer(), a],
+            ],
+          ),
+          const SizedBox(height: 4),
+        ],
         if (widget.maxLines == null && !widget.obscure)
           LayoutBuilder(
             builder: (context, box) {
-              final long = _long(context, box.maxWidth);
+              final width = box.maxWidth;
+              final long = _measure(context, width, _folded + 2).more;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -241,7 +266,24 @@ class _PennaFieldState extends State<PennaField> {
                     onFocusChange: (on) {
                       if (on && !_open) setState(() => _open = true);
                     },
-                    child: _field(border, folded: long && !_open),
+                    // 展开、收起时框子跟着长高、缩回去;停下来就不限高。
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(end: long && !_open ? 0 : 1),
+                      duration: Motion.of(context, Motion.base),
+                      curve: Motion.expand,
+                      builder: (context, t, _) => ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: t == 0 || t == 1
+                              ? double.infinity
+                              : lerpDouble(
+                                  _measure(context, width, _folded).height,
+                                  _measure(context, width).height,
+                                  t,
+                                )!,
+                        ),
+                        child: _field(border, folded: t == 0),
+                      ),
+                    ),
                   ),
                   if (long) _more(),
                 ],
@@ -257,26 +299,28 @@ class _PennaFieldState extends State<PennaField> {
               spacing: 4,
               runSpacing: 4,
               children: [
-                for (final v in vars)
+                for (final v in vars.keys)
                   Tooltip(
                     message: tr('插入角色'),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(5),
-                      onTap: () => _insert(v),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: PennaColors.primaryBg,
-                          borderRadius: BorderRadius.circular(5),
-                        ),
-                        child: Text(
-                          '{{$v}}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: PennaColors.primary,
+                    child: Builder(
+                      builder: (chip) => InkWell(
+                        borderRadius: BorderRadius.circular(5),
+                        onTap: () => _pickVar(chip, v),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: PennaColors.primaryBg,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            '{{$v}}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: PennaColors.primary,
+                            ),
                           ),
                         ),
                       ),
@@ -290,9 +334,11 @@ class _PennaFieldState extends State<PennaField> {
   }
 }
 
-final _var = RegExp(r'\{\{[^{}\n]+\}\}');
+final _var = RegExp(
+  r'\{\{[^{}\n]+\}\}|\{[^{}\n]+?[~～-](?:特征|性别|年龄|服装)[^{}\n]*\}',
+);
 
-/// `{{名字}}` 标成蓝字浅底,一眼看得出是变量。
+/// `{{名字}}`、`{凛~服装1~上}` 标成蓝字浅底,一眼看得出是变量。
 class _VarController extends TextEditingController {
   _VarController({super.text});
 

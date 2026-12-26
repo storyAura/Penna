@@ -167,6 +167,7 @@ extension StudioHistory on StudioViewModel {
     _toolRounds = 0;
     _wakes = 0;
     _foundTags.clear();
+    _seenCards.clear();
     _pageEpoch++;
   }
 }

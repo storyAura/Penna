@@ -38,6 +38,7 @@ extension StudioChat on StudioViewModel {
     _toolRounds = 0;
     _wakes = 0;
     _foundTags.clear();
+    _seenCards.clear();
     final message = ChatMessage(
       fromUser: true,
       text: m.text,
@@ -110,7 +111,9 @@ extension StudioChat on StudioViewModel {
     ];
     // 照自检的意见改的:还是那张画,直接写进成稿。
     final fixing = _answeringReview;
-    final page = fixing ? null : draftPageFor(drafts, ask);
+    // 复制了页:眼前换到了复制出来的那几页,接着写的就是改它们。
+    final copying = edits.any((d) => d.copy);
+    final page = fixing || copying ? null : draftPageFor(drafts, ask);
     if (page != null) _note(movedDraftNote(page));
     // 一条回复可以有好几份,各去各的页;删页、挪页、新开页、起名、采纳在操作记录里合成一笔。
     // 写着时已经放上的那几份不再放;它们写到的页算在这条回复里。
@@ -118,23 +121,29 @@ extension StudioChat on StudioViewModel {
     final written = <int>{..._earlyWritten};
     final problems = asAgentStep(written, () {
       if (fixing) acceptForReview(drafts);
-      if (edits.isNotEmpty) editDraftPages(edits).forEach(_note);
+      if (edits.isNotEmpty) {
+        final made = editDraftPages(edits);
+        made.notes.forEach(_note);
+        // 没复制成:后面写的是给复制出来的页的,不能落到原来的页上。
+        if (copying && !made.done) return const <String?>[];
+      }
       final problems = [
         for (final draft in drafts.skip(early))
           if (draft.complete)
             placeDraft(
               draft.text,
-              page: draft.page == null || fixing
+              page: draft.page == null || fixing || copying
                   ? draft.page ?? page
                   : _checkedPage(draft, ask, written),
-              replacing: fixing ? null : quote,
+              replacing: fixing || copying ? null : quote,
               written: written,
               name: draft.name,
               seriesTitle: draft.series,
               replace: draft.replace,
             ),
       ];
-      if (fixing) acceptPages(written);
+      // 复制出来的页改了就改了:原来的还在,不用再确认一遍。
+      if (fixing || copying) acceptPages(written);
       return problems;
     });
     // 放不上要说出来(以前悄悄丢掉了);系列满了时页签下面还会亮提醒。
@@ -247,6 +256,7 @@ extension StudioChat on StudioViewModel {
     _toolRounds = 0;
     _wakes = 0;
     _foundTags.clear();
+    _seenCards.clear();
     return _startReply(history, now ?? DateTime.now());
   }
 
@@ -305,6 +315,7 @@ extension StudioChat on StudioViewModel {
     _toolRounds = 0;
     _wakes = 0;
     _foundTags.clear();
+    _seenCards.clear();
     final problem = _startReply(history, time);
     if (problem == null) {
       _log(tr('编辑了一条消息({0})', [_here]), before: before);
@@ -338,6 +349,10 @@ extension StudioChat on StudioViewModel {
     ];
     // 用户这次的话里提到的角色,先替模型查好,接在那条消息后面(查工具那几轮也一直带着)。
     final (:ask, text: auto, :note) = autoLookupFor(sent);
+    // 区域控制里这句话说到的几部分,画板上现在的原文也一起接上(见 [StudioLayoutParts])。
+    final last = sent.where((m) => m.fromUser && !m.tool).lastOrNull;
+    final said = _saidParts(last);
+    final fresh = StudioLayoutParts.freshPartsFrom(sent);
     _messages = List.unmodifiable([
       ...history,
       if (!resume)
@@ -361,25 +376,13 @@ extension StudioChat on StudioViewModel {
         for (final (i, m) in sent.indexed)
           {
             'role': m.fromUser ? 'user' : 'assistant',
-            'content': switch (identical(m, ask) && auto.isNotEmpty
-                ? '${_withReferences(m, enabled)}\n\n$auto'
-                : _withReferences(m, enabled)) {
-              // 自己以前写的布局、透视、灯光不重发:画板可能已被用户改过。
-              // 后面紧跟着工具结果的是查资料的那条,里面的布局没放上画板。
-              final text when !m.fromUser => forgetLighting(
-                forgetPerspectives(
-                  forgetLayers(
-                    forgetLayouts(
-                      // 旧存档里的回复还夹着思考,发回去前拆掉。
-                      splitThinking(text).rest,
-                      placed:
-                          i + 1 >= sent.length ||
-                          !sent[i + 1].tool ||
-                          sent[i + 1].reviewer != null,
-                    ),
-                  ),
-                ),
-              ),
+            'content': switch ([
+              _withReferences(m, enabled),
+              if (identical(m, ask)) auto,
+              if (identical(m, last)) said,
+            ].where((s) => s.isNotEmpty).join('\n\n')) {
+              final _ when !m.fromUser => _resent(sent, i),
+              final text when m.tool && i < fresh => forgetLayoutParts(text),
               // 布局页里刚发的这条带着参考图:就在这里提醒画布多大,
               // 模型看了图常照图的比例写宽高(系统提示里说了也会忘)。
               final text

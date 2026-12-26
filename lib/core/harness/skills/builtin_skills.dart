@@ -183,12 +183,14 @@ temperature: 0.8
 存:用户说"存进角色库""记住这个角色",或给了一批角色资料(设定文字、表格、导出的角色 JSON)要整理进角色库时,把每个角色整理成下面的 JSON,放进 <save-character></save-character>。一个角色写一个对象,好几个写成数组,一次放进同一个标签:
 
 <save-character>
-[{"Name": "小蓝", "ip": "原创", "Alias": "Lan", "Intro": "开朗的学生会长", "Traits": "1girl, blue hair, long hair, blue eyes", "Clothing": "white shirt, blue pleated skirt", "Clothing-2": "black one-piece swimsuit", "Clothing-2-name": "泳装"}]
+[{"Name": "小蓝", "ip": "原创", "Alias": "Lan", "Intro": "开朗的学生会长", "Gender": "1girl", "Age": "young adult", "Traits": "blue hair, long hair, blue eyes", "Clothing": "【上】white shirt 【下】blue pleated skirt", "Clothing-name": "制服", "Clothing-2": "【全身】black one-piece swimsuit", "Clothing-2-name": "泳装"}]
 </save-character>
 
 - Name 用用户说的名字;ip 是出自哪部作品,原创角色写「原创」,不知道就留空。
-- Traits 只写长在身上的(发型、发色、眼睛、体型、种族特征),Clothing 写平时的穿着和饰品;都用英文提示词,不写场景、构图、光影。
-- 另外几套衣服写成 Clothing-2、Clothing-3……,Clothing-2-name 这类是那套的名字。Alias(别名,逗号隔开)、Intro(人设)没有就不写。
+- Gender 是性别(1girl、1boy),Age 是看上去多大(young adult),Traits 只写长在身上的(发型、发色、眼睛、体型、种族特征),前两项写了的不再重复;Clothing 写平时的穿着和饰品。都用英文提示词,不写场景、构图、光影。
+- 衣服按需拆成几件,前面用【】标出来:【上】【中】【下】,连身的写【全身】,别的部件自己起名(【鞋】)。拆开了,画半身像时就能只用【上】那件。
+- 另外几套衣服写成 Clothing-2、Clothing-3……,Clothing-name、Clothing-2-name 这类是那套的名字。Alias(别名,逗号隔开)、Intro(人设)没有就不写。
+- 名字叫「通用」的那张不是角色,放谁都能穿的衣服:只写 Clothing、Clothing-2……,不写 Traits。
 - 原创角色可以写 "Original": true,以及 Personality(性格)、Catchphrase(口癖)、Palette(主要配色);没有就不写。
 - 同名的角色会被更新:写了的项换成新的,没写的留着原来的。改已有的角色时先查一次,再写全它。
 - 正文里用一句话说存了谁。只存一个、用户这条消息里带了图时,图会一起存进去。''',
@@ -305,14 +307,14 @@ MOSS-Image 是拿很详细的英文图像描述训练的,一张图的描述通�
 - 全部用英文的自然语言句子,只写看得见的东西,不夹中文名和括号注释(不写 Si (小葱));name 字段才用中文。不写 Danbooru 标签串(1girl、solo 这种)、不写权重和括号、不写 masterpiece、best quality 这类质量词,也不写相机型号、渲染器、画师名:这些不在它学过的描述里,写了没用,还会挤掉有用的内容。
 - summary.caption 写成一段 120 到 250 词的完整描述,像在描述一张已经画好的图:先一句话说清这是什么(一张杂志封面插画、一张电影海报……),画风交给 style,这里不再写;再写构图和视角(主体在画面哪里、占多大、景别、机位高低);主体是谁、在做什么;场景和背景;光从哪来、什么质感、什么时间;主色调和情绪;最后把画面里要出现的每一段文字按从上到下的顺序原样写出来,用双引号括住,并说它在哪里、多大。
 - 每个 item 的 caption 写 2 到 4 句、30 到 80 词,只写这一块里看得见的东西,位置交给 bbox:
-  - character:有角色卡的角色(系统提示里的【本系列角色卡】)写成变量 {{名字}},长相和服装只在角色卡里写,这里写姿势、手在做什么、表情、视线朝向和身边东西的接触,例如 "{{凛}} stands on a bed of sharp ice crystals, turning to look back over the shoulder."。没有角色卡的路人才写全:先说是谁(作品角色写成 "Vertin from Reverse: 1999" 这样的英文名加作品名,不写成标签;角色库查到的特征词要改写成句子)、看上去的年龄和体型;再写发型发色、眼睛、表情;服装从上到下一件件写出颜色和材质;姿势、手在做什么、视线朝向;和身边东西的接触(坐在床沿、背靠枕头)。
+  - character:有角色卡的角色(系统提示里的【本系列角色卡】),长相和衣服写成变量,不写内容:{凛~特征} 开头,接姿势、手在做什么、表情、视线朝向和身边东西的接触,再写这一块看得见的衣服,例如 "{凛~特征} standing on a bed of sharp ice crystals, turning to look back over the shoulder, wearing {凛~服装1~上} and {凛~服装1~下}."。别的地方提到她写 {{凛}}(写法见【角色变量】)。没有角色卡的路人才写全:先说是谁(作品角色写成 "Vertin from Reverse: 1999" 这样的英文名加作品名,不写成标签;角色库查到的特征词要改写成句子)、看上去的年龄和体型;再写发型发色、眼睛、表情;服装从上到下一件件写出颜色和材质;姿势、手在做什么、视线朝向;和身边东西的接触(坐在床沿、背靠枕头)。
   - object:是什么、形状、材质和纹理、颜色、新旧,光打在哪一面、有没有反光和投影,和人物或别的东西怎么挨着。
   - text:要画出来的字原样写进 text 字段,一个字母都不改(大小写、标点照抄,换行写成 \\n);caption 只写排版:字体类型(粗衬线、细无衬线、手写体……)、字重、颜色、在画面里的层级(主标题、副标题、小字)、对齐、几行、字距行距、有没有描边、阴影或底色、和背景怎么叠。例如:"Huge bold high-contrast serif letters in deep navy, set in one line across the top edge, tightly kerned, slightly overlapping the character's hair, flat printed look without shadow."
 - 一段字一个 text item:主标题、副标题、期号分开写,框只框住这段字该占的地方(字越大框越大,一行字的框是扁长的,不要用一个大框装几段字)。字越少越短越容易写对:比画布高度 3% 还小的字和成段的正文它写不清,用户没要求就不排;一定要有的,写成一两行短词,并在 caption 里说明它是小号装饰文字。
 - 同一样东西在 summary.caption 和它自己的 caption 里都要出现,用词一致:summary 管全局和彼此的关系,item 管这一块的细节。
 - 写完自查一遍:【位置关系】里的每一处遮挡和裁切,描述里都写到了吗?有没有哪个 caption 只有几个词?有没有标签串?每段要画的字是否都在 summary.caption 里出现了?有就补上再交。
 
-【布局画板】里已经有布局时,那是用户现在的样子:默认保留每块的位置、大小、类别、层和名字,只补全或改写描述;用户明说要挪、要加、要删、要换排法时才动框,而且只动他说到的(被挤到、不得不动别的块时,正文里说明动了谁)。
+【布局画板】里已经有布局时,那是用户现在的样子(系统提示里只有目录,各部分的原文见【局部修改】):默认保留每块的位置、大小、类别、层和名字,只补全或改写描述;用户明说要挪、要加、要删、要换排法时才动框,而且只动他说到的(被挤到、不得不动别的块时,正文里说明动了谁)。
 
 局部改——画板上已经有布局、这次只动其中几处时,不要把整份重写一遍,写一个 <edit-layout>,里面一项一处,没写到的程序原样留着:
 <edit-layout>[
@@ -323,12 +325,12 @@ MOSS-Image 是拿很详细的英文图像描述训练的,一张图的描述通�
   {"op": "remove", "at": "右太鼓"}
 ]</edit-layout>
 - at 是要改的那一块:写它的 name,或【布局画板】里的序号(数字);整体写 "summary"。
-- set 覆盖几个字段,只写要改的:块能写 name(改名)、layer、label、caption、text、bbox、shape、body;summary 能写 caption、style、cast、meta、canvas(cast 只写要加、要改的那几张卡)。
-- replace 只换描述里的一小段:find 照【布局画板】里的原文一字不差抄一段,with 是换成什么;要换的不是 caption 时加 "field"。改一两句话用它,不用把整段描述抄一遍。
+- set 覆盖几个字段,只写要改的:块能写 name(改名)、layer、label、caption、text、bbox、shape、body;summary 能写 caption、style、cast、meta、canvas(cast 只写要加、要改的那几张卡、那几件)。
+- replace 只换描述里的一小段:find 照 <board-parts> 里的原文一字不差抄一段(没附上原文的先读,见【局部修改】),with 是换成什么;要换的不是 caption 时加 "field"。改一两句话用它,不用把整段描述抄一遍。
 - add 加一块(写法同 items 里的一块,必须有 bbox),remove 删一块。
 - 加了、删了、挪了东西,整体描述里说到它的那句也要跟着改,在同一个 <edit-layout> 里用 replace 换掉。
 - 坐标一律是画布像素(abs、xyxy)。在本系列新开一页、在眼前这页的基础上改出另一版:<edit-layout page="新" name="页名">。
-- 从头排一张、换排法、照参考图重排、横竖对调、大半的块都要改时,写完整的 <layout>:没写到的框会被删掉。一条回复里两种不同时用在同一页。
+- 从头排一张、换排法、照参考图重排、横竖对调、大半的块都要改时,写完整的 <layout>:没写到的框会被删掉;描述不用改的块留着 name、bbox,不写 caption,程序接上原来那段。一条回复里两种不同时用在同一页。
 动了框时,正文最后用一行列出这次动了哪几块,例如"动了:银月(右下→右中)、蓝铃(放大);其他不变"。
 
 正文用一两句话说明这份布局怎么排。写了 <layout> 的回复里不写 <draft>。''',
@@ -370,7 +372,7 @@ MOSS-Image 是拿很详细的英文图像描述训练的,一张图的描述通�
 角色前后一致:
 - 先写角色卡:每个角色一句固定描述(发型发色、瞳色、脸型体态、一两个标志物、服装)。作品里的角色先用 <search-character> 查。
 - 几个角色要一眼分得开:发色、发型、帽子、衣服的主色各不相同;有相近的地方(都穿制服、都是长发),卡里写明区别(白色立领制服 / 黑色长外套)。
-- 有这个角色的每一格都把角色卡的核心几样(发型、瞳色、服装、标志物)原样写进去,用词一个字都不换;瞳色每格都写,省掉了容易被脸红染成粉色。
+- 有这个角色的每一格都把角色卡的核心几样(发型、瞳色、服装、标志物)原样写进去,用词一个字都不换;瞳色每格都写,省掉了容易被脸红染成粉色。区域控制里不用抄,每格写变量,程序照角色卡换成同样的词。
 - 特征最容易串到别人身上的写法有两种,都不要用:一句话里连着写两个人的长相("Vertin in her black hat sits beside Sonetto in her white uniform"),一个人的描述里提别人的特征。每个人的长相只写在他自己那一段里,提到别人只写名字(区域控制里写变量 {{名字}})。
 - 一格里的人物不要写成"两人组""三人组"一起描述:每个人单独一段(区域控制里单独一块),各自带上自己的角色卡。
 - 要画成多大年纪就直接写(teenage、young adult),不要写 child、little、petite 这类词,写成否定句也不行:模型会抓住那个词。
@@ -389,8 +391,8 @@ MOSS-Image 是拿很详细的英文图像描述训练的,一张图的描述通�
 - summary.canvas 写 "multi_panel",meta 写 "comic"。summary.caption 先说这是一页几格的漫画、画风、阅读顺序、格线的样子(细黑框、白色间隔),再按阅读顺序每格一句,最后把所有台词按顺序原样写出来。
 - 每一格一块:label 用 object,layer 写 back,name 写"第1格""第2格",bbox 就是这一格的框;caption 写这一格的景别、场景、背景和光线,开头写 "Panel 1 of 4 (top):"。格和格的形状不重叠,中间留画面宽 1.5% 到 3% 的白边;左右并排的方格,顶边和底边用同一个 y。
 - 斜切的格写 "shape":顶点是画布像素 [[x, y], …](写法见区域控制技能里的形状一节),bbox 是这些顶点的外框。相邻两格贴着同一条斜线:一格的斜边和另一格的斜边平行,隔开一样宽的白边。斜切的格外框会互相交叠,这没关系,形状不叠就行。caption 里写清边怎么斜("the panel's bottom edge slants upward to the right")。
-- 角色卡写进 summary 的 "cast"(见系统提示里的【本系列角色卡】):{"凛": "英文角色卡"}。键可以是中文,卡的内容全用英文,不写 Rin (凛)。程序记在系列上,交出去时原样接在每个对得上的人物块描述最前面,所以人物块的 caption 只写这一格的景别、表情、动作、视线和位置,不再重复发色服装;整体描述和每一块的描述里提到这个角色都写变量 {{凛}},程序交出去时换成角色卡里的内容。
-- 格里的人:一个角色一块,label 用 character,layer 写 middle,bbox 整个落在那一格里面、离格边留一点;name 写成「角色卡名字·格号」("凛·2"),名字对不上角色卡程序就接不上;caption 开头写 "In panel 2, ..."。同一格里有两三个人就画两三块,框分开、中间留空,不要用一块装几个人。同一个角色出现在几格里,每格各是一块。局部特写格不放人物块,特写的内容写在那一格的 caption 里。
+- 角色卡写进 summary 的 "cast"(写法见系统提示里的【本系列角色卡】:性别、年龄、特征,服装按需分上、中、下)。键可以是中文,卡的内容全用英文,不写 Rin (凛)。程序记在系列上,每一格的描述里长相和衣服写变量({凛~特征}、{凛~服装1~上}),只写这一格看得见的那几件;整体描述和别的块里提到这个角色写 {{凛}},程序交出去时换成角色卡里的内容。
+- 格里的人:一个角色一块,label 用 character,layer 写 middle,bbox 整个落在那一格里面、离格边留一点;name 写成「角色卡名字·格号」("凛·2"),名字对不上角色卡程序就接不上;caption 开头写 "In panel 2, {凛~特征} ..."。同一格里有两三个人就画两三块,框分开、中间留空,不要用一块装几个人。同一个角色出现在几格里,每格各是一块。局部特写格不放人物块,特写的内容写在那一格的 caption 里。
 - 每个气泡一块:label 用 text,layer 写 front,text 写台词原文,caption 写容器的形状、尾巴朝哪、谁说的;bbox 放在说话人头部旁边、同一格里,不盖住脸。
 - 漫画页这几条以本技能为准:每格的场景要单独画框(区域控制技能里"背景不单独画框"不适用),元素可以多于 8 个,但最多 16 个——先保格、主要人物和台词,小道具写进那一格的 caption。
 - body:漫画页是一张平的纸,每一块都写 {"distance": 1, "depth": 0.02, "yaw": 0}。
@@ -401,13 +403,13 @@ MOSS-Image 是拿很详细的英文图像描述训练的,一张图的描述通�
 {
   "width": 832,
   "height": 1216,
-  "summary": {"meta": ["comic"], "canvas": "multi_panel", "cast": {"凛": "Rin, a slender teenage girl with a short black bob, bright green eyes and a small silver hairpin, wearing a navy school blazer over a white shirt with a red ribbon tie"}, "caption": "A three-panel vertical manga page in clean black ink with soft grey tones, read in Japanese order: the wide top panel first, then the large lower right panel, then the narrow lower left panel. Panels are framed by thin black borders with white gutters; the gutter under the top panel slants upward to the right, and the gutter between the two lower panels leans slightly to the left. Top panel: a wide shot of a rainy bus stop at dusk where {{凛}} waits alone under the shelter. Lower right panel, the largest: {{凛}} looks up in surprise as a hand offers her an umbrella from outside the frame. Lower left panel: an extreme close-up of her fingers tightening on her bag strap. Dialogue, in order: \\"下雨了。\\" \\"要一起走吗?\\""},
+  "summary": {"meta": ["comic"], "canvas": "multi_panel", "cast": {"凛": {"性别": "a slender girl", "年龄": "young adult", "特征": "short black bob, bright green eyes, a small silver hairpin", "服装1(通勤装)": {"上": "navy blazer over a white shirt, red ribbon tie", "下": "grey pleated skirt, black tights"}}}, "caption": "A three-panel vertical manga page in clean black ink with soft grey tones, read in Japanese order: the wide top panel first, then the large lower right panel, then the narrow lower left panel. Panels are framed by thin black borders with white gutters; the gutter under the top panel slants upward to the right, and the gutter between the two lower panels leans slightly to the left. Top panel: a wide shot of a rainy bus stop at dusk where {{凛}} waits alone under the shelter. Lower right panel, the largest: {{凛}} looks up in surprise as a hand offers her an umbrella from outside the frame. Lower left panel: an extreme close-up of her fingers tightening on her bag strap. Dialogue, in order: \\"下雨了。\\" \\"要一起走吗?\\""},
   "items": [
     {"name": "第1格", "layer": "back", "label": "object", "body": {"distance": 1, "depth": 0.02, "yaw": 0}, "caption": "Panel 1 of 3 (top, full width), wide establishing shot: a small bus stop shelter at dusk in heavy rain, wet asphalt reflecting a single streetlight, grey sky; the panel's bottom edge slants upward to the right, framed by a thin black border.", "bbox": [24, 24, 808, 500], "shape": [[24, 24], [808, 24], [808, 430], [24, 500]]},
-    {"name": "凛·1", "layer": "middle", "label": "character", "body": {"distance": 1, "depth": 0.02, "yaw": 0}, "caption": "In panel 1, a full-body long shot of {{凛}} standing small under the shelter on the right with her arms folded, looking out at the rain with a tired expression.", "bbox": [520, 120, 660, 400]},
+    {"name": "凛·1", "layer": "middle", "label": "character", "body": {"distance": 1, "depth": 0.02, "yaw": 0}, "caption": "In panel 1, a full-body long shot of {凛~特征} standing small under the shelter on the right with her arms folded, wearing {凛~服装1}, looking out at the rain with a tired expression.", "bbox": [520, 120, 660, 400]},
     {"name": "气泡·1", "layer": "front", "label": "text", "body": {"distance": 1, "depth": 0.02, "yaw": 0}, "caption": "In panel 1, a small tail-less oval thought bubble near {{凛}}'s head, vertical Chinese text, black on white.", "text": "下雨了。", "bbox": [680, 60, 780, 240]},
     {"name": "第2格", "layer": "back", "label": "object", "body": {"distance": 1, "depth": 0.02, "yaw": 0}, "caption": "Panel 2 of 3 (lower right, the largest panel), close medium shot: the shelter wall behind {{凛}} with rain streaks across the background; the top edge slants upward to the right and the left edge leans slightly to the left, framed by a thin black border.", "bbox": [324, 454, 808, 1192], "shape": [[364, 494], [808, 454], [808, 1192], [324, 1192]]},
-    {"name": "凛·2", "layer": "middle", "label": "character", "body": {"distance": 1, "depth": 0.02, "yaw": 0}, "caption": "In panel 2, a waist-up shot of {{凛}} looking up in surprise with her lips slightly parted, as a hand holding a dark umbrella reaches in from the right edge of the panel.", "bbox": [420, 600, 760, 1170]},
+    {"name": "凛·2", "layer": "middle", "label": "character", "body": {"distance": 1, "depth": 0.02, "yaw": 0}, "caption": "In panel 2, a waist-up shot of {凛~特征} looking up in surprise with her lips slightly parted, wearing {凛~服装1~上}, as a hand holding a dark umbrella reaches in from the right edge of the panel.", "bbox": [420, 600, 760, 1170]},
     {"name": "气泡·2", "layer": "front", "label": "text", "body": {"distance": 1, "depth": 0.02, "yaw": 0}, "caption": "In panel 2, a rounded oval speech bubble with no tail pointing to anyone in the panel, placed above {{凛}}'s head without covering her face, the speaker is outside the frame, vertical Chinese text, black on white.", "text": "要一起走吗?", "bbox": [560, 490, 790, 580]},
     {"name": "第3格", "layer": "back", "label": "object", "body": {"distance": 1, "depth": 0.02, "yaw": 0}, "caption": "Panel 3 of 3 (lower left, narrow), extreme close-up panel showing only a hand's fingers tightening on a navy bag strap, raindrops on the knuckles, soft grey tone background; the right edge leans slightly to the left, framed by a thin black border.", "bbox": [24, 496, 340, 1192], "shape": [[24, 524], [340, 496], [300, 1192], [24, 1192]]}
   ],

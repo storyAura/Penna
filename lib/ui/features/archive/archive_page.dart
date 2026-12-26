@@ -8,6 +8,7 @@ import '../../../core/harness/draft_block.dart';
 import '../../../core/harness/layout.dart';
 import '../../../core/harness/manga/manga.dart';
 import '../../../core/harness/manga/manga_script.dart';
+import '../../../core/harness/series_file.dart';
 import '../../../data/services/archive_store.dart';
 import '../../core/gallery.dart';
 import '../../core/series_tint.dart';
@@ -16,11 +17,13 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../layout/layout_board.dart';
 import '../settings/settings_sections.dart';
+import '../studio/series_io.dart';
 import '../studio/studio_view_model.dart';
 import '../manga/manga_story_library.dart';
 import 'comfy_gallery.dart';
 import '../../../l10n/l10n.dart';
 
+part 'archive_files.dart';
 part 'archive_tiles.dart';
 
 /// 大缩略图的格子至少这么宽;格子之间隔这么远。
@@ -233,6 +236,15 @@ class _ArchivePageState extends State<ArchivePage> {
     }
   }
 
+  /// 换到 [kind] 分区看 [category] 这个系列;不给就看那个分区最近存的。
+  void _show(String kind, [String? category]) => setState(() {
+    _kind = kind;
+    _category = category;
+    _picked = const {};
+    _all = false;
+    _query = '';
+  });
+
   /// 左边找系列时打的字。
   var _query = '';
 
@@ -283,13 +295,18 @@ class _ArchivePageState extends State<ArchivePage> {
         : [c];
     final merge = tr('合并成一个系列…'),
         rename = many ? tr('批量改名…') : tr('改名…'),
+        text = tr('导出提示词…'),
+        file = tr('导出系列文件…'),
         delete = tr('删除');
     final picked = await popMenu(context, at, [
       if (many) merge,
       rename,
+      if (!many) ...[text, file],
       delete,
     ]);
     if (picked == null || !mounted) return;
+    if (picked == text) return _exportText(c);
+    if (picked == file) return _exportFile(c);
     final archive = widget.archive;
     if (picked == delete) {
       final total = [
@@ -449,12 +466,10 @@ class _ArchivePageState extends State<ArchivePage> {
     final tint = selected == null ? null : _tintOf(selected);
     final previews = [
       for (final e in shown)
-        _texts(e, (
-          export: widget.board.exportJson,
-          onRestore: () {},
-          onDelete: () {},
-          onUpload: () {},
-        )).preview.replaceAll(RegExp(r'\s+'), ' '),
+        _texts(
+          e,
+          widget.board.exportJson,
+        ).preview.replaceAll(RegExp(r'\s+'), ' '),
     ];
     // 同一个系列的提示词常常开头一样:每条从不一样的地方写起。
     final skip = selected == null ? 0 : commonLead(previews);
@@ -654,13 +669,7 @@ class _ArchivePageState extends State<ArchivePage> {
                     PennaChip(
                       label: label,
                       selected: _kind == kind,
-                      onTap: () => setState(() {
-                        _kind = kind;
-                        _category = null;
-                        _picked = const {};
-                        _all = false;
-                        _query = '';
-                      }),
+                      onTap: () => _show(kind),
                     ),
                     const SizedBox(width: 6),
                   ],
@@ -672,6 +681,13 @@ class _ArchivePageState extends State<ArchivePage> {
                         fontSize: 11,
                         color: PennaColors.slate500,
                       ),
+                    ),
+                    const Spacer(),
+                    PennaButton(
+                      label: tr('导入系列…'),
+                      icon: Icons.file_open_outlined,
+                      borderColor: PennaColors.border,
+                      onPressed: _importSeries,
                     ),
                   ],
                 ],

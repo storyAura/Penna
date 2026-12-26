@@ -6,9 +6,10 @@ typedef ContextPart = ({String label, int tokens});
 /// 输入框旁边的上下文圆环要显示的:用了多少([used])、上限([limit],认不出模型时为 null)。
 /// [estimated] 为真是「预计加载」:这场对话刚切过来,还没在这次发过消息(用户要求)。
 /// [usage] 是接口报的明细,用的是估算时为 null。[api]、[model] 是接口名和模型型号。
-/// [parts] 各部分的份额加起来等于 [used]。
+/// [parts] 各部分的份额加起来等于 [used]。[spent] 是这场对话到现在一共用掉的。
 typedef ContextMeter = ({
   int used,
+  int spent,
   int? limit,
   bool estimated,
   LlmUsage? usage,
@@ -48,6 +49,7 @@ extension StudioMeter on StudioViewModel {
     // 接口只报总数:各部分的比例按文字估,摊到真实的总数上。
     return (
       used: used,
+      spent: _spentIn(_messages),
       limit: llm.contextLimit > 0 ? llm.contextLimit : modelContextLimit(model),
       estimated: !live,
       usage: measured,
@@ -96,6 +98,7 @@ extension StudioMeter on StudioViewModel {
     final used = measured == null ? total : measured.input + measured.output;
     return (
       used: used,
+      spent: _spentIn(messages),
       limit: llm.contextLimit > 0 ? llm.contextLimit : modelContextLimit(model),
       estimated: measured == null,
       usage: measured,
@@ -113,6 +116,10 @@ extension StudioMeter on StudioViewModel {
       ],
     );
   }
+
+  /// 这些消息里的回复一共用掉多少 token(接口报了的)。
+  static int _spentIn(List<ChatMessage> messages) => withOtherReplies(messages)
+      .fold(0, (n, m) => n + (m.usage?.input ?? 0) + (m.usage?.output ?? 0));
 
   /// 显示名([_requests] 起的)对应哪个接口的哪个模型;对不上就是眼前要用的第一个。
   (LlmProfile, String) _modelNamed(List<LlmProfile> chain, String? name) {

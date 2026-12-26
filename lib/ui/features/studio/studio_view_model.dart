@@ -37,6 +37,7 @@ import '../../../core/harness/story_ask.dart';
 import '../../../core/harness/providers/grok_auth.dart';
 import '../../../core/harness/providers/llm_router.dart';
 import '../../../core/harness/providers/openai_provider.dart';
+import '../../../core/harness/series_file.dart';
 import '../../../core/harness/tags/tag_dictionary.dart';
 import '../../../core/harness/tags/tag_search.dart';
 import '../../../core/harness/thinking.dart';
@@ -76,7 +77,9 @@ part 'studio_history.dart';
 part 'studio_image_check.dart';
 part 'studio_input_polish.dart';
 part 'studio_ideas.dart';
+part 'studio_layout_cast.dart';
 part 'studio_layout_pages.dart';
+part 'studio_layout_parts.dart';
 part 'studio_maker.dart';
 part 'studio_manga.dart';
 part 'studio_mcp.dart';
@@ -502,6 +505,12 @@ class StudioViewModel extends ChangeNotifier {
 
   /// 上一次局部改布局时没做成的几处和原因(发给模型看的话,见 [_expandEdits])。
   List<String> _editProblems = const [];
+
+  /// 刚放上的布局里用到、角色卡里却没有的变量(见 [castMissing])。
+  Set<String> _castProblems = const {};
+
+  /// 这场对话里 Agent 读过原文的角色卡(见 [StudioLayoutParts._readParts])。
+  final _seenCards = <String>{};
 
   /// 角色创作:这轮对话说的是哪个角色(见 [StudioMaker])。
   String? _designId;

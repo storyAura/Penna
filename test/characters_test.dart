@@ -372,6 +372,8 @@ void main() {
         name: '小白',
         prompt: '1girl, white hair',
         persona: (
+          gender: 'girl',
+          age: '17',
           original: true,
           personality: '冷淡',
           catchphrase: '……嗯',

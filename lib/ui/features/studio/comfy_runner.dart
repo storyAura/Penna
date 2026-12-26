@@ -15,6 +15,7 @@ import '../../../data/models/app_config.dart';
 import '../../../data/services/archive_store.dart';
 import '../../../data/services/comfy_images.dart';
 import '../../../data/services/config_service.dart';
+import '../../../data/services/usage_store.dart';
 import '../../../l10n/l10n.dart';
 
 part 'comfy_queue.dart';
@@ -423,6 +424,7 @@ class ComfyRunner extends ChangeNotifier {
         }
       }
     }
+    usageStats.addImages(saved.length, now);
     return saved;
   }
 

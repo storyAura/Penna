@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20%7C%20Linux-4F7CF7" alt="platform">
   <img src="https://img.shields.io/badge/Flutter-desktop-4F7CF7?logo=flutter&logoColor=white" alt="Flutter">
   <img src="https://img.shields.io/badge/Dart-3.13%2B-F26D7D?logo=dart&logoColor=white" alt="Dart">
-  <img src="https://img.shields.io/badge/version-1.0.5--261226--1--dev-F26D7D" alt="version">
+  <img src="https://img.shields.io/badge/version-1.0.5--261227--1--dev-F26D7D" alt="version">
   <img src="https://img.shields.io/badge/license-MIT-4F7CF7" alt="license">
 </p>
 
@@ -35,7 +35,7 @@ Penna 反馈交流群(QQ 群):**1136061419**
 
 - **协同写词**:Agent 的改动以红绿对比呈现,逐段采纳或驳回;提示词按【主体】【光影】等标注分段,支持分页与系列。
 - **Agent 对话**:多场对话并列,副聊天浮窗,图片与文件附件,`@` 引用 Skill,联网搜索,可调思考强度。
-- **区域控制工作台**:框选区域逐块描述,生成 MOSS-Image 布局 JSON;可排多格漫画页。
+- **区域控制工作台**:框选区域逐块描述,生成 MOSS-Image 布局 JSON;角色卡以变量引用,一键换角色;可排多格漫画页。
 - **漫画分镜工作台**:设定角色与世界观,按版式抽卡生成斜切、出血的分格与镜头,格里画人偶草图,Agent 把剧情拆成逐格分镜,定好的页交给区域控制或工作台出图。
 - **角色创作工作台**:逐个部位挑选发型、瞳色与服装,Agent 配齐全套、写设定与背景故事,生成立绘与设定表后存进角色库。
 - **本地反推**:内置 20 个 Tag 模型与 15 个看图模型,也可调用在线模型反推。
@@ -43,7 +43,7 @@ Penna 反馈交流群(QQ 群):**1136061419**
 - **ComfyUI 出图**:接入本机或云端的 ComfyUI,最终提示词一键出图并显示进度,支持视频输出与参考素材上传,Agent 可在对话中出图,存档时自动生成预览图。
 - **PennaSoul**(实验性功能):记住用户的长期约定,随每次对话加载,让对话贴合个人习惯。
 - **模型接入**:OpenAI 兼容接口、Google 接口与 Grok 账号登录,多个模型组成后备链。
-- **更多**:Skills、档案库、姿势图库、记事本、操作记录树、MCP、插件、四种界面语言、深色模式、新手教程与吉祥物「故事」、应用内更新。
+- **更多**:Skills、档案库、姿势图库、记事本、用量统计、系列导出与导入、操作记录树、MCP、插件、四种界面语言、深色模式、新手教程与吉祥物「故事」、应用内更新。
 
 完整说明见[功能说明](docs/features.md)。用 Penna 排版、MOSS-Image 出图的三页连续漫画:
 

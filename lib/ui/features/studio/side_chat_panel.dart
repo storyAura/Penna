@@ -466,6 +466,9 @@ class _SidePanelState extends State<_SidePanel>
       comfy: vm.comfy,
       soul: vm.soulOn ? vm.soul : null,
       onGenerate: (prompt) => chat.generateReply(row.message, prompt: prompt),
+      onAdoptDrafts: pane._adoptDrafts,
+      onGenerateDrafts: pane._generateDrafts,
+      ask: askBefore(chat.messages, row.index),
       streaming: chat.isStreaming && last,
       onRetry: !chat.isStreaming && last && !row.message.fromUser
           ? _retry

@@ -101,8 +101,38 @@ const _itemFields = {
 };
 const _summaryFields = {'caption', 'style', 'cast', 'meta', 'canvas'};
 
+/// 比例写法(0–1000)的一项改动换成画布像素:底稿一直是像素,没动的块才不会差一个像素。
+/// 有数超出 1000 的是照像素写的,原样留着。
+Map<String, Object?> _toPixels(Map<String, Object?> e, Layout l) {
+  Object? conv(Object? v) {
+    if (v is! List) return v;
+    final flat = v.expand((p) => p is List ? p : [p]);
+    if (flat.any((n) => n is! num || n > 1000)) return v;
+    num side(int i, Object? n) =>
+        (n as num) * (i.isEven ? l.width : l.height) / 1000;
+    return [
+      for (final (i, p) in v.indexed)
+        p is List ? [for (final (j, n) in p.indexed) side(j, n)] : side(i, p),
+    ];
+  }
+
+  return {
+    for (final MapEntry(:key, :value) in e.entries)
+      key: switch (key) {
+        'bbox' || 'shape' => conv(value),
+        'item' when value is Map => _toPixels(value.cast(), l),
+        _ => value,
+      },
+  };
+}
+
 /// 在 [l] 上做 [edits]。`at` 是块的名字、【布局画板】里的序号,或 "summary"(整体)。
-LayoutPatch patchLayout(Layout l, List<Map<String, Object?>> edits) {
+/// [ratio] 为真时改动里的坐标是 0–1000 的比例(见 [mossLayoutJson])。
+LayoutPatch patchLayout(
+  Layout l,
+  List<Map<String, Object?>> edits, {
+  bool ratio = false,
+}) {
   final root = jsonDecode(mossLayoutJson(l, draft: true)) as Map;
   final summary = root['summary'] as Map;
   // 序号照【布局画板】数(镜头外的、关掉的也占号),所以每块带着原来的序号。
@@ -128,7 +158,8 @@ LayoutPatch patchLayout(Layout l, List<Map<String, Object?>> edits) {
         items.where((e) => '${e.no}' == name).firstOrNull;
   }
 
-  for (final (n, e) in edits.indexed) {
+  for (final (n, raw) in edits.indexed) {
+    final e = ratio ? _toPixels(raw, l) : raw;
     final at = e['at'];
     void fail(String why) => problems.add('第 ${n + 1} 项($at):$why');
     final whole = at == 'summary' || at == '整体';

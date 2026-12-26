@@ -99,17 +99,36 @@ String elapsedLabel(Duration d) {
 }
 
 /// 从 [since] 到现在过了多久,一秒一跳。[waiting] 时写成「已等 n 秒」。
-class Elapsed extends StatefulWidget {
+class Elapsed extends StatelessWidget {
   const Elapsed({super.key, required this.since, this.waiting = false});
 
   final DateTime since;
   final bool waiting;
 
   @override
-  State<Elapsed> createState() => _ElapsedState();
+  Widget build(BuildContext context) => _Ticking(
+    builder: (_) {
+      final d = DateTime.now().difference(since);
+      final label = elapsedLabel(d.isNegative ? Duration.zero : d);
+      return Text(
+        waiting ? tr('已等 {0}', [label]) : label,
+        style: TextStyle(fontSize: 11, color: PennaColors.slate400),
+      );
+    },
+  );
 }
 
-class _ElapsedState extends State<Elapsed> {
+/// 里面的字一秒重画一次。
+class _Ticking extends StatefulWidget {
+  const _Ticking({required this.builder});
+
+  final WidgetBuilder builder;
+
+  @override
+  State<_Ticking> createState() => _TickingState();
+}
+
+class _TickingState extends State<_Ticking> {
   Timer? _tick;
 
   @override
@@ -133,14 +152,7 @@ class _ElapsedState extends State<Elapsed> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final d = DateTime.now().difference(widget.since);
-    final label = elapsedLabel(d.isNegative ? Duration.zero : d);
-    return Text(
-      widget.waiting ? tr('已等 {0}', [label]) : label,
-      style: TextStyle(fontSize: 11, color: PennaColors.slate400),
-    );
-  }
+  Widget build(BuildContext context) => widget.builder(context);
 }
 
 /// 这条回复出自哪个模型。

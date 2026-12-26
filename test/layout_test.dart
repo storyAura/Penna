@@ -608,8 +608,7 @@ void main() {
     expect(again.perspective!.points, 3);
     // 交出去的 JSON 不带 layer,给 Agent 的带。
     expect(board.json, isNot(contains('layer')));
-    expect(board.prompt, contains('"layer": "front"'));
-    expect(board.prompt, contains('前景'));
+    expect(board.prompt, contains(',前景)'));
     expect(board.prompt, contains('【透视辅助】'));
 
     expect(
@@ -978,11 +977,13 @@ void main() {
     // 标签本身也不留:留着的话模型会照样子把那句说明当成布局写回来。
     expect(seen.last[2]['content'], isNot(contains('<layout>')));
     expect(seen.last.first['content'], contains('横向 0%–50%,纵向 0%–50%'));
-    // 给 Agent 的现有布局是草稿格式:左上角原点,不用它换算。
-    expect(seen.last.first['content'], contains('"bbox_coord_space": "abs"'));
-    expect(seen.last.first['content'], contains('"width": 832'));
+    // 给 Agent 的现有布局是目录:坐标从左上角量,不用它换算;描述只说写了多长。
+    expect(
+      seen.last.first['content'],
+      contains('1. 标题(text,中景):横向 0%–50%,纵向 0%–50%;bbox [0,0,416,608];'),
+    );
     expect(seen.last.first['content'], isNot(contains('-608')));
-    // 第二轮带着上一轮;选中的那块随消息发出,系统提示里是带名字的现有布局。
+    // 第二轮带着上一轮;选中的那块随消息发出。
     expect(seen.last.map((m) => m['role']), [
       'system',
       'user',
@@ -990,7 +991,6 @@ void main() {
       'user',
     ]);
     expect(seen.last.last['content'], contains('布局里的这一块'));
-    expect(seen.last.first['content'], contains('"name": "标题"'));
     expect(board.layout.boxes.first.name, '标题');
     // 区域控制那场对话的每一页存的就是这一页的布局。
     expect(chat.body, contains('"name":"标题"'));

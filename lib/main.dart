@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kReleaseMode;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -25,9 +26,11 @@ import 'data/services/archive_store.dart';
 import 'data/services/notebook_store.dart';
 import 'data/services/soul_store.dart';
 import 'data/services/character_store.dart';
+import 'data/services/comfy_images.dart' show savedImageTimes;
 import 'data/services/config_service.dart';
 import 'data/services/error_log.dart';
 import 'data/services/skill_store.dart';
+import 'data/services/usage_store.dart';
 import 'ui/core/look_switcher.dart';
 import 'ui/core/theme.dart';
 import 'core/harness/maker/maker_parts.dart';
@@ -70,6 +73,8 @@ Future<void> main() async {
   await config.load();
   // 模型日志:上次留下的读回来,之后的接着写进去。
   await llmLog.attach(File('${home.path}${sep}llm_log.jsonl'));
+  // 统计页:出图、token、使用时间每天各一笔。
+  usageStats.attach(File('${home.path}${sep}usage.json'));
   applyLook(config.config);
   await skills.load();
   unawaited(clearOldUpdates());
@@ -97,6 +102,7 @@ Future<void> main() async {
   final layout = LayoutBoard(
     dir: home,
     quality: () => config.config.layoutQuality,
+    ratio: () => config.config.layoutRatio,
   );
   await layout.load();
   // 工作台(成稿、对话、历史提示词)存在 workspace.json,下次打开接着用。
@@ -170,6 +176,13 @@ Future<void> main() async {
     saveFile: File('${home.path}${sep}maker_chat.json'),
   );
   await makerChat.load();
+  // 第一次有统计:以前的从图片文件夹和对话记录里补上。
+  if (usageStats.isNew) {
+    usageStats.addPast(savedImageTimes(vm.comfy.imageDir), [
+      for (final chat in [vm, layoutChat, mangaChat, makerChat])
+        ...chat.pastUsage,
+    ]);
+  }
   final archive = ArchiveStore(File('${home.path}${sep}archive.json'));
   await archive.load();
   final notebooks = NotebookStore(File('${home.path}${sep}notebooks.json'));
@@ -392,6 +405,15 @@ class _PennaAppState extends State<PennaApp> with WindowListener {
   void initState() {
     super.initState();
     windowManager.addListener(this);
+    // 「使用时间」照鼠标、键盘有没有动来算。
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  void _onPointer(PointerEvent _) => usageStats.touch();
+  bool _onKey(KeyEvent _) {
+    usageStats.touch();
+    return false;
   }
 
   /// 切回 Penna 时看一眼连着的工作流文件:在 ComfyUI 里刚存过的马上更新。
@@ -416,6 +438,7 @@ class _PennaAppState extends State<PennaApp> with WindowListener {
       widget.makerChat?.flush();
       widget.makerChat?.maker?.flush();
       widget.vm.layout?.flush();
+      usageStats.flush();
       await widget.config.flushed();
       await widget.vm.comfy.flushed();
       await llmLog.flushed();
@@ -444,6 +467,8 @@ class _PennaAppState extends State<PennaApp> with WindowListener {
   @override
   void dispose() {
     windowManager.removeListener(this);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+    HardwareKeyboard.instance.removeHandler(_onKey);
     _vm.dispose();
     super.dispose();
   }

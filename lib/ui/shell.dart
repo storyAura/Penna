@@ -29,6 +29,7 @@ import 'features/poses/pose_library.dart';
 import 'features/poses/poses_page.dart';
 import 'features/flow/flow_editor_page.dart';
 import 'features/settings/settings_page.dart';
+import 'features/stats/stats_page.dart';
 import 'features/studio/side_chat.dart';
 import 'features/studio/studio_page.dart';
 import 'features/studio/studio_view_model.dart';
@@ -51,7 +52,8 @@ const _studio = 0,
     _posesPage = 7,
     _mangaPage = 8,
     _flowPage = 9,
-    _makerPage = 10;
+    _makerPage = 10,
+    _statsPage = 11;
 
 /// 图标栏上的页 id → 在 [Stack] 里排第几。
 const _pageOf = {
@@ -65,9 +67,10 @@ const _pageOf = {
   'manga': _mangaPage,
   'flow': _flowPage,
   'maker': _makerPage,
+  'stats': _statsPage,
 };
 
-/// 应用外壳:最左图标栏,右边在「工作台」「档案库」「角色库」「姿势图库」「本地反推」「布局」「记事本」「设置」之间切换。
+/// 应用外壳:最左图标栏(`navPages`),右边在各页之间切换。
 class AppShell extends StatefulWidget {
   const AppShell({
     super.key,
@@ -127,6 +130,7 @@ class _AppShellState extends State<AppShell> {
     // 测试里没在 main() 接上:Agent 用的就是这一页上的本地反推。
     widget.vm.local ??= _local;
     widget.vm.comfy.openEditor = () => _go(_flowPage);
+    openNavPage = (id) => _go(_pageOf[id]!);
     widget.vm.poses ??= _poses;
     widget.vm.archive ??= _archive;
     widget.vm.notebooks ??= _notebooks;
@@ -189,7 +193,10 @@ class _AppShellState extends State<AppShell> {
   // 布局画板同样跟着工作台走:Agent 写的布局放到这一页上。
   late final _layout =
       widget.vm.layout ??
-      LayoutBoard(quality: () => widget.config.config.layoutQuality);
+      LayoutBoard(
+        quality: () => widget.config.config.layoutQuality,
+        ratio: () => widget.config.config.layoutRatio,
+      );
   late final _layoutChat =
       widget.layoutChat ??
       StudioViewModel(
@@ -326,6 +333,10 @@ class _AppShellState extends State<AppShell> {
                           runner: widget.vm.comfy,
                           prompt: () => widget.vm.comfyPrompt,
                         ),
+                      ),
+                      _Page(
+                        active: _page == _statsPage,
+                        child: const StatsPage(),
                       ),
                       _Page(
                         active: _page == _archivePage,

@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../../data/services/usage_store.dart';
 import '../../l10n/l10n.dart';
+import 'context_meter.dart';
 import 'providers/llm_http.dart' show LlmCut, LlmRequest, LlmUsage;
 
 // 模型日志(2026-11-13 用户要求):自动换接口时前一个为什么失败、回复中途出错、
@@ -228,7 +230,34 @@ class LlmLog extends ChangeNotifier {
       ..error = error
       ..took = DateTime.now().difference(call.time);
     _append(line: call._toJson());
+    _countUsage(call);
     notifyListeners();
+  }
+
+  /// 记进统计页:按接口分,名字后面的模型名去掉。接口没报用量的(点了停止、本来就不报)按字数估;
+  /// 一个字没回就失败的不算。
+  static void _countUsage(LlmCall call) {
+    final said = '${call.output}';
+    final used =
+        call.usage ??
+        (said.isEmpty
+            ? null
+            : (
+                input: call.messages.fold(
+                  call.images * imageTokenEstimate,
+                  (n, m) => n + estimateTokens(m['content'] ?? ''),
+                ),
+                cached: 0,
+                output: estimateTokens(said),
+              ));
+    if (used == null) return;
+    final model = ' · ${call.model}';
+    usageStats.addTokens(
+      call.name.endsWith(model)
+          ? call.name.substring(0, call.name.length - model.length)
+          : call.name,
+      used,
+    );
   }
 
   /// 接口报了这次请求的用量。

@@ -3,31 +3,56 @@ part of 'layout_page.dart';
 /// 一个角色能填进角色卡的一种写法:用户自定义、默认服装、另存的某一套。
 typedef _CastLook = ({String label, String text});
 
-/// 名字当变量用:去掉冒号、换行、花括号和「·」后面那段,不然角色卡读不回来。
-String _castName(String name) =>
-    castKeyOf(name).replaceAll(RegExp(r'[:：{}\s]+'), ' ').trim();
-
-String _oneLine(Iterable<String> parts) => parts
-    .map((s) => s.replaceAll(RegExp(r'\s+'), ' ').trim())
-    .where((s) => s.isNotEmpty)
-    .join(', ');
+/// 「我的」一个角色的几种写法:每套服装一种(那一套当服装 1),写了「用户自定义」的再加一种;
+/// 没点名时用的那种(见 [castDefaultOf])排最前。
+List<_CastLook> _looksOf(CharacterEntry c) {
+  final usual = castDefaultOf(c);
+  final all = [
+    for (final (i, o) in [
+      (name: c.clothingName, prompt: c.clothing),
+      ...c.outfits,
+    ].indexed)
+      if (o.prompt.trim().isNotEmpty || i == 0 && c.outfits.isEmpty)
+        (
+          label: o.name.isNotEmpty
+              ? o.name
+              : i == 0
+              ? tr('默认服装')
+              : tr('服装 {0}', [i + 1]),
+          text: castOfEntry(c, first: i),
+        ),
+    if (c.custom.trim().isNotEmpty)
+      (
+        label: tr('用户自定义'),
+        text: c.custom.replaceAll(RegExp(r'\s+'), ' ').trim(),
+      ),
+  ];
+  return [
+    ...all.where((l) => l.text == usual),
+    ...all.where((l) => l.text != usual),
+  ];
+}
 
 /// 从角色库填角色卡:「我的」在前,搜名字时后面接着列内置角色。
 /// 打勾加上、再点去掉;点「确定」返回整份角色卡,取消是 null。
+/// 给了 [swap] 是换掉这一个:只能挑一个,返回的只有挑中的那张卡。
 Future<Map<String, String>?> _pickCast(
   BuildContext context, {
   required Map<String, String> cast,
+  String? swap,
   CharacterStore? store,
   CharacterDict? dict,
 }) => showDialog<Map<String, String>>(
   context: context,
-  builder: (context) => _CastPicker(cast: cast, store: store, dict: dict),
+  builder: (context) =>
+      _CastPicker(cast: cast, swap: swap, store: store, dict: dict),
 );
 
 class _CastPicker extends StatefulWidget {
-  const _CastPicker({required this.cast, this.store, this.dict});
+  const _CastPicker({required this.cast, this.swap, this.store, this.dict});
 
   final Map<String, String> cast;
+  final String? swap;
   final CharacterStore? store;
   final CharacterDict? dict;
 
@@ -36,7 +61,10 @@ class _CastPicker extends StatefulWidget {
 }
 
 class _CastPickerState extends State<_CastPicker> {
-  late Map<String, String> _cast = widget.cast;
+  late Map<String, String> _cast = switch (widget.swap) {
+    null => widget.cast,
+    final name => {name: widget.cast[name]!},
+  };
   String _query = '';
 
   List<({String name, String from, List<_CastLook> looks})> get _rows {
@@ -46,38 +74,47 @@ class _CastPickerState extends State<_CastPicker> {
         : widget.store?.find(q) ?? const <CharacterCard>[];
     return [
       for (final c in mine)
-        (
-          name: _castName(c.name),
-          from: tr('我的'),
-          looks: [
-            if (_oneLine([c.custom]) case final t when t.isNotEmpty)
-              (label: tr('用户自定义'), text: t),
-            (label: tr('默认服装'), text: _oneLine([c.prompt, c.clothing])),
-            for (final o in c.outfits)
-              (label: o.name, text: _oneLine([c.prompt, o.prompt])),
-          ],
-        ),
+        (name: castNameOf(c.name), from: tr('我的'), looks: _looksOf(entryOf(c))),
       if (q.isNotEmpty)
         for (final h in widget.dict?.search(q, limit: 20) ?? <CharacterHit>[])
           (
             // 搜的就是它的某个叫法(甘雨)时用这个叫法,不然用去掉作品的英文名。
-            name: _castName(
+            name: castNameOf(
               h.alias.split(', ').contains(q) ? q : h.name.split(' (').first,
             ),
             from: h.series,
             looks: [
-              (label: h.name, text: _oneLine([h.looks, h.outfit])),
+              (
+                label: h.name,
+                text: castCardText((
+                  gender: '',
+                  age: '',
+                  traits: h.looks,
+                  outfits: {
+                    1: (name: '', parts: [(name: '', text: h.outfit)]),
+                  },
+                )),
+              ),
             ],
           ),
-    ].where((r) => r.name.isNotEmpty && r.looks.first.text.isNotEmpty).toList();
+    ].where((r) {
+      // 换角色时不列「通用」和已经出场的别人:换过去两个人就混成一个了。
+      final taken =
+          widget.swap != null &&
+          r.name != widget.swap &&
+          (r.name == sharedCard || widget.cast.containsKey(r.name));
+      return r.name.isNotEmpty && r.looks.first.text.isNotEmpty && !taken;
+    }).toList();
   }
 
   void _put(String name, String? text) => setState(
-    () => _cast = {
-      for (final e in _cast.entries)
-        if (e.key != name) e.key: e.value,
-      name: ?text,
-    },
+    () => _cast = widget.swap != null
+        ? {name: text ?? _cast[name]!}
+        : {
+            for (final e in _cast.entries)
+              if (e.key != name) e.key: e.value,
+            name: ?text,
+          },
   );
 
   Widget _row(({String name, String from, List<_CastLook> looks}) r) {
@@ -92,7 +129,12 @@ class _CastPickerState extends State<_CastPicker> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(
-              now == null ? Icons.check_box_outline_blank : Icons.check_box,
+              switch (widget.swap) {
+                null when now == null => Icons.check_box_outline_blank,
+                null => Icons.check_box,
+                _ when now == null => Icons.radio_button_unchecked,
+                _ => Icons.radio_button_checked,
+              },
               size: 18,
               color: now == null ? PennaColors.slate400 : PennaColors.primary,
             ),
@@ -159,7 +201,10 @@ class _CastPickerState extends State<_CastPicker> {
   Widget build(BuildContext context) {
     final rows = _rows;
     return AlertDialog(
-      title: Text(tr('从角色库填'), style: const TextStyle(fontSize: 16)),
+      title: Text(switch (widget.swap) {
+        null => tr('从角色库填'),
+        final name => tr('把「{0}」换成', [name]),
+      }, style: const TextStyle(fontSize: 16)),
       contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       content: SizedBox(
         width: 480,

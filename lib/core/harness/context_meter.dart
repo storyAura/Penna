@@ -40,3 +40,18 @@ int estimateTokens(String text) {
 
 /// 355300 → `355.3K`。
 String formatKilo(int tokens) => '${(tokens / 1000).toStringAsFixed(1)}K';
+
+/// 累计的用量,留三位有效数字:1240000 → `1.24M`,386400 → `386K`。
+String formatTokens(int n) {
+  if (n < 1000) return '$n';
+  final (v, unit) = n < 1e6
+      ? (n / 1e3, 'K')
+      : n < 1e9
+      ? (n / 1e6, 'M')
+      : (n / 1e9, 'B');
+  return '${v.toStringAsFixed(v < 10
+      ? 2
+      : v < 100
+      ? 1
+      : 0)}$unit';
+}

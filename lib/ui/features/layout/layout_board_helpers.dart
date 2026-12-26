@@ -28,8 +28,5 @@ List<LayoutBox> stacked(List<LayoutBox> boxes) {
 String boxName(LayoutBox b, int i) =>
     b.name.trim().isEmpty ? tr('第 {0} 块', [i + 1]) : b.name.trim();
 
-/// 说给模型听的图层名。
-const _layerNames = {'back': '后景', 'middle': '中景', 'front': '前景'};
-
 bool _validSide(Object? v) =>
     v is int && v >= minLayoutSide && v <= maxLayoutSide;

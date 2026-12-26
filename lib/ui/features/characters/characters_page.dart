@@ -28,12 +28,14 @@ import '../studio/attachment_view.dart';
 import '../studio/image_viewer.dart';
 import '../studio/markdown_text.dart';
 import 'official_art_dialog.dart';
+import 'outfit_fields.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';
 
 part 'character_cards.dart';
 part 'character_dialog.dart';
 part 'character_dialog_assist.dart';
+part 'character_dialog_outfits.dart';
 part 'character_dialog_parts.dart';
 
 /// 内置角色一次最多列出几个。
@@ -118,7 +120,7 @@ class _CharactersPageState extends State<CharactersPage> {
   Widget _builtinCard(CharacterHit hit) => _BuiltinCard(
     hit: hit,
     formOf: widget.dict?.parentOf(hit.name),
-    onSave: () => _edit(null, hit),
+    onSave: () => _edit(from: hit),
     favorite: widget.store.isFavoriteCharacter(hit.name),
     onFavorite: () => _reportSave(widget.store.toggleCharacter(hit.name)),
     custom:
@@ -203,7 +205,7 @@ class _CharactersPageState extends State<CharactersPage> {
 
   Widget _mine(CharacterCard card) {
     final actions = (
-      onEdit: () => _edit(card),
+      onEdit: () => _edit(card: card),
       onDelete: () => _delete(card),
       onUpload: () => _setImage(card),
       onRemoveImage: card.image.isEmpty
@@ -242,7 +244,12 @@ class _CharactersPageState extends State<CharactersPage> {
     },
   );
 
-  Future<void> _edit([CharacterCard? card, CharacterHit? from]) async {
+  /// 添加、修改一个角色;[from] 是照内置的存一份,[name] 是新加的那张先叫什么。
+  Future<void> _edit({
+    CharacterCard? card,
+    CharacterHit? from,
+    String name = '',
+  }) async {
     final saved = await showDialog<bool>(
       context: context,
       builder: (_) => _CharacterDialog(
@@ -251,12 +258,13 @@ class _CharactersPageState extends State<CharactersPage> {
         entry: card != null
             ? entryOf(card)
             : (
-                name: from?.name ?? '',
+                name: from?.name ?? name,
                 ip: from?.series ?? '',
                 alias: from?.alias ?? '',
                 intro: '',
                 prompt: from == null ? '' : _traits(from),
                 clothing: from?.outfit ?? '',
+                clothingName: '',
                 outfits: const [],
                 custom: '',
                 tag: '',
@@ -509,8 +517,23 @@ class _CharactersPageState extends State<CharactersPage> {
     ),
   );
 
-  /// 「我的」那一页:列表或大缩略图,拖着排顺序。
+  /// 「通用」那张卡,没建过是 null。
+  CharacterCard? get _sharedCard =>
+      widget.store.cards.where((c) => c.name == sharedCard).firstOrNull;
+
+  /// 「我的」那一页:「通用」一直在最上面,下面是列表或大缩略图,拖着排顺序。
   List<Widget> _minePage(List<CharacterCard> mine, String q) => [
+    if (sharedCard.contains(q) || q.contains(sharedCard)) ...[
+      Padding(
+        // 和下面的卡片对齐:它们四周留着 2 像素画拖动时的框。
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: _SharedRow(
+          card: _sharedCard,
+          onEdit: () => _edit(card: _sharedCard, name: sharedCard),
+        ),
+      ),
+      const SizedBox(height: 8),
+    ],
     if (mine.isEmpty)
       _Empty(q.isEmpty ? tr('还没有角色 · 点「添加角色」,或让 Agent 存') : tr('没有找到'))
     else if (_grid)
@@ -563,10 +586,16 @@ class _CharactersPageState extends State<CharactersPage> {
         // 没有内置数据(测试)时只有「我的」。
         final tab = dict == null ? _Tab.mine : _tab;
         final q = _query.trim();
-        final mine = q.isEmpty ? store.cards : store.find(q);
+        // 「通用」不是一个角色:单独一行,不算个数。
+        List<CharacterCard> people(List<CharacterCard> cards) => [
+          for (final c in cards)
+            if (c.name != sharedCard) c,
+        ];
+        final mine = people(q.isEmpty ? store.cards : store.find(q));
+        final own = people(store.cards).length;
         final count = switch (tab) {
-          _Tab.all => store.cards.length + dict!.length,
-          _Tab.mine => store.cards.length,
+          _Tab.all => own + dict!.length,
+          _Tab.mine => own,
           _Tab.builtin => dict!.length,
           _Tab.favorites =>
             store.favoriteSeries.length + store.favoriteCharacters.length,
@@ -643,7 +672,7 @@ class _CharactersPageState extends State<CharactersPage> {
                       icon: Icons.add,
                       background: PennaColors.primary,
                       foreground: Colors.white,
-                      onPressed: _edit,
+                      onPressed: () => _edit(),
                     ),
                   ],
                 ],

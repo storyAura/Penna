@@ -34,7 +34,7 @@ Penna feedback and discussion group on QQ (Chinese): **1136061419**
 
 - **Co-writing**: Agent changes arrive as a red/green diff, accepted or rejected section by section; prompts are split into labeled sections such as 【Subject】 and 【Lighting】, across pages and series.
 - **Agent chat**: conversations side by side, a side chat panel, image and file attachments, `@` Skill citations, web search and adjustable reasoning effort.
-- **Region Control**: draw regions, describe each one and produce MOSS-Image layout JSON; multi-panel comic pages included.
+- **Region Control**: draw regions, describe each one and produce MOSS-Image layout JSON; captions refer to character cards with variables, so a character can be swapped in one click; multi-panel comic pages included.
 - **Manga Storyboard**: set up characters and the world, draw slanted and bleeding panel layouts and shots gacha-style with mannequin sketches in each panel, let the Agent break the story into panels, then hand a page to Region Control or the Workbench for generation.
 - **Character Workbench**: pick hair, eyes and clothing part by part, let the Agent complete the look and write the profile and backstory, then generate character art and a sheet and save it all to the character library.
 - **Local Interrogate**: 20 built-in taggers and 15 vision models, plus online models.
@@ -42,7 +42,7 @@ Penna feedback and discussion group on QQ (Chinese): **1136061419**
 - **ComfyUI generation**: connects to a local or cloud ComfyUI, generates from the final prompt in one click with live progress, supports video output and reference uploads, lets the Agent generate in chat and creates an Archive preview on save.
 - **PennaSoul** (experimental): remembers your long-term rules and loads them with every conversation, so chats fit your habits.
 - **Model APIs**: OpenAI-compatible APIs, the Google API and Grok account sign-in, chained as ordered fallbacks.
-- **More**: Skills, Archive, a Pose library, Notes, an Activity tree, MCP, plugins, four interface languages, dark mode, a guided tour with the mascot Story and in-app updates.
+- **More**: Skills, Archive, a Pose library, Notes, usage stats, series export and import, an Activity tree, MCP, plugins, four interface languages, dark mode, a guided tour with the mascot Story and in-app updates.
 
 The [feature guide](docs/features.en.md) covers everything in full. A three-page comic laid out in Penna and rendered with MOSS-Image:
 

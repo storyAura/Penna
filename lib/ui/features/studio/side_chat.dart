@@ -275,11 +275,11 @@ class SideChat extends ChangeNotifier {
     main.lookupGuide,
   ].where((s) => s.isNotEmpty).join('\n\n');
 
-  /// 区域控制那边:看画板、改布局,交的是完整的 `<layout>`。
+  /// 区域控制那边:看画板、改布局,交的是 `<layout>` 或局部改的 `<edit-layout>`。
   String get _layoutPrompt => [
     '你是 Penna 区域控制工作台的副聊天助手:用户在主聊天里和另一个 Agent 排区域控制的布局,'
-        '在这里和你另开一场对话,让你帮着看、帮着改:回答问题、点评、出主意;要改布局时照下面的要求写出完整的 <layout>,'
-        '程序会把它放到画板上用户眼前那一页。不写 <draft>。',
+        '在这里和你另开一场对话,让你帮着看、帮着改:回答问题、点评、出主意;要改布局时照下面的要求写 <edit-layout>'
+        '(从头排、整个重排才写完整的 <layout>),程序会把它放到画板上用户眼前那一页。',
     '用户要你参考主聊天里说过的话、或问主聊天的 Agent 说了什么时,只输出 <$readMainChat></$readMainChat>,'
         '程序把主聊天最近的记录交给你,你再接着回答。',
     main.layoutGuide,
@@ -334,7 +334,11 @@ class SideChat extends ChangeNotifier {
     ];
     // 照自检的意见改的:还是那张画,直接写进成稿。
     final fixing = StudioImageCheck.answersReview(_messages);
-    final page = ask == null || fixing ? null : main.draftPageFor(drafts, ask);
+    // 复制了页:接着写的是改复制出来的那几页(同主聊天)。
+    final copying = edits.any((d) => d.copy);
+    final page = ask == null || fixing || copying
+        ? null
+        : main.draftPageFor(drafts, ask);
     if (page != null) {
       _update(
         (m) => m.copyWith(
@@ -357,13 +361,17 @@ class SideChat extends ChangeNotifier {
     final problems = main.asAgentStep(written, () {
       if (fixing) main.acceptForReview(drafts);
       // 删页、挪页和主聊天一样(见 editDraftPages)。
-      if (edits.isNotEmpty) notes.addAll(main.editDraftPages(edits));
+      if (edits.isNotEmpty) {
+        final made = main.editDraftPages(edits);
+        notes.addAll(made.notes);
+        if (copying && !made.done) return const <String?>[];
+      }
       final problems = [
         for (final d in drafts)
           if (d.complete)
             main.placeDraft(
               d.text,
-              page: d.page == null || ask == null || fixing
+              page: d.page == null || ask == null || fixing || copying
                   ? d.page ?? page
                   : checked(d, ask),
               written: written,
@@ -372,7 +380,7 @@ class SideChat extends ChangeNotifier {
               replace: d.replace,
             ),
       ];
-      if (fixing) main.acceptPages(written);
+      if (fixing || copying) main.acceptPages(written);
       return problems;
     });
     notes.addAll([

@@ -350,7 +350,8 @@ String reviewForAgent(ChatMessage m) =>
     '【图片自检测】程序让${m.reviewer == reviewerOther ? '另一个模型' : ''}'
     '看了刚出的图,意见如下(不是用户说的话):\n${splitVerdict(m.text).text}\n\n'
     '意见说要改时:照它改提示词,只改有问题的地方,别的原样留着,'
-    '写出改好的 <draft>(区域控制里是完整的 <layout>),回复最后写 <$generateImageTag></$generateImageTag> 再出一张;'
+    '写出改好的 <draft>(区域控制里写 <edit-layout>,要照原文改的先读那几部分),'
+    '回复最后写 <$generateImageTag></$generateImageTag> 再出一张;'
     '正文用一两句说改了什么,不要问用户。改的时候照系统提示里的 Preset 写;'
     '意见里要是叫你写负面词、加权重((xxx:1.5) 这类),不照做,换成正面写清该是什么样。'
     '意见和用户的需求矛盾时以用户的需求为准。';

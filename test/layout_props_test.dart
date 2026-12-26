@@ -99,37 +99,105 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('确定'));
     await tester.pumpAndSettle();
+    // 挑的那套当服装 1,别的几套跟在后面。
     expect(board.layout.cast, {
-      '小绿': '1girl, green hair, swimsuit',
+      '小绿': '【特征】1girl, green hair 【服装1·泳装】swimsuit 【服装2】school uniform',
       '狐剑客(异画)': 'A young fox-eared swordsman, teal eyes',
-      '甘雨': 'blue hair, horns, bodystocking',
+      '甘雨': '【特征】blue hair, horns 【服装1】bodystocking',
     });
-    // 填进来的马上看得见。
+    // 填进来的马上看得见:一人一行,写着有哪几件;点笔能直接改文字。
+    expect(
+      find.text('特征\u00A0· 服装\u00A01 泳装\u00A0· 服装\u00A02'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('改文字'));
+    await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(_field('角色卡')).controller!.text,
       castText(board.layout.cast),
     );
-    // 光标在哪插在哪。
-    await tester.tap(
-      find
-          .descendant(
-            of: find.byWidgetPredicate(
-              (w) => w is PennaField && w.label == '整体描述',
-            ),
-            matching: find.text('{{小绿}}'),
-          )
-          .last,
-    );
-    await tester.pump();
-    expect(board.layout.caption, 'On ice stands {{小绿}}');
-    expect(board.json, contains('On ice stands the girl'));
+    await tester.tap(find.byTooltip('改好了'));
+    await tester.pumpAndSettle();
+    // 光标在哪插在哪;卡分了部件的先挑是哪一件。
+    Finder chip(String name) => find
+        .descendant(
+          of: find.byWidgetPredicate(
+            (w) => w is PennaField && w.label == '整体描述',
+          ),
+          matching: find.text('{{$name}}'),
+        )
+        .last;
+    await tester.tap(chip('小绿'));
+    await tester.pumpAndSettle();
+    expect(find.text('{小绿~特征}'), findsOneWidget);
+    await tester.tap(find.text('{小绿~服装1}'));
+    await tester.pumpAndSettle();
+    expect(board.layout.caption, 'On ice stands {小绿~服装1}');
+    expect(board.json, contains('On ice stands swimsuit'));
+    // 没分部件的直接插称呼。
+    await tester.tap(chip('狐剑客(异画)'));
+    await tester.pumpAndSettle();
+    expect(board.layout.caption, endsWith('{{狐剑客(异画)}}'));
     // 再打开:勾着的点一下去掉。
-    await tester.tap(_action('角色卡', '从角色库填'));
+    await tester.tap(find.byTooltip('从角色库填'));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('小绿  我的', findRichText: true));
     await tester.tap(find.text('确定'));
     await tester.pumpAndSettle();
     expect(board.layout.cast.keys, isNot(contains('小绿')));
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('换角色:只挑一个,别的出场角色不列;描述里的变量跟着换人,卡里没有的件标出来', (tester) async {
+    final board = await _open(
+      tester,
+      const Layout(
+        caption: '{{凛}} waits.',
+        cast: {'凛': '【特征】silver hair 【服装1~上】blouse', '狐剑客(异画)': 'fox ears'},
+        boxes: [
+          LayoutBox(
+            left: 0,
+            top: 0,
+            right: 200,
+            bottom: 600,
+            label: 'character',
+            name: '凛·1',
+            caption: '{凛~特征} waving, wearing {凛~服装1~上}.',
+          ),
+        ],
+      ),
+    );
+    expect(find.text('换角色'), findsNWidgets(2));
+    await tester.tap(find.text('换角色').first);
+    await tester.pumpAndSettle();
+    expect(find.text('把「凛」换成'), findsOneWidget);
+    expect(
+      find.textContaining('狐剑客(异画)  我的', findRichText: true),
+      findsNothing,
+    );
+    await tester.tap(find.textContaining('小绿  我的', findRichText: true));
+    await tester.pump();
+    await tester.tap(find.text('泳装'));
+    await tester.pump();
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+    final l = board.layout;
+    expect(l.cast.keys, ['小绿', '狐剑客(异画)']);
+    expect(l.caption, '{{小绿}} waits.');
+    expect(l.boxes.single.name, '小绿·1');
+    expect(l.boxes.single.caption, '{小绿~特征} waving, wearing {小绿~服装1~上}.');
+    expect(
+      board.json,
+      contains('1girl, green hair, waving, wearing swimsuit.'),
+    );
+    // 小绿的泳装没拆成上、下:用整套顶上,标出来。
+    expect(find.text('角色卡里没有:{小绿~服装1~上}'), findsOneWidget);
+    // 什么都没换:不留操作。
+    await tester.tap(find.text('换角色').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+    expect(board.layout, same(l));
     await tester.pump(const Duration(seconds: 1));
   });
 

@@ -60,17 +60,17 @@ extension _Assist on _CharacterDialogState {
 
   String _why(Object e) => e is LlmException ? e.message : '${e.runtimeType}';
 
-  /// 照输入框里的话(和附上的图、文件)写或改。
-  Future<void> _write() async {
-    final ask = _ask.text.trim();
-    final files = attachments;
+  /// 照输入框里的话(和附上的图、文件)写或改;给了 [say] 是替用户说的这句,输入框里的不动。
+  Future<void> _write([String? say]) async {
+    final ask = say ?? _ask.text.trim();
+    final files = say == null ? attachments : const <Attachment>[];
     if (ask.isEmpty && files.isEmpty || _busy != null) return;
     final refs = [for (final s in _refs) (_shots.indexOf(s), s)];
-    _ask.clear();
+    if (say == null) _ask.clear();
     _redraw(() {
       _busy = tr('AI 正在写');
       _pending = (ask: ask, files: files);
-      attachments = const [];
+      if (say == null) attachments = const [];
     });
     try {
       final shots = <Attachment>[

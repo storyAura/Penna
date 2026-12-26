@@ -61,6 +61,7 @@ class AppConfig {
     this.piercingRules = const [],
     this.layoutQuality = defaultLayoutQuality,
     this.layoutSnap = defaultLayoutSnap,
+    this.layoutRatio = false,
     this.compressImages = true,
     this.chatIdeas = true,
     this.soulOn = false,
@@ -305,6 +306,9 @@ class AppConfig {
   /// 区域控制的画布宽高对齐到它的倍数(见 [defaultLayoutSnap])。
   final int layoutSnap;
 
+  /// 区域控制里框的坐标怎么写:false 按画布像素,true 按画面比例(0–1000)。
+  final bool layoutRatio;
+
   /// 要注入的穿甲弹文字;关着、没填或用文档模式时为空串。
   /// 提示词模式用 [piercingPrompt],工具调用模式用它自己挑的那段。
   String get piercingText => !piercing
@@ -543,6 +547,7 @@ class AppConfig {
     List<PiercingRule>? piercingRules,
     String? layoutQuality,
     int? layoutSnap,
+    bool? layoutRatio,
     bool? compressImages,
     bool? chatIdeas,
     bool? soulOn,
@@ -636,6 +641,7 @@ class AppConfig {
         : List.unmodifiable(piercingRules),
     layoutQuality: layoutQuality ?? this.layoutQuality,
     layoutSnap: layoutSnap ?? this.layoutSnap,
+    layoutRatio: layoutRatio ?? this.layoutRatio,
     compressImages: compressImages ?? this.compressImages,
     chatIdeas: chatIdeas ?? this.chatIdeas,
     soulOn: soulOn ?? this.soulOn,

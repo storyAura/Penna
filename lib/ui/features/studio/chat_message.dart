@@ -374,6 +374,16 @@ String chatTitle(List<ChatMessage> messages) {
   return first.text.trim().split('\n').first;
 }
 
+/// 这些消息,连同重新回复时另存的那几份([ChatMessage.otherReplies])。
+Iterable<ChatMessage> withOtherReplies(List<ChatMessage> messages) sync* {
+  for (final m in messages) {
+    yield m;
+    for (final reply in m.otherReplies) {
+      yield* withOtherReplies(reply);
+    }
+  }
+}
+
 /// 一场收起来的对话。
 typedef ChatSession = ({String id, List<ChatMessage> messages});
 

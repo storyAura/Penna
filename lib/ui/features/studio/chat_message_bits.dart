@@ -470,14 +470,6 @@ class _DraftCardState extends State<_DraftCard> {
   Widget build(BuildContext context) {
     // 已经送到左侧的收起来(内容在左边看),还没送的、正在写的摊开。
     final open = _open ?? (writing || status == DraftStatus.ready);
-    final (label, icon) = switch (status) {
-      _ when writing => (tr('正在写'), Icons.edit_outlined),
-      // 被打断或出错的半截成稿不让放,免得把残缺的内容盖到成稿上。
-      _ when !draft.complete => (tr('不完整'), Icons.error_outline),
-      DraftStatus.ready => (tr('放到成稿'), Icons.keyboard_double_arrow_left),
-      DraftStatus.pending => (tr('待确认'), Icons.hourglass_empty),
-      DraftStatus.applied => (tr('已在成稿'), Icons.check),
-    };
     final ready = !writing && draft.complete && status == DraftStatus.ready;
     return AnimatedContainer(
       duration: Motion.base,
@@ -537,31 +529,12 @@ class _DraftCardState extends State<_DraftCard> {
                   ),
                 ),
               ),
-              if (widget.onGenerate != null && !writing && draft.complete) ...[
-                const SizedBox(width: 8),
-                PennaButton(
-                  label: tr('出图'),
-                  icon: Icons.brush_outlined,
-                  foreground: PennaColors.primary,
-                  borderColor: PennaColors.primaryBorder,
-                  onPressed: widget.onGenerate,
-                ),
-              ],
-              const SizedBox(width: 8),
-              AnimatedSwitcher(
-                duration: Motion.base,
-                transitionBuilder: (child, animation) => ScaleTransition(
-                  scale: animation,
-                  child: FadeTransition(opacity: animation, child: child),
-                ),
-                child: PennaButton(
-                  key: ValueKey(label),
-                  label: label,
-                  icon: icon,
-                  background: PennaColors.primary,
-                  foreground: Colors.white,
-                  onPressed: ready ? onAdopt : null,
-                ),
+              _DraftButtons(
+                draft: draft,
+                writing: writing,
+                status: status,
+                onAdopt: onAdopt,
+                onGenerate: widget.onGenerate,
               ),
             ],
           ),
@@ -603,6 +576,67 @@ class _DraftCardState extends State<_DraftCard> {
   }
 }
 
+/// 一份成稿的「出图」和「放到成稿」(放过去之后写着它现在怎样)。
+class _DraftButtons extends StatelessWidget {
+  const _DraftButtons({
+    required this.draft,
+    required this.writing,
+    required this.status,
+    required this.onAdopt,
+    this.onGenerate,
+  });
+
+  final AgentDraft draft;
+  final bool writing;
+  final DraftStatus status;
+  final VoidCallback onAdopt;
+  final VoidCallback? onGenerate;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, icon) = switch (status) {
+      _ when writing => (tr('正在写'), Icons.edit_outlined),
+      // 被打断或出错的半截成稿不让放,免得把残缺的内容盖到成稿上。
+      _ when !draft.complete => (tr('不完整'), Icons.error_outline),
+      DraftStatus.ready => (tr('放到成稿'), Icons.keyboard_double_arrow_left),
+      DraftStatus.pending => (tr('待确认'), Icons.hourglass_empty),
+      DraftStatus.applied => (tr('已在成稿'), Icons.check),
+    };
+    final done = !writing && draft.complete;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (onGenerate != null && done) ...[
+          const SizedBox(width: 8),
+          PennaButton(
+            label: tr('出图'),
+            icon: Icons.brush_outlined,
+            foreground: PennaColors.primary,
+            borderColor: PennaColors.primaryBorder,
+            onPressed: onGenerate,
+          ),
+        ],
+        const SizedBox(width: 8),
+        AnimatedSwitcher(
+          duration: Motion.base,
+          transitionBuilder: (child, animation) => ScaleTransition(
+            scale: animation,
+            child: FadeTransition(opacity: animation, child: child),
+          ),
+          child: PennaButton(
+            key: ValueKey(label),
+            label: label,
+            icon: icon,
+            background: PennaColors.primary,
+            foreground: Colors.white,
+            onPressed: done && status == DraftStatus.ready ? onAdopt : null,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// 工具记录里的一行:压成一行,太长的截掉。
 String _preview(String text) {
   final line = text.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -623,6 +657,10 @@ enum DraftStatus {
   /// 左侧现在就是这份。
   applied,
 }
+
+/// 第 [i] 条回复答的是哪句话(中间可能隔着查资料的那几条);没有是空串。
+String askBefore(List<ChatMessage> messages, int i) =>
+    messages.take(i).where((m) => m.fromUser && !m.tool).lastOrNull?.text ?? '';
 
 /// 用户自己打的最后一条(能就地改的那种);没有是 -1。
 /// 查标签那几条、看图意见、SillyTavern 发来的剧情卡片都不算。

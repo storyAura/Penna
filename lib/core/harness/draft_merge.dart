@@ -14,6 +14,14 @@ bool rewritesAllSections(String current, String draft) {
       _wholeNew(old, fresh);
 }
 
+/// [text] 里标注是 [labels] 的那几段,原样拿出来;「小绿」也认「小绿·外貌」,「外貌」也认。
+String pickSections(String text, Set<String> labels) => [
+  for (final s in sectionSpans(text))
+    if (labels.contains(s.label) ||
+        s.label.split(RegExp('[·・]')).any(labels.contains))
+      text.substring(s.start, s.end).trim(),
+].join('\n');
+
 Set<String> _labels(String text) => {
   for (final s in sectionSpans(text))
     if (s.label.isNotEmpty) s.label,

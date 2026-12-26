@@ -24,7 +24,11 @@ const navPages = <NavPage>[
   (id: 'local', icon: Icons.memory_outlined, group: NavGroup.reference),
   (id: 'archive', icon: Icons.inventory_2_outlined, group: NavGroup.keep),
   (id: 'notebook', icon: Icons.sticky_note_2_outlined, group: NavGroup.keep),
+  (id: 'stats', icon: Icons.insights_outlined, group: NavGroup.keep),
 ];
+
+/// 切到图标栏上的某一页(`AppShell` 接上);没接是 null。
+void Function(String id)? openNavPage;
 
 String navName(String id) => switch (id) {
   'studio' => tr('工作台'),
@@ -37,6 +41,7 @@ String navName(String id) => switch (id) {
   'local' => tr('本地反推'),
   'archive' => tr('档案库'),
   'notebook' => tr('记事本'),
+  'stats' => tr('统计'),
   _ => id,
 };
 

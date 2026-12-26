@@ -113,6 +113,7 @@ AppConfig _configFromJson(Object? json) {
     layoutSnap: ((m['layoutSnap'] as num?) ?? defaultLayoutSnap)
         .clamp(minLayoutSnap, maxLayoutSnap)
         .toInt(),
+    layoutRatio: m['layoutRatio'] as bool? ?? false,
     compressImages: m['compressImages'] as bool? ?? true,
     chatIdeas: m['chatIdeas'] as bool? ?? true,
     soulOn: m['soulOn'] as bool? ?? false,
@@ -257,6 +258,7 @@ extension on AppConfig {
     ],
     'layoutQuality': layoutQuality,
     'layoutSnap': layoutSnap,
+    'layoutRatio': layoutRatio,
     'compressImages': compressImages,
     'chatIdeas': chatIdeas,
     'soulOn': soulOn,

@@ -38,6 +38,18 @@ File saveComfyImage(String dir, String name, Uint8List bytes, DateTime time) {
   }
 }
 
+/// [dir] 里每张 Penna 存的图是什么时候出的(照文件名),补以前的统计用。
+List<DateTime> savedImageTimes(String dir) {
+  final folder = Directory(dir);
+  if (!folder.existsSync()) return const [];
+  final stamp = RegExp('^$comfyImagePrefix(\\d{8})-(\\d{6})-');
+  return [
+    for (final f in folder.listSync())
+      if (stamp.firstMatch(f.uri.pathSegments.last) case final m?)
+        ?DateTime.tryParse('${m[1]}T${m[2]}'),
+  ];
+}
+
 /// 云端原图的大文件夹:[picked]\Penna_Image,[picked] 空的是「下载」。
 Future<String> cloudImageDir(String picked) async =>
     '${picked.isEmpty ? (await downloadsDir()).path : picked}'

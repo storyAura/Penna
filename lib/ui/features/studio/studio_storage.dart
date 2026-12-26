@@ -1,5 +1,19 @@
 part of 'studio_view_model.dart';
 
+/// 档案库里一条的标题(「第 3 页 · 海边」)去掉页码,剩下的页名;没起名就是空串。
+String storedPageName(String title) {
+  final cut = title.indexOf(' · ');
+  return cut < 0 ? '' : title.substring(cut + 3).trim();
+}
+
+/// 存档的标题里哪些字是用户起的名字:自动写的「第 3 页」不算,单条保存时填的名称整个都算。
+String givenPageName(String title) {
+  final number = RegExp(
+    '^${RegExp.escape(tr('第 {0} 页{1}', ['#', ''])).replaceFirst('#', r'\d+')}',
+  );
+  return title.startsWith(number) ? storedPageName(title) : title.trim();
+}
+
 /// 存盘与读回、对话历史、历史提示词。
 extension StudioStorage on StudioViewModel {
   /// 读回上次的工作台。文件读不了时改名留底,从空白开始。
@@ -47,6 +61,17 @@ extension StudioStorage on StudioViewModel {
     if (_side.now case final c?) 'sideChat': _sessionJson(c),
     'sideChats': [for (final c in _side.past) _sessionJson(c)],
   };
+
+  /// 存着的每条回复用了多少 token:统计页第一次用时补以前的(回复记的名字是「接口 · 模型」)。
+  Iterable<({DateTime time, String api, LlmUsage count})> get pastUsage => [
+    for (final list in [
+      _messages,
+      for (final c in [..._archive, ?_side.now, ..._side.past]) c.messages,
+    ])
+      for (final m in withOtherReplies(list))
+        if (m.usage case final u?)
+          (time: m.time, api: (m.by ?? '').split(' · ').first, count: u),
+  ];
 
   /// 副聊天要存的:建好了问它要最新的,还没建就是读回来的那份。
   ({ChatSession? now, List<ChatSession> past}) get _side =>
@@ -325,8 +350,7 @@ extension StudioStorage on StudioViewModel {
       if (i == 0) renameSeries(series, name);
       final placed = restorePrompt((time: p.time, text: p.text), title: name);
       if (placed != null) return placed;
-      final cut = p.title.indexOf(' · ');
-      if (cut >= 0) renamePage(pageIndex, p.title.substring(cut + 3).trim());
+      renamePage(pageIndex, storedPageName(p.title));
     }
     // 回到这个系列的第一页。
     final first = this.pages.indexWhere((p) => p.series == series);

@@ -9,6 +9,7 @@ import '../../../core/harness/characters/official_art.dart' show findArtTag;
 import '../../../core/harness/chat_peek.dart';
 import '../../../core/harness/comfyui.dart' show isVideoFile, splitGenerate;
 import '../../../core/harness/draft_block.dart';
+import '../../../core/harness/draft_plan.dart';
 import '../../../core/harness/layout.dart';
 import '../../../core/harness/local/local_tools.dart';
 import '../../../core/harness/maker/character_design.dart'
@@ -47,6 +48,7 @@ import 'studio_view_model.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';
 
+part 'chat_draft_box.dart';
 part 'chat_message_bits.dart';
 part 'chat_message_timing.dart';
 part 'chat_prompt_card.dart';
@@ -89,6 +91,9 @@ class ChatMessageView extends StatelessWidget {
     this.comfy,
     this.soul,
     this.onGenerate,
+    this.onAdoptDrafts,
+    this.onGenerateDrafts,
+    this.ask = '',
     this.reviewTint = 0,
   });
 
@@ -107,6 +112,13 @@ class ChatMessageView extends StatelessWidget {
   /// 点了「出图」:回复下面的(null,用出图标签里的提示词)或成稿卡片上的(那份成稿)。
   /// 为 null 时没有这些按钮(区域控制的对话)。
   final void Function(String? prompt)? onGenerate;
+
+  /// 一次写了好几页时,收纳盒上的「全部放到成稿」「系列出图」。
+  final ValueChanged<List<AgentDraft>>? onAdoptDrafts;
+  final ValueChanged<List<AgentDraft>>? onGenerateDrafts;
+
+  /// 这条回复答的是哪句话:从里面看用户要几页,算进度用。
+  final String ask;
 
   /// 用户点了回复里的一个选项;为 null 时选项只是灰的(不是最后一条回复,或正在生成)。
   final ValueChanged<String>? onOption;
@@ -326,21 +338,18 @@ class ChatMessageView extends StatelessWidget {
       ).prose,
       readNotebookTag,
     ).prose;
+    var looked = peeked;
+    for (final tag in const [
+      webSearchTag,
+      loadSkillTag,
+      poseRefTag,
+      readSeriesTag,
+      readPartsTag,
+    ]) {
+      looked = splitToolTag(looked, tag).prose;
+    }
     final tools = splitLocalTools(
-      splitCharacterTags(
-        splitTagSearch(
-          splitToolTag(
-            splitToolTag(
-              splitToolTag(
-                splitToolTag(peeked, webSearchTag).prose,
-                loadSkillTag,
-              ).prose,
-              poseRefTag,
-            ).prose,
-            readSeriesTag,
-          ).prose,
-        ).prose,
-      ).prose,
+      splitCharacterTags(splitTagSearch(looked).prose).prose,
     );
     final asking = splitAskLayout(tools.prose).prose;
     final made = splitNewSkill(asking);
@@ -470,23 +479,7 @@ class ChatMessageView extends StatelessWidget {
           ),
         ),
       ],
-      // 一份成稿一张卡片;分了页的各去各的页。
-      for (final (i, draft) in drafts.indexed) ...[
-        if (prose.isNotEmpty || views.isNotEmpty || i > 0)
-          const SizedBox(height: 10),
-        PopIn(
-          child: _DraftCard(
-            draft: draft,
-            // 只有最后一份可能还在写。
-            writing: streaming && i == drafts.length - 1,
-            status: draftStatus(draft.text),
-            onAdopt: () => onAdoptDraft(draft),
-            onGenerate: onGenerate == null
-                ? null
-                : () => onGenerate!(stripSectionLabels(draft.text)),
-          ),
-        ),
-      ],
+      ..._draftCards(drafts, prose, first: prose.isEmpty && views.isEmpty),
       if (newSkill != null) ...[
         if (prose.isNotEmpty || drafts.isNotEmpty) const SizedBox(height: 10),
         PopIn(

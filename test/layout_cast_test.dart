@@ -185,7 +185,9 @@ void main() {
     chat.send('下一页');
     await pumpEventQueue();
     expect(seen.last.first['content'], contains('【本系列角色卡】已定'));
-    expect(seen.last.first['content'], contains(_rin));
+    // 只告诉它有哪几件,看不到内容(2026-12-26 用户要求)。
+    expect(seen.last.first['content'], contains('- 凛:特征'));
+    expect(seen.last.first['content'], isNot(contains(_rin)));
     expect(chat.seriesLength, 2);
     expect(board.layout.cast, {'凛': _rin});
 

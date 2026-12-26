@@ -15,35 +15,41 @@ import 'studio_view_model.dart';
 /// 系列出图一次超过这么多张要先问一句。
 const _seriesConfirmAt = 60;
 
-/// 「系列出图」:眼前这个系列从第 1 页起一页一张排进队列;超过 [_seriesConfirmAt] 张先确认。
+/// [which] 这几页(`pages` 的下标)一页一张排进队列;超过 [_seriesConfirmAt] 张先确认。
+/// [proposed] 见 [StudioPageBatch.generatePages]。
+Future<void> generateSeries(
+  BuildContext context,
+  StudioViewModel vm,
+  List<int> which, {
+  bool proposed = false,
+}) async {
+  if (which.isEmpty) {
+    return showToast(context, tr('这个系列还是空的'), warn: true);
+  }
+  final via = await pickBackend(context, vm.comfy.config);
+  if (via == null || !context.mounted) return;
+  final total = which.length * vm.batch;
+  if (total > _seriesConfirmAt &&
+      !await confirmDelete(
+        context,
+        tr('系列出图'),
+        tr('这个系列一共要出 {0} 张,全部排进出图队列吗?', [total]),
+        action: tr('全部出图'),
+      )) {
+    return;
+  }
+  // 按页的先后排:队列先进先出,第 1 页最先出。
+  final count = vm.generatePages(which, via: via, proposed: proposed);
+  if (context.mounted) {
+    showToast(context, tr('已排进出图队列 {0} 张', [count]));
+  }
+}
+
+/// 「系列出图」:眼前这个系列从第 1 页起按顺序出图。
 class SeriesGenerateButton extends StatelessWidget {
   const SeriesGenerateButton({super.key, required this.vm});
 
   final StudioViewModel vm;
-
-  Future<void> _run(BuildContext context) async {
-    final which = vm.shotsInSeries(vm.series);
-    if (which.isEmpty) {
-      return showToast(context, tr('这个系列还是空的'), warn: true);
-    }
-    final via = await pickBackend(context, vm.comfy.config);
-    if (via == null || !context.mounted) return;
-    final total = which.length * vm.batch;
-    if (total > _seriesConfirmAt &&
-        !await confirmDelete(
-          context,
-          tr('系列出图'),
-          tr('这个系列一共要出 {0} 张,全部排进出图队列吗?', [total]),
-          action: tr('全部出图'),
-        )) {
-      return;
-    }
-    // 按页的先后排:队列先进先出,第 1 页最先出。
-    final count = vm.generatePages(which, via: via);
-    if (context.mounted) {
-      showToast(context, tr('已排进出图队列 {0} 张', [count]));
-    }
-  }
 
   @override
   Widget build(BuildContext context) => PennaButton(
@@ -52,7 +58,7 @@ class SeriesGenerateButton extends StatelessWidget {
     tooltip: tr('这个系列从第 1 页起按顺序出图'),
     borderColor: PennaColors.primaryBorder,
     foreground: PennaColors.primary,
-    onPressed: () => _run(context),
+    onPressed: () => generateSeries(context, vm, vm.shotsInSeries(vm.series)),
   );
 }
 

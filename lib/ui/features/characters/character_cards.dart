@@ -256,6 +256,62 @@ class _MineTile extends StatelessWidget {
   }
 }
 
+/// 「通用」那张卡(2026-12-26 用户要求):放谁都能穿的衣服,没有图和长相,还没建过也列着。
+class _SharedRow extends StatelessWidget {
+  const _SharedRow({required this.card, required this.onEdit});
+
+  final CharacterCard? card;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final outfits = [
+      if (card case final c?) ...[
+        (name: c.clothingName, prompt: c.clothing),
+        ...c.outfits,
+      ],
+    ].where((o) => o.prompt.isNotEmpty);
+    return PennaCard(
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+      child: Row(
+        children: [
+          Icon(Icons.checkroom_outlined, size: 18, color: PennaColors.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('通用服装'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  outfits.isEmpty
+                      ? tr('谁都能穿的衣服')
+                      : outfits
+                            .map((o) => o.name.isEmpty ? tr('未命名') : o.name)
+                            .join(tr('、')),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: PennaColors.slate500),
+                ),
+              ],
+            ),
+          ),
+          PennaButton(
+            label: tr('修改'),
+            icon: Icons.edit_outlined,
+            onPressed: onEdit,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _MineCard extends StatelessWidget {
   const _MineCard({required this.card, required this.actions});
 

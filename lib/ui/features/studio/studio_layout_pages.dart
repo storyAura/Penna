@@ -28,10 +28,15 @@ extension StudioLayoutPages on StudioViewModel {
   void _pullBoard() {
     final board = layout!;
     final action = board.takeAction();
+    final cast = board.takeCast();
     final l = board.layout;
     final d = board.defaultSize;
-    // 空白页只在是默认尺寸时存成空串;改过尺寸的空白页也记着它的尺寸。
-    final blank = l.isEmpty && l.width == d.width && l.height == d.height;
+    // 空白页只在是默认尺寸时存成空串;改过尺寸、先填了角色卡的空白页也记着。
+    final blank =
+        l.isEmpty &&
+        l.cast.isEmpty &&
+        l.width == d.width &&
+        l.height == d.height;
     final text = blank ? '' : jsonEncode(l.toJson());
     if (text == _boardText) return;
     _boardText = text;
@@ -42,6 +47,7 @@ extension StudioLayoutPages on StudioViewModel {
     _blocks = text.isEmpty
         ? const []
         : List.unmodifiable([(text: text, pinned: false)]);
+    if (cast != null) _shareCast(cast, l.cast);
     if (action != null || was.isEmpty != text.isEmpty) return _changed();
     _scheduleSave();
   }
@@ -82,12 +88,21 @@ extension StudioLayoutPages on StudioViewModel {
     LayoutKeep keep = LayoutKeep.none,
     VoidCallback? first,
   }) {
+    // 复制、挪、删整页的标签和成稿那边一样(见 [editDraftPages]);复制完画板就是复制出来的第一页。
+    final edits = [
+      if (layoutOnly)
+        for (final d in splitDrafts(reply).drafts)
+          if (!d.writes && d.complete) d,
+    ];
+    if (edits.isEmpty && !hasLayoutIn(reply)) return null;
     // 新开页、起名、摆框在操作记录里合成一笔。
     final at = <int>{};
     return asAgentStep(at, () {
-      final note = _placeLayout(reply, keep: keep, first: first);
+      final moved = edits.isEmpty ? null : editDraftPages(edits);
+      final lost = moved?.done == false && edits.any((d) => d.copy);
+      final note = lost ? null : _placeLayout(reply, keep: keep, first: first);
       at.add(_page);
-      return note;
+      return moved == null ? note : [...moved.notes, ?note].join(' / ');
     });
   }
 
@@ -139,7 +154,10 @@ extension StudioLayoutPages on StudioViewModel {
         problems.add('<edit-layout> 里的 JSON 读不了');
         continue;
       }
-      final done = patchLayout(layout!.layout, ops);
+      // 写了页码就在那一页上改;没写、要新开一页的照眼前这页改。
+      final page = RegExp(r'page\s*=\s*"(\d+)"').firstMatch(e.attrs)?[1];
+      final base = _layoutAt(page) ?? layout!.layout;
+      final done = patchLayout(base, ops, ratio: layout!.byRatio);
       problems.addAll(done.problems);
       if (done.changed == 0) continue;
       changed += done.changed;
@@ -170,17 +188,20 @@ extension StudioLayoutPages on StudioViewModel {
     }
     first?.call();
     final before = (board.layout.width, board.layout.height);
+    final lost = castMissing(board.layout);
     final style = _seriesStyle;
     final cast = _seriesCast;
+    // 先接上本系列的角色卡(新的一页是空的),Agent 写的(新角色、换装)盖在上面。
+    if (cast.keys.any((k) => !board.layout.cast.containsKey(k))) {
+      board.setCast(cast);
+    }
     if (!board.apply(json, keep: keep)) return '';
-    // 换到本系列的新一页时画板是空的,Agent 没写画风就接上本系列的。
+    // Agent 没写画风的也接上本系列的。
     if (board.layout.style.trim().isEmpty && style.isNotEmpty) {
       board.setSummary(style: style);
     }
-    // 角色卡也接上;Agent 这次写的(新角色、换装)盖在上面。
-    if (cast.keys.any((k) => !board.layout.cast.containsKey(k))) {
-      board.setCast({...cast, ...board.layout.cast});
-    }
+    _fillCards(cast.keys.toSet());
+    _castProblems = castMissing(board.layout).difference(lost);
     final l = board.layout;
     final clipped = board.fixes.where((f) => f.clipped).length;
     final dropped = board.fixes.length - clipped;
@@ -196,6 +217,7 @@ extension StudioLayoutPages on StudioViewModel {
       if (dropped > 0) tr('{0} 个读不了,已去掉', [dropped]),
       if (castMisses(l) case final m when m.isNotEmpty)
         tr('{0} 个人物块没对上角色卡', [m.length]),
+      if (_castProblems.isNotEmpty) tr('{0} 个变量角色卡里没有', [_castProblems.length]),
     ].join(' · ');
   }
 
@@ -207,8 +229,26 @@ extension StudioLayoutPages on StudioViewModel {
     if (!hasLayoutIn(splitNewSkill(_messages.last.text).prose)) return false;
     final failed = _editProblems;
     final misses = castMisses(board.layout);
-    if (misses.isEmpty && failed.isEmpty) return false;
+    final lost = _castProblems;
+    if (misses.isEmpty && failed.isEmpty && lost.isEmpty) return false;
     _toolRounds++;
+    // 要改的那几处,原文一起给。
+    final l = board.layout;
+    final at = layoutPartsAsked(
+      [for (final f in failed) ?RegExp(r'^第 \d+ 项\((.+?)\)').firstMatch(f)?[1]]
+          .join(','),
+      l,
+    ).parts;
+    final originals = describeLayoutParts(l, (
+      style: at.style,
+      caption: at.caption,
+      cast: const {},
+      boxes: {
+        ...at.boxes,
+        for (final (i, b) in l.boxes.indexed)
+          if (misses.contains(b) || lost.any(b.caption.contains)) i,
+      },
+    ), ratio: board.byRatio);
     final names = misses
         .map((b) => '「${b.name.isEmpty ? '(没起名)' : b.name}」')
         .join('、');
@@ -223,16 +263,21 @@ extension StudioLayoutPages on StudioViewModel {
           if (failed.isNotEmpty)
             '【程序检查:有几处没改成】刚写的 <edit-layout> 里这几项没执行,其余的已经改到画板上了:\n'
                 '${failed.map((f) => '- $f').join('\n')}\n'
-                '照【布局画板】现在的样子,只把这几项重新写一个 <edit-layout>;改好了的不要再写一遍。正文只写一句话。',
+                '照画板现在的原文,只把这几项重新写一个 <edit-layout>;改好了的不要再写一遍。正文只写一句话。',
+          if (lost.isNotEmpty)
+            '【程序检查:角色卡里没有】描述里写了 ${lost.join('、')},【本系列角色卡】里没有,程序换不出内容。'
+                '用 <edit-layout> 改成卡里有的变量;真是新的角色、新的衣服,就在 summary 的 "cast" 里补上。正文只写一句话。',
           if (misses.isNotEmpty)
             '【程序检查:角色卡没对上】刚交出的布局里,人物块 $names 的名字对不上【本系列角色卡】'
                 '(现有:${board.layout.cast.keys.join('、')}),程序没法给它们接上角色卡,出图时特征会串到别人身上。'
                 '用 <edit-layout> 改好这几块:已有角色卡的人,name 改成那张卡的名字(「名字·格号」);'
                 '新出场的角色在 summary 的 "cast" 里各加一张卡,长相照角色库查到的写,和别人分得开;'
                 '一个人物块只放一个角色;路人这类不进角色卡的,label 改成 object。正文只写一句话。',
+          if (originals.isNotEmpty) '画板现在的原文:\n$originals',
         ].join('\n\n'),
         toolSummary: [
           if (failed.isNotEmpty) tr('{0} 处没改成,已让 Agent 重写', [failed.length]),
+          if (lost.isNotEmpty) tr('{0} 个变量角色卡里没有,已让 Agent 改', [lost.length]),
           if (misses.isNotEmpty)
             tr('{0} 个人物块没对上角色卡,已让 Agent 补上', [misses.length]),
         ].join(' · '),
@@ -298,7 +343,7 @@ extension StudioLayoutPages on StudioViewModel {
         '照这张图的构图排时,bbox 直接在参考图上量 0–1000 的比例([x_min, y_min, x_max, y_max],'
         '"bbox_coord_space" 写 "ref1000",程序换算到画布):图里每样东西都要框上(小字、日期、标志也算),'
         '大小贴着图里的实际轮廓,不缩小、不往中间挪,贴边或被边裁掉的那一边写 0 或 1000;'
-        '只借图里的元素、不照它构图时才用画布像素。'
+        '${layout!.byRatio ? '' : '只借图里的元素、不照它构图时才用画布像素。'}'
         '排框之前先照图把关系看清:谁在前、谁挡着谁、各挡住哪部分;哪些东西被画面的边裁掉;'
         '机位高低和俯仰、透视线往哪收;各元素之间的大小比例。框照这些摆(有遮挡的地方框要重叠,'
         '被裁掉的贴着画面边),前后写进 layer,透视写 <perspective>,'
@@ -313,7 +358,13 @@ extension StudioLayoutPages on StudioViewModel {
   /// 别的页面交过来几张布局(漫画分镜一个系列的各页):另起一个系列、一张一页放上去,
   /// 换到第 [open] 张;用户原来的页不动;那边只有一张空白页、还没聊过时直接用它。
   /// 放不了返回原因。
-  String? receiveLayouts(List<Layout> ls, {String name = '', int open = 0}) {
+  /// [pageNames] 是各页的名字(没有的不起名)。
+  String? receiveLayouts(
+    List<Layout> ls, {
+    String name = '',
+    int open = 0,
+    List<String> pageNames = const [],
+  }) {
     final board = layout;
     if (!layoutOnly || board == null || ls.isEmpty) return null;
     if (isStreaming) return tr('区域控制的 Agent 正在忙,等它说完再试');
@@ -330,6 +381,7 @@ extension StudioLayoutPages on StudioViewModel {
         if (problem != null) return problem;
       }
       board.replace(l);
+      if (i < pageNames.length) renamePage(_page, pageNames[i]);
     }
     return openPage(first + open.clamp(0, ls.length - 1));
   }
@@ -338,56 +390,26 @@ extension StudioLayoutPages on StudioViewModel {
   /// 读不了返回 false。
   bool adoptLayout(String json) => layout?.apply(json) ?? false;
 
-  /// 本系列定下的一样东西(画风、角色卡):眼前这页的,没有就取同系列别的页的。
-  /// 换了系列就不算。
-  T _fromSeries<T>(
-    T Function(Layout l) pick,
-    bool Function(T v) isSet,
-    T none,
-  ) {
-    final here = layout?.layout;
-    if (here != null && isSet(pick(here))) return pick(here);
+  /// 本系列定下的画风:眼前这页的,没有就取同系列别的页的。换了系列就不算。
+  String get _seriesStyle {
+    final here = layout?.layout.style.trim() ?? '';
+    if (here.isNotEmpty) return here;
     for (final (i, p) in pages.indexed) {
       if (i == _page || p.series != series) continue;
-      final v = pick(
-        _layoutOf(p.blocks.map((b) => b.text).join(), const Layout()),
-      );
-      if (isSet(v)) return v;
+      final text = p.blocks.map((b) => b.text).join();
+      final style = _layoutOf(text, const Layout()).style.trim();
+      if (style.isNotEmpty) return style;
     }
-    return none;
+    return '';
   }
 
-  String get _seriesStyle =>
-      _fromSeries((l) => l.style.trim(), (s) => s.isNotEmpty, '');
-
-  Map<String, String> get _seriesCast =>
-      _fromSeries((l) => l.cast, (c) => c.isNotEmpty, const {});
-
-  /// 本系列的角色卡怎么写:定了就照名字对上,没定就让 Agent 写进 summary.cast。
-  static String _castPrompt(Map<String, String> cast) => cast.isEmpty
-      ? '【本系列角色卡】还没定。这次的布局里有人物时,在 summary 里加一个 "cast":'
-            '{"名字": "英文角色卡"},每个出场的角色一张,名字用中文短名(维尔汀、凛)。'
-            '角色卡是一句 25 到 50 词的英文:是谁(作品角色写英文名加作品名)、看上去的年龄和体型、'
-            '发色和发型、瞳色、头上戴的和标志物、服装的主色和款式;只写长在身上、每格都不变的,'
-            '不写表情、动作和姿势。作品里的角色先查角色库,特征照查到的写成句子。'
-            '几个角色的发色、发型、帽子、衣服颜色要写得分得开,相近的地方写明区别。'
-            '开头先说是谁(a young fox-eared swordsman),再写特征。'
-            '人物块的 name 写成「名字·格号」(维尔汀·3),程序交出去时把这张卡原样接在那块描述的最前面,'
-            '整体描述末尾也列一遍,每格、每页的特征才一样。$_castVarRule'
-      : '【本系列角色卡】已定,程序交出去时把卡原样接在对得上的人物块描述最前面,'
-            '整体描述末尾也列一遍:\n${castText(cast)}\n'
-            '人物块的 name 写成「名字·格号」(名字照上面写),一个人物块只放一个角色,几个人同在一格就各画一块。'
-            '人物块的 caption 不再写发色、瞳色、发型、服装这些角色卡里有的,只写这一格的景别、表情、动作、'
-            '视线和跟别人的位置。$_castVarRule'
-            '新角色出场、或用户要给谁换装时,在 summary 里写 "cast",只写要加的或要改的那几个,没写到的照旧。';
-
-  /// 描述里提到角色一律写变量(2026-12-23 用户要求)。
-  static const _castVarRule =
-      '描述里提到有角色卡的角色,一律写成变量 {{名字}}(名字照角色卡上的,两层花括号),'
-      'summary.caption、人物块、别的块都一样:"In the foreground, {{维尔汀}} stands at the center, '
-      'looking back at {{凛}}"。不要写成 a fox-eared swordsman、the girl in the black hat 这样'
-      '把外貌服装又说一遍,也不直接写名字;程序交出去时会换成角色卡里的内容。'
-      '画板上已有的描述里还写着外貌的,这次改到时顺手换成变量。';
+  /// 本系列每一页的角色卡合在一起,同名的以眼前这页的为准。
+  Map<String, String> get _seriesCast => {
+    for (final (i, p) in pages.indexed)
+      if (i != _page && p.series == series)
+        ..._layoutOf(p.blocks.map((b) => b.text).join(), const Layout()).cast,
+    ...?layout?.layout.cast,
+  };
 
   /// 本系列的画风怎么写:定了就沿用,没定就让 Agent 反推一段写进 summary.style。
   static String _stylePrompt(String style) => style.isEmpty

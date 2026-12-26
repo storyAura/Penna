@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:penna/core/harness/draft_block.dart';
@@ -94,6 +95,53 @@ void main() {
       expect(proseBlocks('a | b').single.kind, ProseKind.text);
     });
 
+    testWidgets('要点换行后对齐;几行连着选中,复制出来一行还是一行', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 200,
+              child: RichProse(
+                '## 结论\n\n- **服装:**一二三四五六七八九十一二三四五六七八九十\n- 第二条\n  1. 小点',
+                style: TextStyle(fontSize: 14),
+              ),
+            ),
+          ),
+        ),
+      );
+      final first = tester.getRect(find.textContaining('服装'));
+      final second = tester.getRect(find.text('第二条'));
+      expect(first.left, second.left);
+      expect(first.height, greaterThan(second.height));
+      expect(tester.getRect(find.text('小点')).left, greaterThan(second.left));
+
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final area = tester.state<SelectionAreaState>(find.byType(SelectionArea));
+      await tester.pumpAndSettle();
+      area.selectableRegion.selectAll();
+      await tester.pumpAndSettle();
+      area.selectableRegion.contextMenuButtonItems
+          .firstWhere((i) => i.type == ContextMenuButtonType.copy)
+          .onPressed!();
+      expect(copied.single, '结论\n服装:一二三四五六七八九十一二三四五六七八九十\n第二条\n小点');
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('回复里画成提示词卡片、代码块和表格', (tester) async {
       final reply = ChatMessage(
         text:
@@ -121,12 +169,45 @@ void main() {
       expect(find.text('画面'), findsOneWidget);
       expect(find.byTooltip('复制这一段'), findsNWidgets(2));
       expect(find.text('json'), findsOneWidget);
-      expect(find.byType(Table), findsOneWidget);
+      // 表格一行一张小卡:左边第一列,右边「列名 内容」。
+      expect(find.text('A'), findsOneWidget);
+      expect(find.text('光线'), findsOneWidget);
+      expect(find.text('逆光'), findsOneWidget);
+      expect(find.text('版本'), findsNothing);
       // 正文里不再出现标签和表格的竖线。
       expect(find.textContaining('show-prompt'), findsNothing);
       expect(find.textContaining('|---'), findsNothing);
       await tester.tap(find.text('放到成稿'));
       expect(adopted?.name, '床边闲坐');
+    });
+
+    testWidgets('给程序看的查询标签不露在正文里,写到一半也不露', (tester) async {
+      for (final text in [
+        '我先看看原文。<read-parts page="2">满月, 凛的角色卡</read-parts>',
+        '我先看看原文。<read-parts>满',
+        '我先看看原文。<read-series>女仆六景</read-series>',
+        '我先看看原文。<web-search>海边</web-search>',
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ChatMessageView(
+                message: ChatMessage(
+                  text: text,
+                  fromUser: false,
+                  time: DateTime(2026, 12, 26),
+                ),
+                onAdoptDraft: (_) {},
+                draftStatus: (_) => DraftStatus.ready,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('我先看看原文。'), findsWidgets);
+        expect(find.textContaining('<read'), findsNothing, reason: text);
+        expect(find.textContaining('满'), findsNothing, reason: text);
+      }
     });
   });
 }

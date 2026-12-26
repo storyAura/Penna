@@ -260,6 +260,7 @@ List<CharacterEntry> _saved(String name, String body) {
       intro: '',
       prompt: body,
       clothing: '',
+      clothingName: '',
       outfits: const <CharacterOutfit>[],
       custom: '',
       tag: '',
@@ -270,9 +271,12 @@ List<CharacterEntry> _saved(String name, String body) {
 
 /// 把几次查询的结果写成给模型看的一段话。
 /// [formOf] 给出某个内置角色是哪个角色的形态(`CharacterDict.parentOf`),结果里点明。
+/// [partsOf] 给出用户自己存的角色有哪几件(区域控制里 Agent 只写变量,不看内容),
+/// 返回 null 的照常列内容。
 String formatCharacterResults(
   Map<String, List<CharacterHit>> results, {
   String? Function(String name)? formOf,
+  String? Function(CharacterHit hit)? partsOf,
 }) => [
   '【角色库查询结果】每个角色给出触发词(写进提示词就能认出这个角色)和特征词。'
       '特征词分两行:「外貌」是头发、眼睛、体型这些长在身上的,「服装」是原设的衣服和饰品。'
@@ -291,7 +295,7 @@ String formatCharacterResults(
   '<character-results>',
   for (final MapEntry(key: query, value: hits) in results.entries)
     '查「${_plain(query, 80)}」:\n'
-        '${hits.isEmpty ? '没有找到' : hits.map((h) => _describe(h, formOf)).join('\n')}'
+        '${hits.isEmpty ? '没有找到' : hits.map((h) => _describe(h, formOf, partsOf?.call(h))).join('\n')}'
         '${_mixed(hits) ? '\n这个名字同时对上了用户自己存的角色和内置的角色:默认就是用户自己存的那个,直接照它写,不要问。'
                   '只有用户明说是某部作品里的原角色、或写了内置角色的触发词时才用内置的。' : ''}',
   '</character-results>',
@@ -309,18 +313,26 @@ bool hasCharacterResult(String result, CharacterHit hit) =>
     result.contains('<character-results>') &&
     result.contains('\n${_characterLabel(hit)}\n');
 
-String _describe(CharacterHit c, String? Function(String)? formOf) => [
+String _describe(
+  CharacterHit c,
+  String? Function(String)? formOf,
+  String? parts,
+) => [
   _characterLabel(c),
   if (c.prompt.isNotEmpty) ...[
     if (c.series.isNotEmpty) '  作品:${_plain(c.series, 120)}',
     if (c.alias.isNotEmpty) '  别名:${_plain(c.alias, 200)}',
     if (c.intro.isNotEmpty) '  简介:${_plain(c.intro, 400)}',
-    '  特征:${_plain(c.prompt, 2000)}',
-    if (c.custom.isNotEmpty) '  用户自定义:${_plain(c.custom, 2000)}',
-    if (c.outfit.isNotEmpty) '  默认服装:${_plain(c.outfit, 800)}',
-    for (final (i, o) in c.outfits.indexed)
-      '  服装·${_plain(o.name.isEmpty ? 'Clothing-${i + 2}' : o.name, 40)}:'
-          '${o.prompt.isEmpty ? '(没写提示词)' : _plain(o.prompt, 800)}',
+    if (parts != null)
+      '  角色卡有这几件(内容由程序放,你照这几件写变量,不用在 cast 里写它):${_plain(parts, 600)}'
+    else ...[
+      '  特征:${_plain(c.prompt, 2000)}',
+      if (c.custom.isNotEmpty) '  用户自定义:${_plain(c.custom, 2000)}',
+      if (c.outfit.isNotEmpty) '  默认服装:${_plain(c.outfit, 800)}',
+      for (final (i, o) in c.outfits.indexed)
+        '  服装·${_plain(o.name.isEmpty ? 'Clothing-${i + 2}' : o.name, 40)}:'
+            '${o.prompt.isEmpty ? '(没写提示词)' : _plain(o.prompt, 800)}',
+    ],
   ] else ...[
     if (formOf?.call(c.name) case final root?)
       '  形态:${_plain(root, 80)} 的另一个样子',

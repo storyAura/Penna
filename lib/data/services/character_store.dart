@@ -21,6 +21,7 @@ typedef CharacterCard = ({
   String intro,
   String prompt,
   String clothing,
+  String clothingName,
   List<CharacterOutfit> outfits,
   String custom,
   String tag,
@@ -38,15 +39,18 @@ CharacterEntry entryOf(CharacterCard c) => (
   intro: c.intro,
   prompt: c.prompt,
   clothing: c.clothing,
+  clothingName: c.clothingName,
   outfits: c.outfits,
   custom: c.custom,
   tag: c.tag,
   persona: c.persona,
 );
 
-/// 出图用的整条:特征接上默认穿着。
-String fullPromptOf(CharacterCard c) =>
-    [c.prompt, c.clothing].where((s) => s.isNotEmpty).join(', ');
+/// 出图用的整条:性别、年龄、特征接上默认穿着(拆成部件的接回一整套)。
+String fullPromptOf(CharacterCard c) => [
+  looksOf(c.persona.gender, c.persona.age, c.prompt),
+  flatOutfit(c.clothing),
+].where((s) => s.isNotEmpty).join(', ');
 
 /// 一张要存进角色库的图:内容和扩展名(不带点)。
 typedef CharacterImage = ({List<int> bytes, String ext});
@@ -159,7 +163,7 @@ class CharacterStore extends ChangeNotifier {
   /// 存一个角色。给了 [id] 就是改那一个;没给时同名的算同一个(换掉特征),否则新增。
   /// [image]、[ip]、[alias]、[intro]、[clothing]、[outfits]、[custom]、[tag]、[persona] 不给就留着原来的。
   /// [image] 只换封面;[shots] 给了就是全部的图换成这几张,第一张当封面。
-  /// 名字或特征为空、或图片和索引无法存下时返回 null。
+  /// 名字或特征为空([sharedCard] 不用写特征)、或图片和索引无法存下时返回 null。
   CharacterCard? put({
     String? id,
     required String name,
@@ -168,6 +172,7 @@ class CharacterStore extends ChangeNotifier {
     String? alias,
     String? intro,
     String? clothing,
+    String? clothingName,
     List<CharacterOutfit>? outfits,
     String? custom,
     String? tag,
@@ -176,7 +181,8 @@ class CharacterStore extends ChangeNotifier {
     List<CharacterShot>? shots,
     DateTime? now,
   }) {
-    if (name.trim().isEmpty || prompt.trim().isEmpty) return null;
+    if (name.trim().isEmpty) return null;
+    if (prompt.trim().isEmpty && name.trim() != sharedCard) return null;
     final time = now ?? DateTime.now();
     final old = _cards
         .where((c) => id == null ? _key(c.name) == _key(name) : c.id == id)
@@ -226,6 +232,7 @@ class CharacterStore extends ChangeNotifier {
       intro: (intro ?? old?.intro ?? '').trim(),
       prompt: prompt.trim(),
       clothing: (clothing ?? old?.clothing ?? '').trim(),
+      clothingName: (clothingName ?? old?.clothingName ?? '').trim(),
       outfits: outfits == null
           ? old?.outfits ?? const <CharacterOutfit>[]
           : _cleanOutfits(outfits),
@@ -271,10 +278,11 @@ class CharacterStore extends ChangeNotifier {
               alias: given(e.alias),
               intro: given(e.intro),
               clothing: given(e.clothing),
+              clothingName: given(e.clothingName),
               outfits: e.outfits.isEmpty ? null : e.outfits,
               custom: given(e.custom),
               tag: given(e.tag),
-              persona: e.persona == noPersona ? null : e.persona,
+              persona: _mergedPersona(e),
               shots: shots.isEmpty ? null : shots,
             )
             case final card?)
@@ -282,10 +290,33 @@ class CharacterStore extends ChangeNotifier {
     ];
   }
 
+  /// 导入的 [e] 只写了性别、没写性格时,原来的性格留着。
+  CharacterPersona? _mergedPersona(CharacterEntry e) {
+    final p = e.persona;
+    if (p == noPersona) return null;
+    final old =
+        _cards
+            .where((c) => _key(c.name) == _key(e.name))
+            .firstOrNull
+            ?.persona ??
+        noPersona;
+    String pick(String now, String was) => now.isEmpty ? was : now;
+    return (
+      gender: pick(p.gender, old.gender),
+      age: pick(p.age, old.age),
+      original: p.original || old.original,
+      personality: pick(p.personality, old.personality),
+      catchphrase: pick(p.catchphrase, old.catchphrase),
+      palette: pick(p.palette, old.palette),
+    );
+  }
+
   /// 导出「我的」全部角色:标准 JSON 数组(不带图)。
   String exportJson() => exportCharacters(_cards.map(entryOf));
 
   static CharacterPersona _cleanPersona(CharacterPersona p) => (
+    gender: p.gender.trim(),
+    age: p.age.trim(),
     original: p.original,
     personality: p.personality.trim(),
     catchphrase: p.catchphrase.trim(),
@@ -323,6 +354,7 @@ class CharacterStore extends ChangeNotifier {
       intro: old.intro,
       prompt: old.prompt,
       clothing: old.clothing,
+      clothingName: old.clothingName,
       outfits: old.outfits,
       custom: old.custom,
       tag: old.tag,
@@ -435,6 +467,7 @@ class CharacterStore extends ChangeNotifier {
                 intro: e.intro,
                 prompt: e.prompt,
                 clothing: e.clothing,
+                clothingName: e.clothingName,
                 outfits: e.outfits,
                 custom: e.custom,
                 tag: e.tag,
@@ -469,6 +502,7 @@ class CharacterStore extends ChangeNotifier {
         intro: c['intro'] as String? ?? '',
         prompt: c['prompt'] as String,
         clothing: '',
+        clothingName: '',
         outfits: List<CharacterOutfit>.unmodifiable([
           for (final o
               in (c['outfits'] as List? ?? const [])

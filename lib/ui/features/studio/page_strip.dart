@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:io';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/gestures.dart'
     show PointerScrollEvent, kDoubleTapTimeout;
 import 'package:flutter/material.dart';
@@ -17,6 +15,7 @@ import '../settings/settings_sections.dart';
 import 'studio_view_model.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';
+import 'series_io.dart';
 import 'series_manager.dart';
 
 part 'page_strip_finder.dart';
@@ -225,6 +224,8 @@ class _PageStripState extends State<PageStrip> {
       if (onArchive != null) pin,
       if (onArchive != null) tr('归档'),
       tr('导出提示词…'),
+      tr('导出系列文件…'),
+      tr('导入系列…'),
       tr('删除整个系列'),
       tr('批量管理…'),
     ]);
@@ -235,48 +236,46 @@ class _PageStripState extends State<PageStrip> {
     if (picked == tr('改名')) return _renameSeries(context, series);
     if (picked == tr('归档')) return onArchive!({series});
     if (picked == tr('导出提示词…')) return _export(context, series);
+    if (picked == tr('导出系列文件…')) return _exportFile(context, series);
+    if (picked == tr('导入系列…')) return _import(context);
     if (picked == tr('批量管理…')) {
       return showSeriesManager(context, vm, onArchive: onArchive);
     }
     await _removeSeries(context, series);
   }
 
-  /// 整个系列的提示词存成一个文件;存成 .md 的带分段标注和译文。
+  /// 整个系列的提示词存成一个文件;区域控制的页交出去的是 JSON,没有带分段的那种。
   Future<void> _export(BuildContext context, int series) async {
     final plain = vm.exportSeries(series);
     if (plain.isEmpty) {
       return showToast(context, tr('这些页还是空的'), warn: true);
     }
-    final name = vm.seriesName(series);
-    final at = await getSaveLocation(
-      suggestedName: '${name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')}.txt',
-      acceptedTypeGroups: [
-        XTypeGroup(label: tr('只有提示词'), extensions: const ['txt']),
-        // 区域控制的页交出去的是 JSON,没有分段。
-        if (!vm.layoutOnly)
-          XTypeGroup(label: tr('带分段和译文'), extensions: const ['md']),
-      ],
+    await saveSeriesText(
+      context,
+      vm.seriesName(series),
+      plain: plain,
+      marked: vm.layoutOnly ? null : vm.exportSeries(series, sections: true),
     );
-    if (at == null) return;
-    // 保存窗口里换了类型、扩展名没跟着变时,以选的类型为准。
-    final md =
-        at.path.toLowerCase().endsWith('.md') ||
-        (at.activeFilter?.extensions?.contains('md') ?? false);
-    final ext = md ? '.md' : '.txt';
-    final path = at.path.toLowerCase().endsWith(ext)
-        ? at.path
-        : '${at.path.replaceFirst(RegExp(r'\.txt$', caseSensitive: false), '')}$ext';
-    try {
-      await File(path).writeAsString(
-        md ? vm.exportSeries(series, sections: true) : plain,
-        flush: true,
-      );
-      if (context.mounted) showToast(context, tr('已导出「{0}」', [name]));
-    } on FileSystemException catch (e) {
-      if (context.mounted) {
-        showToast(context, tr('导出失败:{0}', [e.message]), warn: true);
-      }
+  }
+
+  Future<void> _exportFile(BuildContext context, int series) async {
+    final file = vm.seriesFile(series);
+    if (file.pages.isEmpty) {
+      return showToast(context, tr('这些页还是空的'), warn: true);
     }
+    await saveSeriesFile(context, file);
+  }
+
+  /// 导入一份系列文件,另起一个系列放。
+  Future<void> _import(BuildContext context) async {
+    final file = await pickSeriesFile(context);
+    if (file == null || !context.mounted) return;
+    final problem = vm.openSeriesFile(file);
+    showToast(
+      context,
+      problem ?? tr('已导入「{0}」{1} 页', [file.name, file.pages.length]),
+      warn: problem != null,
+    );
   }
 
   Future<void> _renamePage(BuildContext context, int i) async {

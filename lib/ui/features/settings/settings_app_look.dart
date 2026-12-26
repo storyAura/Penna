@@ -1,45 +1,68 @@
 part of 'settings_app_section.dart';
 
-/// 关于:名字、版本、仓库地址、许可。
+/// 关于:名字、版本、仓库地址、许可,下面一行是反馈交流群(同更新图上的写法)。
 class _About extends StatelessWidget {
   const _About();
 
   static const _repo = 'https://github.com/storyAura/Penna';
 
+  /// 群号变了时 README 的「交流群」一节和更新图一起改。
+  static const _group = '1136061419';
+
+  Widget _row(String image, String title, String detail, Widget button) => Row(
+    children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.asset(image, width: 40, height: 40),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: titleStyle),
+            const SizedBox(height: 2),
+            Text(detail, style: hintStyle),
+          ],
+        ),
+      ),
+      button,
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     return PennaCard(
       padding: const EdgeInsets.all(14),
-      child: Row(
+      child: Column(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Image.asset('assets/avatar.png', width: 40, height: 40),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Penna 羽毛笔', style: titleStyle),
-                const SizedBox(height: 2),
-                Text(
-                  tr('文生图提示词工作台 · v{0} · MIT 许可', [appVersion]),
-                  style: hintStyle,
-                ),
-              ],
+          _row(
+            'assets/avatar.png',
+            'Penna 羽毛笔',
+            tr('文生图提示词工作台 · v{0} · MIT 许可', [appVersion]),
+            PennaButton(
+              label: 'GitHub',
+              icon: Icons.open_in_new,
+              borderColor: PennaColors.border,
+              // 交给系统用默认浏览器打开。
+              onPressed: () => Process.run(
+                Platform.isWindows ? 'rundll32' : 'xdg-open',
+                Platform.isWindows
+                    ? ['url.dll,FileProtocolHandler', _repo]
+                    : [_repo],
+              ),
             ),
           ),
-          PennaButton(
-            label: 'GitHub',
-            icon: Icons.open_in_new,
-            borderColor: PennaColors.border,
-            // 交给系统用默认浏览器打开。
-            onPressed: () => Process.run(
-              Platform.isWindows ? 'rundll32' : 'xdg-open',
-              Platform.isWindows
-                  ? ['url.dll,FileProtocolHandler', _repo]
-                  : [_repo],
+          Divider(height: 25, color: PennaColors.border),
+          _row(
+            'assets/qq-group.png',
+            tr('Penna 反馈交流群'),
+            tr('QQ 群 {0}', [_group]),
+            PennaButton(
+              label: tr('复制群号'),
+              icon: Icons.content_copy,
+              borderColor: PennaColors.border,
+              onPressed: () => copyWithToast(context, _group, tr('已复制')),
             ),
           ),
         ],

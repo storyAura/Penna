@@ -348,7 +348,7 @@ class _LightingSectionState extends State<_LightingSection> {
             Expanded(
               child: PopupMenuButton<String>(
                 popUpAnimationStyle: Motion.menu(context),
-                tooltip: tr('换角色'),
+                tooltip: tr('换光的角色'),
                 onSelected: (r) => _put(set({'role': r}), tr('调整灯光')),
                 itemBuilder: (_) => [
                   for (final r in lightRoles)

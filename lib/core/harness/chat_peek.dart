@@ -26,9 +26,10 @@ const readMainChat = 'read-main-chat';
   return (prose: prose.trim(), asked: asked);
 }
 
-/// 拆出里面写着内容的 [tag](`<web-search>`、`<load-skill>`),做法同 [splitPeek]。
+/// 拆出里面写着内容的 [tag](`<web-search>`、`<load-skill>`),做法同 [splitPeek];
+/// 开始标签上的属性不管。
 ({String prose, List<String> queries}) splitToolTag(String reply, String tag) {
-  final full = RegExp('<$tag\\s*>([\\s\\S]*?)</$tag>');
+  final full = RegExp('<$tag(?:\\s[^>]*)?>([\\s\\S]*?)</$tag>');
   final queries = [
     for (final m in full.allMatches(reply))
       if (m[1]!.trim().isNotEmpty) m[1]!.trim(),

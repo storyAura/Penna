@@ -16,6 +16,7 @@ import '../../core/theme.dart';
 import '../../core/tour_spot.dart';
 import '../../core/widgets.dart';
 import '../archive/archive_page.dart';
+import '../characters/outfit_fields.dart';
 import '../settings/settings_sections.dart';
 import '../studio/activity_bar.dart';
 import '../studio/right_bar.dart';
@@ -37,6 +38,7 @@ import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';
 
 part 'layout_cast_picker.dart';
+part 'layout_cast_rows.dart';
 part 'layout_props.dart';
 part 'layout_top_bar.dart';
 
@@ -322,6 +324,7 @@ class _LayoutPageState extends State<LayoutPage> {
                               config: widget.config,
                               store: widget.vm.characters,
                               dict: widget.vm.characterDict,
+                              onSwap: widget.chat.swapCharacter,
                               onDiscuss: _discuss,
                               onToDraft: _toDraft,
                               cardKey: _cardKey,

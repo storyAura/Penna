@@ -45,11 +45,11 @@ String _drawnNote(Layout l) {
 
 /// 有角色卡时,对不上任何一张的人物块:点名要 Agent 拆成一人一块、名字用角色卡的。
 String _castNote(Layout l) {
-  final unknown = castUnknown(l);
-  final vars = unknown.isEmpty
+  final lost = {...castUnknown(l).map(castVar), ...castMissing(l)};
+  final vars = lost.isEmpty
       ? ''
-      : '【没有这张角色卡】描述里写了 ${unknown.map(castVar).join('、')},【本系列角色卡】里却没有:'
-            '在 summary 的 "cast" 里补上,或改成已有的名字。';
+      : '【角色卡里没有】描述里写了 ${lost.join('、')},【本系列角色卡】里却没有:'
+            '在 summary 的 "cast" 里补上,或改成已有的。';
   final misses = castMisses(l);
   if (misses.isEmpty) return vars;
   return '$vars【角色卡没对上】${misses.map((b) => '「${b.name.isEmpty ? '(没起名)' : b.name}」').join('、')}'

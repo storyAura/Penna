@@ -204,6 +204,28 @@ class _ContextPanel extends StatelessWidget {
     ),
   );
 
+  /// 累计用掉多少;[more] 后面带「统计 ›」,点了去统计页。
+  Widget _spent(String label, int tokens, {bool more = false}) => Row(
+    children: [
+      Text(label, style: _small),
+      const SizedBox(width: 10),
+      Text(formatTokens(tokens), style: _strong),
+      const Spacer(),
+      if (more)
+        InkWell(
+          onTap: () => openNavPage?.call('stats'),
+          borderRadius: BorderRadius.circular(4),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              '${tr('统计')} ›',
+              style: _small.copyWith(color: PennaColors.primary),
+            ),
+          ),
+        ),
+    ],
+  );
+
   Widget _partRow(ContextPart part, Color color) => Padding(
     padding: const EdgeInsets.only(top: 5),
     child: Row(
@@ -315,6 +337,21 @@ class _ContextPanel extends StatelessWidget {
           ],
           _info('API', meter.api),
           _info(tr('模型'), meter.model),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            child: Divider(height: 1, color: PennaColors.border),
+          ),
+          _spent(tr('这场对话已用'), meter.spent),
+          const SizedBox(height: 3),
+          // 边生成边涨。
+          ListenableBuilder(
+            listenable: usageStats,
+            builder: (_, _) => _spent(
+              tr('今天已用'),
+              usageStats.on(DateTime.now()).tokenTotal,
+              more: true,
+            ),
+          ),
         ],
       ),
     );

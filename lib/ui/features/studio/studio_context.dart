@@ -42,6 +42,8 @@ extension StudioContext on StudioViewModel {
     final notes = layoutOnly || benchOnly ? null : _readNotebook(prose);
     // 要看工作流、找节点,或者写的改动没通过核对(让它重写)。
     final flow = _flowTools(prose);
+    // 要画板上哪几部分的原文(局部修改)。
+    final parts = _readParts(prose);
     // 要调外接工具(MCP):模型自己写的标签,或接口把原生函数调用换成的。
     final tools = _wantsMcp(prose);
     if (queries.isEmpty &&
@@ -54,6 +56,7 @@ extension StudioContext on StudioViewModel {
             reads == null &&
             notes == null &&
             flow == null &&
+            parts == null &&
             !tools &&
             !peek ||
         _toolRounds >= _maxToolRounds) {
@@ -103,8 +106,7 @@ extension StudioContext on StudioViewModel {
           tool: true,
           text: [
             if (results.isNotEmpty) formatTagResults(results),
-            if (people.isNotEmpty)
-              formatCharacterResults(people, formOf: characterDict?.parentOf),
+            if (people.isNotEmpty) _describePeople(people),
             if (peek) chatLog('副聊天的记录', side!.messages, speaker: '副聊天'),
             if (skill.text.isNotEmpty) skill.text,
             if (web.isNotEmpty) formatWebResults(web),
@@ -113,6 +115,7 @@ extension StudioContext on StudioViewModel {
             ?reads?.text,
             ?notes?.text,
             ?flow?.text,
+            ?parts?.text,
             ?called?.text,
           ].join('\n\n'),
           attachments: pose?.images ?? const [],
@@ -128,6 +131,7 @@ extension StudioContext on StudioViewModel {
             ?reads?.note,
             ?notes?.note,
             ?flow?.note,
+            ?parts?.note,
             ?called?.note,
           ].join(' · '),
           toolDetails: [
@@ -169,6 +173,7 @@ extension StudioContext on StudioViewModel {
           reads == null &&
           notes == null &&
           flow == null &&
+          parts == null &&
           !tools &&
           !peek;
       if (finished != null && only) {
@@ -241,16 +246,22 @@ extension StudioContext on StudioViewModel {
         name: c.name,
         series: c.ip,
         looks: '',
-        outfit: c.clothing,
-        prompt: c.prompt,
+        outfit: flatOutfit(c.clothing),
+        prompt: c.name == sharedCard && c.prompt.isEmpty
+            ? '(没有长相:这张是大家都能穿的服装)'
+            : looksOf(c.persona.gender, c.persona.age, c.prompt),
         intro: [
           c.intro,
+          if (c.clothingName.isNotEmpty) '默认服装叫「${c.clothingName}」',
           if (c.persona.original) '原创角色',
           if (c.persona.personality.isNotEmpty) '性格:${c.persona.personality}',
           if (c.persona.catchphrase.isNotEmpty) '口癖:${c.persona.catchphrase}',
           if (c.persona.palette.isNotEmpty) '配色:${c.persona.palette}',
         ].where((s) => s.isNotEmpty).join(';'),
-        outfits: c.outfits,
+        outfits: [
+          for (final o in c.outfits)
+            (name: o.name, prompt: flatOutfit(o.prompt)),
+        ],
         alias: c.alias,
         custom: c.custom,
       ),
@@ -344,7 +355,10 @@ extension StudioContext on StudioViewModel {
     );
   }
 
-  String get _layoutPrompt => layout?.prompt ?? '';
+  String get _layoutPrompt => [
+    layout?.prompt ?? '',
+    _partsPrompt,
+  ].where((s) => s.isNotEmpty).join('\n\n');
 
   String _systemFor(AppConfig cfg, AgentPreset preset) => mangaOnly
       ? _mangaSystemPrompt(cfg, preset)
@@ -445,7 +459,9 @@ extension StudioContext on StudioViewModel {
       for (final c
           in characters?.cards.take(_maxCharacterNames) ??
               const <CharacterCard>[])
-        c.alias.isEmpty
+        c.name == sharedCard
+            ? '$sharedCard(不是人,放谁都能穿的衣服)'
+            : c.alias.isEmpty
             ? oneLine(c.name)
             : '${oneLine(c.name)}(别名:${oneLine(c.alias)})',
     ];
@@ -640,9 +656,16 @@ extension StudioContext on StudioViewModel {
     void Function(LlmCut)? onCut,
   }) {
     final cfg = config.config;
-    String user(ChatMessage m) => identical(m, ask) && lookup.isNotEmpty
-        ? '${_withReferences(m, const {})}\n\n$lookup'
-        : _withReferences(m, const {});
+    final last = sent.where((m) => m.fromUser && !m.tool).lastOrNull;
+    final said = _saidParts(last);
+    final fresh = StudioLayoutParts.freshPartsFrom(sent);
+    String user(int i, ChatMessage m) => [
+      m.tool && i < fresh
+          ? forgetLayoutParts(_withReferences(m, const {}))
+          : _withReferences(m, const {}),
+      if (identical(m, ask)) lookup,
+      if (identical(m, last)) said,
+    ].where((s) => s.isNotEmpty).join('\n\n');
     return _requests(
       cfg,
       _usable(cfg.sideChain),
@@ -653,13 +676,13 @@ extension StudioContext on StudioViewModel {
           {
             'role': m.fromUser ? 'user' : 'assistant',
             'content': !m.fromUser
-                ? m.text
+                ? _resent(sent, i)
                 // 区域控制那边带着参考图:提醒画布多大(同主聊天)。
                 : layoutOnly &&
                       i == sent.length - 1 &&
                       m.attachments.any((a) => a.isImage)
-                ? '${user(m)}${_canvasReminder()}'
-                : user(m),
+                ? '${user(i, m)}${_canvasReminder()}'
+                : user(i, m),
           },
       ],
       images: _imagesOf(sent),
@@ -725,7 +748,7 @@ extension StudioContext on StudioViewModel {
       if (files.isNotEmpty) '【用户附上了下面的文件,内容仅供参考】\n${files.join('\n\n')}',
       if (message.quote != null && layoutOnly)
         '【用户选中了布局里的这一块,这次只改它】\n${message.quote}\n'
-            '其他块的位置、大小、描述都原样保留,<layout> 里照样把整份布局写全。'
+            '写一个 <edit-layout>,只写这一块要改的;别的块不动。'
       else if (message.quote != null)
         '【用户选中了成稿里的这一段,这次只讨论它】\n${message.quote}\n'
             '要改它时,<draft> 里只写改后的这一段(原来有标注就保留'

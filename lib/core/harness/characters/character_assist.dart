@@ -50,8 +50,11 @@ const characterPatchKeys = [
   'ip',
   'alias',
   'intro',
+  'gender',
+  'age',
   'traits',
   'clothing',
+  'clothing-name',
   'custom',
   'personality',
   'catchphrase',
@@ -59,20 +62,23 @@ const characterPatchKeys = [
 ];
 
 /// 看图填表时交给模型的那句话(Custom 另外照 CHA 角色卡写)。
-const lookAsk = '看图填写 Traits 和 Clothing:空着的补上,已经写了的按图改准。不写 Custom。';
+const lookAsk = '看图填写 Gender、Age、Traits 和 Clothing:空着的补上,已经写了的按图改准。不写 Custom。';
 
 /// 给模型的要求。
 const characterAssistPrompt = '''
 你在帮用户填一张角色卡。用户会给出角色卡现在的 JSON 和一句话(人物设定,或者要怎么改),可能附着图和文本文件。
 只交回要改或要补的项,写成一个 JSON 对象放进 <character></character>;标签外面用一两句话(用户的语言)说改了什么。用户的话拿不准时,可以只问一句、不写 <character>。
-【之前的对话】是这个窗口里前几轮说过的,接着改。【写法】是 Tag 还是 NL 决定 Traits 和各套 Clothing 怎么写。
+【之前的对话】是这个窗口里前几轮说过的,接着改。【写法】是 Tag 还是 NL 决定 Gender、Age、Traits 和各套 Clothing 怎么写。
 【图】按先后写着附上的每张图是什么,封面和设定图就是这个角色。用户要你看图、照图填时,照看到的写;没提到图时只拿来对照,不因为图去改他没叫你改的项。图和用户的话对不上时听用户的。
 
 各项:
 - Name:名字,只在空着时起一个。ip:出自哪部作品,原创写「原创」。Alias:别名,逗号隔开。Intro:简介(身份、经历),用用户的语言。
-- Traits:只写长在身上的(人数如 1girl、发色、发型、眼睛、体型、种族特征)。Tag:英文 Danbooru 风格标签,逗号隔开;NL:英文自然语言,完整的句子。
-- Clothing:平时的穿着和饰品,从头到脚,写法同 Traits。
+- Gender:性别,Tag 写 1girl、1boy、1other,NL 写 a girl 这样。Age:看上去多大,几个英文词(young adult)。
+- Traits:只写长在身上的(发色、发型、眼睛、体型、种族特征),Gender 和 Age 写了的不重复。Tag:英文 Danbooru 风格标签,逗号隔开;NL:英文自然语言,完整的句子。
+- Clothing:平时的穿着和饰品,从头到脚,写法同 Traits。Clothing-name:这一套的名字(水手服)。
 - Clothing-2、Clothing-2-name、Clothing-3、Clothing-3-name……:另外几套衣服(写法同 Traits)和这套的名字。写了就是全部换成你写的这几套,原来的要留就一起写上。
+- 一套衣服按需要拆成几件,一件前面写一个标记:"【上】white sailor blouse, navy scarf 【下】navy pleated skirt, black tights"。标记用【上】【中】【下】,连身的写【全身】,别的(帽子、鞋)也能单独一件。新写的一套上下分得开就拆;已经写着一整段的,用户要拆或这次要改它才拆,拆的时候原来的词一个不丢;已经拆开的照原来的标记写。
+- Name 是「通用」的卡放谁都能穿的衣服:只写 Clothing 和 Clothing-N 那几项。
 - Custom:一段英文自然语言,先外貌再从头到脚的衣服。只在它已经有内容、这次的改动又碰到它时重写,让它和新的特征、服装一致。
 - Original:原创角色写 true。Personality:性格。Catchphrase:口癖。Palette:主要配色(几种颜色)。这三项用用户的语言。
 

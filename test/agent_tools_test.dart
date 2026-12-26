@@ -383,6 +383,11 @@ void main() {
       expect(find.text('输入 12.0K · 缓存 8.0K · 输出 0.3K'), findsOneWidget);
       expect(find.text('API'), findsOneWidget);
       expect(find.text('deepseek-flash'), findsOneWidget);
+      // 累计的:这场对话、今天(统计页同一份数)。
+      expect(find.text('这场对话已用'), findsOneWidget);
+      expect(meter.spent, 12345);
+      expect(find.text('今天已用'), findsOneWidget);
+      expect(find.text('统计 ›'), findsOneWidget);
       await mouse.moveTo(Offset.zero);
       await tester.pumpAndSettle();
     });

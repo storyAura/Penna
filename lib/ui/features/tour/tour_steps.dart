@@ -207,6 +207,13 @@ List<TourStep> get tourSteps => [
     body: tr('随手记的本子,Agent 也能读写。'),
   ),
   (
+    page: 'stats',
+    spot: 'nav.stats',
+    face: MascotLook.point,
+    title: tr('统计'),
+    body: tr('每天出了几张图、用了多少 token、用了多久。点一格看那天。'),
+  ),
+  (
     page: null,
     spot: 'nav.log',
     face: MascotLook.panic,

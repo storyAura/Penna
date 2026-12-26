@@ -14,8 +14,11 @@ extension StudioAutoLookup on StudioViewModel {
     final text = message.text;
     if (text.trim().isEmpty) return const {};
     final out = <String, List<CharacterHit>>{};
-    // 用户自己存的排前面,同一个叫法默认就是它。
-    final own = characters?.find(text) ?? const <CharacterCard>[];
+    // 用户自己存的排前面,同一个叫法默认就是它。「通用」是平常说话也会用的词,不当人名。
+    final own = [
+      for (final c in characters?.find(text) ?? const <CharacterCard>[])
+        if (c.name != sharedCard) c,
+    ];
     for (final card in own) {
       if (out.length < _maxAuto) out[card.name] = findCharacters(card.name);
     }
@@ -102,7 +105,7 @@ extension StudioAutoLookup on StudioViewModel {
           '【程序已按用户这句话里的名字查了角色库】下面这几个不用再查;'
           '和用户说的对不上的就不用管,别的角色照样先用 <search-character> 查。\n'
           '${answering ? '用户这句话是在回答你上一条用 <options> 问的问题:照用户选的写,同名的不要再问。\n' : ''}'
-          '${formatCharacterResults(found, formOf: characterDict?.parentOf)}',
+          '${_describePeople(found)}',
       note: tr('已按名字查了角色库:{0}', [found.keys.join(tr('、'))]),
     );
   }
@@ -132,7 +135,8 @@ extension StudioAutoLookup on StudioViewModel {
       '【先查再写】查询由程序替你执行,你只要在回复里写出标签,程序查完会把结果交还给你,再接着写。'
           '不要说"我查不了",也不要凭记忆补。',
       if (people)
-        '- 用户提到具体的角色(动漫、游戏、VTuber 里的,或他自己存的),而这一轮还没有它的'
+        '- 用户提到具体的角色(动漫、游戏、VTuber 里的,或他自己存的),'
+            '${layoutOnly ? '【本系列角色卡】里没有他,' : ''}而这一轮还没有它的'
             '【角色库查询结果】时:这条回复只写 <search-character>名字</search-character>'
             '(一个角色一个),不写 <draft>。',
       if (tags)
@@ -225,11 +229,13 @@ extension StudioAutoLookup on StudioViewModel {
         ? const <LocalToolCall>[]
         : splitLocalTools(prose).calls.take(_maxLocalCalls).toList();
     final reads = layoutOnly || benchOnly ? null : _readSeries(prose);
+    final parts = _readParts(prose);
     if (queries.isEmpty &&
         names.isEmpty &&
         webs.isEmpty &&
         calls.isEmpty &&
         reads == null &&
+        parts == null &&
         !_wantsMcp(prose)) {
       return null;
     }
@@ -244,11 +250,11 @@ extension StudioAutoLookup on StudioViewModel {
     return (
       text: [
         if (results.isNotEmpty) formatTagResults(results),
-        if (people.isNotEmpty)
-          formatCharacterResults(people, formOf: characterDict?.parentOf),
+        if (people.isNotEmpty) _describePeople(people),
         if (web.isNotEmpty) formatWebResults(web),
         if (ran.isNotEmpty) _localResults(ran),
         ?reads?.text,
+        ?parts?.text,
         ?called?.text,
       ].join('\n\n'),
       // 联网搜索不写在这:界面从 [text] 里读出来,单独显示一块。
@@ -261,6 +267,7 @@ extension StudioAutoLookup on StudioViewModel {
           tr('查了角色库 · {0} 个', [people.values.expand((h) => h).length]),
         for (final r in ran) r.note,
         ?reads?.note,
+        ?parts?.note,
         ?called?.note,
       ].join(' · '),
     );
@@ -272,6 +279,7 @@ extension StudioAutoLookup on StudioViewModel {
       splitCharacterTags(reply).queries.isNotEmpty ||
       splitLocalTools(reply).calls.isNotEmpty ||
       splitToolTag(reply, readSeriesTag).queries.isNotEmpty ||
+      splitToolTag(reply, readPartsTag).queries.isNotEmpty ||
       _wantsMcp(reply) ||
       wantsWebSearch(reply);
 

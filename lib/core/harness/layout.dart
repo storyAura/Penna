@@ -3,7 +3,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../../data/services/character_json.dart';
 import 'camera.dart';
+import 'draft_plan.dart' show wordNumber;
 import 'lighting.dart';
 import 'perspective.dart';
 
@@ -12,6 +14,8 @@ export 'lighting.dart';
 export 'perspective.dart';
 
 part 'layout_cast.dart';
+part 'layout_cast_parts.dart';
+part 'layout_outline.dart';
 part 'layout_patch.dart';
 part 'layout_shape.dart';
 part 'layout_tags.dart';
@@ -296,8 +300,22 @@ int _side(Object? v, int fallback) =>
 /// (见 [bodyHintJson];官方格式不认,交出去的不带)。转镜头转到镜头外面的、
 /// 用户关掉的块两种都不带([LayoutBox.skipped])。
 /// 草稿里 caption 只是整体描述:画风另外告诉 Agent(见 `_layoutPagesPrompt`),质量词它不用管。
-String mossLayoutJson(Layout l, {bool draft = false, String quality = ''}) {
-  final w2 = l.width ~/ 2, h2 = l.height ~/ 2;
+///
+/// [ratio] 为真时坐标按画面比例写(2026-12-26 用户要求能切换):0–1000,左上角是 0。
+/// 草稿写 `ref1000`;交出去的写 `relative_1000`(ComfyUI 的 MOSS BBox 1000 节点认这个名字,
+/// MOSS-Image 自己只认画布中心量的像素)。
+String mossLayoutJson(
+  Layout l, {
+  bool draft = false,
+  String quality = '',
+  bool ratio = false,
+}) {
+  int x(num v) => ratio
+      ? (v * 1000 / l.width).round()
+      : v.round() - (draft ? 0 : l.width ~/ 2);
+  int y(num v) => ratio
+      ? (v * 1000 / l.height).round()
+      : v.round() - (draft ? 0 : l.height ~/ 2);
   final view = CameraView(l.camera, l.width, l.height);
   final meta = [
     for (final m in l.meta.split(RegExp('[,，、]')))
@@ -318,17 +336,25 @@ String mossLayoutJson(Layout l, {bool draft = false, String quality = ''}) {
             if (draft && b.name.trim().isNotEmpty) 'name': b.name.trim(),
             if (draft) 'layer': b.layer,
             if (draft && b.body != null) 'body': bodyHintJson(b.body!, view),
-            if (draft) 'shape': ?b.draftShape,
+            if (draft)
+              'shape': ?switch (b.draftShape) {
+                final List<List<int>> pts => [
+                  for (final p in pts) [x(p[0]), y(p[1])],
+                ],
+                final s => s,
+              },
             'label': b.label,
             'caption': draft ? b.caption.trim() : _castCaption(l, b),
             if (b.label == 'text' && b.text.trim().isNotEmpty)
               'text': b.text.trim(),
             'bbox': draft
-                ? [b.left, b.top, b.right, b.bottom]
-                : [b.top - h2, b.left - w2, b.bottom - h2, b.right - w2],
+                ? [x(b.left), y(b.top), x(b.right), y(b.bottom)]
+                : [y(b.top), x(b.left), y(b.bottom), x(b.right)],
           },
     ],
-    'bbox_coord_space': draft ? 'abs' : 'abs_centralized',
+    'bbox_coord_space': ratio
+        ? (draft ? 'ref1000' : 'relative_1000')
+        : (draft ? 'abs' : 'abs_centralized'),
     'bbox_format': draft ? 'xyxy' : 'yxyx',
   });
 }
@@ -390,9 +416,11 @@ LayoutRead? readMossLayout(
   final tw = flip ? height : width, th = flip ? width : height;
   final xyxy = field('bbox_format') == 'xyxy';
   // 照参考图排时 Agent 在图上量 0–1000 的比例(看图的模型量比例比换算像素准):
-  // 写 "ref1000",程序按画布拉伸过去,贴边、出血的照样贴边。
-  final ref = field('bbox_coord_space') == 'ref1000';
-  final abs = ref || field('bbox_coord_space') == 'abs';
+  // 写 "ref1000",程序按画布拉伸过去,贴边、出血的照样贴边。按比例交出去的
+  // "relative_1000" 贴回来也认。
+  final space = field('bbox_coord_space');
+  final ref = space == 'ref1000' || space == 'relative_1000';
+  final abs = ref || space == 'abs';
   final items = field('items');
   List<double> bbox(Object? item) => [
     for (final n
@@ -540,7 +568,7 @@ bool _perMille(List<List<double>> boxes, bool xyxy, int w, int h) {
   return (width: (width as num).round(), height: (height as num).round());
 }
 
-/// 新写的布局 [fresh] 漏了 name、layer 时,从原来的 [old] 里接上;体块和屏蔽
+/// 新写的布局 [fresh] 漏了 name、layer、描述时,从原来的 [old] 里接上;体块和屏蔽
 /// (JSON 里没有)也接上原来那块的。
 /// 先按名字对号;没写名字的,块数没变时接离它中心最近、还没被认领的那块
 /// (Agent 常把先后换了,按下标接会接错)。[keepLayers] 为真时 layer 也照原来的。
@@ -585,6 +613,9 @@ List<LayoutBox> inheritNames(
         null => b.copyWith(shape: () => shape(b, null)),
         final j => b.copyWith(
           name: b.name.trim().isEmpty ? old[j].name : null,
+          // 描述没动的块 Agent 不写(它看不到原文,见 layout_outline.dart)。
+          caption: b.caption.trim().isEmpty ? old[j].caption : null,
+          text: b.text.trim().isEmpty ? old[j].text : null,
           layer: keepLayers ? old[j].layer : null,
           body: () => old[j].body,
           hidden: () => old[j].hidden,

@@ -11,8 +11,11 @@ String _fieldLabel(String key) => switch (key) {
   'ip' => tr('作品'),
   'alias' => tr('别名'),
   'intro' => tr('简介'),
+  'gender' => tr('性别'),
+  'age' => tr('年龄'),
   'traits' => tr('特征'),
-  'clothing' => tr('默认服装'),
+  'clothing' => tr('服装 {0}', [1]),
+  'clothing-name' => tr('服装名'),
   'custom' => tr('用户自定义'),
   'personality' => tr('性格'),
   'catchphrase' => tr('口癖'),
@@ -110,7 +113,10 @@ class _CharacterDialogState extends State<_CharacterDialog>
     'intro': widget.entry.intro,
     'traits': widget.entry.prompt,
     'clothing': widget.entry.clothing,
+    'clothing-name': widget.entry.clothingName,
     'custom': widget.entry.custom,
+    'gender': widget.entry.persona.gender,
+    'age': widget.entry.persona.age,
     'personality': widget.entry.persona.personality,
     'catchphrase': widget.entry.persona.catchphrase,
     'palette': widget.entry.persona.palette,
@@ -247,6 +253,13 @@ class _CharacterDialogState extends State<_CharacterDialog>
               _draw(key < 0 ? null : _outfits.firstWhere((o) => o.key == key)),
   );
 
+  /// 加了部件还没写字的那几件不算。
+  static String _tidy(String outfit) =>
+      joinOutfit(outfitParts(outfit).where((p) => p.text.isNotEmpty));
+
+  /// 「通用」这张卡(2026-12-26 用户要求):只有大家都能穿的几套衣服。
+  bool get _shared => widget.entry.name == sharedCard;
+
   /// 窗口里眼前的内容。
   CharacterEntry get _entry => (
     name: _f['name']!,
@@ -254,72 +267,21 @@ class _CharacterDialogState extends State<_CharacterDialog>
     alias: _f['alias']!,
     intro: _f['intro']!,
     prompt: _f['traits']!,
-    clothing: _f['clothing']!,
-    outfits: [for (final o in _outfits) (name: o.name, prompt: o.prompt)],
+    clothing: _tidy(_f['clothing']!),
+    clothingName: _f['clothing-name']!,
+    outfits: [
+      for (final o in _outfits) (name: o.name, prompt: _tidy(o.prompt)),
+    ],
     custom: _f['custom']!,
     tag: widget.entry.tag,
     persona: (
+      gender: _f['gender']!,
+      age: _f['age']!,
       original: _original,
       personality: _f['personality']!,
       catchphrase: _f['catchphrase']!,
       palette: _f['palette']!,
     ),
-  );
-
-  void _addOutfit() => setState(() {
-    _outfits = [..._outfits, (key: _nextKey++, name: '', prompt: '')];
-  });
-
-  void _editOutfit(int key, {String? name, String? prompt}) => setState(() {
-    _outfits = [
-      for (final o in _outfits)
-        o.key == key
-            ? (key: key, name: name ?? o.name, prompt: prompt ?? o.prompt)
-            : o,
-    ];
-  });
-
-  void _removeOutfit(int key) => setState(() {
-    _outfits = _outfits.where((o) => o.key != key).toList();
-  });
-
-  /// 一套服装:名字那行右边是删除。
-  Widget _outfit(_Outfit o) => Column(
-    key: ValueKey(o.key),
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const SizedBox(height: 8),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: PennaField(
-              label: tr('服装名'),
-              hint: tr('校服、泳装…'),
-              value: o.name,
-              onChanged: (v) => _editOutfit(o.key, name: v),
-            ),
-          ),
-          if (widget.draw != null)
-            _drawButton(o.key, ready: o.prompt.trim().isNotEmpty),
-          IconButton(
-            tooltip: tr('删除'),
-            iconSize: 16,
-            color: PennaColors.slate400,
-            icon: const Icon(Icons.delete_outline),
-            onPressed: () => _removeOutfit(o.key),
-          ),
-        ],
-      ),
-      const SizedBox(height: 8),
-      PennaField(
-        label: tr('服装提示词'),
-        badge: _styleBadge(o.prompt),
-        maxLines: 6,
-        value: o.prompt,
-        onChanged: (v) => _editOutfit(o.key, prompt: v),
-      ),
-    ],
   );
 
   Future<void> _save() async {
@@ -337,6 +299,7 @@ class _CharacterDialogState extends State<_CharacterDialog>
       intro: e.intro,
       prompt: e.prompt,
       clothing: e.clothing,
+      clothingName: e.clothingName,
       custom: e.custom,
       outfits: e.outfits,
       persona: e.persona,
@@ -416,8 +379,8 @@ class _CharacterDialogState extends State<_CharacterDialog>
     final look = outfit == null && custom.isNotEmpty
         ? custom
         : [
-            _f['traits']!.trim(),
-            (outfit?.prompt ?? _f['clothing']!).trim(),
+            looksOf(_f['gender']!, _f['age']!, _f['traits']!),
+            flatOutfit(outfit?.prompt ?? _f['clothing']!),
           ].where((s) => s.isNotEmpty).join(', ');
     // 设定图要看得清全身:站着、全身、白底。
     final prompt = '$look, full body, standing, white background';
@@ -453,74 +416,80 @@ class _CharacterDialogState extends State<_CharacterDialog>
 
   Widget _fields() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _field('name'),
-      const SizedBox(height: 8),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(child: _field('ip', hint: tr('原创、genshin impact…'))),
-          const SizedBox(width: 8),
-          SizedBox(
-            height: 40,
-            child: Row(
+    children: _shared
+        ? _outfitFields
+        : [
+            _field('name'),
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Checkbox(
-                  value: _original,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.compact,
-                  onChanged: (v) => setState(() => _original = v ?? false),
+                Expanded(child: _field('ip', hint: tr('原创、genshin impact…'))),
+                const SizedBox(width: 8),
+                SizedBox(
+                  height: 40,
+                  child: Row(
+                    children: [
+                      Checkbox(
+                        value: _original,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                        onChanged: (v) =>
+                            setState(() => _original = v ?? false),
+                      ),
+                      Text(tr('原创'), style: const TextStyle(fontSize: 12.5)),
+                      const SizedBox(width: 4),
+                    ],
+                  ),
                 ),
-                Text(tr('原创'), style: const TextStyle(fontSize: 12.5)),
-                const SizedBox(width: 4),
               ],
             ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 8),
-      _field('alias', hint: tr('多个用逗号隔开')),
-      const SizedBox(height: 8),
-      _field('intro', hint: tr('身份、经历'), maxLines: 3),
-      if (_showPersona) ...[
-        const SizedBox(height: 8),
-        _field('personality', maxLines: 3),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(child: _field('catchphrase')),
-            const SizedBox(width: 8),
-            Expanded(child: _field('palette', hint: tr('银、藏青、金'))),
+            const SizedBox(height: 8),
+            _field('alias', hint: tr('多个用逗号隔开')),
+            const SizedBox(height: 8),
+            _field('intro', hint: tr('身份、经历'), maxLines: 3),
+            if (_showPersona) ...[
+              const SizedBox(height: 8),
+              _field('personality', maxLines: 3),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(child: _field('catchphrase')),
+                  const SizedBox(width: 8),
+                  Expanded(child: _field('palette', hint: tr('银、藏青、金'))),
+                ],
+              ),
+            ],
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(child: _field('gender', hint: '1girl')),
+                const SizedBox(width: 8),
+                Expanded(child: _field('age', hint: 'young adult')),
+              ],
+            ),
+            const SizedBox(height: 8),
+            _field('traits', hint: tr('发型、眼睛、体型'), maxLines: 8, badge: true),
+            ..._outfitFields,
+            const SizedBox(height: 8),
+            _field('custom', hint: tr('写提示词时优先于特征和服装 1'), maxLines: 8),
           ],
-        ),
-      ],
-      const SizedBox(height: 8),
-      _field('traits', hint: tr('发型、眼睛、体型'), maxLines: 8, badge: true),
-      const SizedBox(height: 8),
-      _field('clothing', maxLines: 6, badge: true),
-      const SizedBox(height: 8),
-      _field('custom', hint: tr('写提示词时优先于特征和默认服装'), maxLines: 8),
-      for (final o in _outfits) _outfit(o),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          onPressed: _addOutfit,
-          icon: const Icon(Icons.add, size: 16),
-          label: Text(tr('新增服装')),
-        ),
-      ),
-    ],
   );
 
   /// 左边和中间:图片、表单,底下是取消和保存。[narrow] 时图叠在表单上面一起滚。
   Widget _main({required bool narrow}) {
     final ready =
-        _f['name']!.trim().isNotEmpty && _f['traits']!.trim().isNotEmpty;
+        _f['name']!.trim().isNotEmpty &&
+        (_shared || _f['traits']!.trim().isNotEmpty);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          widget.id == null ? tr('添加角色') : tr('修改角色'),
+          _shared
+              ? tr('通用服装')
+              : widget.id == null
+              ? tr('添加角色')
+              : tr('修改角色'),
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 14),
@@ -528,7 +497,7 @@ class _CharacterDialogState extends State<_CharacterDialog>
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (!narrow) ...[
+              if (!narrow && !_shared) ...[
                 SizedBox(
                   width: 220,
                   child: SingleChildScrollView(child: _ShotsColumn(this)),
@@ -547,7 +516,7 @@ class _CharacterDialogState extends State<_CharacterDialog>
                         _ReviewPanel(this),
                         const SizedBox(height: 12),
                       ],
-                      if (narrow) ...[
+                      if (narrow && !_shared) ...[
                         _ShotsColumn(this),
                         const SizedBox(height: 16),
                       ],
