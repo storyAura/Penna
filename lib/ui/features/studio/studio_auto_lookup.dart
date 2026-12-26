@@ -212,10 +212,12 @@ extension StudioAutoLookup on StudioViewModel {
   /// 照主聊天的查法查好,拼成交还给模型的那段话([text])和记在那一步上的一句([note])。
   /// 没有要查的返回 null。`<reverse-image>` / `<download-model>` 也在这跑(用户反馈:
   /// 副聊天不会跑本地反推,DeepSeek 自己编了一串带置信度的标签当成 CL Tagger 的结果)。
-  /// [image] 是副聊天里用户发的最新一张图,没有就用本地反推页上的。
+  /// [image] 是副聊天里用户发的最新一张图,没有就用本地反推页上的;
+  /// [focus] 是这一轮给它看过成稿的哪几段([StudioDraftParts])。
   Future<({String text, String note})?> lookupFor(
     String reply, {
     Attachment? image,
+    DraftFocus? focus,
   }) async {
     final prose = splitNewSkill(reply).prose;
     final queries = tagSearch == null
@@ -229,7 +231,7 @@ extension StudioAutoLookup on StudioViewModel {
         ? const <LocalToolCall>[]
         : splitLocalTools(prose).calls.take(_maxLocalCalls).toList();
     final reads = layoutOnly || benchOnly ? null : _readSeries(prose);
-    final parts = _readParts(prose);
+    final parts = _readParts(prose, focus);
     if (queries.isEmpty &&
         names.isEmpty &&
         webs.isEmpty &&
@@ -274,12 +276,13 @@ extension StudioAutoLookup on StudioViewModel {
   }
 
   /// 副聊天的回复里有没有要程序替它做的查询([lookupFor] 管的那几种)。
-  bool wantsLookup(String reply) =>
+  bool wantsLookup(String reply, [DraftFocus? focus]) =>
       splitTagSearch(reply).queries.isNotEmpty ||
       splitCharacterTags(reply).queries.isNotEmpty ||
       splitLocalTools(reply).calls.isNotEmpty ||
       splitToolTag(reply, readSeriesTag).queries.isNotEmpty ||
       splitToolTag(reply, readPartsTag).queries.isNotEmpty ||
+      _blindParts(reply, focus).isNotEmpty ||
       _wantsMcp(reply) ||
       wantsWebSearch(reply);
 

@@ -2720,6 +2720,8 @@ const en = <String, String>{
   '{0} 个变量角色卡里没有,已让 Agent 改':
       '{0} variables not in the character cards; asked the Agent to fix them',
   '读了布局 · {0}': 'Read the layout · {0}',
+  '读了成稿 · {0}': 'Read the draft · {0}',
+  '局部修改 · {0}': 'Partial edit · {0}',
   '复制 {0} 页到「{1}」': 'Copy {0} pages to "{1}"',
   '没有这几段:{0}': 'Sections not found: {0}',
   '页没复制:{0}': 'Pages not copied: {0}',

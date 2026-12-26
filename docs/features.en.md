@@ -14,7 +14,7 @@ The draft is split into sections by labels at the start of a line, such as 【Su
 - Sections can be dragged to reorder or turned back into plain text; selected plain text can become a new section.
 - Right-click a section label to rename it.
 - **Merge** turns all sections on a page back into one continuous block of text.
-- When the Agent changes only a few sections, it proposes changes to those sections and keeps the rest as they are.
+- **Partial edits**: when you ask for a change in the chat (such as "make the dress blue" or "dim the light on the last three pages"), the Agent starts from an outline of the draft (which sections there are and how long each one is), and the app attaches the original text of the sections you mentioned plus the one that sums up the picture; only those sections are changed and the rest stays as is. When neighboring sections are related, the Agent reads them as well, and it asks first when other sections would have to change too (with auto-approve on, it makes the change and says so). The reply shows which sections were involved. For a new picture, a full rewrite, a translation, or a request that names no particular section, the whole draft is used. The side chat works the same way.
 
 ## Pinned area
 

@@ -138,7 +138,7 @@ void main() {
         vm.setText(0, t);
       }
       vm.openPage(0);
-      String system() => vm.workspaceText;
+      String system() => vm.workspaceText();
       vm.config.update(vm.config.config.copyWith(contextPages: 2));
       expect(system(), contains('p2'));
       expect(system(), isNot(contains('p3')));

@@ -99,6 +99,9 @@ class SideChat extends ChangeNotifier {
   StreamSubscription<String>? _reply;
   int _rounds = 0;
 
+  /// 正在写的这条回复只看了成稿的哪几段(见 [StudioDraftParts]);null 是给了全文。
+  DraftFocus? _focus;
+
   /// 角色创作:这轮说的是哪个角色(发话时眼前的那个)。
   String? _designId;
 
@@ -227,19 +230,19 @@ class SideChat extends ChangeNotifier {
       return _meter;
     }
     _meterFor = now;
-    return _meter = main.sideMeter(_systemPrompt, _messages);
+    return _meter = main.sideMeter(_systemPrompt(), _messages);
   }
 
   ContextMeter? _meter;
   List<Object>? _meterFor;
 
-  String get _systemPrompt => main.mangaOnly
+  String _systemPrompt([DraftFocus? focus]) => main.mangaOnly
       ? _mangaPrompt
       : main.makerOnly
       ? _makerPrompt
       : main.layoutOnly
       ? _layoutPrompt
-      : _draftPrompt;
+      : _draftPrompt(focus);
 
   /// 漫画分镜那边:看分镜、改分镜,交的是 `<storyboard>`(2026-11-09 用户要求)。
   String get _mangaPrompt => [
@@ -292,7 +295,7 @@ class SideChat extends ChangeNotifier {
     main.lookupGuide,
   ].where((s) => s.isNotEmpty).join('\n\n');
 
-  String get _draftPrompt => [
+  String _draftPrompt(DraftFocus? focus) => [
     '你是 Penna 的副聊天助手。Penna 是写文生图提示词的工作台:用户在主聊天里和另一个 Agent 写提示词,'
         '在这里和你另开一场对话,让你帮着看、帮着改:回答问题、点评、出主意,要改提示词时直接写好放进 <draft>,'
         '程序会把它放进工作区(用户眼前那一页;已有内容时变成待确认的改动)。不写 <layout>。',
@@ -303,7 +306,7 @@ class SideChat extends ChangeNotifier {
     '用户要你参考主聊天里说过的话、或问主聊天的 Agent 说了什么时,只输出 <$readMainChat></$readMainChat>,'
         '程序把主聊天最近的记录交给你,你再接着回答。',
     '【工作区】用户眼前的提示词(每段开头的【】是分段标注,〔译〕行是对照译文):\n'
-        '${main.workspaceText}',
+        '${main.workspaceText(focus)}',
     main.soulGuide,
     main.findArtGuide,
     main.webSearchGuide,
@@ -526,18 +529,27 @@ class SideChat extends ChangeNotifier {
     ];
     // 用户这次的话里提到的角色,和主聊天一样先替模型查好。
     final (:ask, text: lookup, :note) = main.autoLookupFor(sent);
+    // 只改一处时只给它看成稿的那几段,也和主聊天一样。
+    final focus = _focus = main.draftFocus(sent);
+    final notes = [?note, ?StudioDraftParts.noteOf(focus)];
     final requests = main.sideRequests(
-      '$_systemPrompt\n\n$thinkRule',
+      '${_systemPrompt(focus)}\n\n$thinkRule',
       sent,
       ask: ask,
       lookup: lookup,
+      focus: focus,
       onUsage: (u) => _update((m) => m.copyWith(usage: u)),
       onCut: (cut) => _update((m) => m.copyWith(cut: cut)),
     );
     if (requests.isEmpty) return tr('请先在设置里添加模型并填写模型名称');
     _messages = List.unmodifiable([
       ...history,
-      ChatMessage(fromUser: false, text: '', time: time, toolSummary: note),
+      ChatMessage(
+        fromUser: false,
+        text: '',
+        time: time,
+        toolSummary: notes.isEmpty ? null : notes.join(' · '),
+      ),
     ]);
     _reply =
         streamWithFailover(
@@ -613,13 +625,17 @@ class SideChat extends ChangeNotifier {
   bool _lookup() {
     if (_rounds >= _maxRounds) return false;
     final reply = _messages.last.text;
-    if (!main.wantsLookup(reply)) return false;
+    if (!main.wantsLookup(reply, _focus)) return false;
     _rounds++;
     final run = ++_run;
     _waiting = true;
     notifyListeners();
     unawaited(() async {
-      final result = await main.lookupFor(reply, image: _lastImage);
+      final result = await main.lookupFor(
+        reply,
+        image: _lastImage,
+        focus: _focus,
+      );
       if (_disposed || run != _run) return;
       _waiting = false;
       if (result == null) return notifyListeners();

@@ -42,8 +42,8 @@ extension StudioContext on StudioViewModel {
     final notes = layoutOnly || benchOnly ? null : _readNotebook(prose);
     // 要看工作流、找节点,或者写的改动没通过核对(让它重写)。
     final flow = _flowTools(prose);
-    // 要画板上哪几部分的原文(局部修改)。
-    final parts = _readParts(prose);
+    // 要画板上、成稿里哪几部分的原文,或者没看过原文就改了成稿(局部修改)。
+    final parts = _readParts(prose, _focus);
     // 要调外接工具(MCP):模型自己写的标签,或接口把原生函数调用换成的。
     final tools = _wantsMcp(prose);
     if (queries.isEmpty &&
@@ -360,18 +360,20 @@ extension StudioContext on StudioViewModel {
     _partsPrompt,
   ].where((s) => s.isNotEmpty).join('\n\n');
 
-  String _systemFor(AppConfig cfg, AgentPreset preset) => mangaOnly
+  String _systemFor(AppConfig cfg, AgentPreset preset, [DraftFocus? focus]) =>
+      mangaOnly
       ? _mangaSystemPrompt(cfg, preset)
       : makerOnly
       ? _makerSystemPrompt(cfg, preset)
       : layoutOnly
       ? _layoutSystemPrompt(cfg, preset)
-      : _systemPrompt(cfg, preset);
+      : _systemPrompt(cfg, preset, focus);
 
-  /// 工作台对话的系统提示:Preset、成稿格式、各个 Skill 和当前成稿。
-  String _systemPrompt(AppConfig cfg, AgentPreset preset) {
+  /// 工作台对话的系统提示:Preset、成稿格式、各个 Skill 和当前成稿
+  /// (改一处时只列目录,见 [StudioDraftParts])。
+  String _systemPrompt(AppConfig cfg, AgentPreset preset, DraftFocus? focus) {
     // 带着分段标注发给模型,它才知道用户说的「光影那段」是哪段。
-    final draft = _joined(labels: true);
+    final draft = _draftView(focus);
     return [
       preset.systemPrompt,
       _draftFormatPrompt(cfg.glossLanguage, cfg.language),
@@ -399,7 +401,8 @@ extension StudioContext on StudioViewModel {
       ] else if (_messages.length > 2)
         '【当前系列】「${seriesName(series)}」,共 $seriesLength 页,眼前是第 ${pageNumber(_page)} 页,'
             '还是空白的:写 <draft> 要写全。$_movedNote',
-      _siblingPages,
+      _draftPartsRule(focus),
+      _siblingPages(brief: focus != null),
       _seriesRefPrompt,
       _notebookPrompt,
       soulGuide,
@@ -646,22 +649,24 @@ extension StudioContext on StudioViewModel {
 
   /// 副聊天的请求:用它自己指定的模型和穿甲弹开关、模式,温度照它的 Preset。
   /// 附件和主聊天一样:文本文件包进那条消息,图另走 [LlmRequest.images]。
-  /// [lookup] 是程序替它先查好的角色(`autoLookupFor`),接在 [ask] 那条消息后面。
+  /// [lookup] 是程序替它先查好的角色(`autoLookupFor`),接在 [ask] 那条消息后面;
+  /// [focus] 是这一轮只给它看成稿的哪几段([draftFocus])。
   List<(String, LlmRequest)> sideRequests(
     String system,
     List<ChatMessage> sent, {
     ChatMessage? ask,
     String lookup = '',
+    DraftFocus? focus,
     void Function(LlmUsage)? onUsage,
     void Function(LlmCut)? onCut,
   }) {
     final cfg = config.config;
     final last = sent.where((m) => m.fromUser && !m.tool).lastOrNull;
-    final said = _saidParts(last);
+    final said = focus?.text ?? _saidParts(sent);
     final fresh = StudioLayoutParts.freshPartsFrom(sent);
     String user(int i, ChatMessage m) => [
       m.tool && i < fresh
-          ? forgetLayoutParts(_withReferences(m, const {}))
+          ? forgetParts(_withReferences(m, const {}))
           : _withReferences(m, const {}),
       if (identical(m, ask)) lookup,
       if (identical(m, last)) said,
@@ -676,7 +681,7 @@ extension StudioContext on StudioViewModel {
           {
             'role': m.fromUser ? 'user' : 'assistant',
             'content': !m.fromUser
-                ? _resent(sent, i)
+                ? _resent(sent, i, brief: focus != null && i < fresh)
                 // 区域控制那边带着参考图:提醒画布多大(同主聊天)。
                 : layoutOnly &&
                       i == sent.length - 1 &&
@@ -720,14 +725,16 @@ extension StudioContext on StudioViewModel {
   String get draftFormat =>
       _draftFormatPrompt(config.config.glossLanguage, config.config.language);
 
-  /// 给副聊天看的工作区:当前系列的每一页(带分段标注),标出眼前是哪一页。
-  String get workspaceText {
+  /// 给副聊天看的工作区:当前系列的每一页(带分段标注),标出眼前是哪一页;
+  /// 改一处时([focus] 不为 null)只列目录,同主聊天。
+  String workspaceText([DraftFocus? focus]) {
     final name = pageName.isEmpty ? '' : '($pageName)';
     return [
       '【当前系列】「${seriesName(series)}」,共 $seriesLength 页\n'
-          '第 ${pageNumber(_page)} 页$name(用户眼前这页):\n${_joined(labels: true)}',
+          '第 ${pageNumber(_page)} 页$name(用户眼前这页):\n${_draftView(focus)}',
       if (body.trim().isNotEmpty) _onePicturePerPage,
-      _siblingPages,
+      _draftPartsRule(focus),
+      _siblingPages(brief: focus != null),
       _seriesRefPrompt,
       _movedNote,
     ].where((s) => s.isNotEmpty).join('\n\n');

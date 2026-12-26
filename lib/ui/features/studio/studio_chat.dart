@@ -174,7 +174,13 @@ extension StudioChat on StudioViewModel {
       for (final d
           in all
               .skip(_earlyDrafts)
-              .takeWhile((d) => d.complete && d.page != null))
+              .takeWhile(
+                (d) =>
+                    d.complete &&
+                    d.page != null &&
+                    // 没看过原文就改的,等说完交回给它重写。
+                    _blindIn(d, _focus) == null,
+              ))
         d,
     ];
     if (ready.isEmpty) return;
@@ -349,14 +355,22 @@ extension StudioChat on StudioViewModel {
     ];
     // 用户这次的话里提到的角色,先替模型查好,接在那条消息后面(查工具那几轮也一直带着)。
     final (:ask, text: auto, :note) = autoLookupFor(sent);
-    // 区域控制里这句话说到的几部分,画板上现在的原文也一起接上(见 [StudioLayoutParts])。
+    // 这句话说到的几部分,画板上、成稿里现在的原文也一起接上
+    // (见 [StudioLayoutParts]、[StudioDraftParts])。
     final last = sent.where((m) => m.fromUser && !m.tool).lastOrNull;
-    final said = _saidParts(last);
+    final focus = _focus = draftFocus(sent);
+    final said = focus?.text ?? _saidParts(sent);
     final fresh = StudioLayoutParts.freshPartsFrom(sent);
+    final notes = [?note, ?StudioDraftParts.noteOf(focus)];
     _messages = List.unmodifiable([
       ...history,
       if (!resume)
-        ChatMessage(fromUser: false, text: '', time: time, toolSummary: note),
+        ChatMessage(
+          fromUser: false,
+          text: '',
+          time: time,
+          toolSummary: notes.isEmpty ? null : notes.join(' · '),
+        ),
     ]);
     if (!resume) {
       _earlyDrafts = 0;
@@ -371,7 +385,7 @@ extension StudioChat on StudioViewModel {
       [
         {
           'role': 'system',
-          'content': '${_systemFor(cfg, preset)}\n\n$thinkRule',
+          'content': '${_systemFor(cfg, preset, focus)}\n\n$thinkRule',
         },
         for (final (i, m) in sent.indexed)
           {
@@ -381,8 +395,12 @@ extension StudioChat on StudioViewModel {
               if (identical(m, ask)) auto,
               if (identical(m, last)) said,
             ].where((s) => s.isNotEmpty).join('\n\n')) {
-              final _ when !m.fromUser => _resent(sent, i),
-              final text when m.tool && i < fresh => forgetLayoutParts(text),
+              final _ when !m.fromUser => _resent(
+                sent,
+                i,
+                brief: focus != null && i < fresh,
+              ),
+              final text when m.tool && i < fresh => forgetParts(text),
               // 布局页里刚发的这条带着参考图:就在这里提醒画布多大,
               // 模型看了图常照图的比例写宽高(系统提示里说了也会忘)。
               final text

@@ -180,7 +180,9 @@ void main() {
     final (vm, side) = _chats([
       '<draft name="梵儿">${draft('femme soule')}</draft>',
       '<draft replace page="1" name="小海湾">${draft('super creek')}</draft>',
-      '<draft replace page="1" name="梵儿">${draft('a smiling femme soule')}</draft>',
+      // 眼前是第 2 页、说的是改一处,它却没看第 1 页就整页重写:把原文给它,再写一遍才放。
+      for (var i = 0; i < 2; i++)
+        '<draft replace page="1" name="梵儿">${draft('a smiling femme soule')}</draft>',
     ], seen);
     side.send('写梵儿');
     await pumpEventQueue();
@@ -206,6 +208,7 @@ void main() {
     side.send('笑一点');
     await pumpEventQueue();
     expect(vm.seriesLength, 2);
+    expect(seen.last.messages.last['content'], contains('没有放进成稿'));
   });
 
   test('换页不换副聊天;主聊天开新对话时副聊天从头开始', () async {

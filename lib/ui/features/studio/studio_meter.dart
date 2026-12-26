@@ -152,7 +152,7 @@ extension StudioMeter on StudioViewModel {
           ? maker!.agentView()
           : layoutOnly
           ? _layoutPrompt
-          : '${_joined(labels: true)}$_siblingPages',
+          : '${_draftView(null)}${_siblingPages()}',
     );
     final system = estimateTokens(_systemFor(cfg, preset));
     final sent = _sentSkills(cfg);

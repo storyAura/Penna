@@ -237,8 +237,8 @@ String describeLayoutParts(Layout l, LayoutParts parts, {bool ratio = false}) {
   ].join('\n\n');
 }
 
-final _partsBlock = RegExp(r'<board-parts>[\s\S]*?</board-parts>');
+final _partsBlock = RegExp(r'<(board|draft)-parts\b[^>]*>[\s\S]*?</\1-parts>');
 
-/// 前几轮读过的原文不重发:画板可能已经改过。
-String forgetLayoutParts(String text) =>
-    text.replaceAll(_partsBlock, '〔程序注:这里的原文已省略,画板可能改过了;要用再写 <$readPartsTag>〕');
+/// 前几轮读过的原文(画板的、成稿的)不重发:可能已经改过。
+String forgetParts(String text) =>
+    text.replaceAll(_partsBlock, '〔程序注:这里的原文已省略,现在可能改过了;要用再写 <$readPartsTag>〕');

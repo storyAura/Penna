@@ -16,6 +16,7 @@ import '../../../core/harness/characters/character_card_prompt.dart';
 import '../../../core/harness/characters/character_dict.dart';
 import '../../../core/harness/characters/character_mentions.dart';
 import '../../../core/harness/draft_block.dart';
+import '../../../core/harness/draft_outline.dart';
 import '../../../core/harness/layout.dart';
 import '../../../core/harness/local/local_tools.dart';
 import '../../../core/harness/maker/character_design.dart';
@@ -73,6 +74,7 @@ part 'studio_context.dart';
 part 'studio_dispatch.dart';
 part 'studio_flow_edit.dart';
 part 'studio_draft.dart';
+part 'studio_draft_parts.dart';
 part 'studio_history.dart';
 part 'studio_image_check.dart';
 part 'studio_input_polish.dart';
@@ -511,6 +513,9 @@ class StudioViewModel extends ChangeNotifier {
 
   /// 这场对话里 Agent 读过原文的角色卡(见 [StudioLayoutParts._readParts])。
   final _seenCards = <String>{};
+
+  /// 正在写的这条回复只看了成稿的哪几段(见 [StudioDraftParts]);null 是给了全文。
+  DraftFocus? _focus;
 
   /// 角色创作:这轮对话说的是哪个角色(见 [StudioMaker])。
   String? _designId;
