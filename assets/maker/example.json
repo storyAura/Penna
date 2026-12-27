@@ -1,0 +1,190 @@
+{
+ "id": "example",
+ "picks": {
+  "base.job": [
+   "星图记录员",
+   "star-chart archivist",
+   ""
+  ],
+  "base.gender": [
+   "女性",
+   "1girl",
+   ""
+  ],
+  "base.age": [
+   "青年",
+   "young adult",
+   ""
+  ],
+  "base.build": [
+   "纤细清瘦",
+   "slender, lean",
+   ""
+  ],
+  "base.mood": [
+   "沉静专注",
+   "quiet, focused",
+   ""
+  ],
+  "base.mode": [
+   "气质耐看",
+   "clean silhouette, restrained detail",
+   ""
+  ],
+  "eyes.shape": [
+   "下垂眼",
+   "droopy eyes",
+   ""
+  ],
+  "hat.kind": [
+   "蝴蝶结",
+   "hair bow",
+   ""
+  ],
+  "hair.back": [
+   "浮空散开",
+   "floating spread hair",
+   ""
+  ],
+  "hair.ahoge": [
+   "问号呆毛",
+   "question-mark ahoge",
+   ""
+  ],
+  "hair.color": [
+   "薄荷绿",
+   "mint green",
+   "#9ED9C0"
+  ],
+  "eyes.color": [
+   "夜蓝到紫",
+   "midnight-blue-to-violet gradient",
+   "#312E81-#A78BFA"
+  ],
+  "hat.kind#2": [
+   "小礼帽",
+   "mini top hat",
+   ""
+  ],
+  "face.look": [
+   "微笑",
+   "light smile",
+   ""
+  ],
+  "hat.color#2": [
+   "黄",
+   "yellow",
+   "#F5D04C"
+  ],
+  "dress.kind": [
+   "挂脖连衣裙",
+   "halter dress",
+   ""
+  ],
+  "hat.color": [
+   "白",
+   "white",
+   "#F8FAFC"
+  ],
+  "scene.pose": [
+   "一手插兜",
+   "hand in pocket",
+   ""
+  ],
+  "legs.color": [
+   "青",
+   "teal",
+   "#1B8A8F"
+  ],
+  "legs.kind": [
+   "左右不对称",
+   "asymmetrical legwear",
+   ""
+  ],
+  "eyes.pupil": [
+   "无高光",
+   "empty eyes",
+   ""
+  ],
+  "neck.kind": [
+   "十字架项链",
+   "cross necklace",
+   ""
+  ],
+  "neck.color": [
+   "绯红",
+   "crimson",
+   "#A31621"
+  ],
+  "dress.color": [
+   "白",
+   "white",
+   "#F8FAFC"
+  ],
+  "eyes.pupil#2": [
+   "渐变瞳",
+   "gradient eyes",
+   ""
+  ],
+  "face.ear": [
+   "狐耳",
+   "fox ears",
+   ""
+  ],
+  "shoes.kind": [
+   "毛绒靴",
+   "fur-trimmed boots",
+   ""
+  ],
+  "back.color": [
+   "薰衣草紫",
+   "lavender",
+   "#B9A5E8"
+  ],
+  "back.kind": [
+   "猫尾",
+   "cat tail",
+   ""
+  ],
+  "inner.kind": [
+   "吊带衫",
+   "spaghetti strap top",
+   ""
+  ]
+ },
+ "fits": {
+  "hat.kind#2": {
+   "x": 2.39,
+   "y": 1.49,
+   "size": 1.0,
+   "turn": 0.0
+  },
+  "hat.kind": {
+   "x": -18.63,
+   "y": 3.2,
+   "size": 0.88,
+   "turn": 0.0
+  },
+  "neck.kind": {
+   "x": -0.3,
+   "y": 1.79,
+   "size": 1.0,
+   "turn": 0.0
+  },
+  "back.kind": {
+   "x": -1.19,
+   "y": -1.94,
+   "size": 1.0,
+   "turn": 25.48
+  }
+ },
+ "nl": "A slender, lean young adult woman with a quiet, focused air, pale skin, and a pair of upright mint green fox ears with dark teal tips and pale pink inner fur. Her mint green hair features blunt bangs, straight cheek-length sidelocks framing her face, floating outward-curling layered ends fanning loosely away from her head, and a slender question-mark ahoge rising from the crown. The hair is shoulder-length: its longest ends stop at the shoulders. On the left side of the picture, the white hair bow is pinned high on the front of the hair, above the bangs, just below the fox ear on that side, about half as wide as the head. On the right side of the picture, the yellow mini top hat is worn on top of the head, partly covering the fox ear on that side, tilted to the right, about half as wide as the head. The yellow mini top hat has a thin golden-brown ribbon band and a tiny yellow bow on its brim, and the white hair bow has folded ribbon tails. She has droopy, empty gradient eyes shifting from midnight blue at the top to violet at the bottom with no white highlights, dark eyebrows slanting gently upward toward the center, faint pink blush on her cheeks, and a soft light smile. She wears a crimson cross pendant hanging on a thin red cord over a white sleeveless halter-neck A-line one-piece dress made of clean matte cotton with subtle grey piping, layered over a simple spaghetti strap top, paired with asymmetrical teal legwear and pale grey-blue fur-trimmed boots. A long lavender cat tail curves up behind her on the right side of the picture.",
+ "texts": {
+  "name": "绿芒",
+  "title": "星图记录员 · 少女",
+  "story": "绿芒独居在悬于云海之上的旧天文档案塔中，日复一日用墨笔抄录漂移的星轨。她头顶的问号呆毛和胸前的绯红十字架，都是塔顶那座停摆的星盘唯一留下的旧物。每当夜蓝与紫色的星屑掠过窗台，她总会多留一页空白的星图——因为那颗曾被她划掉的坐标，每隔七年就会重新闪亮一次。",
+  "personality": "沉静专注、温和而略带疏离，习惯先安静观察再轻声回应，面对未解的谜题有着安静的执着。",
+  "catchphrase": "先记下来，等星星自己走回来再说。",
+  "palette": "纯白 60%、薄荷绿 30%、绯红与明黄/夜蓝紫 10%"
+ }
+}

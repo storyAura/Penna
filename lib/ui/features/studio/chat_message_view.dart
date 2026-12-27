@@ -298,7 +298,10 @@ class ChatMessageView extends StatelessWidget {
     // 穿甲弹文档模式的 <document> 只是一层包装,里面的标签照常认。
     // 模型的思考先拆掉(说完时已拆进 m.thinking;这里管正在写的和旧存档里的),
     // 收成一块默认折起来,里面引用的标签不当真。
-    final think = splitThinking(stripDocumentMarks(m.text), done: !streaming);
+    final think = splitThinking(
+      straightTags(stripDocumentMarks(m.text)),
+      done: !streaming,
+    );
     final thinking = [
       m.thinking,
       think.thinking,

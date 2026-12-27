@@ -290,10 +290,13 @@ class _SharedRow extends StatelessWidget {
                 ),
                 Text(
                   outfits.isEmpty
-                      ? tr('谁都能穿的衣服')
-                      : outfits
-                            .map((o) => o.name.isEmpty ? tr('未命名') : o.name)
-                            .join(tr('、')),
+                      ? tr('所有角色共用的服装')
+                      : tr('{0} 套 · {1}', [
+                          outfits.length,
+                          outfits
+                              .map((o) => o.name.isEmpty ? tr('未命名') : o.name)
+                              .join(tr('、')),
+                        ]),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 11.5, color: PennaColors.slate500),

@@ -118,7 +118,7 @@ extension StudioPageBatch on StudioViewModel {
   }
 
   /// 把 [copies] 这几页原样加到 [into] 这个系列的最后(null 是另起一个系列),换到第一张上;
-  /// 返回它的下标。
+  /// 返回它的下标。那个系列只有一张空白页(刚新建的)时顶掉它,不在前面留一张空的。
   int _insertCopies(List<DraftPage> copies, int? into) {
     final before = _snapshot();
     final current = pages;
@@ -126,7 +126,16 @@ extension StudioPageBatch on StudioViewModel {
         into ??
         current.map((p) => p.series).reduce((a, b) => a > b ? a : b) + 1;
     final last = current.lastIndexWhere((p) => p.series == to);
-    final at = last < 0 ? current.length : last + 1;
+    final empty =
+        last >= 0 &&
+        current.where((p) => p.series == to).length == 1 &&
+        current[last].pending == null &&
+        current[last].blocks.every((b) => b.text.trim().isEmpty);
+    final at = last < 0
+        ? current.length
+        : empty
+        ? last
+        : last + 1;
     _pages = List.unmodifiable([
       ...current.take(at),
       for (final p in copies)
@@ -137,9 +146,16 @@ extension StudioPageBatch on StudioViewModel {
           pending: p.pending,
           queued: p.queued,
         ),
-      ...current.skip(at),
+      ...current.skip(empty ? at + 1 : at),
     ]);
-    if (at <= _page) _page += copies.length;
+    if (empty && at == _page) {
+      // 眼前就是那张空白页:它已经没了,直接摆上复制来的第一张。
+      _blocks = _pages[at].blocks;
+      _pending = _pages[at].pending;
+      _queued = _pages[at].queued;
+    } else if (at <= _page) {
+      _page += copies.length - (empty ? 1 : 0);
+    }
     _show(at);
     _log(tr('复制 {0} 页到「{1}」', [copies.length, seriesName(to)]), before: before);
     _leftPage();
@@ -178,9 +194,11 @@ extension StudioPageBatch on StudioViewModel {
   /// [notes] 是记在回复上的几句话。
   // ponytail: 同一条回复里又删、挪又写时,写的页码按做完之后数。
   ({List<String> notes, bool done}) editDraftPages(Iterable<AgentDraft> edits) {
-    int? idOf(String title) => seriesIds
-        .where((s) => seriesName(s).toLowerCase() == title.toLowerCase())
-        .firstOrNull;
+    // 「系列7」就是「系列 7」:空格、大小写不算。
+    String bare(String name) =>
+        name.replaceAll(RegExp(r'\s+'), '').toLowerCase();
+    int? idOf(String title) =>
+        seriesIds.where((s) => bare(seriesName(s)) == bare(title)).firstOrNull;
     final numberOf = [for (var i = 0; i < _pages.length; i++) pageNumber(i)];
     // 去同一个地方的几个标签并成一次;键是新系列或那个系列的名字,挪的还分从哪个系列来。
     final moves = <({int from, String title, bool fresh}), Set<int>>{};
@@ -262,9 +280,15 @@ extension StudioPageBatch on StudioViewModel {
     var now = {for (var i = 0; i < _pages.length; i++) i: i};
     for (final MapEntry(key: (:title, :fresh), value: made) in copies.entries) {
       final target = fresh || title.isEmpty ? null : idOf(title);
+      final count = _pages.length;
       final at = _insertCopies(made.pages, target);
       if (target == null && title.isNotEmpty) renameSeries(series, title);
-      now = now.map((i, k) => MapEntry(i, k < at ? k : k + made.pages.length));
+      final more = _pages.length - count;
+      now = {
+        for (final MapEntry(key: i, value: k) in now.entries)
+          // 少一页:原来在这里的空白页被顶掉了。
+          if (k != at || more == made.pages.length) i: k < at ? k : k + more,
+      };
       notes.add(
         tr('第 {0} 页复制到了「{1}」', [
           pageRanges(made.numbers, tr('、')),

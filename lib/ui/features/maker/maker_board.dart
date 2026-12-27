@@ -70,6 +70,9 @@ class MakerBoard extends ChangeNotifier {
   /// 用户点了「出图」、等 Agent 写提示词的图(`角色 id/哪一种`);写来就出。
   final asked = <String>{};
 
+  /// 随 Penna 带的案例角色加过了(2026-12-27 用户要求内置「绿芒」);去掉了不再加回来。
+  bool _exampleSeen = false;
+
   /// 正在出、排着队的图:`角色 id/哪一种` → 几张。
   final _drawing = <String, int>{};
 
@@ -523,6 +526,7 @@ class MakerBoard extends ChangeNotifier {
             'designs': [for (final d in _designs) d.toJson()],
             'at': _at,
             'nl': _nl,
+            if (_exampleSeen) 'example': true,
             'open': _open,
             'shots': {
               for (final MapEntry(:key, :value) in _shots.entries)
@@ -560,7 +564,20 @@ class MakerBoard extends ChangeNotifier {
     }
   }
 
-  Future<void> load() async {
+  /// 读回上次的;[example] 是随 Penna 带的案例角色,第一次给了就加进来。
+  Future<void> load({CharacterDesign? example}) async {
+    await _read();
+    if (example == null || _exampleSeen) return;
+    _exampleSeen = true;
+    if (_designs.every((d) => d.isBlank)) {
+      _designs = List.unmodifiable([example]);
+      _at = 0;
+    } else if (!full && _designs.every((d) => d.name != example.name)) {
+      _designs = List.unmodifiable([..._designs, example]);
+    }
+  }
+
+  Future<void> _read() async {
     final file = _file;
     if (file == null || !file.existsSync()) return;
     try {
@@ -604,6 +621,7 @@ class MakerBoard extends ChangeNotifier {
       if (designs.isNotEmpty) _designs = List.unmodifiable(designs);
       _at = (j['at'] is int ? j['at'] as int : 0).clamp(0, _designs.length - 1);
       _nl = j['nl'] == true;
+      _exampleSeen = j['example'] == true;
       _open = Map.unmodifiable({
         for (final MapEntry(:key, :value)
             in (j['open'] as Map? ?? const {}).entries)

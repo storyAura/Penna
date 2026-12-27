@@ -372,6 +372,12 @@ class LayoutBoard extends ChangeNotifier {
         : tr('「{0}」换成「{1}」', [from, to]),
   );
 
+  /// 去掉几张角色卡,描述不动(里面还写着的变量,属性栏会标出来)。
+  void dropCharacters(Set<String> names) => _set(
+    dropCast(_layout, names),
+    action: tr('去掉了角色卡:{0}', [names.join(tr('、'))]),
+  );
+
   /// 开 / 关 3D 视图。打开时还没有体块的块先按图层猜一个(之后可以让 Agent 估)。
   ///
   /// 平面转 3D:开着透视辅助、镜头还没转过时,先照透视线定出镜头(俯仰、环绕、视角,

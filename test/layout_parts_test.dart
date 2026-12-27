@@ -277,6 +277,14 @@ void main() {
     expect(board.layout.cast.keys, ['凛']);
     expect(_pageOf(chat, 0).cast.keys, ['凛']);
 
+    // 去掉一张:每一页一起去掉(不然下次放布局又从别的页带回来),也能撤销。
+    chat.dropCharacters({'凛'});
+    expect(board.layout.cast, isEmpty);
+    expect(_pageOf(chat, 0).cast, isEmpty);
+    expect(chat.undo(), isNull);
+    expect(_pageOf(chat, 0).cast.keys, ['凛']);
+    expect(board.layout.cast.keys, ['凛']);
+
     // 从档案库放回一份旧布局:只换这一页,别的页的卡不动。
     board.replace(_night.copyWith(cast: {'凛': '【特征】red hair'}));
     expect(_pageOf(chat, 0).cast['凛'], contains('silver bob'));

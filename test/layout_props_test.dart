@@ -201,6 +201,27 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  // 2026-12-27 用户要求。
+  testWidgets('角色卡能一张张去掉,也能全部去掉', (tester) async {
+    final board = await _open(
+      tester,
+      const Layout(
+        caption: '{{凛}} waits.',
+        cast: {'凛': 'silver hair', '蓝': 'blue hair', '猫娘': 'cat ears'},
+      ),
+    );
+    await tester.tap(find.byTooltip('去掉').at(1));
+    await tester.pumpAndSettle();
+    expect(board.layout.cast.keys, ['凛', '猫娘']);
+    await tester.tap(find.byTooltip('全部去掉'));
+    await tester.pumpAndSettle();
+    expect(board.layout.cast, isEmpty);
+    expect(board.layout.caption, '{{凛}} waits.');
+    expect(find.text('换角色'), findsNothing);
+    expect(find.byTooltip('全部去掉'), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('长文字先收着、能展开、能复制;打全角冒号不会把字和光标弄乱;整体能收起', (tester) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

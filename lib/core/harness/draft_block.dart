@@ -292,9 +292,30 @@ final _editBlock = RegExp(r'(<edit-layout\b[^>]*>)([\s\S]*?)(</edit-layout>)');
 final _draftBlock = RegExp(r'(<draft\b[^>]*>)([\s\S]*?)(</draft>)');
 final _layoutBlock = RegExp(r'(<layout\b[^>]*>)([\s\S]*?)(</layout>)');
 
-/// 回复说完后,清理里面每一份 `<draft>` 和 `<layout>`。写 Skill、Preset 的回复不动:
-/// 它正文里的例子不是成稿。
-String cleanReplyPrompts(String reply) {
+/// 给程序看的标签(带「-」的和下面几个)的开头,连同属性。普通的 HTML 标签不算。
+final _tagHead = RegExp(
+  r'<(?:draft|layout|layers|storyboard|[a-z]+(?:-[a-z]+)+)\s[^<>\n]*>',
+);
+
+/// 一个属性:直引号的、别种引号的、没引号的。
+final _anyAttr = RegExp(
+  r'''([a-z]+)\s*=\s*(?:"[^"\n]*"|["“”„‟″＂「『]([^"“”„‟″＂「」『』]*)["“”„‟″＂」』]|['‘’]([^'‘’]*)['‘’]|([^\s"“”„‟″＂「」『』'‘’<>=]+))''',
+);
+
+/// 标签里的属性一律换成直引号,后面拆标签的只认这一种(2026-12-27 用户反馈:DeepSeek 把复制页的标签
+/// 写成 `<draft page=“8-10” copy=“系列 7”>`,程序不认,页没复制,标签还露在回复里)。
+String straightTags(String reply) => reply.replaceAllMapped(
+  _tagHead,
+  (tag) => tag[0]!.replaceAllMapped(_anyAttr, (m) {
+    final value = m[2] ?? m[3] ?? m[4];
+    return value == null ? m[0]! : '${m[1]}="$value"';
+  }),
+);
+
+/// 回复说完后,把标签的引号理直([straightTags]),清理里面每一份 `<draft>` 和 `<layout>`。
+/// 写 Skill、Preset 的回复只理引号:它正文里的例子不是成稿。
+String cleanReplyPrompts(String raw) {
+  final reply = straightTags(raw);
   if (reply.contains('<new-skill') || reply.contains('<new-preset')) {
     return reply;
   }

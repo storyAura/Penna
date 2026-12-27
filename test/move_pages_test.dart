@@ -271,6 +271,67 @@ void main() {
     expect(system, contains('move="新系列"'));
   });
 
+  // 2026-12-27 用户反馈:叫副聊天「copy 08-10 到系列7」,标签露在回复里,一页都没复制。
+  test('标签的引号写成中文的、单引号、没写,都认;普通 HTML 和正文里的引号不动', () {
+    const want = '<draft page="8-10" copy="系列 7"></draft>';
+    for (final raw in [
+      want,
+      '<draft page=“8-10” copy=“系列 7”></draft>',
+      '<draft page=”8-10” copy=「系列 7」></draft>',
+      "<draft page='8-10' copy=‘系列 7’></draft>",
+      '<draft page=8-10 copy="系列 7"></draft>',
+    ]) {
+      expect(straightTags(raw), want, reason: raw);
+    }
+    for (final same in [
+      '他说“好”,<b class=“x”>粗</b> a<b=“c”',
+      '<draft page="1" name="她说“走” it\'s page=2">【主体】“x”</draft>',
+      '<draft replace>“x”</draft>',
+    ]) {
+      expect(straightTags(same), same);
+    }
+  });
+
+  test('复制进刚新建的空系列:引号、空格写法不一样也复制得成,空白的第 1 页不留着', () async {
+    // 眼前是「甲」;第 3 个系列没起名,只有一张空白页。
+    void blank(StudioViewModel vm) {
+      _twoSeries(vm);
+      vm.addPage(newSeries: true);
+      vm.openPage(0);
+    }
+
+    const reply = '<draft page=“3-5” copy=“系列3”></draft>\n\n复制好了。';
+    final vm = _studio((_) => reply);
+    blank(vm);
+    final side = SideChat(vm);
+    vm.side = side;
+    side.send('copy一下当前系列03-05到系列3里面');
+    await pumpEventQueue();
+    expect(_layout(vm), {
+      '甲': 'p1 p2 p3 p4 p5',
+      '乙': 'q1 q2',
+      '系列 3': 'p3 p4 p5',
+    });
+    expect(vm.seriesLength, 3);
+    expect(vm.finalPrompt, 'p3');
+    expect(side.messages.last.text, isNot(contains('“3-5”')));
+
+    // 眼前就停在那张空白页上、从别的系列拿,也一样;一步能撤回。
+    final main = _studio(
+      (_) => '<draft page="1-2" copy="系列 3" from="甲"></draft>',
+    );
+    blank(main);
+    main.openPage(main.pages.length - 1);
+    main.send('拿两页过来');
+    await pumpEventQueue();
+    expect(_layout(main), {
+      '甲': 'p1 p2 p3 p4 p5',
+      '乙': 'q1 q2',
+      '系列 3': 'p1 p2',
+    });
+    expect(main.finalPrompt, 'p1');
+  });
+
   group('要新系列却写成了已有的页码', () {
     String pages(String series) =>
         '<draft page="1" name="一" series="$series">【主体】n1</draft>'

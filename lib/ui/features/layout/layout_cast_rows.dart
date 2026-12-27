@@ -21,6 +21,7 @@ class _CastCards extends StatefulWidget {
     required this.store,
     required this.dict,
     required this.onSwap,
+    required this.onDrop,
   });
 
   final LayoutBoard board;
@@ -29,6 +30,9 @@ class _CastCards extends StatefulWidget {
 
   /// 本系列每一页的 from 都换成 to 的那张卡。
   final void Function(String from, String to, String card) onSwap;
+
+  /// 去掉几张卡:本系列每一页一起,能撤销。
+  final ValueChanged<Set<String>> onDrop;
 
   @override
   State<_CastCards> createState() => _CastCardsState();
@@ -100,6 +104,8 @@ class _CastCardsState extends State<_CastCards> {
             borderColor: PennaColors.border,
             onPressed: () => _swap(name),
           ),
+        const SizedBox(width: 2),
+        _fieldAction(Icons.close, tr('去掉'), () => widget.onDrop({name})),
       ],
     ),
   );
@@ -120,6 +126,12 @@ class _CastCardsState extends State<_CastCards> {
             () => setState(() => _text = !_text),
           ),
         _copyAction(context, text),
+        if (rows)
+          _fieldAction(
+            Icons.delete_outline,
+            tr('全部去掉'),
+            () => widget.onDrop(l.cast.keys.toSet()),
+          ),
       ],
     );
     if (!rows) {

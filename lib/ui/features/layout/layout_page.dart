@@ -325,6 +325,7 @@ class _LayoutPageState extends State<LayoutPage> {
                               store: widget.vm.characters,
                               dict: widget.vm.characterDict,
                               onSwap: widget.chat.swapCharacter,
+                              onDrop: widget.chat.dropCharacters,
                               onDiscuss: _discuss,
                               onToDraft: _toDraft,
                               cardKey: _cardKey,

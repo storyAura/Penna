@@ -464,6 +464,8 @@ extension StudioContext on StudioViewModel {
               const <CharacterCard>[])
         c.name == sharedCard
             ? '$sharedCard(不是人,放谁都能穿的衣服)'
+            : c.id == storyExample
+            ? '${oneLine(c.name)}(Penna 自带的示例角色;话里的「故事」多半是平常的意思,明说是这个角色才查)'
             : c.alias.isEmpty
             ? oneLine(c.name)
             : '${oneLine(c.name)}(别名:${oneLine(c.alias)})',

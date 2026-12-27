@@ -14,11 +14,8 @@ extension StudioAutoLookup on StudioViewModel {
     final text = message.text;
     if (text.trim().isEmpty) return const {};
     final out = <String, List<CharacterHit>>{};
-    // 用户自己存的排前面,同一个叫法默认就是它。「通用」是平常说话也会用的词,不当人名。
-    final own = [
-      for (final c in characters?.find(text) ?? const <CharacterCard>[])
-        if (c.name != sharedCard) c,
-    ];
+    // 用户自己存的排前面,同一个叫法默认就是它。
+    final own = characters?.mentionedIn(text) ?? const <CharacterCard>[];
     for (final card in own) {
       if (out.length < _maxAuto) out[card.name] = findCharacters(card.name);
     }

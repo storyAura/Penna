@@ -114,6 +114,16 @@ extension StudioLayoutCast on StudioViewModel {
     _changed();
   }
 
+  /// 去掉几张角色卡(2026-12-27 用户要求能删):本系列每一页一起去掉,不然下次放布局时
+  /// 又从别的页带回来。
+  void dropCharacters(Set<String> names) {
+    layout!.dropCharacters(names);
+    _editOtherPages(
+      (l) => l.cast.keys.any(names.contains) ? dropCast(l, names) : null,
+    );
+    _changed();
+  }
+
   /// 本系列的角色卡怎么写:定了的只列每张卡有哪几件,没定就让 Agent 写进 summary.cast。
   String _castPrompt(Map<String, String> cast) {
     final shared = switch (_libraryCard(sharedCard)) {
@@ -124,7 +134,7 @@ extension StudioLayoutCast on StudioViewModel {
     };
     final free = shared.isEmpty
         ? ''
-        : '\n角色库里还有「$sharedCard」,谁都能穿,描述里直接用,不用写进 "cast":$shared';
+        : '\n角色库里还有「$sharedCard」,谁都能穿;用户要换成这几套里的才用,描述里直接写变量,不用写进 "cast":$shared';
     final cards = [
       for (final e in cast.entries)
         '- ${e.key}${e.key == sharedCard ? '(谁都能穿)' : ''}:${castListing(e.value)}',

@@ -11,6 +11,7 @@ import 'package:window_manager/window_manager.dart';
 
 import 'core/harness/comfyui.dart' show nodeSupports;
 import 'core/harness/characters/character_dict.dart';
+import 'core/harness/maker/character_design.dart';
 import 'core/harness/llm_log.dart';
 import 'core/harness/local/model_scan.dart';
 import 'core/harness/mcp/mcp_hub.dart';
@@ -28,6 +29,7 @@ import 'data/services/soul_store.dart';
 import 'data/services/character_store.dart';
 import 'data/services/comfy_images.dart' show savedImageTimes;
 import 'data/services/config_service.dart';
+import 'data/services/example_characters.dart';
 import 'data/services/error_log.dart';
 import 'data/services/skill_store.dart';
 import 'data/services/usage_store.dart';
@@ -90,6 +92,8 @@ Future<void> main() async {
   // 角色库:用户自己存的角色,和内置的 Danbooru 角色(同样是压缩过的文本)。
   final characters = CharacterStore(home);
   await characters.load();
+  // 第一次启动时加进自带的案例:几套通用服装、角色「故事」。
+  await addExampleCharacters(characters);
   final characterDict = CharacterDict.parse(
     utf8.decode(
       gzip.decode(
@@ -161,7 +165,12 @@ Future<void> main() async {
       await rootBundle.loadString('assets/maker/words.tsv'),
     ),
   );
-  await maker.load();
+  await maker.load(
+    example: CharacterDesign.fromJson(
+      jsonDecode(await rootBundle.loadString('assets/maker/example.json'))
+          as Map<String, dynamic>,
+    ),
+  );
   final makerChat = StudioViewModel(
     config: config,
     streamChat: streamChat,

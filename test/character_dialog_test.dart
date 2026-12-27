@@ -607,7 +607,7 @@ void main() {
       ),
     );
     expect(find.text('通用服装'), findsOneWidget);
-    expect(find.text('谁都能穿的衣服'), findsOneWidget);
+    expect(find.text('所有角色共用的服装'), findsOneWidget);
     await tester.tap(find.text('修改').first);
     await tester.pumpAndSettle();
     expect(find.text('特征'), findsNothing);
@@ -621,7 +621,7 @@ void main() {
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(store.cards.map((c) => c.name), ['通用', '凛']);
-    expect(find.text('浴袍'), findsOneWidget);
+    expect(find.text('1 套 · 浴袍'), findsOneWidget);
     expect(find.text('1 个'), findsOneWidget);
     // 再改还是同一张。
     await tester.tap(find.text('修改').first);

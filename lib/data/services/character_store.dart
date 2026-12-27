@@ -47,10 +47,10 @@ CharacterEntry entryOf(CharacterCard c) => (
 );
 
 /// 出图用的整条:性别、年龄、特征接上默认穿着(拆成部件的接回一整套)。
-String fullPromptOf(CharacterCard c) => [
+String fullPromptOf(CharacterCard c) => joinPhrases([
   looksOf(c.persona.gender, c.persona.age, c.prompt),
   flatOutfit(c.clothing),
-].where((s) => s.isNotEmpty).join(', ');
+]);
 
 /// 一张要存进角色库的图:内容和扩展名(不带点)。
 typedef CharacterImage = ({List<int> bytes, String ext});
@@ -64,6 +64,15 @@ List<String> shotsOf(CharacterCard c) => [
   if (c.image.isNotEmpty) c.image,
   ...c.sheets,
 ];
+
+/// 随 Penna 带的角色「故事」的编号。
+const storyExample = 'example-story';
+
+/// 明说是角色「故事」:加了引号、花括号,或点明是角色。
+final _namesStory = RegExp(
+  r'[「『“"{]\s*(?:故事|story)\s*[」』”"}]|角色[:：]\s*(?:故事|story)|(?:故事|story)\s*(?:这个|这位)角色',
+  caseSensitive: false,
+);
 
 /// 图片的大小上限(字节)。找立绘存原图,超过 15 MB 时用户还能选不压缩,所以放宽些。
 const maxCharacterImageBytes = 64 * 1024 * 1024;
@@ -119,12 +128,58 @@ class CharacterStore extends ChangeNotifier {
       );
 
   bool _setFavorites(List<String> series, List<String> characters) {
-    final favorites = {'series': series, 'characters': characters};
+    final favorites = {
+      'series': series,
+      'characters': characters,
+      if (_examplesSeen) 'examples': true,
+    };
     if (!_write(_favFile, favorites, tr('收藏没存上:{0}'))) return false;
     _favSeries = series;
     _favCharacters = characters;
     notifyListeners();
     return true;
+  }
+
+  /// 随 Penna 带的案例加过了(记在收藏那个文件里)。
+  bool get examplesSeen => _examplesSeen;
+  bool _examplesSeen = false;
+
+  /// 加进随 Penna 带的案例,接在用户自己的后面;同名的已经有了就跳过。只加这一次。
+  void addExamples(
+    Iterable<({String id, CharacterEntry entry, CharacterImage? image})> all,
+  ) {
+    if (_examplesSeen) return;
+    final now = DateTime.now(), had = {for (final c in _cards) _key(c.name)};
+    final added = <CharacterCard>[];
+    for (final (:id, :entry, :image) in all) {
+      if (had.contains(_key(entry.name))) continue;
+      final images = _images;
+      final path = image == null || images == null
+          ? ''
+          : _saveImage(images, image, now);
+      // 图没存上:下次启动再加。
+      if (path == null) return;
+      added.add((
+        id: id,
+        name: entry.name,
+        ip: entry.ip,
+        alias: entry.alias,
+        intro: entry.intro,
+        prompt: entry.prompt,
+        clothing: entry.clothing,
+        clothingName: entry.clothingName,
+        outfits: _cleanOutfits(entry.outfits),
+        custom: entry.custom,
+        tag: entry.tag,
+        persona: entry.persona,
+        image: path,
+        sheets: const [],
+        time: now,
+      ));
+    }
+    if (added.isNotEmpty && !_set([..._cards, ...added])) return;
+    _examplesSeen = true;
+    _setFavorites(_favSeries, _favCharacters);
   }
 
   String _key(String name) => name.trim().toLowerCase();
@@ -139,6 +194,15 @@ class CharacterStore extends ChangeNotifier {
         if (hit(_key(c.name)) || aliasesOf(c).map(_key).any(hit)) c,
     ];
   }
+
+  /// 一句话里提到的角色。「通用」不是人;随 Penna 带的「故事」是平常说话也会用的词,
+  /// 明说是这个角色时才算(「写个故事」不算)。
+  List<CharacterCard> mentionedIn(String text) => [
+    for (final c in find(text))
+      if (c.name != sharedCard &&
+          (c.id != storyExample || _namesStory.hasMatch(text)))
+        c,
+  ];
 
   /// 名字或别名就是 [name]、又有图的那个;括号里的不算(「维尔汀(司辰)」就是「维尔汀」)。
   CharacterCard? pictured(String name) {
@@ -487,6 +551,7 @@ class CharacterStore extends ChangeNotifier {
           List.unmodifiable((map[key] as List? ?? const []).cast<String>());
       _favSeries = names('series');
       _favCharacters = names('characters');
+      _examplesSeen = map['examples'] == true;
     });
     notifyListeners();
   }

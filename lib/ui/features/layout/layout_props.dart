@@ -10,6 +10,7 @@ class _Properties extends StatelessWidget {
     required this.store,
     required this.dict,
     required this.onSwap,
+    required this.onDrop,
     required this.onDiscuss,
     required this.onToDraft,
     required this.cardKey,
@@ -31,6 +32,9 @@ class _Properties extends StatelessWidget {
 
   /// 换角色:本系列每一页一起换(见 `StudioLayoutCast.swapCharacter`)。
   final void Function(String from, String to, String card) onSwap;
+
+  /// 去掉几张角色卡,同样每一页一起(见 `StudioLayoutCast.dropCharacters`)。
+  final ValueChanged<Set<String>> onDrop;
 
   /// 带着第几块去右边的对话里改。
   final ValueChanged<int> onDiscuss;
@@ -78,6 +82,7 @@ class _Properties extends StatelessWidget {
                     store: store,
                     dict: dict,
                     onSwap: onSwap,
+                    onDrop: onDrop,
                   ),
                   if (count > 0)
                     Padding(
@@ -171,6 +176,7 @@ class _SummaryCard extends StatefulWidget {
     required this.store,
     required this.dict,
     required this.onSwap,
+    required this.onDrop,
   });
 
   final LayoutBoard board;
@@ -178,6 +184,7 @@ class _SummaryCard extends StatefulWidget {
   final CharacterStore? store;
   final CharacterDict? dict;
   final void Function(String from, String to, String card) onSwap;
+  final ValueChanged<Set<String>> onDrop;
 
   @override
   State<_SummaryCard> createState() => _SummaryCardState();
@@ -258,6 +265,7 @@ class _SummaryCardState extends State<_SummaryCard> {
             store: widget.store,
             dict: widget.dict,
             onSwap: widget.onSwap,
+            onDrop: widget.onDrop,
           ),
           const SizedBox(height: 10),
           PennaField(

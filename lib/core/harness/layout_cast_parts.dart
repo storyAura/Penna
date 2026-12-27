@@ -370,6 +370,14 @@ Set<String> castMissing(Layout l) => {
         v.raw,
 };
 
+/// 去掉 [names] 这几张角色卡,别的不动。
+Layout dropCast(Layout l, Set<String> names) => l.copyWith(
+  cast: {
+    for (final e in l.cast.entries)
+      if (!names.contains(e.key)) e.key: e.value,
+  },
+);
+
 /// 换角色(2026-12-26 用户要求):[from] 的卡换成 [to] 的 [card],
 /// 描述里的变量、人物块的名字跟着换;描述一个字不用重写。
 Layout swapCast(Layout l, String from, String to, String card) {

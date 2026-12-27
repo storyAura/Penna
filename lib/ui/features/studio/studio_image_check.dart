@@ -204,7 +204,10 @@ extension StudioImageCheck on StudioViewModel {
   List<CharacterCard> castPictures(String ask, List<CheckShot> shots) {
     final text = [ask, for (final s in shots) s.prompt].join('\n');
     return [
-      ...?characters?.find(text).where((c) => c.image.isNotEmpty).take(3),
+      ...?characters
+          ?.mentionedIn(text)
+          .where((c) => c.image.isNotEmpty)
+          .take(3),
     ];
   }
 
