@@ -1,8 +1,27 @@
 #include "flutter_window.h"
 
+#include <commctrl.h>
+
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+
+namespace {
+
+// Double-clicking a file in the open dialog closes it on the second press, so
+// the mouse reaches Penna with the left button still held. Flutter (3.47) turns
+// every such move into a new "pointer down" that never gets its "up", and
+// anything draggable under it leaves its preview on screen for good. A press
+// that began in the view holds the mouse capture; without it, drop the button.
+LRESULT CALLBACK ViewProc(HWND hwnd, UINT message, WPARAM wparam,
+                          LPARAM lparam, UINT_PTR, DWORD_PTR) {
+  if (message == WM_MOUSEMOVE && ::GetCapture() != hwnd) {
+    wparam &= ~static_cast<WPARAM>(MK_LBUTTON);
+  }
+  return ::DefSubclassProc(hwnd, message, wparam, lparam);
+}
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -26,6 +45,8 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
+  ::SetWindowSubclass(flutter_controller_->view()->GetNativeWindow(), ViewProc,
+                      0, 0);
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
