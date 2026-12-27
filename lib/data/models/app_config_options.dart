@@ -299,6 +299,9 @@ const piercingModes = [
 /// 同一个模型最多重试几次。
 const maxLlmRetries = 5;
 
+/// 「超时时间」能选的分钟数;0 是自动。
+const llmTimeoutChoices = [0, 2, 3, 5, 10, 15, 30];
+
 /// Preset = 系统提示 + 工具白名单。Skills 对所有 Preset 生效,见 [AppConfig.disabledSkills]。
 /// 一段存下的穿甲弹提示词。
 typedef PiercingPrompt = ({String name, String text});
@@ -408,11 +411,10 @@ const _writerTools = {
 };
 
 /// 出厂默认用的 Preset,见 [AppConfig.activePresetId]。
-const defaultPresetId = mossPresetId;
+const defaultPresetId = 'anime';
 
+/// 内置的 Preset,先后就是新装时的先后(2026-12-27 用户定的)。
 const factoryPresets = [
-  mossPreset,
-  minimaxH3Preset,
   animePreset,
   AgentPreset(
     id: 'realistic',
@@ -439,6 +441,8 @@ const factoryPresets = [
     tools: _writerTools,
     temperature: 0.9,
   ),
+  mossPreset,
+  minimaxH3Preset,
 ];
 
 /// 全部用户设置。[secrets] 单独加密保存,不进 [toJson]。

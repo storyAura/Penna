@@ -1962,6 +1962,8 @@ const en = <String, String>{
   '原图按天分文件夹': 'Originals saved in one folder per day',
   '重试次数': 'Retries',
   '不重试': 'No retry',
+  '超时时间': 'Timeout',
+  '{0} 分钟': '{0} min',
   '副聊天单独的穿甲弹': 'Side chat Armor-Piercing',
   '穿甲弹 · {0}': 'Armor-Piercing · {0}',
   '按模型': 'By model',

@@ -185,7 +185,7 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 {
   "workflow": { "3": { "class_type": "KSampler", "inputs": { "...": "..." } } },
   "prompt": "1girl, solo, ...",
-  "flow": "Penna General",
+  "flow": "Penna General WorkFlows",
   "server": "http://127.0.0.1:8188"
 }
 ```
@@ -202,7 +202,7 @@ zip 里的路径不能带 `..`、盘符或绝对路径,有一条不合规整包�
 {
   "path": "C:\\Users\\...\\Temp\\penna-xxxx\\ComfyUI_00012_.png",
   "prompt": "1girl, solo, ...",
-  "flow": "Penna General",
+  "flow": "Penna General WorkFlows",
   "video": false
 }
 ```

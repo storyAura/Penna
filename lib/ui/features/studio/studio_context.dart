@@ -612,6 +612,7 @@ extension StudioContext on StudioViewModel {
         // 搜索只是查资料,用不着多想。
         effort: webSearch ? null : cfg.thinking,
         serviceTier: llm.protocol == protocolGoogle ? llm.serviceTier : '',
+        timeoutMinutes: cfg.llmTimeoutMinutes,
         tools: mcpTools,
         toolsPrompt: mcpPrompt,
         toolsNote: mcpTools.isEmpty ? '' : mcpNativeNote,

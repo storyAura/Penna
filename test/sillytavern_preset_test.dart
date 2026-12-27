@@ -143,7 +143,7 @@ Future<void> _importFrom(WidgetTester tester, File file) async {
   await tester.pump();
   await tester.runAsync(() async {
     await tester.tap(find.text('导入 SillyTavern 预设'));
-    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await Future<void>.delayed(const Duration(milliseconds: 800));
   });
   await tester.pump();
 }

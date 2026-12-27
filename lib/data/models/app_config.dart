@@ -79,6 +79,7 @@ class AppConfig {
     this.imageCheckTint = 0,
     this.failover = failoverAll,
     this.llmRetries = 0,
+    this.llmTimeoutMinutes = 0,
     this.autoArchiveDays = 0,
     this.seriesColors = const {},
     this.seriesSort = seriesSortRecent,
@@ -395,6 +396,9 @@ class AppConfig {
   /// 没出字就失败时同一个模型再试几次(0 到 [maxLlmRetries]),都不行才按 [failover] 换。
   final int llmRetries;
 
+  /// 模型多少分钟没动静算失败,见 [llmTimeoutChoices];0 是自动。
+  final int llmTimeoutMinutes;
+
   /// 系列这么多天没用就自动归档进档案库(固定的不归档);0 是不自动归档。
   final int autoArchiveDays;
 
@@ -565,6 +569,7 @@ class AppConfig {
     int? imageCheckTint,
     String? failover,
     int? llmRetries,
+    int? llmTimeoutMinutes,
     int? autoArchiveDays,
     Map<String, int>? seriesColors,
     String? seriesSort,
@@ -663,6 +668,7 @@ class AppConfig {
     imageCheckTint: imageCheckTint ?? this.imageCheckTint,
     failover: failover ?? this.failover,
     llmRetries: llmRetries ?? this.llmRetries,
+    llmTimeoutMinutes: llmTimeoutMinutes ?? this.llmTimeoutMinutes,
     autoArchiveDays: autoArchiveDays ?? this.autoArchiveDays,
     seriesColors: seriesColors ?? this.seriesColors,
     seriesSort: seriesSort ?? this.seriesSort,

@@ -112,7 +112,8 @@ void main() {
     final system = seen.first.messages.first['content']!;
     expect(system, contains('【姿势图库】'));
     expect(system, contains('standing 站姿(1)'));
-    expect(system, isNot(contains('lying')));
+    // 「动漫风格」的正文里也有 lying 这个词,只查图库清单里的那一项。
+    expect(system, isNot(contains('lying 卧姿')));
     expect(seen, hasLength(2));
     final tool = vm.messages.firstWhere((m) => m.tool);
     expect(tool.attachments.single.bytes, [4]);

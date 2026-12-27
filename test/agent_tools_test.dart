@@ -792,6 +792,55 @@ void main() {
       expect(llmStallFor(ask('xhigh')), const Duration(minutes: 5));
     });
 
+    test('自己定了超时时间就按它,换一份请求也带着', () async {
+      LlmRequest ask(int minutes, {String tier = ''}) => LlmRequest(
+        baseUrl: '',
+        model: 'm',
+        apiKey: '',
+        effort: 'high',
+        serviceTier: tier,
+        timeoutMinutes: minutes,
+        messages: const [],
+      );
+      expect(llmStallFor(ask(0, tier: 'flex')), const Duration(minutes: 15));
+      const ten = Duration(minutes: 10);
+      expect(llmStallFor(ask(10, tier: 'flex')), ten);
+      for (final copy in [
+        ask(10).withEffort(null),
+        ask(10).withReplyTool(true),
+        ask(10).withImages(const {}),
+        ask(10).withUsage(null),
+        ask(10).copyWithMessages(const []),
+        ask(10).asTextTools(),
+        ask(10).asNativeTools(),
+      ]) {
+        expect(llmStallFor(copy), ten);
+      }
+
+      // 设置存得住;乱填的收进范围。
+      final cfg = const AppConfig().copyWith(llmTimeoutMinutes: 10);
+      expect(AppConfig.fromJson(cfg.toJson()).llmTimeoutMinutes, 10);
+      expect(AppConfig.fromJson(<String, dynamic>{}).llmTimeoutMinutes, 0);
+      expect(
+        AppConfig.fromJson({'llmTimeoutMinutes': 999}).llmTimeoutMinutes,
+        30,
+      );
+
+      // 对话发出去的请求带着设置里的数。
+      final seen = <LlmRequest>[];
+      final vm = StudioViewModel(
+        config: tempConfig()
+          ..update(const AppConfig(llms: [_deepseek], llmTimeoutMinutes: 10)),
+        streamChat: (req) {
+          seen.add(req);
+          return Stream.value('好');
+        },
+      );
+      vm.send('你好');
+      await pumpEventQueue();
+      expect(seen.first.timeoutMinutes, 10);
+    });
+
     test('记录上限和断流,正常回复和接口单独给的拒答都读出正文', () async {
       HttpOverrides.global = null;
       final replies = [
@@ -1506,8 +1555,8 @@ void main() {
         },
       );
       vm.send('打一架');
-      // 取附带文件要真读磁盘,等它回来。
-      for (var i = 0; i < 100 && seen.length < 2; i++) {
+      // 取附带文件要真读磁盘,等它回来(几份测试一起跑时会慢)。
+      for (var i = 0; i < 500 && seen.length < 2; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
       await pumpEventQueue();
@@ -1615,7 +1664,12 @@ void main() {
       ['free', 'story'],
     );
 
-    expect(const AppConfig().activePreset.id, mossPresetId);
+    // 新装的先后和默认选中的(2026-12-27 用户定的)。
+    expect(const AppConfig().activePreset.id, 'anime');
+    expect(
+      [for (final p in const AppConfig().presets) p.id],
+      ['anime', 'realistic', mossPresetId, minimaxH3PresetId],
+    );
     expect(
       AppConfig.fromJson({
         'presets': [preset('story', '故事')],

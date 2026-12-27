@@ -251,6 +251,24 @@ class _LlmSectionState extends State<LlmSection> {
                       ),
                   ],
                 ),
+                gap,
+                // 模型多久没动静算失败(GitHub #20:想得久的模型 60 秒不够)。
+                Text(tr('超时时间'), style: titleStyle),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final n in llmTimeoutChoices)
+                      PennaChip(
+                        label: n == 0 ? tr('自动') : tr('{0} 分钟', [n]),
+                        selected: cfg.llmTimeoutMinutes == n,
+                        onTap: () => service.update(
+                          service.config.copyWith(llmTimeoutMinutes: n),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),

@@ -40,6 +40,7 @@ class LlmRequest {
     this.effort,
     this.onCut,
     this.serviceTier = '',
+    this.timeoutMinutes = 0,
     this.tools = const [],
     this.toolsPrompt = '',
     this.toolsNote = '',
@@ -109,6 +110,7 @@ class LlmRequest {
       effort: effort,
       onCut: onCut,
       serviceTier: serviceTier,
+      timeoutMinutes: timeoutMinutes,
       tools: tools,
       replyTool: replyTool,
       thoughts: thoughts,
@@ -117,6 +119,9 @@ class LlmRequest {
 
   /// Google 接口的用量档位:空串是自动(不传);standard、flex、priority 见 `gemini_provider.dart`。
   final String serviceTier;
+
+  /// 模型多少分钟没动静算失败;0 是自动,见 [llmStallFor]。
+  final int timeoutMinutes;
 
   /// 已经出了字,但这条回复没写完时调用。
   final void Function(LlmCut cut)? onCut;
@@ -140,6 +145,7 @@ class LlmRequest {
     effort: effort,
     onCut: onCut,
     serviceTier: serviceTier,
+    timeoutMinutes: timeoutMinutes,
     tools: tools,
     toolsPrompt: toolsPrompt,
     toolsNote: toolsNote,
@@ -163,6 +169,7 @@ class LlmRequest {
     effort: effort,
     onCut: onCut,
     serviceTier: serviceTier,
+    timeoutMinutes: timeoutMinutes,
     tools: tools,
     toolsPrompt: toolsPrompt,
     toolsNote: toolsNote,
@@ -186,6 +193,7 @@ class LlmRequest {
     effort: effort,
     onCut: onCut,
     serviceTier: serviceTier,
+    timeoutMinutes: timeoutMinutes,
     tools: tools,
     toolsPrompt: toolsPrompt,
     toolsNote: toolsNote,
@@ -209,6 +217,7 @@ class LlmRequest {
     effort: effort,
     onCut: onCut,
     serviceTier: serviceTier,
+    timeoutMinutes: timeoutMinutes,
     tools: tools,
     toolsPrompt: toolsPrompt,
     toolsNote: toolsNote,
@@ -234,6 +243,7 @@ class LlmRequest {
     effort: effort,
     onCut: onCut,
     serviceTier: serviceTier,
+    timeoutMinutes: timeoutMinutes,
     replyTool: replyTool,
     thoughts: thoughts,
   );
@@ -418,9 +428,12 @@ Stream<String> postForLines(
 /// 等模型回话最多等多久(从发出请求到收到回应,或两段数据之间)。
 const llmStallTimeout = Duration(seconds: 60);
 
-/// 这个请求等多久。用户把思考强度调高时,模型可能好几分钟不说话。
+/// 这个请求等多久:用户自己定了就按他的(2026-12-27 GitHub #20);没定时看情况,
+/// 思考强度调高时模型可能好几分钟不说话。
 // ponytail: 5 分钟是估的;调高强度后模型真卡住,要等这么久才换下一个模型。
-Duration llmStallFor(LlmRequest req) => req.serviceTier == 'flex'
+Duration llmStallFor(LlmRequest req) => req.timeoutMinutes > 0
+    ? Duration(minutes: req.timeoutMinutes)
+    : req.serviceTier == 'flex'
     // Google 的 Flex 要排队,官方说延迟 1–15 分钟、客户端至少等 10 分钟。
     ? const Duration(minutes: 15)
     : req.effort == 'high' || req.effort == 'xhigh'

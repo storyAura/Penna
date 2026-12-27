@@ -141,6 +141,10 @@ AppConfig _configFromJson(Object? json) {
         ? m['failover'] as String
         : failoverAll,
     llmRetries: ((m['llmRetries'] as int?) ?? 0).clamp(0, maxLlmRetries),
+    llmTimeoutMinutes: ((m['llmTimeoutMinutes'] as int?) ?? 0).clamp(
+      0,
+      llmTimeoutChoices.last,
+    ),
     autoArchiveDays: ((m['autoArchiveDays'] as int?) ?? 0).clamp(0, 365),
     seriesColors: Map.unmodifiable({
       if (m['seriesColors'] case final Map colors)
@@ -276,6 +280,7 @@ extension on AppConfig {
     'imageCheckTint': imageCheckTint,
     'failover': failover,
     'llmRetries': llmRetries,
+    'llmTimeoutMinutes': llmTimeoutMinutes,
     'autoArchiveDays': autoArchiveDays,
     'seriesColors': seriesColors,
     'seriesSort': seriesSort,
