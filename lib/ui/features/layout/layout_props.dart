@@ -261,6 +261,8 @@ class _SummaryCardState extends State<_SummaryCard> {
           ),
           const SizedBox(height: 10),
           _CastCards(
+            // 上下几格换 key 重建时它留着,正在改的角色卡不会突然收起来。
+            key: const ValueKey('cast'),
             board: board,
             store: widget.store,
             dict: widget.dict,

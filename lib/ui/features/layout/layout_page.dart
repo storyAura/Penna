@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -11,6 +12,7 @@ import '../../../data/services/archive_store.dart';
 import '../../../data/services/character_store.dart';
 import '../../../data/services/config_service.dart';
 import '../../core/pane_splitter.dart';
+import '../../core/section_box.dart';
 import '../../core/smooth_scroll.dart';
 import '../../core/theme.dart';
 import '../../core/tour_spot.dart';

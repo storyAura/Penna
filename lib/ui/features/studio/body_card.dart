@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 
 import '../../../core/harness/draft_block.dart';
 import '../../../core/harness/layout.dart';
+import '../../core/section_box.dart';
 import '../../core/theme.dart';
 import '../../core/tour_spot.dart';
 import '../../core/widgets.dart';
@@ -26,31 +27,10 @@ TextStyle get draftLabelStyle => TextStyle(
   color: PennaColors.slate500,
 );
 
-typedef _Tint = ({Color bg, Color border, Color text});
+typedef _Tint = SectionTint;
 
 /// 拖着的是哪一栏(blocks 里的起始下标)的第几段。
 typedef _SectionDrag = ({int part, int span});
-
-/// 分段框的配色,按段的先后轮着用;避开琥珀色,那是固定区的。
-List<_Tint> get _sectionTints => PennaColors.isDark ? _darkTints : _lightTints;
-
-const _lightTints = <_Tint>[
-  (bg: Color(0xFFEFF6FF), border: Color(0xFFBFDBFE), text: Color(0xFF1D4ED8)),
-  (bg: Color(0xFFECFDF5), border: Color(0xFFA7F3D0), text: Color(0xFF047857)),
-  (bg: Color(0xFFF5F3FF), border: Color(0xFFDDD6FE), text: Color(0xFF6D28D9)),
-  (bg: Color(0xFFFFF1F2), border: Color(0xFFFECDD3), text: Color(0xFFBE123C)),
-  (bg: Color(0xFFECFEFF), border: Color(0xFFA5F3FC), text: Color(0xFF0E7490)),
-  (bg: Color(0xFFFDF4FF), border: Color(0xFFF5D0FE), text: Color(0xFFA21CAF)),
-];
-
-const _darkTints = <_Tint>[
-  (bg: Color(0xFF172238), border: Color(0xFF2B4270), text: Color(0xFF93B4FF)),
-  (bg: Color(0xFF12291F), border: Color(0xFF225A41), text: Color(0xFF6EE7B7)),
-  (bg: Color(0xFF221B36), border: Color(0xFF45366E), text: Color(0xFFC4B5FD)),
-  (bg: Color(0xFF2C171C), border: Color(0xFF64303A), text: Color(0xFFFDA4AF)),
-  (bg: Color(0xFF10272C), border: Color(0xFF1F5560), text: Color(0xFF67E8F9)),
-  (bg: Color(0xFF2A1830), border: Color(0xFF5D3266), text: Color(0xFFF0ABFC)),
-];
 
 String get _labelHint => tr('例如 主体、服装、光影');
 
@@ -234,13 +214,13 @@ class BodyCard extends StatelessWidget {
                           label: s.label.isEmpty ? tr('未标注') : s.label,
                           tint: s.label.isEmpty
                               ? _plainTint
-                              : _sectionTints[(tintFrom + i) %
-                                    _sectionTints.length],
+                              : sectionTints[(tintFrom + i) %
+                                    sectionTints.length],
                         ),
                   label: s.label,
                   tint: s.label.isEmpty
                       ? _plainTint
-                      : _sectionTints[(tintFrom + i) % _sectionTints.length],
+                      : sectionTints[(tintFrom + i) % sectionTints.length],
                   zh: s.zh,
                   openAll: zhOpen,
                   onRename: () async {
@@ -341,7 +321,7 @@ class BodyCard extends StatelessWidget {
           ? null
           : _SectionCard(
               label: s.label,
-              tint: _sectionTints[tint % _sectionTints.length],
+              tint: sectionTints[tint % sectionTints.length],
               zh: s.zh,
               openAll: zhOpen,
               copyText: text.substring(s.textStart, s.textEnd),
@@ -362,7 +342,7 @@ class BodyCard extends StatelessWidget {
     label: s.label,
     tint: s.label.isEmpty
         ? _plainTint
-        : _sectionTints[tint % _sectionTints.length],
+        : sectionTints[tint % sectionTints.length],
     zh: s.zh,
     openAll: zhOpen,
     quoted: false,
@@ -472,7 +452,7 @@ class BodyCard extends StatelessWidget {
               label: (after ?? before)!.label,
               tint: (after ?? before)!.label.isEmpty
                   ? _plainTint
-                  : _sectionTints[(tintFrom + i) % _sectionTints.length],
+                  : sectionTints[(tintFrom + i) % sectionTints.length],
               zh: '',
               quoted: true,
               // 改动前就没分段时没法只换一段,只留上面总的那一对按钮。

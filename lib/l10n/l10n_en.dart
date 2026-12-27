@@ -2747,4 +2747,10 @@ const en = <String, String>{
   '按 API': 'By API',
   '几点出的': 'By hour',
   '总消耗 token': 'Total tokens',
+  '要保存吗?': 'Save changes?',
+  '继续修改': 'Keep editing',
+  '不保存': "Don't save",
+  '名字或特征还空着,现在存不了。': 'Name or traits are empty, so this can’t be saved yet.',
+  'AI 改的几项还没换上。': 'The AI’s changes haven’t been applied yet.',
+  '这个角色的改动还没保存。': 'Changes to this character haven’t been saved.',
 };

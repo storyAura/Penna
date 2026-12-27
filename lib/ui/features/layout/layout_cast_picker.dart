@@ -164,7 +164,7 @@ class _CastPickerState extends State<_CastPicker> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    now ?? r.looks.first.text,
+                    flatOutfit(now ?? r.looks.first.text),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

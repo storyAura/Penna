@@ -5,6 +5,7 @@ import 'package:penna/core/harness/characters/character_dict.dart';
 import 'package:penna/core/harness/layout.dart';
 import 'package:penna/data/services/archive_store.dart';
 import 'package:penna/data/services/character_store.dart';
+import 'package:penna/ui/core/section_box.dart';
 import 'package:penna/ui/core/widgets.dart';
 import 'package:penna/ui/features/layout/layout_board.dart';
 import 'package:penna/ui/features/layout/layout_page.dart';
@@ -105,17 +106,14 @@ void main() {
       '狐剑客(异画)': 'A young fox-eared swordsman, teal eyes',
       '甘雨': '【特征】blue hair, horns 【服装1】bodystocking',
     });
-    // 填进来的马上看得见:一人一行,写着有哪几件;点笔能直接改文字。
+    // 填进来的马上看得见:一人一行,写着有哪几件;点笔一件一格地改。
     expect(
       find.text('特征\u00A0· 服装\u00A01 泳装\u00A0· 服装\u00A02'),
       findsOneWidget,
     );
     await tester.tap(find.byTooltip('改文字'));
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<TextField>(_field('角色卡')).controller!.text,
-      castText(board.layout.cast),
-    );
+    expect(find.text('服装 1 · 泳装'), findsOneWidget);
     await tester.tap(find.byTooltip('改好了'));
     await tester.pumpAndSettle();
     // 光标在哪插在哪;卡分了部件的先挑是哪一件。
@@ -202,6 +200,97 @@ void main() {
   });
 
   // 2026-12-27 用户要求。
+  testWidgets('改角色卡:一件一个小框,不露「【】」;能加、删、改名,清空的格子还留着', (tester) async {
+    final board = await _open(
+      tester,
+      const Layout(
+        caption: '{{少年}} waits in {少年~服装1~上}.',
+        cast: {
+          '少年':
+              '【性别】a young anime boy 【特征】messy hair 【服装1·日常~上】white t-shirt '
+              '【服装1·日常~下】grey shorts',
+          '路人': 'A tall man',
+        },
+      ),
+    );
+    await tester.tap(find.byTooltip('改文字'));
+    await tester.pumpAndSettle();
+    final boxes = find.byType(SectionBox);
+    List<String> labels() => [
+      for (final b in tester.widgetList<SectionBox>(boxes)) b.label,
+    ];
+    Finder input(int i) =>
+        find.descendant(of: boxes.at(i), matching: find.byType(TextField));
+    String text(int i) => tester.widget<TextField>(input(i)).controller!.text;
+    expect(labels(), ['性别', '特征', '服装 1 · 日常 · 上', '服装 1 · 日常 · 下', '特征']);
+    expect(
+      [for (var i = 0; i < 5; i++) text(i)],
+      [
+        'a young anime boy',
+        'messy hair',
+        'white t-shirt',
+        'grey shorts',
+        'A tall man',
+      ],
+    );
+
+    // 打到一半的空格不被吃掉;清空的格子还在,只是不写进卡里。
+    await tester.enterText(input(1), 'silver hair, ');
+    await tester.enterText(input(3), '');
+    await tester.pump();
+    expect(text(1), 'silver hair, ');
+    expect(labels(), hasLength(5));
+    expect(
+      board.layout.cast['少年'],
+      '【性别】a young anime boy 【特征】silver hair, 【服装1·日常~上】white t-shirt',
+    );
+    expect(board.layout.cast['路人'], 'A tall man');
+
+    // 加一件、删一件。
+    await tester.tap(find.text('部件').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('年龄').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(input(4), 'teenage');
+    await tester.tap(
+      find.descendant(of: boxes.at(3), matching: find.byTooltip('删除')),
+    );
+    await tester.pumpAndSettle();
+    expect(labels(), ['性别', '特征', '服装 1 · 日常 · 上', '年龄', '特征']);
+    expect(text(3), 'teenage');
+    expect(
+      board.layout.cast['少年'],
+      '【性别】a young anime boy 【年龄】teenage 【特征】silver hair, '
+      '【服装1·日常~上】white t-shirt',
+    );
+
+    // 改名:描述里的变量跟着改,还停在改的样子。
+    await tester.tap(find.text('少年'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '小白',
+    );
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+    expect(board.layout.cast.keys, ['小白', '路人']);
+    expect(board.layout.caption, '{{小白}} waits in {小白~服装1~上}.');
+    expect(labels(), hasLength(5));
+
+    // 别处改了(Agent 写了新卡):跟着换。
+    board.setCast({...board.layout.cast, '路人': 'A short man'});
+    await tester.pumpAndSettle();
+    expect(text(4), 'A short man');
+    await tester.tap(find.byTooltip('改好了'));
+    await tester.pumpAndSettle();
+    expect(boxes, findsNothing);
+    expect(find.text('换角色'), findsNWidgets(2));
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('角色卡能一张张去掉,也能全部去掉', (tester) async {
     final board = await _open(
       tester,

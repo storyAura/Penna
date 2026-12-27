@@ -3,6 +3,7 @@ import 'dart:math' show min;
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../../../core/harness/attachment.dart';
@@ -17,6 +18,7 @@ import '../../../data/services/config_service.dart';
 import '../../core/gallery.dart';
 import '../../core/native_drop.dart';
 import '../../core/scroll_strip.dart';
+import '../../core/section_box.dart';
 import '../../core/smooth_scroll.dart';
 import '../../core/standing_art.dart';
 import '../../core/blur_veil.dart';

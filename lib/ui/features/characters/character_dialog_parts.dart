@@ -163,6 +163,46 @@ class _ShotsColumn extends StatelessWidget {
   }
 }
 
+/// 拆了部件的服装一件一个小框(同成稿的分段),没拆的原样一段。
+class _PartsText extends StatelessWidget {
+  const _PartsText(this.text, {required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(fontSize: 12.5, color: color);
+    if (!text.contains('【')) {
+      return Text(
+        text,
+        maxLines: 6,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // 「其他服装」一行一套,前面是那套的名字。
+        for (final line in text.split('\n'))
+          for (final (i, p) in outfitParts(line).indexed)
+            if (p.name.isNotEmpty)
+              SectionBox(
+                label: outfitPartName(p.name),
+                index: i,
+                child: Text(p.text, style: style),
+              )
+            else if (p.text.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(p.text, style: style),
+              ),
+      ],
+    );
+  }
+}
+
 /// AI 改了已经写好的几项时:每项列出原来的和新写的,挑一个再换上。
 class _ReviewPanel extends StatelessWidget {
   const _ReviewPanel(this.s);
@@ -212,14 +252,9 @@ class _ReviewPanel extends StatelessWidget {
                       color: PennaColors.slate500,
                     ),
                   ),
-                Text(
+                _PartsText(
                   text.isEmpty ? '—' : text,
-                  maxLines: 6,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: old ? PennaColors.slate500 : PennaColors.slate700,
-                  ),
+                  color: old ? PennaColors.slate500 : PennaColors.slate700,
                 ),
               ],
             ),

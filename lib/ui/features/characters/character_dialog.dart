@@ -184,6 +184,30 @@ class _CharacterDialogState extends State<_CharacterDialog>
   /// 给零件文件里的扩展用(它们不能直接调 setState)。
   void _redraw(VoidCallback change) => setState(change);
 
+  /// 打开时的样子,和 [_now] 比出有没有没存的。
+  late final List<Object?> _opened;
+
+  @override
+  void initState() {
+    super.initState();
+    _opened = _now;
+  }
+
+  List<Object?> get _now => [
+    ..._f.values,
+    _original,
+    for (final o in _outfits) ...[o.name, o.prompt],
+    for (final s in _shots) s.path,
+  ];
+
+  /// 有还没存的改动,或 AI 改了还没挑的。
+  bool get _dirty => _review != null || !listEquals(_now, _opened);
+
+  /// 能存了没有:名字和特征都写了(「通用」只有衣服)。
+  bool get _ready =>
+      _f['name']!.trim().isNotEmpty &&
+      (_shared || _f['traits']!.trim().isNotEmpty);
+
   void _setNl(bool v) {
     setState(() => _nl = v);
     widget.onNl?.call(v);
@@ -313,6 +337,42 @@ class _CharacterDialogState extends State<_CharacterDialog>
       _saving = false;
       _failed = true;
     });
+  }
+
+  /// 点窗口外面、按 Esc 离开,而有没存的改动时先问一句(2026-12-28 用户反馈:
+  /// 点到边缘就关了,写的全没了)。
+  Future<void> _leave() async {
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('要保存吗?'), style: const TextStyle(fontSize: 16)),
+        content: Text(
+          !_ready
+              ? tr('名字或特征还空着,现在存不了。')
+              : _review != null
+              ? tr('AI 改的几项还没换上。')
+              : tr('这个角色的改动还没保存。'),
+          style: const TextStyle(fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(tr('继续修改')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(tr('不保存')),
+          ),
+          FilledButton(
+            onPressed: _ready ? () => Navigator.pop(context, true) : null,
+            child: Text(tr('保存')),
+          ),
+        ],
+      ),
+    );
+    if (save == null || !mounted) return;
+    if (save) return _save();
+    Navigator.pop(context);
   }
 
   /// 加几张图(拖进来、选的):原样存,超过 15 MB 先问要不要压缩(同找立绘)。
@@ -478,9 +538,6 @@ class _CharacterDialogState extends State<_CharacterDialog>
 
   /// 左边和中间:图片、表单,底下是取消和保存。[narrow] 时图叠在表单上面一起滚。
   Widget _main({required bool narrow}) {
-    final ready =
-        _f['name']!.trim().isNotEmpty &&
-        (_shared || _f['traits']!.trim().isNotEmpty);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -546,7 +603,7 @@ class _CharacterDialogState extends State<_CharacterDialog>
             ),
             const SizedBox(width: 8),
             TextButton(
-              onPressed: ready && !_saving ? _save : null,
+              onPressed: _ready && !_saving ? _save : null,
               child: Text(tr('保存')),
             ),
             const SizedBox(width: 6),
@@ -603,7 +660,10 @@ class _CharacterDialogState extends State<_CharacterDialog>
       ),
     );
     return PopScope(
-      canPop: !_saving,
+      canPop: !_saving && !_dirty,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && !_saving) _leave();
+      },
       child: IgnorePointer(
         ignoring: _saving,
         child: ExcludeFocus(excluding: _saving, child: dialog),

@@ -9,6 +9,7 @@ import 'package:penna/core/harness/characters/character_assist.dart';
 import 'package:penna/core/harness/characters/character_dict.dart';
 import 'package:penna/core/harness/providers/llm_http.dart' show LlmException;
 import 'package:penna/data/services/character_store.dart';
+import 'package:penna/ui/core/section_box.dart';
 import 'package:penna/ui/core/theme.dart';
 import 'package:penna/ui/core/widgets.dart';
 import 'package:penna/ui/features/characters/characters_page.dart';
@@ -139,6 +140,116 @@ void main() {
       (reloaded.cards.single.ip, reloaded.cards.single.clothing),
       ('作品 A', 'blue dress'),
     );
+  });
+
+  testWidgets('点窗口外面离开:没改过直接关;改过先问,能继续修改、不保存、保存', (tester) async {
+    final store = CharacterStore()..put(name: '小绿', prompt: 'green hair');
+    addTearDown(store.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: pennaTheme(),
+        home: Scaffold(body: CharactersPage(store: store, dict: null)),
+      ),
+    );
+    final name = find.descendant(
+      of: find.byWidgetPredicate((w) => w is PennaField && w.label == '名字'),
+      matching: find.byType(TextField),
+    );
+    Future<void> open() async {
+      await tester.tap(find.text('修改').last);
+      await tester.pumpAndSettle();
+      expect(name, findsOneWidget);
+    }
+
+    Future<void> outside() async {
+      await tester.pump();
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    await outside();
+    expect(name, findsNothing);
+
+    await open();
+    await tester.enterText(name, '小蓝');
+    await outside();
+    expect(find.text('要保存吗?'), findsOneWidget);
+    await tester.tap(find.text('继续修改'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(name).controller!.text, '小蓝');
+    await outside();
+    await tester.tap(find.text('不保存'));
+    await tester.pumpAndSettle();
+    expect(name, findsNothing);
+    expect(store.cards.single.name, '小绿');
+
+    // 按 Esc 也问;名字空着时存不了。
+    await open();
+    await tester.enterText(name, '');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    final save = find.widgetWithText(FilledButton, '保存');
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    await tester.tap(find.text('继续修改'));
+    await tester.pumpAndSettle();
+    await tester.enterText(name, '小蓝');
+    await outside();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(name, findsNothing);
+    expect(store.cards.single.name, '小蓝');
+  });
+
+  testWidgets('AI 改的衣服拆了部件:对比里一件一个小框,不露「【】」', (tester) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = CharacterStore()
+      ..put(name: '小绿', prompt: 'green hair', clothing: 'shirt');
+    addTearDown(store.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: pennaTheme(),
+        home: Scaffold(
+          body: CharactersPage(
+            store: store,
+            dict: null,
+            assist:
+                (
+                  current,
+                  ask, {
+                  shots = const [],
+                  files = const [],
+                  nl = false,
+                  history = const [],
+                }) async => (
+                  fields: {'clothing': '【头饰】white hairband 【上】sailor shirt'},
+                  outfits: null,
+                  original: null,
+                  note: '',
+                  blind: false,
+                ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('修改').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(_chat, '拆开');
+    await tester.tap(find.byTooltip('发送'));
+    await tester.pumpAndSettle();
+    expect(find.text('AI 改了 1 项'), findsOneWidget);
+    expect(
+      [
+        for (final b in tester.widgetList<SectionBox>(find.byType(SectionBox)))
+          b.label,
+      ],
+      ['头饰', '上'],
+    );
+    expect(find.text('white hairband'), findsOneWidget);
+    expect(find.textContaining('【'), findsNothing);
   });
 
   testWidgets('AI 帮写:空着的直接填,写了的先给对比,挑了再换上', (tester) async {
