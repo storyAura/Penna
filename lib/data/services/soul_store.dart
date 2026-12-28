@@ -73,7 +73,7 @@ class SoulStore extends ChangeNotifier {
   /// 返回记下的那条。
   SoulEntry remember(String kind, String text, {DateTime? now}) {
     final at = now ?? DateTime.now();
-    final same = _entries.where((e) => _key(e.text) == _key(text)).firstOrNull;
+    final same = find(text);
     final entry = (
       id: same?.id ?? _newId(),
       kind: kind == soulRule ? soulRule : soulLike,
@@ -117,16 +117,21 @@ class SoulStore extends ChangeNotifier {
   }
 
   /// 按原话找一条(回复里记过的,撤销时用);找不到是 null。
-  SoulEntry? find(String text) =>
-      _entries.where((e) => _key(e.text) == _key(text)).firstOrNull;
+  SoulEntry? find(String text) {
+    final key = _key(text);
+    return _entries.where((e) => _key(e.text) == key).firstOrNull;
+  }
 
   /// 用户这句话提到了这几个角色:各记一次。
   void noteCharacters(Iterable<String> names) {
+    final mentioned = names.map((n) => n.trim()).toSet()..remove('');
+    if (mentioned.isEmpty) return;
     final cast = {..._cast};
-    for (final name in names.map((n) => n.trim()).where((n) => n.isNotEmpty)) {
+    for (final name in mentioned) {
       cast[name] = (cast[name] ?? 0) + 1;
     }
     _cast = Map.unmodifiable(cast);
+    notifyListeners();
     _save();
   }
 
@@ -199,18 +204,19 @@ class SoulStore extends ChangeNotifier {
       };
       // 旧版:够数的角色各是一条「常用角色:X」偏好(够三次才记,所以次数加回两次),
       // 没够数的在 uses 里。都并进 cast。
-      final cast = json.containsKey('cast')
-          ? counts(json['cast'])
-          : counts(json['uses']);
-      for (final e in all) {
-        if (!e.text.startsWith(_oldCastPrefix)) continue;
-        final name = e.text.substring(_oldCastPrefix.length).trim();
-        cast[name] = (cast[name] ?? 0) + e.hits + soulPromoteAt - 1;
+      final legacy = !json.containsKey('cast');
+      final cast = counts(json[legacy ? 'uses' : 'cast']);
+      if (legacy) {
+        all.removeWhere((e) {
+          if (e.kind != soulLike || !e.text.startsWith(_oldCastPrefix)) {
+            return false;
+          }
+          final name = e.text.substring(_oldCastPrefix.length).trim();
+          cast[name] = (cast[name] ?? 0) + e.hits + soulPromoteAt - 1;
+          return true;
+        });
       }
-      _entries = List.unmodifiable([
-        for (final e in all)
-          if (!e.text.startsWith(_oldCastPrefix)) e,
-      ]);
+      _entries = List.unmodifiable(all);
       _cast = Map.unmodifiable(cast);
       notifyListeners();
     } on Object {

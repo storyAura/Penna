@@ -131,9 +131,19 @@ class LlmLog extends ChangeNotifier {
     final calls = <LlmCall>[];
     final events = <LlmEvent>[];
     var lines = 0;
+    var missingNewline = false;
     try {
       if (await file.exists()) {
-        for (final line in await file.readAsLines()) {
+        // 断电时最后一个字可能只写了一半,不能让它拖累整份记录。
+        final records = file
+            .openRead()
+            .map((chunk) {
+              if (chunk.isNotEmpty) missingNewline = chunk.last != 10;
+              return chunk;
+            })
+            .transform(const Utf8Decoder(allowMalformed: true))
+            .transform(const LineSplitter());
+        await for (final line in records) {
           if (line.trim().isEmpty) continue;
           lines++;
           try {
@@ -162,9 +172,8 @@ class LlmLog extends ChangeNotifier {
     _calls = List.unmodifiable([..._calls, ...calls].take(maxCalls));
     _events = List.unmodifiable([..._events, ...events.reversed].take(_max));
     notifyListeners();
-    // 超出上限的旧记录丢掉,文件跟着重写成只剩留下的这些。
-    if (lines >
-        calls.length.clamp(0, maxCalls) + events.length.clamp(0, _max)) {
+    // 裁掉多余或损坏的行,末尾补齐换行,以免下次追加时把两条拼到一起。
+    if (missingNewline || lines > _calls.length + _events.length) {
       _append(rewrite: true);
     }
   }
@@ -183,11 +192,13 @@ class LlmLog extends ChangeNotifier {
     _write = _write.then((_) async {
       try {
         await file.parent.create(recursive: true);
-        await file.writeAsString(
+        final target = rewrite ? File('${file.path}.tmp') : file;
+        await target.writeAsString(
           text,
           mode: rewrite ? FileMode.write : FileMode.append,
           flush: true,
         );
+        if (rewrite) await target.rename(file.path);
       } on FileSystemException catch (e) {
         debugPrint('写模型日志失败:$e');
       }
@@ -224,6 +235,8 @@ class LlmLog extends ChangeNotifier {
   }
 
   void finishCall(LlmCall call, {String? error}) {
+    // 请求还在路上时用户已清空记录,结束后也不能把它重新写回去。
+    if (!_calls.contains(call)) return;
     call
       ..error = error
       ..took = DateTime.now().difference(call.time);

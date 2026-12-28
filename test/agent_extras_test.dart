@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -68,6 +69,42 @@ void main() {
       final notes = store.books.single.notes;
       expect([for (final n in notes) n.title], ['女仆', '水手服']);
       expect(notes.first.text, 'maid, apron');
+    });
+
+    test('同一轮多条笔记一起生效,存盘失败不报成功,不覆盖原条目', () async {
+      final dir = Directory.systemTemp.createTempSync('penna-note-agent');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/notebooks.json');
+      final store = NotebookStore(file)..putNote('风格', 'A', '旧内容');
+      final id = store.books.single.notes.single.id;
+      final vm = _studio(
+        [],
+        () =>
+            '<save-note book="风格" title="a">新内容</save-note>'
+            '<save-note book="「风格」">补充</save-note>'
+            '<save-note book="配色">绿色</save-note>',
+      );
+      addTearDown(vm.dispose);
+      vm.notebooks = store;
+      var changes = 0;
+      store.addListener(() => changes++);
+      final blocked = Directory('${file.path}.tmp')..createSync();
+      vm.send('记下来');
+      await pumpEventQueue();
+      expect(vm.messages.last.toolSummary, contains('记事本没存上'));
+      expect(vm.messages.last.toolDetails.join(), contains('新内容'));
+      expect(store.books.single.notes.single.text, '旧内容');
+      expect(changes, 0);
+      blocked.deleteSync();
+      vm.send('再试一次');
+      await pumpEventQueue();
+      expect(vm.messages.last.toolSummary, contains('已存进记事本'));
+      expect(changes, 1);
+      final back = NotebookStore(file);
+      await back.load();
+      expect(back.books.first.notes.first.id, id);
+      expect(back.books.first.notes.map((n) => n.text), ['新内容', '补充']);
+      expect(back.books.last.notes.single.text, '绿色');
     });
 
     test('系统提示列出本子,<read-notebook> 读回全文,<save-note> 说完存进去', () async {
@@ -382,12 +419,19 @@ void main() {
         return Stream.value('结果');
       });
       expect(searched.single.webSearch, isTrue);
+      final waiting = StreamController<String>();
       final slow = await probeChat(
         req(),
-        (_) => StreamController<String>().stream,
+        (_) => waiting.stream,
         limit: const Duration(milliseconds: 10),
       );
       expect(slow.error, isNotNull);
+      expect(waiting.hasListener, isFalse);
+      await waiting.close();
+      expect(
+        (await probeChat(req(), (_) => Stream.value(''))).error,
+        isNotNull,
+      );
       expect(formatMs(820), '820 ms');
       expect(formatMs(3250), '3.3 s');
     });
