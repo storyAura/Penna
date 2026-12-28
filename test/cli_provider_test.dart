@@ -105,6 +105,24 @@ void main() {
     );
   });
 
+  test('订阅重连只由同次 turn.completed 解除，不吞掉真正的失败', () {
+    final recovered = CodexCliTurn();
+    const notice = '{"type":"error","message":"Reconnecting... 2/2"}';
+    const done = '{"type":"turn.completed","usage":{"input_tokens":22}}';
+    recovered.read(notice);
+    final text = recovered.read(
+      '{"type":"item.completed","item":{"type":"agent_message","text":"完成"}}',
+    );
+    expect(text.delta, '完成');
+    expect(recovered.error, isNotNull);
+    expect(recovered.read(done).usage!.input, 22);
+    expect(recovered.error, isNull);
+    final failed = CodexCliTurn()..read(notice);
+    failed.read('{"type":"turn.failed","error":{"message":"disconnected"}}');
+    failed.read(done);
+    expect(failed.error, 'disconnected');
+  });
+
   test('设置里存得住这两种协议', () {
     for (final p in [protocolClaudeCode, protocolCodex]) {
       final l = LlmProfile(

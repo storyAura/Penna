@@ -153,8 +153,32 @@ CliEvent parseClaudeCliLine(String line) {
   );
 }
 
-CliEvent parseCodexLine(String line) {
-  final j = _json(line);
+/// error 可能只是连接中断后正在重连。仅 turn.completed 能解除同一次
+/// 调用的暂时报错，真正的 turn.failed 不能被后面的事件抹掉。
+class CodexCliTurn {
+  String? _interruption;
+  String? _failure;
+
+  String? get error => _failure ?? _interruption;
+
+  CliEvent read(String line) {
+    final j = _json(line);
+    final event = _codexEvent(j);
+    switch (j?['type']) {
+      case 'error':
+        _interruption = event.error;
+      case 'turn.failed':
+        _failure = event.error ?? tr('模型没有返回内容');
+      case 'turn.completed':
+        _interruption = null;
+    }
+    return event;
+  }
+}
+
+CliEvent parseCodexLine(String line) => _codexEvent(_json(line));
+
+CliEvent _codexEvent(Map<String, dynamic>? j) {
   if (j == null) return _nothing;
   return switch (j) {
     {
@@ -258,14 +282,15 @@ Stream<String> streamCliChat(LlmRequest req) {
         .forEach(errors.write);
     var yielded = false;
     String? failed;
+    final codex = claude ? null : CodexCliTurn();
     await for (final line
         in started.stdout
             .transform(utf8.decoder)
             .transform(const LineSplitter())) {
       if (cancelled) return;
-      final e = claude ? parseClaudeCliLine(line) : parseCodexLine(line);
+      final e = codex?.read(line) ?? parseClaudeCliLine(line);
       if (e.usage case final u?) req.onUsage?.call(u);
-      if (e.error case final err?) failed = err;
+      if (claude && e.error != null) failed = e.error;
       if (e.delta case final d? when d.isNotEmpty) {
         // Codex 一次给一整段;几段之间空一行。
         if (yielded && !claude) out.add('\n\n');
@@ -276,8 +301,9 @@ Stream<String> streamCliChat(LlmRequest req) {
     final code = await started.exitCode;
     await errDone;
     if (cancelled) return;
+    failed ??= codex?.error;
     if (failed != null) throw LlmException(cliProblem(req.protocol, failed));
-    if (!yielded) {
+    if (!yielded || !claude && code != 0) {
       throw LlmException(
         code == 0
             ? tr('模型没有返回内容')
