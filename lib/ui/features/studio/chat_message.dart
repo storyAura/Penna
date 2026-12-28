@@ -140,7 +140,10 @@ class ChatMessage {
   );
 
   /// 存盘用。给了 [files] 才存附件(另存成文件,这里只记文件名)。
-  Map<String, dynamic> toJson({AttachmentFiles? files}) => {
+  Map<String, dynamic> toJson({
+    AttachmentFiles? files,
+    Map<String, dynamic> Function(ChatMessage)? encodeAlternate,
+  }) => {
     if (files != null && attachments.isNotEmpty)
       'attachments': [for (final a in attachments) files.put(a)],
     'fromUser': fromUser,
@@ -165,7 +168,10 @@ class ChatMessage {
     if (otherReplies.isNotEmpty) ...{
       'otherReplies': [
         for (final reply in otherReplies)
-          [for (final m in reply) m.toJson(files: files)],
+          [
+            for (final m in reply)
+              encodeAlternate?.call(m) ?? m.toJson(files: files),
+          ],
       ],
       'replyAt': replyAt,
     },
@@ -175,6 +181,7 @@ class ChatMessage {
   factory ChatMessage.fromJson(
     Map<String, dynamic> j, {
     AttachmentFiles? files,
+    ChatMessage Function(Map<String, dynamic>)? decodeAlternate,
   }) => ChatMessage(
     attachments: files == null
         ? const []
@@ -204,7 +211,7 @@ class ChatMessage {
       for (final reply in (j['otherReplies'] as List?) ?? const [])
         List<ChatMessage>.unmodifiable([
           for (final m in reply as List)
-            ChatMessage.fromJson(m as Map<String, dynamic>, files: files),
+            decodeAlternate?.call(m) ?? ChatMessage.fromJson(m, files: files),
         ]),
     ]),
     replyAt: j['replyAt'] as int? ?? 0,

@@ -42,14 +42,41 @@ extension StudioStorage on StudioViewModel {
     'sideChats': [for (final c in _side.past) _sessionJson(c)],
   };
 
+  String? _stampFor(ChatMessage reply) =>
+      _targetOf(reply) == mangaTarget ? manga!.targetStamp : null;
+
+  // 翻页时各版回复会换位置,把目标跟着中断的那条消息存,不能借用当前版的。
+  Map<String, dynamic> _alternateJson(ChatMessage message) {
+    final data = message.toJson(files: _files, encodeAlternate: _alternateJson);
+    if (partialReply(message) != null) data['mangaTarget'] = _stampFor(message);
+    return data;
+  }
+
+  ChatMessage _readAlternate(Map<String, dynamic> data) {
+    final message = ChatMessage.fromJson(
+      data,
+      files: _files,
+      decodeAlternate: _readAlternate,
+    );
+    if (partialReply(message) != null &&
+        manga!.matchesTarget(data['mangaTarget'])) {
+      _rememberTarget(message, mangaTarget);
+    }
+    return message;
+  }
+
   // null 表示保存时分镜已经变了,和没有这个字段的旧存档区分开。
   Map<String, dynamic> _chatJson(List<ChatMessage> chat, {String? id}) => {
     'id': ?id,
-    'messages': [for (final m in chat) m.toJson(files: _files)],
+    'messages': [
+      for (final m in chat)
+        m.toJson(
+          files: _files,
+          encodeAlternate: mangaOnly ? _alternateJson : null,
+        ),
+    ],
     if (mangaOnly && chat.isNotEmpty && partialReply(chat.last) != null)
-      'mangaTarget': _targetOf(chat.last) == mangaTarget
-          ? manga!.targetStamp
-          : null,
+      'mangaTarget': _stampFor(chat.last),
   };
 
   /// 副聊天要存的:建好了问它要最新的,还没建就是读回来的那份。
@@ -63,12 +90,17 @@ extension StudioStorage on StudioViewModel {
 
   /// 用 [toJson] 存下的内容换掉当前的工作台。格式不对时抛异常,什么都不改。
   void restore(Map<String, dynamic> j) {
-    List<ChatMessage> messages(Object? list) => List.unmodifiable([
-      for (final m in (list as List?) ?? const [])
-        ChatMessage.fromJson(m as Map<String, dynamic>, files: _files),
-    ]);
+    List<ChatMessage> messages(Object? list, {bool main = false}) =>
+        List.unmodifiable([
+          for (final m in (list as List?) ?? const [])
+            ChatMessage.fromJson(
+              m as Map<String, dynamic>,
+              files: _files,
+              decodeAlternate: main && mangaOnly ? _readAlternate : null,
+            ),
+        ]);
     List<ChatMessage> chat(Map data, {bool active = false}) {
-      final items = messages(data['messages']);
+      final items = messages(data['messages'], main: true);
       if (!mangaOnly || items.isEmpty || partialReply(items.last) == null) {
         return items;
       }

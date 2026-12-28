@@ -140,6 +140,14 @@ void main() {
     final tail = _storyboard.substring(split);
     late MangaBoard board;
     late StudioViewModel vm;
+    late StreamController<String> reply;
+
+    Future<void> interrupt(String text) async {
+      reply.add(text);
+      await pumpEventQueue();
+      vm.stop();
+      await reply.close();
+    }
 
     setUp(() async {
       final dir = Directory.systemTemp.createTempSync('penna_manga');
@@ -152,13 +160,12 @@ void main() {
         ),
       );
       addTearDown(board.dispose);
-      final reply = StreamController<String>();
-      vm = _mangaChat(board, (_) => reply.stream);
+      vm = _mangaChat(board, (_) {
+        reply = StreamController<String>();
+        return reply.stream;
+      });
       expect(vm.send('排第一页'), isNull);
-      reply.add(_storyboard.substring(0, split));
-      await pumpEventQueue();
-      vm.stop();
-      await reply.close();
+      await interrupt(_storyboard.substring(0, split));
     });
 
     Future<StudioViewModel> restart({bool newerBoard = false}) async {
@@ -201,6 +208,18 @@ void main() {
       await chat.load();
       await resume(chat, write: true);
     });
+
+    for (final changed in [false, true]) {
+      test('两版都中断,重启后翻回第一版续写 · ${changed ? '换了作品' : '原作'}', () async {
+        if (changed) board.addSeries();
+        expect(vm.regenerate(), isNull);
+        await interrupt('第二版');
+        final chat = await restart();
+        expect(chat.partialLast, '第二版');
+        chat.showReplyAt(0);
+        await resume(chat, write: !changed);
+      });
+    }
 
     test('旧存档的当前对话也能继续', () async {
       final chat = _mangaChat(board, (_) => Stream.value(tail))
