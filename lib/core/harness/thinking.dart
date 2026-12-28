@@ -124,6 +124,16 @@ class ThoughtStream {
   }
 }
 
-/// [text] 里有没有开了没关的 `<think>`(思考到一半断了)。
-bool hasOpenThink(String text) =>
-    '<think>'.allMatches(text).length > '</think>'.allMatches(text).length;
+/// 开头没关上的思考标签名。空串表示只收到了开头几字,还不能算正文。
+String? pendingThinkTag(String text) {
+  final rest = text.replaceAll(_closedThink, '').trimLeft();
+  if (!rest.startsWith('<')) return null;
+  if (_openThink.firstMatch(rest) case final m?) return m[1];
+  if (rest.length < '<reasoning>'.length) {
+    final prefix = rest.toLowerCase();
+    for (final tag in const ['think', 'thinking', 'thought', 'reasoning']) {
+      if ('<$tag>'.startsWith(prefix)) return '';
+    }
+  }
+  return null;
+}

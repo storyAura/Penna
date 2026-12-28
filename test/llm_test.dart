@@ -61,8 +61,41 @@ void main() {
     expect(img.decodePng(local.images[0]!.first.bytes)!.width, 4);
     expect(local.messages, at('').messages);
 
+    final unknown = (mime: 'image/webp', bytes: Uint8List.fromList([0, 1]));
+    final fallback = await localReadable(
+      at('http://localhost').withImages({
+        0: [unknown],
+      }),
+    );
+    expect(fallback.images[0]!.single, unknown);
+
     final cloud = await localReadable(at('https://api.openai.com/v1'));
     expect(cloud.images[0]!.first.mime, 'image/webp');
+  });
+
+  test('错误响应只收到头就卡住时也能超时', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    server.listen((r) async {
+      await r.drain<void>();
+      r.response.statusCode = 500;
+      r.response.write('...');
+      await r.response.flush();
+      await Future<void>.delayed(const Duration(seconds: 1));
+      await r.response.close();
+    });
+    await expectLater(
+      postForLines(
+        client,
+        Uri.parse('http://127.0.0.1:${server.port}'),
+        {},
+        {},
+        stall: const Duration(milliseconds: 250),
+      ).join(),
+      throwsA(isA<TimeoutException>()),
+    );
   });
 
   group('Google 协议', () {
@@ -357,6 +390,19 @@ void main() {
       expect(hits, 2);
     });
 
+    test('同步启动失败也能切换后备,单个小于号是正常的短回复', () async {
+      final answering = <String>[];
+      final out = await streamWithFailover(
+        [('A', _req('a')), ('B', _req('b'))],
+        (r) => r.model == 'a'
+            ? throw const LlmException('启动失败')
+            : Stream.value('<'),
+        onAnswering: answering.add,
+      ).join();
+      expect(out, '<');
+      expect(answering, ['B']);
+    });
+
     test('前一个没出字就失败时换下一个,并报告是谁在回答', () async {
       final answering = <String>[];
       final trying = <String>[];
@@ -463,6 +509,35 @@ void main() {
             (e) => e.message,
             'message',
             contains('SAFETY'),
+          ),
+        ),
+      );
+    });
+
+    test('流式正文开始后的未知异常也不带回原文', () async {
+      Stream<String> interrupted(LlmRequest _) async* {
+        yield '前半段';
+        throw StateError('private value');
+      }
+
+      await expectLater(
+        streamWithFailover([('A', _req('a'))], interrupted).join(),
+        throwsA(
+          isA<LlmException>().having((e) => e.message, 'message', 'StateError'),
+        ),
+      );
+    });
+
+    test('全部失败时不把未知异常原文交给界面', () async {
+      await expectLater(
+        streamWithFailover([
+          ('A', _req('a')),
+        ], (_) => Stream.error(StateError('private value'))).join(),
+        throwsA(
+          isA<LlmException>().having(
+            (e) => e.message,
+            'message',
+            'A:StateError',
           ),
         ),
       );

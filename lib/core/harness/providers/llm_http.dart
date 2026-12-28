@@ -124,82 +124,31 @@ class LlmRequest {
   /// 思考强度:low、medium、high、xhigh;null 是不指定,用模型自己的默认。
   final String? effort;
 
-  /// 只换思考强度的一份。
-  LlmRequest withEffort(String? effort) => LlmRequest(
-    baseUrl: baseUrl,
-    model: model,
-    apiKey: apiKey,
-    messages: messages,
-    images: images,
-    temperature: temperature,
-    topP: topP,
-    protocol: protocol,
-    token: token,
-    webSearch: webSearch,
-    onUsage: onUsage,
-    effort: effort,
-    onCut: onCut,
-    serviceTier: serviceTier,
-    tools: tools,
-    toolsPrompt: toolsPrompt,
-    toolsNote: toolsNote,
-    replyTool: replyTool,
-    thoughts: thoughts,
-  );
+  LlmRequest withEffort(String? effort) => _copy(effort, onUsage);
 
-  /// 开/关「回复写在工具调用里」的一份(接口不收 tool_choice 时退回普通请求用)。
-  LlmRequest withReplyTool(bool on) => LlmRequest(
-    baseUrl: baseUrl,
-    model: model,
-    apiKey: apiKey,
-    messages: messages,
-    images: images,
-    temperature: temperature,
-    topP: topP,
-    protocol: protocol,
-    token: token,
-    webSearch: webSearch,
-    onUsage: onUsage,
-    effort: effort,
-    onCut: onCut,
-    serviceTier: serviceTier,
-    tools: tools,
-    toolsPrompt: toolsPrompt,
-    toolsNote: toolsNote,
-    replyTool: on,
-    thoughts: thoughts,
-  );
+  LlmRequest withReplyTool(bool on) => _copy(effort, onUsage, replyTool: on);
 
-  /// 只换图片的一份。
-  LlmRequest withImages(Map<int, List<LlmImage>> images) => LlmRequest(
-    baseUrl: baseUrl,
-    model: model,
-    apiKey: apiKey,
-    messages: messages,
-    images: images,
-    temperature: temperature,
-    topP: topP,
-    protocol: protocol,
-    token: token,
-    webSearch: webSearch,
-    onUsage: onUsage,
-    effort: effort,
-    onCut: onCut,
-    serviceTier: serviceTier,
-    tools: tools,
-    toolsPrompt: toolsPrompt,
-    toolsNote: toolsNote,
-    replyTool: replyTool,
-    thoughts: thoughts,
-  );
+  LlmRequest withImages(Map<int, List<LlmImage>> images) =>
+      _copy(effort, onUsage, images: images);
 
-  /// 只换「报用量时调谁」的一份。
-  LlmRequest withUsage(void Function(LlmUsage usage)? onUsage) => LlmRequest(
+  LlmRequest withUsage(
+    void Function(LlmUsage usage)? onUsage, {
+    void Function(LlmCut)? onCut,
+  }) => _copy(effort, onUsage, onCut: onCut);
+
+  // 前两项允许显式传 null(取消指定强度或回调),其余没给就沿用原值。
+  LlmRequest _copy(
+    String? effort,
+    void Function(LlmUsage usage)? onUsage, {
+    Map<int, List<LlmImage>>? images,
+    bool? replyTool,
+    void Function(LlmCut)? onCut,
+  }) => LlmRequest(
     baseUrl: baseUrl,
     model: model,
     apiKey: apiKey,
     messages: messages,
-    images: images,
+    images: images ?? this.images,
     temperature: temperature,
     topP: topP,
     protocol: protocol,
@@ -207,12 +156,12 @@ class LlmRequest {
     webSearch: webSearch,
     onUsage: onUsage,
     effort: effort,
-    onCut: onCut,
+    onCut: onCut ?? this.onCut,
     serviceTier: serviceTier,
     tools: tools,
     toolsPrompt: toolsPrompt,
     toolsNote: toolsNote,
-    replyTool: replyTool,
+    replyTool: replyTool ?? this.replyTool,
     thoughts: thoughts,
   );
 
@@ -406,7 +355,10 @@ Stream<String> postForLines(
   // 模型卡住不说话时不能一直等:超时算失败,还没出字就会换下一个模型。
   final response = await request.close().timeout(stall);
   if (response.statusCode != HttpStatus.ok) {
-    throw _statusError(response.statusCode, await utf8.decodeStream(response));
+    throw _statusError(
+      response.statusCode,
+      await utf8.decodeStream(response).timeout(stall),
+    );
   }
   yield* response
       .transform(utf8.decoder)
