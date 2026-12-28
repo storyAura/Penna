@@ -145,6 +145,12 @@ void main() {
       final dir = Directory.systemTemp.createTempSync('penna_manga');
       addTearDown(() => dir.deleteSync(recursive: true));
       board = MangaBoard(dir: dir)..setTitle('原作');
+      board.setStory(
+        board.story.copyWith(
+          cast: [(name: '阿禾', role: ' hero ', want: '回家')],
+          parts: [(title: ' 起', text: '推门看看。\n')],
+        ),
+      );
       addTearDown(board.dispose);
       final reply = StreamController<String>();
       vm = _mangaChat(board, (_) => reply.stream);
@@ -181,8 +187,19 @@ void main() {
       }
     }
 
-    test('关窗后原样读回,补齐并写入分镜', () async {
-      await resume(await restart(), write: true);
+    test('读档去掉角色和故事段落的首尾空白后,仍能接着写入分镜', () async {
+      final chat = await restart();
+      expect(board.story.cast.single.role, ' hero ');
+      expect(chat.manga!.story.cast.single.role, 'hero');
+      expect(chat.manga!.story.parts.single.text, '推门看看。');
+      await resume(chat, write: true);
+    });
+
+    test('读档后仅对话再次保存,仍能匹配整理过空白的作品', () async {
+      final chat = await restart();
+      chat.flush();
+      await chat.load();
+      await resume(chat, write: true);
     });
 
     test('旧存档的当前对话也能继续', () async {

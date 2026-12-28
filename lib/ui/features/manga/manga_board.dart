@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' show Random;
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart';
 
 import '../../../core/harness/chat_peek.dart';
@@ -594,6 +595,26 @@ class MangaBoard extends ChangeNotifier {
 
   // ── 存盘 ──
 
+  // 读档会去掉故事字段的首尾空白、截断超长文本。旧对话记录的是文件里的原文摘要,
+  // 读档后单独保存的对话则对应当前内容。两者只对同一份不可变作品有效。
+  final _loadedDigests = Expando<String>();
+  final _digests = Expando<String>();
+
+  String _digest(Object? data) =>
+      sha256.convert(utf8.encode(jsonEncode(data))).toString();
+
+  String get targetStamp {
+    final digest = _digests[project] ??= _digest(project.toJson());
+    return '$_series/$_page/$digest';
+  }
+
+  bool matchesTarget(Object? stamp) {
+    if (stamp is! String) return false;
+    final loaded = _loadedDigests[project];
+    return (loaded != null && stamp == '$_series/$_page/$loaded') ||
+        stamp == targetStamp;
+  }
+
   Timer? _saveTimer;
 
   File? get _file => dir == null
@@ -652,6 +673,13 @@ class MangaBoard extends ChangeNotifier {
       read = _read(j);
       series = j['series'] is int ? j['series'] as int : 0;
       at = j['page'] is int ? j['page'] as int : 0;
+      if (read != null) {
+        series = series.clamp(0, read.length - 1);
+        final raw = j['shelf'] is List ? j['shelf'][series] : j['project'];
+        if (raw is Map && raw.containsKey('story')) {
+          _loadedDigests[read[series]] = _digest(raw);
+        }
+      }
       if (j['paper'] case [final int w, final int h] when w > 0 && h > 0) {
         _paper = (width: w, height: h);
       }
@@ -670,7 +698,7 @@ class MangaBoard extends ChangeNotifier {
       return;
     }
     _shelf = List.unmodifiable(read);
-    _series = series.clamp(0, read.length - 1);
+    _series = series;
     _page = at.clamp(0, project.pages.length - 1);
     _revision++;
     notifyListeners();

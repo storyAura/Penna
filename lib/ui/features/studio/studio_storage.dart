@@ -47,7 +47,9 @@ extension StudioStorage on StudioViewModel {
     'id': ?id,
     'messages': [for (final m in chat) m.toJson(files: _files)],
     if (mangaOnly && chat.isNotEmpty && partialReply(chat.last) != null)
-      'mangaTarget': _targetOf(chat.last) == mangaTarget ? _mangaStamp : null,
+      'mangaTarget': _targetOf(chat.last) == mangaTarget
+          ? manga!.targetStamp
+          : null,
   };
 
   /// 副聊天要存的:建好了问它要最新的,还没建就是读回来的那份。
@@ -72,7 +74,7 @@ extension StudioStorage on StudioViewModel {
       }
       // 作品先于对话读回。旧存档没有标记,只认关窗时打开的这场对话。
       final matches = data.containsKey('mangaTarget')
-          ? data['mangaTarget'] == _mangaStamp
+          ? manga!.matchesTarget(data['mangaTarget'])
           : active;
       if (matches) _rememberTarget(items.last, mangaTarget);
       return items;
