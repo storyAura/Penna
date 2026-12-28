@@ -97,6 +97,7 @@ typedef QueuedMessage = ({
   String text,
   List<String> skillIds,
   List<Attachment> attachments,
+  ChatImageScope imageScope,
   String? quote,
 });
 

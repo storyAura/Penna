@@ -516,7 +516,7 @@ class _SidePanelState extends State<_SidePanel> with _Attachments<_SidePanel> {
   }
 
   void _answer(String option) {
-    final problem = widget.chat.send(option);
+    final problem = widget.chat.send(option, followUp: true);
     if (problem != null) showToast(context, problem, warn: true);
   }
 

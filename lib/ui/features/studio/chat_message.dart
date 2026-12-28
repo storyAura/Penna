@@ -14,6 +14,34 @@ const flowEditAsk = 'ask',
     flowEditNo = 'no',
     flowEditBack = 'back';
 
+/// 发出时决定图片范围。连续点选沿用上一问，工具回执不算新一轮。
+enum ChatImageScope { history, turn, followUp }
+
+/// 只改请求副本；不读旧图文件，不丢文本附件，也不改变消息下标。
+List<ChatMessage> chatImageHistory(List<ChatMessage> history) {
+  final start = history.lastIndexWhere(
+    (m) => m.fromUser && !m.tool && m.imageScope != ChatImageScope.followUp,
+  );
+  if (start <= 0 || history[start].imageScope != ChatImageScope.turn) {
+    return history;
+  }
+  List<ChatMessage>? copy;
+  for (var i = 0; i < start; i++) {
+    final m = history[i];
+    final n = m.attachments.where((a) => a.isImage).length;
+    if (n == 0) continue;
+    copy ??= history.toList();
+    copy[i] = m.copyWith(
+      text: [if (m.text.isNotEmpty) m.text, '[历史图片 $n 张，本轮未附上]'].join('\n'),
+      attachments: [
+        for (final a in m.attachments)
+          if (!a.isImage) a,
+      ],
+    );
+  }
+  return copy ?? history;
+}
+
 @immutable
 class ChatMessage {
   const ChatMessage({
@@ -28,6 +56,7 @@ class ChatMessage {
     this.skillIds = const [],
     this.attachments = const [],
     this.requestImages,
+    this.imageScope = ChatImageScope.history,
     this.quote,
     this.tool = false,
     this.usage,
@@ -85,17 +114,18 @@ class ChatMessage {
 
   /// 用户随这条消息附上的图片和文本文件。
   final List<Attachment> attachments;
+  final ChatImageScope imageScope;
 
   /// 这份回复对应的请求图片，按请求顺序共享字节，不写入存档，也不当成用户附件重发。
   final List<Attachment>? requestImages;
 
-  ChatMessage withRequestImages(LlmRequest request) {
+  ChatMessage withRequestImages(LlmRequest request, {bool omitted = false}) {
     final images = [
       for (final group in request.images.values)
         for (final image in group)
           if (image.mime.startsWith('image/')) image,
     ];
-    if (images.isEmpty && requestImages == null) return this;
+    if (images.isEmpty && !omitted && requestImages == null) return this;
     String name(int i, String mime) {
       final ext = imageMimes.keys
           .where((k) => imageMimes[k] == mime)
@@ -141,6 +171,7 @@ class ChatMessage {
     LlmCut? cut,
     List<String>? images,
     List<Attachment>? requestImages,
+    List<Attachment>? attachments,
     String? thinking,
     Duration? took,
     FlowEditNote? flowEdit,
@@ -155,7 +186,8 @@ class ChatMessage {
     stopped: stopped ?? this.stopped,
     by: by ?? this.by,
     skillIds: skillIds,
-    attachments: attachments,
+    attachments: attachments ?? this.attachments,
+    imageScope: imageScope,
     requestImages: requestImages ?? this.requestImages,
     quote: quote,
     tool: tool,
@@ -185,6 +217,7 @@ class ChatMessage {
     if (skillIds.isNotEmpty) 'skillIds': skillIds,
     'quote': ?quote,
     if (tool) 'tool': true,
+    if (imageScope != ChatImageScope.history) 'imageScope': imageScope.name,
     'toolSummary': ?toolSummary,
     if (usage case final u?)
       'usage': {'input': u.input, 'cached': u.cached, 'output': u.output},
@@ -224,6 +257,9 @@ class ChatMessage {
     skillIds: List.unmodifiable(((j['skillIds'] as List?) ?? const []).cast()),
     quote: j['quote'] as String?,
     tool: j['tool'] == true,
+    imageScope:
+        ChatImageScope.values.asNameMap()[j['imageScope']] ??
+        ChatImageScope.history,
     toolSummary: j['toolSummary'] as String?,
     usage: switch (j['usage']) {
       {'input': final int i, 'cached': final int c, 'output': final int o} => (
@@ -371,6 +407,7 @@ List<ChatMessage>? editedHistory(
       time: time,
       skillIds: m.skillIds,
       attachments: m.attachments,
+      imageScope: m.imageScope,
       quote: m.quote,
     ),
   ];

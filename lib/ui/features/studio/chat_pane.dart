@@ -554,7 +554,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
   }
 
   void _answer(String option) {
-    final problem = widget.vm.send(option);
+    final problem = widget.vm.send(option, followUp: true);
     if (problem != null) return showToast(context, problem, warn: true);
     _follow = true;
     _toBottom();

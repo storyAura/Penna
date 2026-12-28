@@ -114,6 +114,7 @@ AppConfig _configFromJson(Object? json) {
         .clamp(minLayoutSnap, maxLayoutSnap)
         .toInt(),
     compressImages: m['compressImages'] as bool? ?? true,
+    onlyTurnImages: m['onlyTurnImages'] == true,
     chatIdeas: m['chatIdeas'] as bool? ?? true,
     soulOn: m['soulOn'] as bool? ?? false,
     imageCheck: m['imageCheck'] as bool? ?? false,
@@ -258,6 +259,7 @@ extension on AppConfig {
     'layoutQuality': layoutQuality,
     'layoutSnap': layoutSnap,
     'compressImages': compressImages,
+    if (onlyTurnImages) 'onlyTurnImages': true,
     'chatIdeas': chatIdeas,
     'soulOn': soulOn,
     'imageCheck': imageCheck,

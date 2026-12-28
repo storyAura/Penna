@@ -390,6 +390,8 @@ const en = <String, String>{
   '对话中的图片与成稿处理': 'Images and drafts in chats',
   '图片 {0}': 'Image {0}',
   '请求图片 · {0}': 'Input images · {0}',
+  '聊天只发本轮图片': 'Only send images from this turn',
+  '工作台主副聊天不重传旧图，点选追问会沿用本轮图片。需要旧图时请重新附上。': 'Skip earlier images in both studio chats. Follow-up choices keep the current images. Reattach older ones when needed.',
   '压缩大图': 'Compress large images',
   '超过 1 MB 的图片缩小至 2048 像素以内并转为 WebP':
       'Images over 1 MB are scaled to within 2048 px and converted to WebP',

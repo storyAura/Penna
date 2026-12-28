@@ -82,6 +82,92 @@ void main() {
     expect(sent.requestImages!.map((x) => x.name), ['图片 1.png', '图片 2.png']);
   });
 
+  test('只发本轮：旧图不重传，文字和文件不丢，点选、重答沿用本轮', () async {
+    final seen = <LlmRequest>[];
+    final vm = _studio(seen);
+    final a = _image('avatar.png'), b = _image('wordmark.png');
+    final cfg = vm.config.config.copyWith(onlyTurnImages: true);
+    vm.config.update(AppConfig.fromJson(cfg.toJson()));
+    expect(AppConfig.fromJson(<String, dynamic>{}).onlyTurnImages, isFalse);
+    vm.send(
+      'A',
+      attachments: [
+        ...List.filled(23, a),
+        const Attachment.text(name: 'a.txt', text: 'NOTE'),
+      ],
+    );
+    await pumpEventQueue();
+    vm.send('B', attachments: List.filled(4, b));
+    await pumpEventQueue();
+    expect(seen.last.images.keys, [3]);
+    expect(seen.last.images[3]!, hasLength(4));
+    expect(seen.last.messages[1]['content'], contains('NOTE'));
+    expect(vm.messages.first.attachments, hasLength(24));
+    expect(vm.messages.last.requestImages!, hasLength(4));
+    vm.send('继续', followUp: true);
+    await pumpEventQueue();
+    expect(seen.last.images[3]!, hasLength(4));
+    expect(vm.regenerate(), isNull);
+    await pumpEventQueue();
+    expect(seen.last.images[3]!, hasLength(4));
+    vm.send('只发文字');
+    await pumpEventQueue();
+    expect(seen.last.images, isEmpty);
+    expect(vm.messages.last.requestImages, isEmpty);
+    expect(vm.messages.first.text, 'A');
+    await vm.config.flushed();
+  });
+
+  test('副聊天不借主聊天的图，关掉选项恢复原来的历史发送', () async {
+    final seen = <LlmRequest>[];
+    final vm = _studio(seen);
+    final side = SideChat(vm);
+    addTearDown(side.dispose);
+    vm.config.update(vm.config.config.copyWith(onlyTurnImages: true));
+    side.send('', attachments: [_image('avatar.png')]);
+    await pumpEventQueue();
+    side.send('继续', followUp: true);
+    await pumpEventQueue();
+    expect(seen.last.images.values.single, hasLength(1));
+    side.send('新提问');
+    await pumpEventQueue();
+    expect(seen.last.images, isEmpty);
+    expect(seen.last.messages[1]['content'], isNotEmpty);
+    vm.config.update(vm.config.config.copyWith(onlyTurnImages: false));
+    side.send('恢复');
+    await pumpEventQueue();
+    expect(seen.last.images.values.single, hasLength(1));
+    await vm.config.flushed();
+  });
+
+  test('同轮工具回执和点选不切断图片范围，存档恢复不改变边界', () {
+    final a = _image('avatar.png');
+    ChatMessage message(ChatImageScope scope, {bool tool = false}) =>
+        ChatMessage(
+          fromUser: true,
+          text: '',
+          time: DateTime(2026),
+          tool: tool,
+          imageScope: scope,
+          attachments: [a],
+        );
+    final m = message(ChatImageScope.followUp);
+    final restored = ChatMessage.fromJson(m.toJson());
+    final history = [
+      message(ChatImageScope.history),
+      message(ChatImageScope.turn),
+      message(ChatImageScope.history, tool: true),
+      restored,
+    ];
+    expect(chatImageHistory(history).map((m) => m.attachments.length), [
+      0,
+      1,
+      1,
+      0,
+    ]);
+    expect(history.first.attachments, hasLength(1));
+  });
+
   testWidgets('从回复打开第二张请求图，再次附到输入区的是这一张', (t) async {
     final seen = <LlmRequest>[];
     final vm = _studio(seen);

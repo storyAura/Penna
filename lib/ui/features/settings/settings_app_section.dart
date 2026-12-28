@@ -356,6 +356,13 @@ class _ChatOptions extends StatelessWidget {
         ),
         gap,
         _toggle(
+          tr('聊天只发本轮图片'),
+          tr('工作台主副聊天不重传旧图，点选追问会沿用本轮图片。需要旧图时请重新附上。'),
+          cfg.onlyTurnImages,
+          (v) => service.update(service.config.copyWith(onlyTurnImages: v)),
+        ),
+        gap,
+        _toggle(
           tr('图片模糊'),
           tr('生成的图片和档案库中的图片默认模糊,点击后显示'),
           cfg.blurImages,

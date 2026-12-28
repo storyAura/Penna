@@ -62,6 +62,7 @@ class AppConfig {
     this.layoutQuality = defaultLayoutQuality,
     this.layoutSnap = defaultLayoutSnap,
     this.compressImages = true,
+    this.onlyTurnImages = false,
     this.chatIdeas = true,
     this.soulOn = false,
     this.imageCheck = false,
@@ -321,6 +322,9 @@ class AppConfig {
   /// 对话里附上的大图先缩小、转成 WebP 再发。
   final bool compressImages;
 
+  /// 工作台主、副聊天新提问时不重传历史图片。
+  final bool onlyTurnImages;
+
   /// 新对话里没说话时,用 Agent 的模型想几条创作点子摆在空白处。
   final bool chatIdeas;
 
@@ -544,6 +548,7 @@ class AppConfig {
     String? layoutQuality,
     int? layoutSnap,
     bool? compressImages,
+    bool? onlyTurnImages,
     bool? chatIdeas,
     bool? soulOn,
     bool? imageCheck,
@@ -637,6 +642,7 @@ class AppConfig {
     layoutQuality: layoutQuality ?? this.layoutQuality,
     layoutSnap: layoutSnap ?? this.layoutSnap,
     compressImages: compressImages ?? this.compressImages,
+    onlyTurnImages: onlyTurnImages ?? this.onlyTurnImages,
     chatIdeas: chatIdeas ?? this.chatIdeas,
     soulOn: soulOn ?? this.soulOn,
     imageCheck: imageCheck ?? this.imageCheck,

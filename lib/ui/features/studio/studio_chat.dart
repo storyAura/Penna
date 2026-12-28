@@ -10,6 +10,7 @@ extension StudioChat on StudioViewModel {
     DateTime? now,
     List<String> skillIds = const [],
     List<Attachment> attachments = const [],
+    bool followUp = false,
   }) {
     final text = raw.trim();
     if (text.isEmpty && attachments.isEmpty) return tr('请输入内容后再发送');
@@ -18,6 +19,7 @@ extension StudioChat on StudioViewModel {
       skillIds: List<String>.unmodifiable(skillIds),
       attachments: List<Attachment>.unmodifiable(attachments),
       quote: _quote,
+      imageScope: imageScopeFor(followUp),
     );
     // 正在生成:先排着,这条回复说完了自动发;也可以点「立刻发送」打断它。
     if (isStreaming) {
@@ -34,6 +36,14 @@ extension StudioChat on StudioViewModel {
     return problem;
   }
 
+  ChatImageScope imageScopeFor(bool followUp) {
+    if (layoutOnly || mangaOnly) return ChatImageScope.history;
+    if (followUp) return ChatImageScope.followUp;
+    return config.config.onlyTurnImages
+        ? ChatImageScope.turn
+        : ChatImageScope.history;
+  }
+
   String? _post(QueuedMessage m, DateTime time) {
     _toolRounds = 0;
     _wakes = 0;
@@ -45,6 +55,7 @@ extension StudioChat on StudioViewModel {
       skillIds: m.skillIds,
       attachments: m.attachments,
       quote: m.quote,
+      imageScope: m.imageScope,
     );
     noteSoulUses(message);
     // 新添加、还没列过工具的 MCP 服务在后台列一遍(都列过了什么也不做)。
@@ -330,8 +341,10 @@ extension StudioChat on StudioViewModel {
 
     // 出错的、被停在开头的空回复不算历史,有的接口会拒收空内容(没看成的自检也不算);
     // 写了半截才出错的留下写好的部分(去掉出错原因),模型知道自己写到了哪。
+    final scoped = chatImageHistory(history);
+    final omitted = !identical(scoped, history);
     final sent = [
-      for (final m in history)
+      for (final m in scoped)
         if (m.fromUser && m.reviewer == null || !m.failed && m.text.isNotEmpty)
           m
         else if (partialReply(m) case final part?)
@@ -408,9 +421,12 @@ extension StudioChat on StudioViewModel {
           retries: config.config.llmRetries,
           requests,
           (request) {
-            if (request.images.isNotEmpty ||
+            if (omitted ||
+                request.images.isNotEmpty ||
                 _messages.last.requestImages != null) {
-              _updateReply((m) => m.withRequestImages(request));
+              _updateReply(
+                (m) => m.withRequestImages(request, omitted: omitted),
+              );
             }
             return this.streamChat(request);
           },
