@@ -388,6 +388,8 @@ const en = <String, String>{
   '导出': 'Export',
   '对话': 'Chat',
   '对话中的图片与成稿处理': 'Images and drafts in chats',
+  '图片 {0}': 'Image {0}',
+  '请求图片 · {0}': 'Input images · {0}',
   '压缩大图': 'Compress large images',
   '超过 1 MB 的图片缩小至 2048 像素以内并转为 WebP':
       'Images over 1 MB are scaled to within 2048 px and converted to WebP',

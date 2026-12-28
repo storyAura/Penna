@@ -407,7 +407,13 @@ extension StudioChat on StudioViewModel {
           sameVendor: config.config.failover == failoverProvider,
           retries: config.config.llmRetries,
           requests,
-          this.streamChat,
+          (request) {
+            if (request.images.isNotEmpty ||
+                _messages.last.requestImages != null) {
+              _updateReply((m) => m.withRequestImages(request));
+            }
+            return this.streamChat(request);
+          },
           // 还在等的时候也标上正在问哪个模型,轮换到哪一个看得见。
           onTrying: (name) => _updateReply((m) => m.copyWith(by: name)),
         ).listen(

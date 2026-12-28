@@ -499,7 +499,13 @@ class SideChat extends ChangeNotifier {
           sameVendor: main.config.config.failover == failoverProvider,
           retries: main.config.config.llmRetries,
           requests,
-          main.streamChat,
+          (request) {
+            if (request.images.isNotEmpty ||
+                _messages.last.requestImages != null) {
+              _update((m) => m.withRequestImages(request));
+            }
+            return main.streamChat(request);
+          },
           onTrying: (name) => _update((m) => m.copyWith(by: name)),
         ).listen(
           (delta) => _update((m) => m.copyWith(text: m.text + delta)),

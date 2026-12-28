@@ -27,6 +27,7 @@ class ChatMessage {
     this.by,
     this.skillIds = const [],
     this.attachments = const [],
+    this.requestImages,
     this.quote,
     this.tool = false,
     this.usage,
@@ -85,6 +86,36 @@ class ChatMessage {
   /// 用户随这条消息附上的图片和文本文件。
   final List<Attachment> attachments;
 
+  /// 这份回复对应的请求图片，按请求顺序共享字节，不写入存档，也不当成用户附件重发。
+  final List<Attachment>? requestImages;
+
+  ChatMessage withRequestImages(LlmRequest request) {
+    final images = [
+      for (final group in request.images.values)
+        for (final image in group)
+          if (image.mime.startsWith('image/')) image,
+    ];
+    if (images.isEmpty && requestImages == null) return this;
+    String name(int i, String mime) {
+      final ext = imageMimes.keys
+          .where((k) => imageMimes[k] == mime)
+          .firstOrNull;
+      final label = tr('图片 {0}', [i + 1]);
+      return ext == null ? label : '$label.$ext';
+    }
+
+    return copyWith(
+      requestImages: List.unmodifiable([
+        for (final (index, image) in images.indexed)
+          Attachment.image(
+            name: name(index, image.mime),
+            mime: image.mime,
+            bytes: image.bytes,
+          ),
+      ]),
+    );
+  }
+
   final bool fromUser;
   final String text;
   final DateTime time;
@@ -109,6 +140,7 @@ class ChatMessage {
     int? replyAt,
     LlmCut? cut,
     List<String>? images,
+    List<Attachment>? requestImages,
     String? thinking,
     Duration? took,
     FlowEditNote? flowEdit,
@@ -124,6 +156,7 @@ class ChatMessage {
     by: by ?? this.by,
     skillIds: skillIds,
     attachments: attachments,
+    requestImages: requestImages ?? this.requestImages,
     quote: quote,
     tool: tool,
     toolSummary: toolSummary ?? this.toolSummary,
