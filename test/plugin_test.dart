@@ -892,15 +892,57 @@ void main() {
     await expectLater(host.inspect(zip), throwsA(isA<PluginException>()));
   });
 
+  test('回调端口被占用时报告原因,释放后可重启,并发刷新不换端口', () async {
+    final host = _host();
+    addTearDown(host.stopAll);
+    final busy = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => busy.close(force: true));
+    final port = busy.port;
+    host.config.update(host.config.config.copyWith(pluginApiPort: port));
+    await host.install(
+      await host.inspect(
+        _zip({
+          'plugin.json': _manifest({
+            'server': {
+              'command': 'dart',
+              'args': ['server/main.dart'],
+            },
+            'permissions': ['draft.read'],
+          }),
+          'server/main.dart': _server,
+        }),
+      ),
+    );
+    final p = host.plugins.single;
+    await _until(() => p.run != PluginRun.starting);
+    expect(p.run, PluginRun.failed);
+    expect(p.problem, contains('$port'));
+    expect(host.apiPort, isNull);
+    await busy.close(force: true);
+    await Future.wait([host.restart(p), host.refreshApi()]);
+    expect(p.run, PluginRun.running);
+    expect(host.apiPort, port);
+    await host.setEnabled(p, false);
+    expect(host.apiPort, isNull);
+    final blocked = File('${host.dataRoot.path}/${p.id}');
+    await Directory(blocked.path).delete();
+    await blocked.create();
+    await host.setEnabled(p, true);
+    expect(p.run, PluginRun.failed);
+    expect(p.problem, isNotEmpty);
+    await blocked.delete();
+    await host.restart(p);
+    expect(p.run, PluginRun.running);
+    await host.stopAll();
+    expect(p.run, PluginRun.off);
+    expect(host.apiPort, isNull);
+  });
+
   test('带程序的插件:启动、钩子、按钮、Agent 工具、回头调 Penna 接口', () async {
     final host = _host();
     host.onApi = (tool, args, source) async => {'draft': 'D from $source'};
-    // 用随机端口,免得和真开着的 Penna 撞。
-    host.config.update(
-      host.config.config.copyWith(
-        pluginApiPort: 47000 + DateTime.now().millisecond,
-      ),
-    );
+    // 由系统分配空闲端口,避免占用或保留端口让真子进程回调失败。
+    host.config.update(host.config.config.copyWith(pluginApiPort: 0));
     await host.load();
     addTearDown(host.stopAll);
     final zip = _zip({
@@ -979,6 +1021,16 @@ void main() {
     await _until(() => p.run != PluginRun.starting && p.run != PluginRun.off);
     expect(p.run, PluginRun.running, reason: p.problem);
 
+    // 安装或卸载别的包不应重启现有进程,也不能丢掉它的管理句柄。
+    final other = await host.inspect(
+      _zip({
+        'plugin.json': _manifest({'id': 'extra-plugin'}),
+      }),
+    );
+    await host.install(other);
+    expect(host.plugins.firstWhere((item) => item.id == p.id), same(p));
+    await host.uninstall(host.plugins.firstWhere((item) => item.id != p.id));
+    expect(host.plugins.single, same(p));
     final image = await host.afterImage((
       name: 'a.png',
       bytes: Uint8List.fromList([1, 2]),
@@ -1137,9 +1189,18 @@ void main() {
     expect(host.applyBackendSet('refs.1.image=b.png')!.problem, isNotNull);
     expect(now('who'), 'cat');
 
+    final who = p.manifest.settings.firstWhere((f) => f.key == 'who');
+    host.setValue(p, who, 'dog');
+    host.setValue(p, who, 'fox');
+    await _until(() => p.log.readAsStringSync().contains('setting=fox'));
+    expect(p.log.readAsStringSync(), isNot(contains('setting=dog')));
+    expect(p.log.readAsStringSync(), contains('setting=fox'));
+    host.setValue(p, who, 'mouse');
     await host.setEnabled(p, false);
     expect(p.run, PluginRun.off);
     expect(host.buttonsAt('image.menu'), isEmpty);
+    // 关掉插件后,之前排队的设置重启也不能把程序叫醒。
+    expect(host.apiPort, isNull);
     // 选了它却没在跑:报错,不悄悄换回 ComfyUI。
     await expectLater(
       host.generateVia('x', settings: host.backendSnapshot()),

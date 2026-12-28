@@ -153,7 +153,7 @@ class PennaApiServer {
 
   /// 开在 [port] 上(已经开在这个端口就不动)。开不了时抛 [SocketException]。
   Future<void> open(int port) async {
-    if (_server?.port == port) return;
+    if (_server != null && (port == 0 || _server!.port == port)) return;
     await close();
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
     _server = server;

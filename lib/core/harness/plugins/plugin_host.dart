@@ -161,7 +161,16 @@ class PluginHost extends ChangeNotifier {
   ];
 
   /// 读出装好的插件,启动开着的。
-  Future<void> load() async {
+  Future<void> load() {
+    _closing = false;
+    return _load();
+  }
+
+  bool _closing = false;
+
+  // 装卸一个包时只替换它,其余插件保留进程、会话和正在执行的任务。
+  Future<void> _load({String? changed}) async {
+    final previous = {for (final p in _plugins) p.id: p};
     if (!root.existsSync()) await root.create(recursive: true);
     final found = <InstalledPlugin>[];
     final broken = <String, String>{};
@@ -169,6 +178,12 @@ class PluginHost extends ChangeNotifier {
       if (entry is! Directory) continue;
       final folder = entry.uri.pathSegments.where((s) => s.isNotEmpty).last;
       if (folder.startsWith('.')) continue;
+      if (changed != null &&
+          changed != folder &&
+          previous.containsKey(folder)) {
+        found.add(previous.remove(folder)!);
+        continue;
+      }
       final file = File('${entry.path}${Platform.pathSeparator}plugin.json');
       try {
         final m = parseManifest(
@@ -183,13 +198,14 @@ class PluginHost extends ChangeNotifier {
         broken[folder] = tr('没有 plugin.json');
       }
     }
+    await Future.wait(previous.values.map(_kill));
     found.sort((a, b) => a.name.compareTo(b.name));
     _plugins = List.unmodifiable(found);
     _broken = Map.unmodifiable(broken);
     notifyListeners();
     await refreshApi();
     for (final p in found) {
-      if (enabled(p)) unawaited(_start(p));
+      if (enabled(p) && p.run == PluginRun.off) unawaited(_start(p));
     }
   }
 
@@ -201,28 +217,42 @@ class PluginHost extends ChangeNotifier {
 
   Future<void> _start(InstalledPlugin p) async {
     final command = p.manifest.command;
-    if (command == null || p.run == PluginRun.starting) return;
+    if (_closing ||
+        command == null ||
+        p.run == PluginRun.starting ||
+        p.run == PluginRun.running ||
+        !_plugins.contains(p)) {
+      return;
+    }
     p._restart?.cancel();
     p._stopping = false;
     p.run = PluginRun.starting;
     p.problem = null;
-    notifyListeners();
     final sep = Platform.pathSeparator;
     // 写的是包里的文件(server/x.exe)就用它的完整路径,否则当成系统里的命令(python)。
     final local = File('${p.dir.path}$sep${command.replaceAll('/', sep)}');
     final exe = local.existsSync() ? local.path : command;
-    p._token = newPennaToken();
-    _api.grants[p._token] = (
-      tools: pennaToolsFor(p.manifest.permissions),
-      source: p.name,
-    );
+    final token = p._token = newPennaToken();
+    bool stopped() => p._token != token;
+    final tools = pennaToolsFor(p.manifest.permissions);
+    _api.grants[token] = (tools: tools, source: p.name);
+    notifyListeners();
     await refreshApi();
+    if (stopped()) return;
+    // 没绑定成功时,不能把另一个程序占用的端口当作本插件的回调地址。
+    if (apiProblem != null && tools.isNotEmpty) return _fail(p, apiProblem!);
     final data = Directory('${dataRoot.path}$sep${p.id}');
-    await data.create(recursive: true);
+    try {
+      await data.create(recursive: true);
+    } on FileSystemException catch (e) {
+      if (!stopped()) _fail(p, e.message);
+      return;
+    }
+    if (stopped()) return;
     final env = {
-      'PENNA_API_URL':
-          'http://127.0.0.1:${_api.port ?? _cfg.pluginApiPort}/mcp',
-      'PENNA_TOKEN': p._token,
+      if (_api.port case final port?)
+        'PENNA_API_URL': 'http://127.0.0.1:$port/mcp',
+      'PENNA_TOKEN': token,
       'PENNA_PLUGIN_DIR': p.dir.path,
       'PENNA_DATA_DIR': data.path,
       'PENNA_LANG': pluginLang(_cfg.language),
@@ -243,8 +273,10 @@ class PluginHost extends ChangeNotifier {
         runInShell: true,
       );
     } on ProcessException {
-      return _fail(p, tr('启动不了:{0}', [command]));
+      if (!stopped()) _fail(p, tr('启动不了:{0}', [command]));
+      return;
     }
+    if (stopped()) return stopMcpProcess(process);
     p._process = process;
     p._lastErr = '';
     final log = p.log.openWrite(mode: FileMode.append);
@@ -264,8 +296,9 @@ class PluginHost extends ChangeNotifier {
     p._session = session;
     unawaited(process.exitCode.then((code) => _exited(p, process, code)));
     try {
-      p.tools = List.unmodifiable(await session.open());
+      final available = await session.open();
       if (p._process != process) return;
+      p.tools = List.unmodifiable(available);
       p.run = PluginRun.running;
       p._fails = 0;
       notifyListeners();
@@ -287,7 +320,8 @@ class PluginHost extends ChangeNotifier {
       p,
       p._lastErr.isEmpty ? tr('插件程序退出了({0})', [code]) : _short(p._lastErr),
     );
-    if (p._fails < _maxRestarts && enabled(p)) {
+    if (!_closing && p._fails < _maxRestarts && enabled(p)) {
+      p._restart?.cancel();
       p._restart = Timer(const Duration(seconds: 2), () => _start(p));
     }
   }
@@ -309,9 +343,11 @@ class PluginHost extends ChangeNotifier {
     p._restart?.cancel();
     final process = p._process;
     p._process = null;
-    await p._session?.close();
+    final session = p._session;
     p._session = null;
     _api.grants.remove(p._token);
+    p._token = '';
+    await session?.close();
     if (process != null) await stopMcpProcess(process);
   }
 
@@ -332,7 +368,10 @@ class PluginHost extends ChangeNotifier {
 
   /// 停掉全部插件程序,关掉接口(关窗时)。
   Future<void> stopAll() async {
-    await Future.wait([for (final p in _plugins) _kill(p)]);
+    _closing = true;
+    await Future.wait(_plugins.map(_stop));
+    await _apiTask;
+    _api.grants.clear();
     await _api.close();
   }
 
@@ -359,8 +398,6 @@ class PluginHost extends ChangeNotifier {
             f.fallback ??
             f.empty;
 
-  Timer? _settingsRestart;
-
   /// 存一个值。设置项改了,停手 1 秒后重启插件(值经环境变量交给它);表单的不重启,
   /// [restart] 为假的也不重启(出图后端面板里改的:出图时设置跟着参数交过去)。
   void setValue(
@@ -381,8 +418,8 @@ class PluginHost extends ChangeNotifier {
       config.update(_cfg.copyWith(pluginValues: Map.unmodifiable(values)));
     }
     if (button != null || !restart) return;
-    _settingsRestart?.cancel();
-    _settingsRestart = Timer(const Duration(seconds: 1), () => this.restart(p));
+    p._restart?.cancel();
+    p._restart = Timer(const Duration(seconds: 1), () => this.restart(p));
   }
 
   /// 打开 / 关掉一个插件。
@@ -395,13 +432,20 @@ class PluginHost extends ChangeNotifier {
       await _start(p);
     } else {
       await _stop(p);
+      await refreshApi();
     }
   }
 
   // ---- 对外接口(规范第 9 节) ----
 
   /// 按设置开关接口:对外的开着,或有插件程序在跑,就开在设置的端口上。
-  Future<void> refreshApi() async {
+  Future<void> refreshApi() => _apiTask = _apiTask.then((_) => _refreshApi());
+
+  // 多个插件可以同时启动,同一监听端口的开关必须依次执行。
+  Future<void> _apiTask = Future.value();
+
+  Future<void> _refreshApi() async {
+    if (_closing) return;
     _api.grants.removeWhere((_, g) => g.source == null);
     // 对外接口在「设置 → MCP」里开关,不跟着「插件」总开关走。
     final external = _cfg.pluginApi;

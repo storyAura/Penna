@@ -120,11 +120,13 @@ extension ComfyUploads on ComfyClient {
   Future<Map<String, Object?>> _withUploads(
     Map<String, Object?> wf,
     Map<String, String> uploads,
+    void Function() checkCanceled,
   ) async {
     final out = jsonDecode(jsonEncode(wf)) as Map<String, Object?>;
     for (final slot in uploadSlots(out)) {
       final path = uploads[slot.id];
       if (path != null) {
+        checkCanceled();
         _inputs(out[slot.node])[slot.key] = await upload(path);
       } else if (slot.value.trim().isEmpty && slot.id == slot.node) {
         out.remove(slot.node);
