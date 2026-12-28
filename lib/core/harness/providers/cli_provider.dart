@@ -4,7 +4,10 @@ import 'dart:io';
 
 import '../../../data/models/app_config.dart';
 import '../../../l10n/l10n.dart';
+import 'cli_process.dart';
 import 'llm_http.dart';
+
+export 'cli_process.dart' show cliProblem;
 
 // Claude 订阅、Codex 订阅(2026-11-11 用户要求):Penna 不碰订阅的登录凭据,
 // 而是调用户本机装好、自己登录过的 Claude Code / Codex 命令行,让它们去问模型。
@@ -204,19 +207,21 @@ CliEvent _codexEvent(Map<String, dynamic>? j) {
   };
 }
 
-/// 认得的报错说人话:没装、没登录。
-String cliProblem(String protocol, String raw) {
-  final text = raw.toLowerCase();
-  final claude = protocol == protocolClaudeCode;
-  if (text.contains('log in') ||
-      text.contains('login') ||
-      text.contains('sign in') ||
-      text.contains('401')) {
-    return claude
-        ? tr('Claude Code 没登录:在终端运行 claude 登录')
-        : tr('Codex 没登录或登录过期:在终端运行 codex login');
+Future<Process> _startClaude(List<String> args, String cwd) async {
+  try {
+    return await Process.start('claude', args, workingDirectory: cwd);
+  } on ProcessException {
+    try {
+      return await Process.start(
+        'claude',
+        args,
+        workingDirectory: cwd,
+        runInShell: true,
+      );
+    } on ProcessException {
+      throw LlmException(tr('没找到 claude 命令:先安装 Claude Code 并登录'));
+    }
   }
-  return tr('模型返回错误:{0}', [clipLlmError(raw.trim())]);
 }
 
 /// 调本机的命令行问模型。取消订阅时结束进程。
@@ -248,45 +253,26 @@ Stream<String> streamCliChat(LlmRequest req) {
       args = codexCliArgs(req, images);
       input = cliTranscript(req, withSystem: true);
     }
-    final exe = claude ? 'claude' : 'codex';
-    Process started;
-    try {
-      started = await Process.start(exe, args, workingDirectory: work.path);
-    } on ProcessException {
-      // npm 装的是 .cmd,要经过 shell 才找得到。
-      try {
-        started = await Process.start(
-          exe,
-          args,
-          workingDirectory: work.path,
-          runInShell: true,
-        );
-      } on ProcessException {
-        throw LlmException(
-          claude
-              ? tr('没找到 claude 命令:先安装 Claude Code 并登录')
-              : tr('没找到 codex 命令:先安装 Codex 并登录'),
-        );
-      }
-    }
+    final started = claude
+        ? await _startClaude(args, work.path)
+        : await startCodexProcess(args, work.path);
     process = started;
     if (cancelled) {
       started.kill();
       return;
     }
-    started.stdin.add(utf8.encode(input));
-    await started.stdin.close();
-    final errors = StringBuffer();
-    final errDone = started.stderr
-        .transform(utf8.decoder)
-        .forEach(errors.write);
+    final errors = readCliStderr(started.stderr);
+    started.stdin.done.ignore();
+    try {
+      started.stdin.add(utf8.encode(input));
+      await started.stdin.close();
+    } on IOException {
+      // 启动即退出时 stdin 可能先断开，仍须读取本次的失败事件和诊断。
+    }
     var yielded = false;
     String? failed;
     final codex = claude ? null : CodexCliTurn();
-    await for (final line
-        in started.stdout
-            .transform(utf8.decoder)
-            .transform(const LineSplitter())) {
+    await for (final line in cliProtocolLines(started.stdout, req.protocol)) {
       if (cancelled) return;
       final e = codex?.read(line) ?? parseClaudeCliLine(line);
       if (e.usage case final u?) req.onUsage?.call(u);
@@ -299,16 +285,14 @@ Stream<String> streamCliChat(LlmRequest req) {
       }
     }
     final code = await started.exitCode;
-    await errDone;
+    final detail = await errors;
     if (cancelled) return;
     failed ??= codex?.error;
     if (failed != null) throw LlmException(cliProblem(req.protocol, failed));
     if (!yielded || !claude && code != 0) {
-      throw LlmException(
-        code == 0
-            ? tr('模型没有返回内容')
-            : cliProblem(req.protocol, errors.toString()),
-      );
+      if (code == 0 && detail.isEmpty) throw LlmException(tr('模型没有返回内容'));
+      final reason = detail.isEmpty ? 'exit $code' : detail;
+      throw LlmException(cliProblem(req.protocol, reason, local: true));
     }
   }
 

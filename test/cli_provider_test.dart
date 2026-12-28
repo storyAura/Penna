@@ -1,7 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:penna/core/harness/providers/cli_process.dart'
+    show cliProtocolLines, readCliStderr;
 import 'package:penna/core/harness/providers/cli_provider.dart';
 import 'package:penna/core/harness/providers/llm_http.dart';
 import 'package:penna/data/models/app_config.dart';
@@ -121,6 +124,59 @@ void main() {
     failed.read('{"type":"turn.failed","error":{"message":"disconnected"}}');
     failed.read(done);
     expect(failed.error, 'disconnected');
+  });
+
+  test('诊断按行区分 UTF-8 和系统编码，允许中文跨块', () async {
+    final local = systemEncoding.encode('拒绝访问。');
+    final bytes = [...utf8.encode('启动失败\n'), ...local, 13, 10];
+    final detail = await readCliStderr(
+      Stream.fromIterable([
+        for (final byte in bytes) [byte],
+      ]),
+    );
+    expect(detail, '启动失败\n${systemEncoding.decode(local)}');
+    expect(
+      cliProblem(protocolCodex, detail, local: true),
+      'Codex CLI: $detail',
+    );
+    expect(cliProblem(protocolCodex, '401'), contains('codex login'));
+    final clean = cliProblem(
+      protocolCodex,
+      '无法连接 Bearer sample-key api_key=fake-key',
+    );
+    expect(clean, contains('无法连接'));
+    expect(clean, isNot(contains('sample-key')));
+    expect(clean, isNot(contains('fake-key')));
+  });
+
+  test('逐行接收 JSON；分块和末行无换行都不丢字，非法字节不能变成回复', () async {
+    final first = utf8.encode('{"text":"好"}');
+    final output = cliProtocolLines(
+      Stream.fromIterable([
+        first.sublist(0, 10),
+        [...first.sublist(10), 13, 10, ...utf8.encode('{"id":2}\n{"id":3}')],
+      ]),
+      protocolCodex,
+    );
+    expect(await output.map(jsonDecode).toList(), [
+      {'text': '好'},
+      {'id': 2},
+      {'id': 3},
+    ]);
+    final broken = cliProtocolLines(
+      Stream.value([...utf8.encode('{"private":"'), 255, 34, 125]),
+      protocolCodex,
+    );
+    await expectLater(
+      broken.toList(),
+      throwsA(
+        isA<LlmException>().having(
+          (e) => e.message,
+          '不回显损坏的协议数据',
+          isNot(contains('private')),
+        ),
+      ),
+    );
   });
 
   test('设置里存得住这两种协议', () {
