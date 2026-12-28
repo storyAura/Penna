@@ -470,6 +470,7 @@ extension StudioContext on StudioViewModel {
     List<Map<String, String>> messages, {
     Map<int, List<LlmImage>> images = const {},
     String? piercing,
+    String codexSpeed = '',
     bool webSearch = false,
     bool document = false,
     String? piercingMode,
@@ -588,7 +589,12 @@ extension StudioContext on StudioViewModel {
               },
         // 搜索只是查资料,用不着多想。
         effort: webSearch ? null : cfg.thinking,
-        serviceTier: llm.protocol == protocolGoogle ? llm.serviceTier : '',
+        serviceTier: switch (llm.protocol) {
+          protocolGoogle => llm.serviceTier,
+          protocolCodex when llm == chain.first && model == llm.models.first =>
+            codexSpeed,
+          _ => '',
+        },
         tools: mcpTools,
         toolsPrompt: mcpPrompt,
         toolsNote: mcpTools.isEmpty ? '' : mcpNativeNote,

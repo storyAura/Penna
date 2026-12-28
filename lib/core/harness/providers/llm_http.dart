@@ -116,6 +116,7 @@ class LlmRequest {
   }
 
   /// Google 接口的用量档位:空串是自动(不传);standard、flex、priority 见 `gemini_provider.dart`。
+  /// 主聊天首选 Codex:空串跟随本机,standard 或 fast 仅覆盖当前请求。
   final String serviceTier;
 
   /// 已经出了字,但这条回复没写完时调用。

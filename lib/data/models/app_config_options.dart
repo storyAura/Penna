@@ -152,6 +152,9 @@ const defaultGrokModel = 'grok-4.7';
 const protocolClaudeCode = 'claude-code';
 const protocolCodex = 'codex';
 
+/// 空串跟随本机 Codex。生成速度与思考强度相互独立。
+const codexSpeeds = ['', 'standard', 'fast'];
+
 /// 模型名写这个时用命令行自己的默认模型。
 const cliDefaultModel = 'default';
 

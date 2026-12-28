@@ -394,6 +394,7 @@ extension StudioChat on StudioViewModel {
         if (resume) {'role': 'user', 'content': _continuePrompt},
       ],
       images: _imagesOf(sent),
+      codexSpeed: layoutOnly || mangaOnly ? '' : cfg.codexSpeed,
       document: cfg.piercing,
       tools: true,
       onUsage: (u) {

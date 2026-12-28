@@ -105,6 +105,13 @@ List<String> codexCliArgs(LlmRequest req, List<String> imageFiles) => [
     '-c',
     'model_reasoning_effort="$effort"',
   ],
+  // 跟随时不传。标准必须显式覆盖，否则会沿用全局的快速档。
+  if (req.serviceTier == 'standard' || req.serviceTier == 'fast') ...[
+    '-c',
+    req.serviceTier == 'fast'
+        ? 'service_tier="fast"'
+        : 'service_tier="default"',
+  ],
   // 提示词从标准输入读;图放在最后(-i 后面跟几个文件)。
   '-',
   if (imageFiles.isNotEmpty) ...['-i', ...imageFiles],
