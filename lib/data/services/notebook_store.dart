@@ -79,21 +79,46 @@ class NotebookStore extends ChangeNotifier {
 
   /// Agent 存一条:按名字找本子(没有就新建),本子里有同名的条目就换内容,
   /// 没有(或 [title] 空着)就接在最后。名字比的时候不分大小写、不看首尾空白。
-  void putNote(String bookName, String title, String text) {
+  void putNote(String bookName, String title, String text) =>
+      putNotes([(book: bookName, title: title, text: text)]);
+
+  /// 同一轮回复先合并,只写盘、通知一次。失败时保留原来的整本内容。
+  bool putNotes(List<({String book, String title, String text})> saves) {
+    if (saves.isEmpty) return true;
     String key(String s) => s.trim().toLowerCase();
-    // 模型照系统提示抄名字时常连书名号一起写(「风格」)。
-    final name = bookName.replaceAll(RegExp('[「」『』]'), '').trim();
-    final book =
-        _books.where((b) => key(b.name) == key(name)).firstOrNull?.id ??
-        addBook(name);
-    final notes = _books.firstWhere((b) => b.id == book).notes;
-    final same = title.trim().isEmpty
-        ? null
-        : notes.where((n) => key(n.title) == key(title)).firstOrNull;
-    // 新建的本子自带一条空的:先用它。
-    final blank = notes.where((n) => n.title.isEmpty && n.text.isEmpty);
-    final id = same?.id ?? blank.firstOrNull?.id ?? addNote(book);
-    updateNote(book, id, title: title.trim(), text: text);
+    final next = [..._books];
+    for (final s in saves) {
+      // 模型照系统提示抄名字时常连书名号一起写(「风格」)。
+      final name = s.book.replaceAll(RegExp('[「」『』]'), '').trim();
+      final bookKey = key(name), titleKey = key(s.title);
+      final i = next.indexWhere((b) => key(b.name) == bookKey);
+      final book = i < 0 ? null : next[i];
+      final notes = <Note>[...?book?.notes];
+      var at = titleKey.isEmpty
+          ? -1
+          : notes.indexWhere((n) => key(n.title) == titleKey);
+      if (at < 0) {
+        at = notes.indexWhere((n) => n.title.isEmpty && n.text.isEmpty);
+      }
+      final id = at < 0 ? _newId() : notes[at].id;
+      final note = (id: id, title: s.title.trim(), text: s.text);
+      if (at < 0) {
+        notes.add(note);
+      } else {
+        notes[at] = note;
+      }
+      final updated = (
+        id: book?.id ?? _newId(),
+        name: book?.name ?? name,
+        notes: List<Note>.unmodifiable(notes),
+      );
+      if (i < 0) {
+        next.add(updated);
+      } else {
+        next[i] = updated;
+      }
+    }
+    return _set(next, requireSave: true);
   }
 
   void removeNote(String book, String note) => _edit(
@@ -108,23 +133,27 @@ class NotebookStore extends ChangeNotifier {
   void _edit(String id, Notebook Function(Notebook) change) =>
       _set([for (final b in _books) b.id == id ? change(b) : b]);
 
-  void _set(Iterable<Notebook> next) {
-    _books = List.unmodifiable(next);
+  bool _set(Iterable<Notebook> next, {bool requireSave = false}) {
+    final books = List<Notebook>.unmodifiable(next);
+    final saved = _save(books);
+    // 手工输入即使没存上也留在编辑框里,下一次输入时一起重试。
+    if (!saved && requireSave) return false;
+    _books = books;
     notifyListeners();
-    _save();
+    return saved;
   }
 
   // ponytail: 每打一个字都把整个文件重写一遍;记的东西多到打字发卡时再改成停笔后再存。
-  void _save() {
+  bool _save(List<Notebook> books) {
     final file = this.file;
-    if (file == null) return;
+    if (file == null) return true;
     try {
       file.parent.createSync(recursive: true);
       // 先写临时文件再改名:写到一半断电也不会留下半个文件。
       final temp = File('${file.path}.tmp')
         ..writeAsStringSync(
           jsonEncode([
-            for (final b in _books)
+            for (final b in books)
               {
                 'id': b.id,
                 'name': b.name,
@@ -136,8 +165,10 @@ class NotebookStore extends ChangeNotifier {
           ]),
         );
       temp.renameSync(file.path);
+      return true;
     } on FileSystemException catch (e) {
       debugPrint(tr('记事本没存上:{0}', [e.message]));
+      return false;
     }
   }
 

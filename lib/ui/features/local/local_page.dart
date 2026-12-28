@@ -13,6 +13,7 @@ import '../../../core/harness/providers/llm_http.dart';
 import '../../../data/models/app_config.dart';
 import '../../../data/services/config_service.dart';
 import '../../core/image_drop.dart';
+import '../../core/scroll_strip.dart';
 import '../../core/smooth_scroll.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -74,7 +75,8 @@ class _LocalPageState extends State<LocalPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            ScrollStrip(
+              gap: 0,
               children: [
                 Text(
                   tr('本地反推'),
@@ -89,7 +91,11 @@ class _LocalPageState extends State<LocalPage> {
                   PennaChip(
                     label: label,
                     selected: _tab == i,
-                    onTap: () => setState(() => _tab = i),
+                    onTap: () {
+                      if (_tab == i) return;
+                      _scroll.jumpTo(0);
+                      setState(() => _tab = i);
+                    },
                   ),
                   const SizedBox(width: 6),
                 ],

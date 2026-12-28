@@ -76,6 +76,7 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final service = widget.service;
+    final tabs = _tabs;
     return Row(
       // 内容不满一屏时也贴着顶部,而不是被竖直居中。
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -98,21 +99,28 @@ class _SettingsPageState extends State<SettingsPage> {
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                 ),
               ),
-              TourSpot(
-                'settings.tabs',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var i = 0; i < _tabs.length; i++)
-                      _TabItem(
-                        tab: _tabs[i],
-                        selected: i == _tab,
-                        onTap: () => setState(() => _tab = i),
-                      ),
-                  ],
+              Expanded(
+                child: SingleChildScrollView(
+                  child: TourSpot(
+                    'settings.tabs',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final (i, tab) in tabs.indexed)
+                          _TabItem(
+                            tab: tab,
+                            selected: i == _tab,
+                            onTap: () {
+                              if (i == _tab) return;
+                              _scroll.jumpTo(0);
+                              setState(() => _tab = i);
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-              const Spacer(),
               if (widget.onTutorial case final start?)
                 TourSpot(
                   'settings.tutorial',
@@ -144,7 +152,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 constraints: BoxConstraints(
                   maxWidth: switch (_tab) {
                     0 => llmSectionMaxWidth,
-                    _ when _tab == _tabs.length - 1 => appSectionMaxWidth,
+                    _ when _tab == tabs.length - 1 => appSectionMaxWidth,
                     _ => 760,
                   },
                 ),
@@ -200,7 +208,8 @@ class _TabItem extends StatelessWidget {
           child: GestureDetector(
             onTap: onTap,
             child: AnimatedContainer(
-              duration: Motion.base,
+              duration: Motion.of(context, Motion.base),
+              curve: Motion.swift,
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: selected ? PennaColors.primaryBg : PennaColors.card,

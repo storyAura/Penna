@@ -10,6 +10,7 @@ import 'package:penna/core/harness/providers/llm_router.dart';
 import 'package:penna/core/harness/providers/openai_provider.dart';
 import 'package:penna/core/harness/providers/responses_provider.dart';
 import 'package:penna/data/models/app_config.dart';
+import 'package:penna/ui/features/studio/side_chat.dart';
 import 'package:penna/ui/features/studio/studio_view_model.dart';
 
 import 'fixtures.dart';
@@ -227,6 +228,85 @@ void main() {
     expect(bad.text, contains('没有这个城市'));
     final missing = await hub.call((tool: 'nope', args: {}, problem: null));
     expect(missing.failed, isTrue);
+  });
+
+  test('令牌或启动环境改变时旧工具立即失效,新配置不受旧失败的冷却时间影响', () async {
+    var config = const AppConfig(
+      mcpServers: [
+        McpServer(id: 'a', name: 'remote', url: 'http://local'),
+        McpServer(
+          id: 'b',
+          name: 'local',
+          transport: mcpStdio,
+          command: 'example',
+        ),
+      ],
+    );
+    final hub = McpHub(
+      () => config,
+      list: (s, secrets) async {
+        final value = secrets[s.id == 'a' ? mcpTokenKey('a') : mcpEnvKey('b')];
+        if (value == null) throw const McpException('未配置');
+        return [McpTool(value, '')];
+      },
+    );
+    await hub.refresh();
+    config = config
+        .setSecret(mcpTokenKey('a'), 'old')
+        .setSecret(mcpEnvKey('b'), 'env');
+    await hub.refresh();
+    expect(hub.tools.map((t) => t.name), ['mcp_remote_old', 'mcp_local_env']);
+    config = config
+        .setSecret(mcpTokenKey('a'), 'new')
+        .setSecret(mcpEnvKey('b'), 'newenv');
+    expect(hub.tools, isEmpty);
+    await hub.refresh();
+    expect(hub.tools.map((t) => t.name), [
+      'mcp_remote_new',
+      'mcp_local_newenv',
+    ]);
+  });
+
+  test('主副聊天停止后,不再执行这一轮剩下的外接工具', () async {
+    for (final secondary in [false, true]) {
+      final config = tempConfig()
+        ..update(
+          const AppConfig()
+              .putLlm(_llm)
+              .copyWith(
+                mcpServers: const [
+                  McpServer(id: '1', name: 'Weather', url: 'http://w'),
+                ],
+              ),
+        );
+      final first = Completer<String>();
+      var calls = 0;
+      final hub = McpHub(
+        () => config.config,
+        list: (_, _) async => const [McpTool('get_weather', '')],
+        call: (_, _, _, _) async {
+          calls++;
+          return first.future;
+        },
+      );
+      await hub.refresh();
+      const call = '<mcp-call tool="mcp_Weather_get_weather">{}</mcp-call>';
+      final vm = StudioViewModel(
+        config: config,
+        streamChat: (_) => Stream.value('$call$call'),
+      )..mcp = hub;
+      final side = SideChat(vm);
+      addTearDown(vm.dispose);
+      addTearDown(side.dispose);
+      secondary ? side.send('查两次') : vm.send('查两次');
+      await pumpEventQueue();
+      expect(calls, 1);
+      secondary ? side.stop() : vm.stop();
+      first.complete('晴');
+      await pumpEventQueue();
+      expect(calls, 1);
+      expect((secondary ? side.messages : vm.messages).last.stopped, isTrue);
+    }
   });
 
   test('对话里:请求带着工具表,回复里的调用替模型做完,结果交还,模型接着写', () async {

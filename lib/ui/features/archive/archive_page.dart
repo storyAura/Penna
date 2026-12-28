@@ -627,7 +627,7 @@ class _ArchivePageState extends State<ArchivePage> {
             children: [
               PennaBar(
                 color: PennaColors.card,
-                children: [
+                leading: [
                   Icon(
                     Icons.inventory_2_outlined,
                     size: 15,
@@ -664,8 +664,9 @@ class _ArchivePageState extends State<ArchivePage> {
                     ),
                     const SizedBox(width: 6),
                   ],
-                  if (_kind != _imagesKind) ...[
-                    const SizedBox(width: 4),
+                ],
+                children: [
+                  if (_kind != _imagesKind)
                     Text(
                       tr('{0} 个系列 · {1} 条', [categories.length, all.length]),
                       style: TextStyle(
@@ -673,7 +674,6 @@ class _ArchivePageState extends State<ArchivePage> {
                         color: PennaColors.slate500,
                       ),
                     ),
-                  ],
                 ],
               ),
               if (_kind == _imagesKind)

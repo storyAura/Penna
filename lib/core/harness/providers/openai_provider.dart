@@ -22,8 +22,9 @@ String? _messageText(Object? message) => switch (message) {
 };
 
 /// 取出一行 SSE 里的增量文本;不是内容行(注释、心跳、空行)返回 null。
-String? parseSseLine(String line) {
-  final json = sseJson(line);
+String? parseSseLine(String line) => _textDelta(sseJson(line));
+
+String? _textDelta(Object? json) {
   if (json is! Map) return null;
   final error = json['error'];
   if (error != null) {
@@ -117,12 +118,11 @@ Future<LlmRequest> localReadable(LlmRequest req) async {
     for (final MapEntry(:key, :value) in req.images.entries)
       key: [
         for (final i in value)
-          _unreadable(i)
-              ? (
-                  mime: 'image/png',
-                  bytes: await pngOf(i.mime, i.bytes) ?? i.bytes,
-                )
-              : i,
+          if (_unreadable(i) ? await pngOf(i.mime, i.bytes) : null
+              case final png?)
+            (mime: 'image/png', bytes: png)
+          else
+            i,
       ],
   });
 }
@@ -251,7 +251,7 @@ Stream<String> _send(
         }
       }
     }
-    final said = parseSseLine(line) ?? '';
+    final said = _textDelta(json) ?? '';
     // 思考(reasoning_content)也给用户看,但不算出了字。
     final delta = thoughts.add(
       thought: req.thoughts ? parseSseThought(json) : '',

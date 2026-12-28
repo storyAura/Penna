@@ -27,6 +27,28 @@ StudioViewModel _studio(
 String _text(DraftPage p) => p.blocks.map((b) => b.text).join();
 
 void main() {
+  test('打断后切换对话,排队的消息只在原对话里继续', () async {
+    final replies = <StreamController<String>>[];
+    final vm = _studio((_) {
+      replies.add(StreamController<String>());
+      return replies.last.stream;
+    });
+    vm.send('甲');
+    final first = vm.chatId;
+    vm.send('甲的附件说明');
+    vm.stop();
+    expect(vm.newChat(), isTrue);
+    expect(vm.outbox, isEmpty);
+    vm.send('乙');
+    await replies.last.close();
+    await pumpEventQueue();
+    expect(replies, hasLength(2));
+    expect(vm.openChat(first), isTrue);
+    expect(vm.outbox.single.text, '甲的附件说明');
+    vm.deleteChat(first);
+    expect(vm.outbox, isEmpty);
+  });
+
   test('Agent 一条回复新开页、起名、写入:操作记录里是一笔,一次撤干净,还能重做', () async {
     final vm = _studio(
       (_) => Stream.value('<draft page="新" name="兔女郎">\n【主体】a bunny\n</draft>'),

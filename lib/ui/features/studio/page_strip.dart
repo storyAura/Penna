@@ -60,7 +60,6 @@ class _PageStripState extends State<PageStrip> {
   bool get tips => widget.tips;
 
   /// 多选中的页(`pages` 的下标)。做完一次批量操作、单击换页就清掉。
-  // ponytail: 按下标记,选着的时候 Agent 加了页,选中的会错位;做完一件事就清掉,够用。
   // 记在 vm 上:下半区的「出选中的图」也要看(2026-11-25)。
   Set<int> get _picked => vm.pickedPages.value;
   set _picked(Set<int> v) => vm.pickedPages.value = v;
@@ -79,6 +78,7 @@ class _PageStripState extends State<PageStrip> {
 
   /// 别处(「出选中的图」)清掉了选择,页签跟着变。
   void _onPicked() {
+    if (_picked.isEmpty) _anchor = null;
     if (mounted) setState(() {});
   }
 
@@ -132,6 +132,7 @@ class _PageStripState extends State<PageStrip> {
 
   /// 多选时右键:对选中的几页一起做。
   Future<void> _batchMenu(BuildContext context, Offset at) async {
+    final order = vm.pageOrder;
     final which = _picked;
     final generate = tr('出图({0} 张)', [which.length]);
     // 面板上开着出图插件时多一项用它出(2026-12-11 用户要求)。
@@ -151,11 +152,11 @@ class _PageStripState extends State<PageStrip> {
       tr('删除选中的页'),
       tr('取消选择'),
     ]);
-    if (!context.mounted || picked == null) return;
+    if (!context.mounted || picked == null || order != vm.pageOrder) return;
     if (picked == tr('移到别的系列…')) return _moveTo(context, which);
     if (picked == tr('批量改名')) {
       final name = await askName(context, tr('这几页的名字'), '');
-      if (name != null) vm.renamePages(which, name);
+      if (name != null && order == vm.pageOrder) vm.renamePages(which, name);
       if (context.mounted) _do(context, null);
       return;
     }
@@ -168,7 +169,9 @@ class _PageStripState extends State<PageStrip> {
       )) {
         return;
       }
-      if (context.mounted) _do(context, vm.removePages(which));
+      if (context.mounted && order == vm.pageOrder) {
+        _do(context, vm.removePages(which));
+      }
       return;
     }
     if (picked == generate) return _generate(context, which);
@@ -177,6 +180,7 @@ class _PageStripState extends State<PageStrip> {
   }
 
   Future<void> _pageMenu(BuildContext context, Offset at, int i) async {
+    final order = vm.pageOrder;
     if (_picked.length > 1 && _picked.contains(i)) {
       return _batchMenu(context, at);
     }
@@ -194,7 +198,7 @@ class _PageStripState extends State<PageStrip> {
       tr('删除这一页'),
       tr('删除整个系列'),
     ]);
-    if (!context.mounted || picked == null) return;
+    if (!context.mounted || picked == null || order != vm.pageOrder) return;
     if (picked == tr('出图')) return _generate(context, [i]);
     if (picked == viaPlugin) return _generate(context, [i], plugin!.id);
     if (picked == tr('移到别的系列…')) return _moveTo(context, [i]);
@@ -213,7 +217,9 @@ class _PageStripState extends State<PageStrip> {
         )) {
       return;
     }
-    if (context.mounted) _do(context, vm.removePage(i));
+    if (context.mounted && order == vm.pageOrder) {
+      _do(context, vm.removePage(i));
+    }
   }
 
   Future<void> _seriesMenu(BuildContext context, Offset at, int series) async {
@@ -238,12 +244,13 @@ class _PageStripState extends State<PageStrip> {
   }
 
   Future<void> _renamePage(BuildContext context, int i) async {
+    final order = vm.pageOrder;
     final name = await askName(
       context,
       tr('第 {0} 页的名字', [vm.pageNumber(i)]),
       vm.pages[i].name,
     );
-    if (name != null) vm.renamePage(i, name);
+    if (name != null && order == vm.pageOrder) vm.renamePage(i, name);
   }
 
   Future<void> _renameSeries(BuildContext context, int series) async {
@@ -290,6 +297,7 @@ class _PageStripState extends State<PageStrip> {
     required String title,
     bool others = false,
   }) async {
+    final order = vm.pageOrder;
     final picked = await showDialog<int>(
       context: context,
       builder: (_) => _SeriesFinder(
@@ -299,7 +307,7 @@ class _PageStripState extends State<PageStrip> {
         groups: () => _groups,
       ),
     );
-    return picked == null
+    return picked == null || order != vm.pageOrder
         ? null
         : groups.firstWhere((group) => group.first == picked);
   }
@@ -325,7 +333,7 @@ class _PageStripState extends State<PageStrip> {
       others: true,
     );
     if (group != null && context.mounted) {
-      _do(context, vm.movePages(which, group.last));
+      _do(context, vm.movePages(which, group.last, append: true));
     }
   }
 
@@ -349,22 +357,16 @@ class _PageStripState extends State<PageStrip> {
   Widget build(BuildContext context) {
     _autoArchive();
     final pages = vm.pages;
-    // 选中的页被删掉了:等这一帧画完再清(画的时候通知别人会报错)。
-    if (_picked.any((i) => i >= pages.length)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _picked = const {};
-      });
-    }
-    if ((_anchor ?? 0) >= pages.length) _anchor = null;
     final groups = _groups;
+    final tint = _tintOf(vm.series);
     Widget frameOf(int g, List<int> group) => _SeriesFrame(
-      tint: _tintOf(pages[group.first].series),
+      tint: tint,
       current: true,
       children: [
         _SeriesSwitch(
           name: vm.seriesName(pages[group.first].series),
           pinned: vm.seriesPinned(pages[group.first].series),
-          tint: _tintOf(pages[group.first].series),
+          tint: tint,
           index: g,
           total: groups.length,
           onStep: (by) =>
@@ -379,9 +381,9 @@ class _PageStripState extends State<PageStrip> {
             animate: vm.isStreaming,
             child: _PageChip(
               index: i,
-              number: vm.pageNumber(i),
+              number: i - group.first + 1,
               name: pages[i].name,
-              tint: _tintOf(pages[group.first].series),
+              tint: tint,
               selected: i == vm.pageIndex,
               picked: _picked.contains(i),
               // 拖着的是选中的一页时,选中的几页一起走。
@@ -401,7 +403,7 @@ class _PageStripState extends State<PageStrip> {
         _IconChip(
           icon: Icons.add,
           tip: tr('在这个系列里加一页'),
-          color: _tintOf(pages[group.first].series).text,
+          color: tint.text,
           onTap: () =>
               _do(context, vm.addPage(toSeries: pages[group.first].series)),
         ),

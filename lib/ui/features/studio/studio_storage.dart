@@ -32,20 +32,51 @@ extension StudioStorage on StudioViewModel {
       for (final c in _archive)
         if (_closedTabs.contains(c.id)) c.id,
     ],
-    'messages': [for (final m in _messages) m.toJson(files: _files)],
-    'chats': [
-      for (final c in _archive)
-        {
-          'id': c.id,
-          'messages': [for (final m in c.messages) m.toJson(files: _files)],
-        },
-    ],
+    ..._chatJson(_messages),
+    'chats': [for (final c in _archive) _chatJson(c.messages, id: c.id)],
     'prompts': [
       for (final p in _promptLog)
         {'time': p.time.toIso8601String(), 'text': p.text},
     ],
     if (_side.now case final c?) 'sideChat': _sessionJson(c),
     'sideChats': [for (final c in _side.past) _sessionJson(c)],
+  };
+
+  String? _stampFor(ChatMessage reply) =>
+      _targetOf(reply) == mangaTarget ? manga!.targetStamp : null;
+
+  // 翻页时各版回复会换位置,把目标跟着中断的那条消息存,不能借用当前版的。
+  Map<String, dynamic> _alternateJson(ChatMessage message) {
+    final data = message.toJson(files: _files, encodeAlternate: _alternateJson);
+    if (partialReply(message) != null) data['mangaTarget'] = _stampFor(message);
+    return data;
+  }
+
+  ChatMessage _readAlternate(Map<String, dynamic> data) {
+    final message = ChatMessage.fromJson(
+      data,
+      files: _files,
+      decodeAlternate: _readAlternate,
+    );
+    if (partialReply(message) != null &&
+        manga!.matchesTarget(data['mangaTarget'])) {
+      _rememberTarget(message, mangaTarget);
+    }
+    return message;
+  }
+
+  // null 表示保存时分镜已经变了,和没有这个字段的旧存档区分开。
+  Map<String, dynamic> _chatJson(List<ChatMessage> chat, {String? id}) => {
+    'id': ?id,
+    'messages': [
+      for (final m in chat)
+        m.toJson(
+          files: _files,
+          encodeAlternate: mangaOnly ? _alternateJson : null,
+        ),
+    ],
+    if (mangaOnly && chat.isNotEmpty && partialReply(chat.last) != null)
+      'mangaTarget': _stampFor(chat.last),
   };
 
   /// 副聊天要存的:建好了问它要最新的,还没建就是读回来的那份。
@@ -59,10 +90,28 @@ extension StudioStorage on StudioViewModel {
 
   /// 用 [toJson] 存下的内容换掉当前的工作台。格式不对时抛异常,什么都不改。
   void restore(Map<String, dynamic> j) {
-    List<ChatMessage> messages(Object? list) => List.unmodifiable([
-      for (final m in (list as List?) ?? const [])
-        ChatMessage.fromJson(m as Map<String, dynamic>, files: _files),
-    ]);
+    List<ChatMessage> messages(Object? list, {bool main = false}) =>
+        List.unmodifiable([
+          for (final m in (list as List?) ?? const [])
+            ChatMessage.fromJson(
+              m as Map<String, dynamic>,
+              files: _files,
+              decodeAlternate: main && mangaOnly ? _readAlternate : null,
+            ),
+        ]);
+    List<ChatMessage> chat(Map data, {bool active = false}) {
+      final items = messages(data['messages'], main: true);
+      if (!mangaOnly || items.isEmpty || partialReply(items.last) == null) {
+        return items;
+      }
+      // 作品先于对话读回。旧存档没有标记,只认关窗时打开的这场对话。
+      final matches = data.containsKey('mangaTarget')
+          ? manga!.matchesTarget(data['mangaTarget'])
+          : active;
+      if (matches) _rememberTarget(items.last, mangaTarget);
+      return items;
+    }
+
     List<Block> blocksOf(Object? list) => List.unmodifiable([
       for (final b in (list as List?) ?? const [])
         (text: b['text'] as String, pinned: b['pinned'] as bool),
@@ -88,10 +137,10 @@ extension StudioStorage on StudioViewModel {
       for (final c in ((j['seriesChats'] as Map?) ?? const {}).values)
         (id: c['id'] as String, messages: messages(c['messages'])),
     ];
-    final current = messages(j['messages']);
+    final current = chat(j, active: true);
     final archive = List<ChatSession>.unmodifiable([
       for (final c in (j['chats'] as List?) ?? const [])
-        (id: c['id'] as String, messages: messages(c['messages'])),
+        (id: c['id'] as String, messages: chat(c)),
       ...fromSeries,
     ]);
     ChatSession session(Object? c) =>
@@ -130,6 +179,8 @@ extension StudioStorage on StudioViewModel {
       for (final s in (j['seriesPinned'] as List?) ?? const [])
         if (s is int) s,
     });
+    _outboxes.clear();
+    _pageOrderChanged();
     _pages = pages;
     _page = page;
     _batch = batch;
@@ -177,6 +228,7 @@ extension StudioStorage on StudioViewModel {
     _messages = next?.messages ?? const [];
     _quote = null;
     if (next == null) _resetBatch();
+    _pruneOutboxes();
     // 重新打开的对话又占一个标签。
     _closedTabs = Set.unmodifiable({..._closedTabs}..remove(_chatId));
     _changed();
@@ -206,9 +258,6 @@ extension StudioStorage on StudioViewModel {
     return true;
   }
 
-  /// 眼前这场对话的编号;对话标签用它认出哪个是当前的。
-  String get chatId => _chatId;
-
   /// 删掉一场对话。删的是眼前这场时,换到最近的另一场上(没有就开一场新的);
   /// 生成中删不了眼前这场,返回 false。
   bool deleteChat(String id) {
@@ -224,7 +273,12 @@ extension StudioStorage on StudioViewModel {
     } else {
       _archive = List.unmodifiable(_archive.where((c) => c.id != id));
     }
-    _closedTabs = Set.unmodifiable({..._closedTabs}..remove(id));
+    _outboxes.remove(id);
+    _closedTabs = Set.unmodifiable(
+      {..._closedTabs}
+        ..remove(id)
+        ..remove(_chatId),
+    );
     _log(tr('删除一场对话'), before: before);
     _changed();
     return true;

@@ -254,7 +254,13 @@ extension LocalTagger on LocalModel {
       }
       if (_disposed) return null;
       final model = _tagger!;
-      final pixelsIn = model.inputs.first;
+      // 双输入模型可能先声明 padding_mask。形状和喂入的名字必须来自同一项。
+      final pixelsIn = model.inputs.firstWhere(
+        (i) => i.name.toLowerCase() == 'pixel_values',
+        orElse: () => model.inputs.firstWhere(
+          (i) => i.name.toLowerCase() != 'padding_mask',
+        ),
+      );
       final layout = inputLayout(
         pixelsIn.shape,
         fallback: taggerFallbackSize(m),
@@ -276,14 +282,7 @@ extension LocalTagger on LocalModel {
           .where((i) => i.name.toLowerCase() == 'padding_mask')
           .firstOrNull;
       final scores = await model.run({
-        model.inputs
-                .where((i) => i.name.toLowerCase() == 'pixel_values')
-                .firstOrNull
-                ?.name ??
-            pixelsIn.name: (
-          data: input.pixels,
-          shape: input.shape,
-        ),
+        pixelsIn.name: (data: input.pixels, shape: input.shape),
         if (mask != null && input.mask != null)
           mask.name: (data: input.mask!, shape: [1, layout.size, layout.size]),
       });

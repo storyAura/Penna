@@ -147,21 +147,21 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  int _page = _studio;
+  final _page = ValueNotifier(_studio);
 
   /// 教程开着;关掉时回到开始前那一页。
   late bool _touring = widget.showTutorial;
   int _tourFrom = _studio;
 
   void _startTour() => setState(() {
-    _tourFrom = _page;
+    _tourFrom = _page.value;
     _touring = true;
   });
 
   void _endTour() {
     setState(() {
       _touring = false;
-      _page = _tourFrom;
+      _go(_tourFrom);
     });
     final cfg = widget.config.config;
     if (!cfg.tutorialSeen) {
@@ -209,7 +209,7 @@ class _AppShellState extends State<AppShell> {
   late final _local =
       widget.local ?? LocalModel(streamChat: widget.vm.streamChat);
 
-  void _go(int page) => setState(() => _page = page);
+  void _go(int page) => _page.value = page;
 
   /// 漫画分镜交过来的一个系列:在区域控制另起一个系列、一页一张放上去,换到 [open] 那页,
   /// 再请那边的 Agent 照分镜写完那一页(附人偶参考图)。
@@ -241,6 +241,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    _page.dispose();
     _toChat.dispose();
     super.dispose();
   }
@@ -262,6 +263,14 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  /// 切页只更新可见性和焦点。页面本身仍监听数据和设置,不随导航一同重建。
+  /// 工作流编辑器还要按激活状态启停 WebView,单独接收页号。
+  Widget _pane(int id, Widget child) => ValueListenableBuilder(
+    valueListenable: _page,
+    child: child,
+    builder: (_, page, child) => _Page(active: page == id, child: child!),
+  );
+
   Widget _body() {
     return ListenableBuilder(
       listenable: widget.config,
@@ -274,19 +283,22 @@ class _AppShellState extends State<AppShell> {
               children: [
                 TourSpot(
                   'nav',
-                  child: _NavRail(
-                    page: _page,
-                    order: widget.config.config.navOrder,
-                    onSelect: _go,
+                  child: ValueListenableBuilder(
+                    valueListenable: _page,
+                    builder: (_, page, _) => _NavRail(
+                      page: page,
+                      order: widget.config.config.navOrder,
+                      onSelect: _go,
+                    ),
                   ),
                 ),
                 Expanded(
                   // 几页都一直留着,切去设置时工作台的输入和滚动位置不丢。
                   child: Stack(
                     children: [
-                      _Page(
-                        active: _page == _studio,
-                        child: StudioPage(
+                      _pane(
+                        _studio,
+                        StudioPage(
                           vm: widget.vm,
                           config: widget.config,
                           archive: _archive,
@@ -295,17 +307,20 @@ class _AppShellState extends State<AppShell> {
                           inbox: _toChat,
                         ),
                       ),
-                      _Page(
-                        active: _page == _flowPage,
-                        child: FlowEditorPage(
-                          active: _page == _flowPage,
-                          runner: widget.vm.comfy,
-                          prompt: () => widget.vm.comfyPrompt,
+                      ValueListenableBuilder(
+                        valueListenable: _page,
+                        builder: (_, page, _) => _Page(
+                          active: page == _flowPage,
+                          child: FlowEditorPage(
+                            active: page == _flowPage,
+                            runner: widget.vm.comfy,
+                            prompt: () => widget.vm.comfyPrompt,
+                          ),
                         ),
                       ),
-                      _Page(
-                        active: _page == _archivePage,
-                        child: ArchivePage(
+                      _pane(
+                        _archivePage,
+                        ArchivePage(
                           archive: _archive,
                           vm: widget.vm,
                           board: _layout,
@@ -324,9 +339,9 @@ class _AppShellState extends State<AppShell> {
                           },
                         ),
                       ),
-                      _Page(
-                        active: _page == _charactersPage,
-                        child: CharactersPage(
+                      _pane(
+                        _charactersPage,
+                        CharactersPage(
                           store: _characters,
                           dict: widget.vm.characterDict,
                           config: widget.vm.config,
@@ -342,9 +357,9 @@ class _AppShellState extends State<AppShell> {
                               ),
                         ),
                       ),
-                      _Page(
-                        active: _page == _localPage,
-                        child: LocalPage(
+                      _pane(
+                        _localPage,
+                        LocalPage(
                           model: _local,
                           config: widget.config,
                           vm: widget.vm,
@@ -355,9 +370,9 @@ class _AppShellState extends State<AppShell> {
                           },
                         ),
                       ),
-                      _Page(
-                        active: _page == _posesPage,
-                        child: PosesPage(
+                      _pane(
+                        _posesPage,
+                        PosesPage(
                           library: _poses,
                           onSend: (image, text) {
                             _go(_studio);
@@ -365,9 +380,9 @@ class _AppShellState extends State<AppShell> {
                           },
                         ),
                       ),
-                      _Page(
-                        active: _page == _layoutPage,
-                        child: LayoutPage(
+                      _pane(
+                        _layoutPage,
+                        LayoutPage(
                           board: _layout,
                           vm: widget.vm,
                           chat: _layoutChat,
@@ -377,9 +392,9 @@ class _AppShellState extends State<AppShell> {
                           onOpenSettings: () => _go(_settings),
                         ),
                       ),
-                      _Page(
-                        active: _page == _mangaPage,
-                        child: MangaWorkbench(
+                      _pane(
+                        _mangaPage,
+                        MangaWorkbench(
                           board: _mangaChat.manga!,
                           chat: _mangaChat,
                           config: widget.config,
@@ -389,13 +404,10 @@ class _AppShellState extends State<AppShell> {
                           onToStudio: _mangaToStudio,
                         ),
                       ),
-                      _Page(
-                        active: _page == _notebookPage,
-                        child: NotebookPage(store: _notebooks),
-                      ),
-                      _Page(
-                        active: _page == _settings,
-                        child: SettingsPage(
+                      _pane(_notebookPage, NotebookPage(store: _notebooks)),
+                      _pane(
+                        _settings,
+                        SettingsPage(
                           service: widget.config,
                           skills: widget.skills,
                           local: _local,
@@ -429,7 +441,7 @@ class _AppShellState extends State<AppShell> {
   }
 }
 
-/// 一页内容:切入时淡入并轻轻弹上来,切出后不可见也不响应点击。
+/// 一页内容:切入时淡入上移,切出时尽快淡出,不响应点击。
 class _Page extends StatelessWidget {
   const _Page({required this.active, required this.child});
 
@@ -445,11 +457,12 @@ class _Page extends StatelessWidget {
           excluding: !active,
           child: AnimatedOpacity(
             opacity: active ? 1 : 0,
-            duration: Motion.of(context, Motion.base),
+            duration: Motion.of(context, active ? Motion.base : Motion.snap),
+            curve: Curves.easeInOut,
             child: AnimatedSlide(
-              offset: active ? Offset.zero : const Offset(0, 0.02),
+              offset: active ? Offset.zero : const Offset(0, 0.012),
               duration: Motion.of(context, Motion.sheet),
-              curve: Curves.easeOutBack,
+              curve: Motion.enter,
               child: TickerMode(enabled: active, child: child),
             ),
           ),
@@ -505,29 +518,39 @@ class _NavRail extends StatelessWidget {
       ),
       child: Column(
         children: [
-          for (final (i, p) in pages.indexed) ...[
-            if (i > 0)
-              // 换了一组功能时画一道短线,同组的只留间距。
-              pages[i - 1].group == p.group
-                  ? const SizedBox(height: 6)
-                  : Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 7),
-                      child: SizedBox(
-                        width: 20,
-                        child: Divider(height: 1, color: PennaColors.border),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  for (final (i, p) in pages.indexed) ...[
+                    if (i > 0)
+                      // 换了一组功能时画一道短线,同组的只留间距。
+                      pages[i - 1].group == p.group
+                          ? const SizedBox(height: 6)
+                          : Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 7),
+                              child: SizedBox(
+                                width: 20,
+                                child: Divider(
+                                  height: 1,
+                                  color: PennaColors.border,
+                                ),
+                              ),
+                            ),
+                    TourSpot(
+                      'nav.${p.id}',
+                      child: _RailButton(
+                        icon: p.icon,
+                        tooltip: navName(p.id),
+                        selected: page == _pageOf[p.id],
+                        onTap: () => onSelect(_pageOf[p.id]!),
                       ),
                     ),
-            TourSpot(
-              'nav.${p.id}',
-              child: _RailButton(
-                icon: p.icon,
-                tooltip: navName(p.id),
-                selected: page == _pageOf[p.id],
-                onTap: () => onSelect(_pageOf[p.id]!),
+                  ],
+                ],
               ),
             ),
-          ],
-          const Spacer(),
+          ),
           // 模型日志:自动换接口、出错、截断、停止都记在这里。
           TourSpot(
             'nav.log',

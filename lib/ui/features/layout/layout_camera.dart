@@ -32,6 +32,8 @@ const _orbitPerPx = 0.6, _pitchPerPx = 0.4;
 class CameraPanel extends StatefulWidget {
   const CameraPanel({super.key, required this.board});
 
+  static const openWidth = _panelWidth + _railWidth;
+
   final LayoutBoard board;
 
   @override

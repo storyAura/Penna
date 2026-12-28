@@ -142,6 +142,7 @@ extension StudioComfy on StudioViewModel {
   /// 已经不在眼前的对话里(换了对话)就不改,图还在出图列表和文件夹里。
   void Function(ChatMessage Function(ChatMessage)) _updateAt(DateTime at) =>
       (change) {
+        if (_disposed) return;
         final i = _messages.indexWhere((m) => !m.fromUser && m.time == at);
         if (i < 0) return;
         _messages = List.unmodifiable([

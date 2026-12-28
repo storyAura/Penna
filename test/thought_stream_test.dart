@@ -69,6 +69,19 @@ void main() {
     expect(splitThinking(out).rest, '乙的回答');
   });
 
+  test('思考标签分段、大小写和别名不影响备用模型,闭合后出现正文才算开始回答', () async {
+    final answered = <String>[];
+    final out = await streamWithFailover(
+      [('甲', _req('a')), ('乙', _req('b'))],
+      (req) => req.apiKey == 'a'
+          ? Stream.fromIterable(['<REA', 'SONING>', '尝试', '<draft>'])
+          : Stream.fromIterable(['<thought>', '继续', '</thou', 'ght>成功']),
+      onAnswering: answered.add,
+    ).join();
+    expect(answered, ['乙']);
+    expect(splitThinking(out).rest, '成功');
+  });
+
   test('回复说完时记下用了多久,存得回来', () {
     final started = DateTime.now().subtract(const Duration(seconds: 3));
     final m = settleThinking(

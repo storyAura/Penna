@@ -81,19 +81,22 @@ extension StudioNotebook on StudioViewModel {
     if (store == null || _messages.isEmpty) return;
     final saves = splitSaveNote(_messages.last.text).saves;
     if (saves.isEmpty) return;
-    for (final s in saves) {
-      store.putNote(s.book, s.title, s.text);
-    }
+    final saved = store.putNotes(saves);
+    String label(NoteSave s) =>
+        s.title.isEmpty ? s.book : '${s.book} · ${s.title}';
+    final names = saves.map(label).join(tr('、'));
     _updateReply(
       (m) => m.copyWith(
         toolSummary: [
           ?m.toolSummary,
-          tr('已存进记事本:{0}', [
-            saves
-                .map((s) => s.title.isEmpty ? s.book : '${s.book} · ${s.title}')
-                .join(tr('、')),
-          ]),
+          saved ? tr('已存进记事本:{0}', [names]) : tr('记事本没存上:{0}', [names]),
         ].join(' · '),
+        toolDetails: saved
+            ? null
+            : [
+                ...m.toolDetails,
+                for (final s in saves) '${label(s)}\n${s.text}',
+              ],
       ),
     );
   }

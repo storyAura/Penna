@@ -301,7 +301,17 @@ class MangaStory {
     ]);
   }
 
-  bool get isEmpty => step == 0 && !hasSeed && !hasFull && scenes.isEmpty;
+  // 草稿可能还不足以让 Agent 开始写,但已经有用户改过的篇幅、积木或角色。
+  bool get isEmpty =>
+      step == 0 &&
+      length == 8 &&
+      !hasSeed &&
+      cast.isEmpty &&
+      parts.isEmpty &&
+      scenes.isEmpty &&
+      wishes.isEmpty &&
+      blocks.length == defaultMangaBlocks.length &&
+      blocks.indexed.every((e) => e.$2.name == defaultMangaBlocks[e.$1].name);
 
   Map<String, Object?> toJson() => {
     'idea': idea,
@@ -355,7 +365,7 @@ class MangaStory {
                 ),
             ]
           : _withFixed(_blocks(j['blocks'])),
-      cast: _cast(j['cast'] ?? j['characters']),
+      cast: _cast(j['cast'] ?? j['characters'], draft: true),
       parts: _parts(j['parts']),
       scenes: List.unmodifiable([
         for (final x in j['scenes'] as List? ?? const [])
@@ -391,10 +401,10 @@ List<MangaBlock> _withFixed(List<MangaBlock> blocks) => List.unmodifiable([
 ]);
 
 /// 角色:一个个对象;写成一段字的(第一版)一行一个「名字 · 身份、性格」。
-List<MangaRole> _cast(Object? j) => List.unmodifiable([
+List<MangaRole> _cast(Object? j, {bool draft = false}) => List.unmodifiable([
   if (j is List)
     for (final c in j.take(20))
-      if (c is Map && _text(c['name'], 40).isNotEmpty)
+      if (c is Map && (draft || _text(c['name'], 40).isNotEmpty))
         (
           name: _text(c['name'], 40),
           role: _text(c['role'], 200),

@@ -280,6 +280,7 @@ extension StudioDispatch on StudioViewModel {
     var lookups = 0, nudges = 0, resumes = 0;
     var head = '';
     while (true) {
+      if (canceled()) return result('');
       final text = StringBuffer();
       try {
         final stream = streamWithFailover(
@@ -339,7 +340,7 @@ extension StudioDispatch on StudioViewModel {
       head = '';
       if (wantsLookup(reply) && lookups < 2) {
         lookups++;
-        final found = await lookupFor(reply, image: image);
+        final found = await lookupFor(reply, image: image, canceled: canceled);
         if (found != null) {
           say(found.text);
           continue;

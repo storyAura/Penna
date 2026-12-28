@@ -166,6 +166,42 @@ void main() {
       }
     });
 
+    test('连续改设置时每次立即通知,最后一次改动存盘,包括监听器内的更新', () async {
+      final service = tempConfig();
+      addTearDown(() => service.dir.delete(recursive: true));
+      final seen = <String>[];
+      service.addListener(() {
+        final cfg = service.config;
+        seen.add(cfg.fontLatin);
+        if (cfg.fontLatin == 'B') {
+          service.update(cfg.copyWith(fontLatin: 'C'));
+        }
+      });
+      service.update(service.config.copyWith(fontLatin: 'A'));
+      service.update(service.config.copyWith(fontLatin: 'B'));
+      expect(seen, ['A', 'B', 'C']);
+      await service.flushed();
+      final back = ConfigService(dir: service.dir);
+      await back.load();
+      expect(back.config.fontLatin, 'C');
+    });
+
+    test('写盘失败后仍可再次保存最新配置,成功后清除错误', () async {
+      final service = tempConfig();
+      addTearDown(() => service.dir.delete(recursive: true));
+      final blocked = Directory('${service.file.path}.tmp')..createSync();
+      service.update(service.config.copyWith(fontLatin: 'A'));
+      await service.flushed();
+      expect(service.lastError, isNotNull);
+      blocked.deleteSync();
+      service.update(service.config.copyWith(fontLatin: 'B'));
+      await service.flushed();
+      expect(service.lastError, isNull);
+      final back = ConfigService(dir: service.dir);
+      await back.load();
+      expect(back.config.fontLatin, 'B');
+    });
+
     test('指定接口里的某个模型时它排第一,只在用到的那条链上', () {
       const b = LlmProfile(id: 'b', name: 'B', baseUrl: '', model: 'x，y, z');
       final cfg = AppConfig.fromJson(
@@ -187,6 +223,7 @@ void main() {
       service.update(
         const AppConfig().putLlm(llm).setSecret(llmSecretKey('a'), 'sk'),
       );
+      await service.flushed();
       service.update(service.config.removeLlm('a'));
       await service.flushed();
 

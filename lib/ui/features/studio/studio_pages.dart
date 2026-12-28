@@ -129,6 +129,7 @@ extension StudioPages on StudioViewModel {
 
   /// 在 [inSeries] 这个系列的最后插一张空白页,返回它的下标。眼前这一页不变。
   int _insertPage(int inSeries) {
+    _pageOrderChanged();
     final last = _pages.lastIndexWhere((p) => p.series == inSeries);
     final at = last < 0 ? _pages.length : last + 1;
     final current = pages;
@@ -147,6 +148,7 @@ extension StudioPages on StudioViewModel {
     if (isStreaming) return tr('正在生成,稍后再删');
     if (_pages.length == 1) return tr('只剩这一页了');
     _log(tr('删除 {0} · 第 {1} 页', [seriesName(_pages[i].series), pageNumber(i)]));
+    _pageOrderChanged();
     // 先换到留下来的邻居上,再把这一页拿掉。
     if (i == _page) _show(i > 0 ? i - 1 : 1);
     final gone = _pages[i].series;
@@ -161,6 +163,7 @@ extension StudioPages on StudioViewModel {
   /// 删掉整个系列:它的每一页都删,对话不动。
   String? removeSeries(int s) {
     if (isStreaming) return tr('正在生成,稍后再删');
+    _pageOrderChanged();
     final stay = _pages.indexWhere((p) => p.series != s);
     _log(tr('删除「{0}」', [seriesName(s)]));
     if (stay < 0) {
@@ -197,6 +200,7 @@ extension StudioPages on StudioViewModel {
     ];
     if (mates.isEmpty) return tr('这一页已经自成一个系列了');
     _log(tr('{0} · 第 {1} 页脱离系列', [seriesName(from), pageNumber(i)]));
+    _pageOrderChanged();
     final follow = i == _page;
     // 先站到同系列的邻居上,这一页才好拿走。
     if (follow) _show(mates.first);
@@ -278,6 +282,7 @@ extension StudioPages on StudioViewModel {
         [seriesName(_pages[from].series), pageNumber(from), pageNumber(to)],
       ),
     );
+    _pageOrderChanged();
     final moved = pages;
     moved.insert(to, moved.removeAt(from));
     _pages = List.unmodifiable(moved);
@@ -609,13 +614,14 @@ extension StudioPages on StudioViewModel {
   /// ponytail: 按页码远近取,不看内容是否相关;要更准再按角色名挑。
   String get _siblingPages {
     final here = pageNumber(_page);
-    final pages = this.pages;
     final half = config.config.contextPages ~/ 2;
     final near = <String>[];
     final far = <String>[];
-    for (final (i, p) in pages.indexed) {
-      if (i == _page || p.series != series) continue;
-      final n = pageNumber(i);
+    var n = 0;
+    for (final (i, p) in _pages.indexed) {
+      if (p.series != series) continue;
+      n++;
+      if (i == _page) continue;
       final title = '第 $n 页${p.name.isEmpty ? '' : '(${p.name})'}';
       if (half == 0 || (n - here).abs() <= half) {
         near.add(

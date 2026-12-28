@@ -392,7 +392,7 @@ class _LlmCardState extends State<_LlmCard> {
       _protocolRow(tr('账号登录'), _accountProtocols),
       gap,
       Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
             child: PennaField(
@@ -404,7 +404,7 @@ class _LlmCardState extends State<_LlmCard> {
           ),
           const SizedBox(width: 12),
           SizedBox(
-            width: 110,
+            width: 140,
             child: PennaField(
               key: ValueKey('limit-$_rebuilds'),
               label: tr('上下文上限(K)'),

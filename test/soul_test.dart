@@ -32,7 +32,7 @@ void main() {
 
   test('常用角色合成一份:够三次才列出来,不占偏好的条目;能单独删一个', () {
     final soul = SoulStore();
-    soul.noteCharacters(['芙莉莲']);
+    soul.noteCharacters([' 芙莉莲 ', '芙莉莲', '   ']);
     soul.noteCharacters(['芙莉莲', '希罗']);
     expect(soul.cast, isEmpty);
     soul.noteCharacters(['芙莉莲']);
@@ -56,6 +56,21 @@ void main() {
     expect(soul.entries, isEmpty);
   });
 
+  test('没有提到角色时不写盘,重启保留以旧版角色前缀开头的约定和偏好', () async {
+    final dir = Directory.systemTemp.createTempSync('penna-soul');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/soul.json');
+    final store = SoulStore(file);
+    store.noteCharacters([]);
+    expect(file.existsSync(), isFalse);
+    store.remember(soulRule, '常用角色:优先选用自己存的角色');
+    store.remember(soulLike, '常用角色:猫');
+    final back = SoulStore(file);
+    await back.load();
+    expect(back.entries, store.entries);
+    expect(back.cast, isEmpty);
+  });
+
   test('存盘读回一样;读不了的文件留底', () async {
     final dir = Directory.systemTemp.createTempSync('penna-soul');
     addTearDown(() => dir.deleteSync(recursive: true));
@@ -75,11 +90,12 @@ void main() {
     // 旧版:每个常用角色一条偏好,没够数的在 uses 里。读进来并成一份。
     file.writeAsStringSync(
       '{"entries":[{"id":"s1","kind":"like","text":"常用角色:希罗","hits":5},'
-      '{"id":"s2","kind":"like","text":"喜欢水彩","hits":1}],"uses":{"艾玛":2}}',
+      '{"id":"s2","kind":"like","text":"喜欢水彩","hits":1},'
+      '{"id":"s3","kind":"rule","text":"常用角色:鹿"}],"uses":{"艾玛":2}}',
     );
     final old = SoulStore(file);
     await old.load();
-    expect(old.entries.single.text, '喜欢水彩');
+    expect(old.entries.map((e) => e.text), ['喜欢水彩', '常用角色:鹿']);
     expect(old.cast.single, (name: '希罗', count: 7));
     old.noteCharacters(['艾玛']);
     expect(old.cast.map((c) => c.name), ['希罗', '艾玛']);

@@ -148,6 +148,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
   @override
   void initState() {
     super.initState();
+    _chatId = widget.vm.chatId;
     widget.vm.addListener(_followReply);
     widget.input.addListener(_trackMention);
     widget.attach?.addListener(_takeAttach);
@@ -161,8 +162,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
     _reuse(a);
   }
 
-  /// 现在看的这场对话的第一条消息;换了就是换了一场对话。
-  late ChatMessage? _head = widget.vm.messages.firstOrNull;
+  late String _chatId;
 
   bool _bottomQueued = false;
 
@@ -288,14 +288,14 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
 
   /// 回复生成时让时间线跟着滚到底。
   void _followReply() {
-    final head = widget.vm.messages.firstOrNull;
-    if (!identical(head, _head)) {
-      // 打开了另一场对话:从最新的一条看起。
-      _head = head;
+    if (_chatId != widget.vm.chatId) {
+      _chatId = widget.vm.chatId;
       _follow = true;
+      _away = false;
+      _toBottom();
+    } else if (widget.vm.isStreaming && _follow) {
       _toBottom();
     }
-    if (widget.vm.isStreaming && _follow) _toBottom();
   }
 
   void _send() {
@@ -462,23 +462,11 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
   /// 整场都重建,每条都要重拆一遍标签;回复说完就清掉,照常重建。
   final _frozen = Map<ChatMessage, Widget>.identity();
 
-  Widget _row(
-    List<ChatMessage> messages,
-    ChatRow row,
-    List<PickItem> sections,
-  ) {
-    if (!widget.vm.isStreaming) {
-      _frozen.clear();
-    } else if (row.index != messages.length - 1) {
-      return _frozen[row.message] ??= _rowView(messages, row, sections);
-    }
-    return _rowView(messages, row, sections);
-  }
-
   Widget _rowView(
     List<ChatMessage> messages,
     ChatRow row,
     List<PickItem> sections,
+    int lastAsk,
   ) {
     final (index: i, :message, :lookups) = row;
     final last = i == messages.length - 1;
@@ -527,12 +515,9 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
         onEdit: widget.vm.isStreaming || !message.fromUser
             ? null
             : (text) => _edit(i, text),
-        editAsk: i == lastAskIndex(messages) ? _editAsk : null,
+        editAsk: i == lastAsk ? _editAsk : null,
         onEditAsk:
-            !widget.vm.isStreaming &&
-                last &&
-                !message.fromUser &&
-                lastAskIndex(messages) >= 0
+            !widget.vm.isStreaming && last && !message.fromUser && lastAsk >= 0
             ? () => _editAsk.value++
             : null,
         // 只有最新那条回复的选项能点;点了就当成用户的回答发出去。
@@ -571,6 +556,16 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
 
   Widget _list(List<ChatMessage> messages, List<ChatRow> rows) {
     late final sections = _draftSections;
+    late final lastAsk = lastAskIndex(messages);
+    final streaming = widget.vm.isStreaming;
+    if (!streaming) _frozen.clear();
+    Widget item(BuildContext context, int index) {
+      final row = rows[index];
+      Widget buildRow() => _rowView(messages, row, sections, lastAsk);
+      if (!streaming || row.index == messages.length - 1) return buildRow();
+      return _frozen[row.message] ??= buildRow();
+    }
+
     if (messages.isEmpty) {
       if (TickerMode.valuesOf(context).enabled) widget.vm.wantIdeas();
     } else {
@@ -591,6 +586,8 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
                 child: NotificationListener<ScrollNotification>(
                   onNotification: _onScroll,
                   child: ListView.separated(
+                    // 切换对话时按整场隔离编辑框、折叠状态和滚动动画。
+                    key: ValueKey(widget.vm.chatId),
                     controller: _scroll,
                     // ponytail: 整场对话都排好版,总高度是量出来的而不是估的;
                     // 只排看得见的那几条时,底下的成稿卡片很高,估出的总高度偏差大,
@@ -605,8 +602,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
                     ),
                     itemCount: rows.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 24),
-                    itemBuilder: (_, row) =>
-                        _row(messages, rows[row], sections),
+                    itemBuilder: item,
                   ),
                 ),
               ),
@@ -617,7 +613,7 @@ class _ChatPaneState extends State<ChatPane> with _Attachments<ChatPane> {
                   ignoring: !_away,
                   child: AnimatedScale(
                     scale: _away ? 1 : 0,
-                    duration: Motion.base,
+                    duration: Motion.of(context, Motion.base),
                     curve: Curves.easeOutBack,
                     child: Tooltip(
                       message: tr('回到底部'),

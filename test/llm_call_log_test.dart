@@ -109,6 +109,51 @@ void main() {
     expect(third.events, isEmpty);
   });
 
+  test('损坏的 UTF-8 行不影响前后记录,清空前的请求结束后不会重新写回来', () async {
+    final dir = await Directory.systemTemp.createTemp('penna-llmlog');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/llm_log.jsonl');
+    final log = LlmLog();
+    await log.attach(file);
+    log.add(LlmEventKind.failover, 'A', '400');
+    await log.flushed();
+    await file.writeAsBytes([0xe4, 0xb8, 10], mode: FileMode.append);
+    log.add(LlmEventKind.failover, 'B', '500');
+    await log.flushed();
+    final back = LlmLog();
+    await back.attach(file);
+    await back.flushed();
+    expect(back.events.map((e) => e.message), ['500', '400']);
+    final pending = back.startCall('旧请求', _req('a'));
+    back.clear();
+    back.finishCall(pending);
+    back.finishCall(back.startCall('新请求', _req('b')));
+    await back.flushed();
+    final again = LlmLog();
+    await again.attach(file);
+    expect(again.calls.single.name, '新请求');
+    expect(again.events, isEmpty);
+  });
+
+  test('上次关机时少了最后一个换行,追加的新记录不会和上一条粘在一起', () async {
+    final dir = Directory.systemTemp.createTempSync('penna-llmlog');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/llm_log.jsonl');
+    final log = LlmLog();
+    await log.attach(file);
+    log.add(LlmEventKind.retry, 'A', '1');
+    await log.flushed();
+    file.writeAsStringSync(file.readAsStringSync().trimRight());
+    final back = LlmLog();
+    await back.attach(file);
+    back.add(LlmEventKind.retry, 'B', '2');
+    await back.flushed();
+    final again = LlmLog();
+    await again.attach(file);
+    await again.flushed();
+    expect(again.events.map((e) => e.message), ['2', '1']);
+  });
+
   testWidgets('模型日志的「请求」列出输入、缓存(占比)、输出;没报的是「—」', (tester) async {
     await tester.runAsync(() async {
       await streamWithFailover([('甲', _req('a'))], (r) {

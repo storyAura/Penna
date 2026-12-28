@@ -20,22 +20,25 @@ const _nodeShare = 0.1;
 /// 把一条条消息折算成整单的进度。
 class ComfyProgressTracker {
   ComfyProgressTracker(Map<String, Object?> workflow)
-    : _ids = workflow.keys.toList(),
+    : _nodeCount = workflow.length,
       _samplers = workflow.values
           .where((n) => n is Map && _samplerNode.hasMatch('${n['class_type']}'))
           .length;
 
-  final List<String> _ids;
+  final int _nodeCount;
   final int _samplers;
   final _done = <String>{};
   final _steps = <String, double>{};
   String? _current;
+  double? _last;
 
   /// 喂一条消息;进度没变时返回 null。
   ComfyProgress? handle(String type, Map data) {
     switch (type) {
       case 'execution_cached':
-        for (final id in data['nodes'] as List? ?? const []) {
+        final nodes = data['nodes'];
+        if (nodes is! List) return null;
+        for (final id in nodes) {
           _done.add('$id');
         }
       case 'executing':
@@ -56,8 +59,12 @@ class ComfyProgressTracker {
     final steps = slots == 0
         ? 0.0
         : _steps.values.fold(0.0, (a, b) => a + b) / slots;
-    final nodes = _ids.isEmpty ? 0.0 : (_done.length / _ids.length).clamp(0, 1);
-    return _nodeShare * nodes + (1 - _nodeShare) * steps;
+    final nodes = _nodeCount == 0
+        ? 0.0
+        : (_done.length / _nodeCount).clamp(0, 1);
+    final progress = _nodeShare * nodes + (1 - _nodeShare) * steps;
+    if (progress == _last) return null;
+    return _last = progress;
   }
 }
 
@@ -69,6 +76,7 @@ Future<void Function()> watchComfyProgress(
   Map<String, Object?> workflow, {
   required String? Function() promptId,
   required void Function(ComfyProgress) onProgress,
+  Future<void>? promptReady,
   String key = '',
 }) async {
   final tracker = ComfyProgressTracker(workflow);
@@ -105,6 +113,8 @@ Future<void Function()> watchComfyProgress(
     onError: (Object _) {},
     cancelOnError: true,
   );
+  // WebSocket 的进度可能早于 /prompt 回复。先暂停,拿到编号再筛选。
+  if (promptReady != null) sub.pause(promptReady);
   return () {
     unawaited(sub.cancel());
     unawaited(socket.close());

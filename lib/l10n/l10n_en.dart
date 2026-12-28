@@ -1485,6 +1485,7 @@ const en = <String, String>{
   '漫画分镜工作台': 'Manga Storyboard',
   '这一格太小,拆不开': 'This panel is too small to split',
   '只能和同一刀切出来的相邻格合并,锁着的格不合并': 'Can only merge with the neighbor from the same cut; locked panels aren\'t merged',
+  '分镜已变动,回复保留在对话中,未写入作品': 'The storyboard changed. The reply was kept in chat and was not applied.',
   '分镜读不了,没放上': 'Couldn\'t read the storyboard; nothing placed',
   '分镜没存上:{0}': 'Storyboard not saved: {0}',
   '抽分格': 'Draw layouts',

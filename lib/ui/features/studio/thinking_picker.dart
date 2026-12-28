@@ -77,6 +77,9 @@ class _ThinkingButtonState extends State<_ThinkingButton>
   final _portal = OverlayPortalController();
   final _link = LayerLink();
   late final _shown = AnimationController(vsync: this);
+  late final _scale = _shown
+      .drive(CurveTween(curve: Motion.swift))
+      .drive(Tween(begin: 0.94, end: 1.0));
 
   static const _cardWidth = 360.0;
   static const _margin = 12.0;
@@ -114,13 +117,13 @@ class _ThinkingButtonState extends State<_ThinkingButton>
 
   void _close() {
     if (!_portal.isShowing || _shown.status == AnimationStatus.reverse) return;
+    // 点到卡片外面可能直接发送消息或切页(暂停动画),先提交眼前的档位。
+    _commit();
     _shown.duration = Motion.of(context, Motion.snap);
     _shown.reverse().whenComplete(() {
       if (mounted && _shown.isDismissed) {
         _portal.hide();
         setState(() {});
-        // 滑块还没停稳就点走了。
-        _commit();
       }
     });
     setState(() {});
@@ -167,9 +170,7 @@ class _ThinkingButtonState extends State<_ThinkingButton>
                 opacity: _shown,
                 child: ScaleTransition(
                   alignment: Alignment.bottomLeft,
-                  scale: Tween(begin: 0.94, end: 1.0).animate(
-                    CurvedAnimation(parent: _shown, curve: Motion.swift),
-                  ),
+                  scale: _scale,
                   child: _ThinkingCard(
                     width: _width,
                     level: _level,
@@ -458,6 +459,8 @@ class _ThinkingScene extends ChangeNotifier {
   /// 跳到目标(系统设置了减少动画时不跑这一套)。
   void jump() {
     position = target;
+    sparks.clear();
+    ring = press = 0;
     notifyListeners();
   }
 
@@ -500,7 +503,14 @@ class _ThinkingTrackState extends State<_ThinkingTrack>
     // 系统设置了减少动画:没有特效,滑块直接到位。
     _still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     if (_still) {
-      if (_ticker.isActive) _ticker.stop();
+      if (_ticker.isActive) {
+        _ticker.stop();
+        if (_unsaved && !_scene.dragging) {
+          _settleLater();
+        } else {
+          _scene.jump();
+        }
+      }
     } else if (!_ticker.isActive) {
       _last = Duration.zero;
       _ticker.start();
@@ -543,9 +553,10 @@ class _ThinkingTrackState extends State<_ThinkingTrack>
       _unsaved = true;
       return;
     }
+    _unsaved = false;
     _scene.jump();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onSettled();
+      if (mounted && !_scene.dragging) widget.onSettled();
     });
   }
 
@@ -690,17 +701,14 @@ class _ThinkingPainter extends CustomPainter {
       );
     }
 
+    final sparkColor = Color.lerp(tone.to, Colors.white, 0.35)!;
+    final sparkPaint = Paint();
     for (final s in scene.sparks) {
       final fade = (s.life / s.full).clamp(0.0, 1.0);
       canvas.drawCircle(
         Offset(xOf(s.x.clamp(0.0, 1.0)), y + s.y),
         s.size * (0.5 + 0.5 * fade),
-        Paint()
-          ..color = Color.lerp(
-            tone.to,
-            Colors.white,
-            0.35,
-          )!.withValues(alpha: fade * 0.9),
+        sparkPaint..color = sparkColor.withValues(alpha: fade * 0.9),
       );
     }
 

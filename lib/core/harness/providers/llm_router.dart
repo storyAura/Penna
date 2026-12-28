@@ -125,7 +125,7 @@ String _brief(Object error) =>
     error is LlmException ? error.message : '${error.runtimeType}';
 
 /// 按 [chain] 的顺序请求模型:某个模型还没吐出任何内容就失败,换下一家的模型;
-/// 已经开始回复后再出错,就把错误原样抛出(不能接着另一个模型的话往下说)。
+/// 已经开始回复后再出错,就地报错,不接着另一个模型的话往下说。
 /// [onTrying] 在开始问某个模型时调用,[onAnswering] 在它开始回复时调用,都告知名字。
 ///
 /// [sameVendor] 为真时同一家剩下的模型也挨个试(用户选了只在这个接口里换模型)。
@@ -152,41 +152,64 @@ Stream<String> streamWithFailover(
   ) async {
     var started = false;
     // 只有思考还不算开始回复:想到一半失败了照样换下一个模型。
-    final seen = StringBuffer();
+    String? thinking;
     final done = waiting = Completer<Object?>();
     final call = llmLog.startCall(name, request);
     // 用量顺便记进日志(2026-11-29 用户要求能看到输入、缓存、输出)。
-    inner =
-        stream(
-          request.withUsage((u) {
-            llmLog.reportUsage(call, u);
-            request.onUsage?.call(u);
-          }),
-        ).listen(
-          (delta) {
-            call.output.write(delta);
-            if (!started) {
-              seen.write(delta);
-              if (splitThinking('$seen', done: false).rest.trim().isNotEmpty) {
-                started = true;
-                onAnswering?.call(name);
-              }
+    // 取消或换模型后,底层请求的迟到回调不能再写到当前对话。
+    final guarded = request.withUsage(
+      (u) {
+        // 有的接口在正文结束后才报用量。只接收最后一次成功请求的迟报。
+        if (waiting != done || done.isCompleted && !started) return;
+        llmLog.reportUsage(call, u);
+        request.onUsage?.call(u);
+      },
+      onCut: request.onCut == null
+          ? null
+          : (cut) {
+              if (!done.isCompleted) request.onCut!(cut);
+            },
+    );
+    try {
+      inner = stream(guarded).listen(
+        (delta) {
+          call.output.write(delta);
+          // 标签没有可能闭合时,不必每个字都重扫整段思考。
+          if (!started &&
+              (thinking == null || thinking!.isEmpty || delta.contains('>'))) {
+            final text = call.output.toString();
+            thinking = pendingThinkTag(text);
+            if (thinking == null &&
+                splitThinking(text, done: false).rest.trim().isNotEmpty) {
+              started = true;
+              onAnswering?.call(name);
             }
-            out.add(delta);
-          },
-          onError: (Object e) {
-            if (!done.isCompleted) done.complete(e);
-          },
-          onDone: () {
-            if (!done.isCompleted) done.complete(null);
-          },
-          cancelOnError: true,
-        );
+          }
+          out.add(delta);
+        },
+        onError: (Object e) {
+          if (!done.isCompleted) done.complete(e);
+        },
+        onDone: () {
+          if (!done.isCompleted) done.complete(null);
+        },
+        cancelOnError: true,
+      );
+    } on Object catch (e) {
+      // 构造或订阅流时也可能同步失败,照常走重试、后备链。
+      if (!done.isCompleted) done.complete(e);
+    }
     // 先等它跑完再读 started;写成一行会在等待之前就把 started 读走。
     final error = await done.future;
     llmLog.finishCall(call, error: error == null ? null : _brief(error));
     // 思考写到一半就断了:替它把标签关上,后面模型的话才不会被算进思考里。
-    if (!started && hasOpenThink('$seen')) out.add('</think>\n\n');
+    if (!cancelled && thinking == '' && error == null) {
+      started = true;
+      onAnswering?.call(name);
+    }
+    if (!cancelled && (thinking?.isNotEmpty ?? false)) {
+      out.add('</$thinking>\n\n');
+    }
     return (started, error);
   }
 
@@ -221,12 +244,14 @@ Stream<String> streamWithFailover(
       if (started) {
         if (error != null) {
           llmLog.add(LlmEventKind.error, name, _brief(error));
-          out.addError(error);
+          out.addError(
+            error is LlmException ? error : LlmException(_brief(error)),
+          );
         }
         return out.close();
       }
       failed.add(vendor(request));
-      failures.add('$name:${error ?? '没有返回内容'}');
+      failures.add('$name:${error == null ? '没有返回内容' : _brief(error)}');
       // 还没出字就被打回来:留一份请求,好查是哪里被拦的。
       if (error != null) _dumpBlocked(name, request, error);
       // 后面的模型接上了,这条原因就不会显示在回复上:记进模型日志(左侧栏能看)。
@@ -247,7 +272,10 @@ Stream<String> streamWithFailover(
     onCancel: () {
       cancelled = true;
       final done = waiting;
-      if (done != null && !done.isCompleted) done.complete(null);
+      if (done != null && !done.isCompleted) {
+        waiting = null;
+        done.complete(null);
+      }
       return inner?.cancel();
     },
   );

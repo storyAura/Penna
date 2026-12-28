@@ -34,6 +34,23 @@ void main() {
     expect(store.books.single.notes.single.title, '纪实');
   });
 
+  test('手工输入没存上仍能继续编辑,恢复后连同前一次改动一并保存', () async {
+    final dir = Directory.systemTemp.createTempSync('penna-notes-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/notebooks.json');
+    final store = NotebookStore(file);
+    final book = store.addBook('角色');
+    final id = store.books.single.notes.single.id;
+    final blocked = Directory('${file.path}.tmp')..createSync();
+    store.updateNote(book, id, text: '灰发');
+    expect(store.books.single.notes.single.text, '灰发');
+    blocked.deleteSync();
+    store.updateNote(book, id, title: '若叶睦');
+    final back = NotebookStore(file);
+    await back.load();
+    expect(back.books.single.notes.single, (id: id, title: '若叶睦', text: '灰发'));
+  });
+
   test('存进文件、读回来一样;读不了的文件留底', () async {
     final dir = Directory.systemTemp.createTempSync('penna-notes-');
     addTearDown(() => dir.deleteSync(recursive: true));

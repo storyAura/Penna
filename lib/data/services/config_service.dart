@@ -55,6 +55,7 @@ class ConfigService extends ChangeNotifier {
   String? _loadError;
   String? _saveError;
   Future<void> _queue = Future.value();
+  bool _scheduled = false;
 
   /// 已经确认写进 keys.dat 的机密;和它不一样才重写,失败的写入下次会重试。
   Map<String, String> _savedSecrets = const {};
@@ -168,17 +169,22 @@ class ConfigService extends ChangeNotifier {
     }
   }
 
-  /// 立即生效,并排队写盘(保证先后顺序)。
+  /// 立即通知,写盘按顺序。上一份还没开始写就有新设置时,只写最新一份。
   void update(AppConfig next) {
     _config = next;
+    if (!_scheduled) {
+      _scheduled = true;
+      _queue = _queue.then((_) async {
+        _scheduled = false;
+        try {
+          await _persist(_config);
+          _setSaveError(null);
+        } on Object catch (e) {
+          _setSaveError(tr('保存设置失败:{0}', [e.runtimeType]));
+        }
+      });
+    }
     notifyListeners();
-    _queue = _queue
-        .then((_) => _persist(next))
-        .then(
-          (_) => _setSaveError(null),
-          onError: (Object e) =>
-              _setSaveError(tr('保存设置失败:{0}', [e.runtimeType])),
-        );
   }
 
   void _setSaveError(String? error) {

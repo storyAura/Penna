@@ -327,6 +327,7 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
   @override
   Widget build(BuildContext context) {
     final side = BorderSide(color: PennaColors.border);
+    final chatWidth = chatPaneWidth(context, _chatWidth, _minChatWidth);
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
@@ -357,7 +358,13 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
             ),
           ),
           Expanded(
-            child: Stack(
+            child: paneStack(
+              minWidth:
+                  _inspectorWidth +
+                  300 +
+                  PaneSplitter.width +
+                  chatWidth +
+                  RightBar.closedWidth,
               children: [
                 Positioned.fill(
                   child: Row(
@@ -433,11 +440,7 @@ class _MangaWorkbenchState extends State<MangaWorkbench> {
                         ),
                       ),
                       SizedBox(
-                        width: chatPaneWidth(
-                          context,
-                          _chatWidth,
-                          _minChatWidth,
-                        ),
+                        width: chatWidth,
                         child: ListenableBuilder(
                           listenable: Listenable.merge([
                             widget.chat,

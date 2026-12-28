@@ -215,50 +215,55 @@ class _DraftSectionState extends State<_DraftSection> {
   /// 界面语言要不要每段的对照译文(英文界面不要)。
   bool get _gloss => vm.config.config.glossLanguage != null;
 
+  static const _titleStyle = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w700,
+  );
+
   /// 工作区顶栏。[label] 放不下时把按钮上的字变成空串,[tip] 那时把名字放进悬停提示。
   Widget _toolbar(
     BuildContext context,
     String prompt,
     int words,
     bool series,
+    bool scroll,
     String Function(String) label,
     String? Function(String, [String?]) tip,
   ) {
     return PennaBar(
       color: PennaColors.card,
+      leading: scroll ? const [] : null,
       children: [
         CircleAvatar(radius: 4, backgroundColor: PennaColors.amber),
         const SizedBox(width: 6),
-        Text(
-          tr('工作区'),
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-        ),
+        Text(tr('工作区'), style: _titleStyle),
         const SizedBox(width: 10),
         // 窄的时候计数先让位,再是状态;放不下就不画,按钮始终完整。
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final chip = vm.pending != null && box.maxWidth >= _chipRoom;
-              final stats =
-                  prompt.isNotEmpty &&
-                  box.maxWidth >= _statsRoom + (chip ? _chipRoom : 0);
-              return ClipRect(
-                child: Row(
-                  children: [
-                    if (stats) ...[
-                      _Stat(value: prompt.length, unit: tr('字符')),
-                      const SizedBox(width: 6),
-                      _Stat(value: words, unit: tr('词')),
-                      const SizedBox(width: 6),
+        if (!scroll)
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final chip = vm.pending != null && box.maxWidth >= _chipRoom;
+                final stats =
+                    prompt.isNotEmpty &&
+                    box.maxWidth >= _statsRoom + (chip ? _chipRoom : 0);
+                return ClipRect(
+                  child: Row(
+                    children: [
+                      if (stats) ...[
+                        _Stat(value: prompt.length, unit: tr('字符')),
+                        const SizedBox(width: 6),
+                        _Stat(value: words, unit: tr('词')),
+                        const SizedBox(width: 6),
+                      ],
+                      if (chip)
+                        Flexible(child: _PendingChip(more: vm.queuedDiffs)),
                     ],
-                    if (chip)
-                      Flexible(child: _PendingChip(more: vm.queuedDiffs)),
-                  ],
-                ),
-              );
-            },
+                  ),
+                );
+              },
+            ),
           ),
-        ),
         PennaButton(
           label: label(tr('清空')),
           icon: Icons.cleaning_services_outlined,
@@ -276,7 +281,7 @@ class _DraftSectionState extends State<_DraftSection> {
         ),
         // 这个系列不止一页时滑出来:把整个系列一起存。
         AnimatedSize(
-          duration: Motion.base,
+          duration: Motion.of(context, Motion.base),
           curve: Motion.swift,
           alignment: Alignment.centerLeft,
           child: series
@@ -403,13 +408,27 @@ class _DraftSectionState extends State<_DraftSection> {
                 _zhOpen ? tr('收起') : tr('展开'),
                 tr('出图'),
               ];
-              // 左右边距、圆点和「工作区」三个字大约占 140。
+              // 左右边距、圆点和间隔占 56,标题按当前语言/缩放量。
+              final room =
+                  box.maxWidth -
+                  56 -
+                  pennaTextWidth(context, tr('工作区'), _titleStyle);
+              // 每个图标按钮加上间隔占 40。只留图标仍放不下时,和其他顶栏一样横滚。
+              final scroll = room < labels.length * 40;
               final compact =
-                  box.maxWidth < 140 + pennaButtonsWidth(context, labels);
+                  scroll || room < pennaButtonsWidth(context, labels);
               String label(String s) => compact ? '' : s;
               String? tip(String s, [String? more]) =>
                   compact ? (more == null ? s : '$s · $more') : more;
-              return _toolbar(context, prompt, words, series, label, tip);
+              return _toolbar(
+                context,
+                prompt,
+                words,
+                series,
+                scroll,
+                label,
+                tip,
+              );
             },
           ),
         ),

@@ -350,15 +350,16 @@ extension StudioLayoutPages on StudioViewModel {
 
   /// 告诉区域控制的 Agent 有哪些页、眼前是哪一页;同系列的别的页只列名字和各块。
   String get _layoutPagesPrompt {
+    final here = pageNumber(_page);
     final others = [
-      for (final (i, p) in pages.indexed)
-        if (i != _page && p.series == series)
-          '第 ${pageNumber(i)} 页${p.name.isEmpty ? '' : '「${p.name}」'}:'
+      for (final (i, p) in _pages.where((p) => p.series == series).indexed)
+        if (i + 1 != here)
+          '第 ${i + 1} 页${p.name.isEmpty ? '' : '「${p.name}」'}:'
               '${_layoutOf(p.blocks.map((b) => b.text).join(), const Layout()).boxes.map((b) => b.name.isEmpty ? b.label : b.name).join('、')}',
     ];
     return '【分页】区域控制工作台分系列、分页(系列和每个系列的页数都不限),'
         '每页是一张独立的布局,【布局画板】摆的是眼前这一页。'
-        '【当前系列】「${seriesName(series)}」,共 $seriesLength 页,眼前是第 ${pageNumber(_page)} 页'
+        '【当前系列】「${seriesName(series)}」,共 $seriesLength 页,眼前是第 $here 页'
         '${_pages[_page].name.isEmpty ? '' : '「${_pages[_page].name}」'}。'
         '${others.isEmpty ? '' : '同系列的其他页(各块的名字):\n${others.join('\n')}'}'
         '\n${_stylePrompt(_seriesStyle)}'

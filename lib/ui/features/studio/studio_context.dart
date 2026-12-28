@@ -61,6 +61,7 @@ extension StudioContext on StudioViewModel {
     }
     _toolRounds++;
     final run = ++_toolRun;
+    bool canceled() => _disposed || run != _toolRun;
     _toolBusy = true;
     _changed();
     unawaited(() async {
@@ -68,13 +69,15 @@ extension StudioContext on StudioViewModel {
         _findTags(queries.take(_maxQueries).toList()),
         _searchWeb(webs),
       ).wait;
+      if (canceled()) return;
       final skill = await _loadSkills(loads);
-      final called = tools ? await _callMcp(prose) : null;
+      final called = tools ? await _callMcp(prose, canceled) : null;
+      if (canceled()) return;
       // 一个个跑:它们共用本地反推页上的图和选中的模型。
       final image = _lastImage ?? local?.image;
       final ran = <LocalToolResult>[];
       for (final call in calls) {
-        if (_disposed || run != _toolRun) return;
+        if (canceled()) return;
         ran.add(await local!.runTool(call, image));
       }
       String? finished;
@@ -82,7 +85,7 @@ extension StudioContext on StudioViewModel {
         final laid = await _askLayouts(
           asks,
           _lastImage,
-          canceled: () => _disposed || run != _toolRun,
+          canceled: canceled,
           onStep: (done, total) => _updateReply(
             (m) => m.copyWith(toolSummary: tr('区域控制 {0}/{1}', [done, total])),
           ),
@@ -90,7 +93,7 @@ extension StudioContext on StudioViewModel {
         ran.addAll(laid.results);
         finished = laid.finished;
       }
-      if (_disposed || run != _toolRun) return;
+      if (canceled()) return;
       _toolBusy = false;
       final hits = [for (final r in results.values) ...r.hits];
       _foundTags.addAll(hits.map((h) => normalizeTag(h.tag)));

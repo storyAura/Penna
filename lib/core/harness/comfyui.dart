@@ -127,7 +127,7 @@ Map<String, Object?> connectedToOutputs(Map<String, Object?> wf) {
   final keep = <String>{};
   while (todo.isNotEmpty) {
     final id = todo.removeLast();
-    if (!keep.add(id) || wf[id] == null) continue;
+    if (wf[id] == null || !keep.add(id)) continue;
     for (final v in _inputs(wf[id]).values) {
       // 接线写成 [来源节点编号, 第几个输出]。
       if (v is List && v.length == 2 && v.first is String) {
@@ -355,6 +355,7 @@ class ComfyClient {
   /// 没开时是 null(只能用 [outputFiles] 列最外层)。最多 [_maxDiskShots] 张。
   Future<List<ComfyShot>?> outputAssets() async {
     final all = <ComfyShot>[];
+    final cursors = <String>{};
     String? after;
     try {
       do {
@@ -363,9 +364,11 @@ class ComfyClient {
           '/api/assets?tags_all=output&limit=500'
               '${after == null ? '' : '&after=${Uri.encodeQueryComponent(after)}'}',
         );
-        all.addAll(parseOutputAssets(page));
-        after = page is Map ? page['next_cursor'] as String? : null;
-      } while (after != null && all.length < _maxDiskShots);
+        all.addAll(parseOutputAssets(page).take(_maxDiskShots - all.length));
+        final cursor = page is Map ? page['next_cursor'] : null;
+        if (cursor is! String || cursor.isEmpty || !cursors.add(cursor)) break;
+        after = cursor;
+      } while (all.length < _maxDiskShots);
     } on ComfyException {
       return all.isEmpty ? null : all;
     }
@@ -496,6 +499,13 @@ class ComfyClient {
     Future<Map<String, Object?>> Function(Map<String, Object?> workflow)?
     beforeQueue,
   }) async {
+    void checkCanceled() {
+      if (canceled?.call() ?? false) {
+        throw ComfyException(tr('已停止出图'), canceled: true);
+      }
+    }
+
+    checkCanceled();
     Map<String, Object?> base;
     if (workflow.trim().isEmpty) {
       final models = await checkpoints();
@@ -504,7 +514,11 @@ class ComfyClient {
     } else {
       base = parseApiWorkflow(workflow);
     }
-    base = adaptToServer(await _withUploads(base, uploads), info);
+    base = adaptToServer(
+      await _withUploads(base, uploads, checkCanceled),
+      info,
+    );
+    checkCanceled();
     final filled = prepareWorkflow(
       base,
       prompt,
@@ -513,9 +527,11 @@ class ComfyClient {
     );
     // 插件的出图前钩子:填好提示词、尺寸、种子之后,排队之前。
     final prepared = beforeQueue == null ? filled : await beforeQueue(filled);
+    checkCanceled();
     // 进度按 client_id 发到对应的 WebSocket 上:先连上再排队。
     final clientId = 'penna-${Random().nextInt(1 << 32)}';
     String? id;
+    final ready = Completer<void>();
     final stopWatching = onProgress == null
         ? () {}
         : await watchComfyProgress(
@@ -523,11 +539,13 @@ class ComfyClient {
             clientId,
             prepared,
             promptId: () => id,
+            promptReady: ready.future,
             onProgress: onProgress,
             key: key,
           );
     final Object? outputs;
     try {
+      checkCanceled();
       final queued = await _json('POST', '/prompt', {
         'prompt': prepared,
         'client_id': clientId,
@@ -535,30 +553,35 @@ class ComfyClient {
       final got = queued is Map ? queued['prompt_id'] : null;
       if (got is! String) throw ComfyException(tr('ComfyUI 没有返回任务编号'));
       id = got;
+      ready.complete();
       outputs = await _wait(got, canceled);
     } finally {
       stopWatching();
     }
+    checkCanceled();
     final files = pickOutputImages(outputs, videos: true);
     if (files.isEmpty) {
       throw ComfyException(tr('工作流跑完了,但没有出图:请确认里面有保存图像的节点'));
     }
     // 云端的传回来可能很慢:一张张报下到多少了。
-    return [
-      for (final (i, f) in files.indexed)
-        (
-          name: f['filename'] as String,
-          bytes: await download(
-            f,
-            onBytes: (got, total) => onDownload?.call((
-              file: i + 1,
-              files: files.length,
-              got: got,
-              total: total,
-            )),
-          ),
-        ),
-    ];
+    final images = <ComfyImage>[];
+    for (final (i, f) in files.indexed) {
+      final bytes = await download(
+        f,
+        onBytes: (got, total) {
+          checkCanceled();
+          onDownload?.call((
+            file: i + 1,
+            files: files.length,
+            got: got,
+            total: total,
+          ));
+        },
+      );
+      checkCanceled();
+      images.add((name: f['filename'] as String, bytes: bytes));
+    }
+    return images;
   }
 
   /// 等单子做完,返回它的 outputs。

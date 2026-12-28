@@ -185,24 +185,8 @@ Map<String, String> geminiHeaders(LlmRequest req) {
   };
 }
 
-/// 一行 SSE 里接口说的实际档位(standard、flex、priority);这一行没写是 null。
-/// Developer API 看 `usageMetadata.serviceTier`,Vertex 看 `usageMetadata.trafficType`。
-String? parseGeminiTier(String line) {
-  final json = sseJson(line);
-  final usage = json is Map ? json['usageMetadata'] : null;
-  if (usage is! Map) return null;
-  final tier = usage['serviceTier'];
-  if (tier is String) {
-    final t = tier.toLowerCase().replaceFirst('service_tier_', '');
-    return geminiTierNames.contains(t) ? t : null;
-  }
-  return switch (usage['trafficType']) {
-    'ON_DEMAND_PRIORITY' => 'priority',
-    'ON_DEMAND_FLEX' => 'flex',
-    'ON_DEMAND' => 'standard',
-    _ => null,
-  };
-}
+/// 一行 SSE 里接口说的实际档位(standard、flex、priority)。
+String? parseGeminiTier(String line) => _GeminiEvent(line).tier;
 
 const geminiTierNames = {'standard', 'flex', 'priority'};
 
@@ -248,89 +232,114 @@ Map<String, Object>? _thinkingConfig(LlmRequest req) {
   };
 }
 
-/// 一行 SSE 里 Google 搜索用到的网页:网址 → 标题。
-Map<String, String> parseGeminiSources(String line) {
-  final json = sseJson(line);
-  final candidates = json is Map ? json['candidates'] : null;
-  final first = candidates is List && candidates.isNotEmpty
-      ? candidates.first
-      : null;
-  final grounding = first is Map ? first['groundingMetadata'] : null;
-  final chunks = grounding is Map ? grounding['groundingChunks'] : null;
-  return {
-    if (chunks is List)
-      for (final c in chunks)
-        if (c is Map && c['web'] is Map && c['web']['uri'] is String)
-          c['web']['uri'] as String: '${c['web']['title'] ?? ''}',
+/// 流式响应只解码一次,正文、思考、工具、来源和用量共用同一条事件。
+class _GeminiEvent {
+  _GeminiEvent(String line) : json = sseJson(line);
+  final Object? json;
+  late final Map? first = switch (json) {
+    {'candidates': [final Map first, ...]} => first,
+    _ => null,
   };
-}
+  late final List parts = switch (first) {
+    {'content': {'parts': final List parts}} => parts,
+    _ => const [],
+  };
 
-/// 取出一行 SSE 里的增量文本;被安全策略拦截时抛错。
-String? parseGeminiLine(String line) {
-  final json = sseJson(line);
-  if (json is! Map) return null;
-  final error = json['error'];
-  if (error != null) {
-    checkContentFilter(error, null);
-    throw LlmException(
-      tr('模型返回错误:{0}', [error is Map ? error['message'] : error]),
-    );
-  }
-  final feedback = json['promptFeedback'];
-  final blocked = feedback is Map ? feedback['blockReason'] : null;
-  if (blocked != null) {
-    throw LlmBlockedException(tr('请求被 Google 拦截:{0}', [blocked]));
-  }
-  final candidates = json['candidates'];
-  if (candidates is! List || candidates.isEmpty) return null;
-  final first = candidates.first;
-  final content = first is Map ? first['content'] : null;
-  final parts = content is Map ? content['parts'] : null;
-  final text = [
-    if (parts is List)
-      for (final p in parts)
-        // 思考摘要不是回复。
-        if (p is Map && p['text'] is String && p['thought'] != true)
-          p['text'] as String,
-  ].join();
-  // 被安全策略等原因中止时往往一个字都没有,把原因报出来而不是只说"没内容"。
-  final reason = first is Map ? first['finishReason'] : null;
-  if (text.isEmpty && reason is String && !_normalFinish.contains(reason)) {
-    final message = tr('Google 中止了回复:{0}', [reason]);
-    throw _blockedFinish.contains(reason)
-        ? LlmBlockedException(message)
-        : LlmException(message);
-  }
-  return text;
-}
-
-/// 一行 SSE 里的思考摘要(`thought: true` 的那几段);没有是空的。
-String parseGeminiThought(String line) {
-  final json = sseJson(line);
-  final candidates = json is Map ? json['candidates'] : null;
-  final first = candidates is List && candidates.isNotEmpty
-      ? candidates.first
+  String? get finish => first?['finishReason'] is String
+      ? first!['finishReason'] as String
       : null;
-  final content = first is Map ? first['content'] : null;
-  final parts = content is Map ? content['parts'] : null;
-  return [
-    if (parts is List)
-      for (final p in parts)
-        if (p is Map && p['text'] is String && p['thought'] == true)
-          p['text'] as String,
+
+  String? get tier {
+    final json = this.json;
+    final usage = json is Map ? json['usageMetadata'] : null;
+    if (usage is! Map) return null;
+    final tier = usage['serviceTier'];
+    if (tier is String) {
+      final t = tier.toLowerCase().replaceFirst('service_tier_', '');
+      return geminiTierNames.contains(t) ? t : null;
+    }
+    return switch (usage['trafficType']) {
+      'ON_DEMAND_PRIORITY' => 'priority',
+      'ON_DEMAND_FLEX' => 'flex',
+      'ON_DEMAND' => 'standard',
+      _ => null,
+    };
+  }
+
+  Map<String, String> get sources {
+    final grounding = first?['groundingMetadata'];
+    final chunks = grounding is Map ? grounding['groundingChunks'] : null;
+    return {
+      if (chunks is List)
+        for (final c in chunks)
+          if (c is Map && c['web'] is Map && c['web']['uri'] is String)
+            c['web']['uri'] as String: '${c['web']['title'] ?? ''}',
+    };
+  }
+
+  String? get text {
+    final json = this.json;
+    if (json is! Map) return null;
+    final error = json['error'];
+    if (error != null) {
+      checkContentFilter(error, null);
+      throw LlmException(
+        tr('模型返回错误:{0}', [error is Map ? error['message'] : error]),
+      );
+    }
+    final feedback = json['promptFeedback'];
+    final blocked = feedback is Map ? feedback['blockReason'] : null;
+    if (blocked != null) {
+      throw LlmBlockedException(tr('请求被 Google 拦截:{0}', [blocked]));
+    }
+
+    if (first == null) return null;
+    final text = _text(thought: false);
+    final reason = finish;
+    if (text.isEmpty && reason is String && !_normalFinish.contains(reason)) {
+      final message = tr('Google 中止了回复:{0}', [reason]);
+      throw _blockedFinish.contains(reason)
+          ? LlmBlockedException(message)
+          : LlmException(message);
+    }
+    return text;
+  }
+
+  String _text({required bool thought}) => [
+    for (final p in parts)
+      if (p is Map && p['text'] is String && (p['thought'] == true) == thought)
+        p['text'] as String,
   ].join();
+
+  String get thought => _text(thought: true);
+
+  String calls({String? skip}) {
+    return [
+      for (final p in parts)
+        if (p is Map)
+          if (p['functionCall'] case {'name': final String name} && final call)
+            if (name != skip)
+              mcpCallText(name, jsonEncode(call['args'] ?? const {})),
+    ].join();
+  }
+
+  String? get replyText {
+    for (final p in parts) {
+      if (p is! Map) continue;
+      final call = p['functionCall'];
+      if (call is! Map || call['name'] != replyToolName) continue;
+      final args = call['args'];
+      if (args is Map && args['text'] is String) return args['text'] as String;
+    }
+    return null;
+  }
 }
 
-/// 一行 SSE 里的结束原因;这一行没写是 null。
-String? parseGeminiFinish(String line) {
-  final json = sseJson(line);
-  final candidates = json is Map ? json['candidates'] : null;
-  final first = candidates is List && candidates.isNotEmpty
-      ? candidates.first
-      : null;
-  final reason = first is Map ? first['finishReason'] : null;
-  return reason is String ? reason : null;
-}
+Map<String, String> parseGeminiSources(String line) =>
+    _GeminiEvent(line).sources;
+String? parseGeminiLine(String line) => _GeminiEvent(line).text;
+String parseGeminiThought(String line) => _GeminiEvent(line).thought;
+String? parseGeminiFinish(String line) => _GeminiEvent(line).finish;
 
 /// 结束原因对应的没写完;写完了是 null。一直没给原因就断了算没写完。
 LlmCut? geminiCut(String? reason) => switch (reason) {
@@ -387,45 +396,10 @@ Future<List<String>> listGeminiModels(String baseUrl, String apiKey) async {
   );
 }
 
-/// 一行里的函数调用(`functionCall` 分段),写成 `<mcp-call>` 标签;没有是空串。
-/// [skip] 是不写进标签的调用名(回复写在工具调用里时,reply 不是外接工具)。
-String parseGeminiCalls(String line, {String? skip}) {
-  final json = sseJson(line);
-  final candidates = json is Map ? json['candidates'] : null;
-  final first = candidates is List && candidates.isNotEmpty
-      ? candidates.first
-      : null;
-  final content = first is Map ? first['content'] : null;
-  final parts = content is Map ? content['parts'] : null;
-  return [
-    if (parts is List)
-      for (final p in parts)
-        if (p is Map)
-          if (p['functionCall'] case {'name': final String name} && final call)
-            if (name != skip)
-              mcpCallText(name, jsonEncode(call['args'] ?? const {})),
-  ].join();
-}
-
-/// 一行里 reply 工具的参数(`{"text": "..."}` 里的 text);这一行没有是 null。
-String? geminiReplyText(String line) {
-  final json = sseJson(line);
-  final candidates = json is Map ? json['candidates'] : null;
-  final first = candidates is List && candidates.isNotEmpty
-      ? candidates.first
-      : null;
-  final content = first is Map ? first['content'] : null;
-  final parts = content is Map ? content['parts'] : null;
-  if (parts is! List) return null;
-  for (final p in parts) {
-    if (p is! Map) continue;
-    final call = p['functionCall'];
-    if (call is! Map || call['name'] != replyToolName) continue;
-    final args = call['args'];
-    if (args is Map && args['text'] is String) return args['text'] as String;
-  }
-  return null;
-}
+/// 这里的 skip 是不写进标签的调用名(回复写在工具调用里时,reply 不是外接工具)。
+String parseGeminiCalls(String line, {String? skip}) =>
+    _GeminiEvent(line).calls(skip: skip);
+String? geminiReplyText(String line) => _GeminiEvent(line).replyText;
 
 /// 调用 Google Gemini 原生接口 `models/{model}:streamGenerateContent`。
 Stream<String> streamGeminiChat(LlmRequest req) =>
@@ -455,25 +429,23 @@ Stream<String> _chat(HttpClient client, LlmRequest req) async* {
     try {
       await for (final line in lines) {
         // 回复写在工具调用里:参数就是这一轮要说的话,当普通回复吐出去。
-        final replyText = req.replyTool ? geminiReplyText(line) : null;
+        final event = _GeminiEvent(line);
+        final replyText = req.replyTool ? event.replyText : null;
         if (replyText != null && replyText.isNotEmpty) replyUsed = true;
         // 模型发的函数调用:换成 <mcp-call> 标签接在回复里。
         final calls = req.tools.isEmpty && !req.replyTool
             ? ''
-            : parseGeminiCalls(
-                line,
-                skip: req.replyTool ? replyToolName : null,
-              );
-        final said = '${parseGeminiLine(line) ?? ''}$calls${replyText ?? ''}';
+            : event.calls(skip: req.replyTool ? replyToolName : null);
+        final said = '${event.text ?? ''}$calls${replyText ?? ''}';
         // 思考摘要也给用户看(折在「思考过程」里),但不算出了字:只有思考就失败照样换模型。
         final delta = thoughts.add(
-          thought: req.thoughts ? parseGeminiThought(line) : '',
+          thought: req.thoughts ? event.thought : '',
           text: said,
         );
-        reportUsage(req, sseJson(line));
-        finish = parseGeminiFinish(line) ?? finish;
-        served = parseGeminiTier(line) ?? served;
-        if (req.webSearch) sources.addAll(parseGeminiSources(line));
+        reportUsage(req, event.json);
+        finish = event.finish ?? finish;
+        served = event.tier ?? served;
+        if (req.webSearch) sources.addAll(event.sources);
         if (said.isNotEmpty) yielded = true;
         if (delta.isNotEmpty) yield delta;
       }

@@ -218,7 +218,7 @@ extension PluginInstall on PluginHost {
     await _contentsFile(m.id).writeAsString(
       jsonEncode({'skills': skillIds, 'presets': presetIds, 'flows': flowIds}),
     );
-    await load();
+    await _load(changed: m.id);
   }
 
   /// 卸载:停掉程序,删掉它带进来的内容、文件夹和它自己的数据。
@@ -234,7 +234,7 @@ extension PluginInstall on PluginHost {
         pluginSources: {...config.config.pluginSources}..remove(p.id),
       ),
     );
-    await load();
+    await _load(changed: p.id);
   }
 
   // ---- 从 GitHub 装、检查更新 ----
@@ -289,7 +289,7 @@ extension PluginInstall on PluginHost {
     if (!broken.containsKey(folder)) return;
     await _removeContents(folder);
     await _deleteFolders(folder);
-    await load();
+    await _load(changed: folder);
   }
 
   Future<void> _deleteFolders(String id) async {

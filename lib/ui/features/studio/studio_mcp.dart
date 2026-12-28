@@ -16,6 +16,7 @@ extension StudioMcp on StudioViewModel {
   /// 和没调成的原因([details])。没写调用是 null。
   Future<({String text, String note, List<String> details})?> _callMcp(
     String prose,
+    bool Function() canceled,
   ) async {
     final hub = mcp;
     if (hub == null) return null;
@@ -24,6 +25,7 @@ extension StudioMcp on StudioViewModel {
     // 一个个调:有的工具前后有关系(先建后改),不并发。
     final results = <McpResult>[];
     for (final call in calls) {
+      if (canceled()) return null;
       results.add(await hub.call(call));
     }
     final done = [

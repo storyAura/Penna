@@ -23,7 +23,7 @@ Future<ProbeResult> probeChat(
     request.copyWithMessages(const [
       {'role': 'user', 'content': 'hi'},
     ]),
-  ).first.timeout(limit),
+  ).where((text) => text.trim().isNotEmpty).timeout(limit).first,
 );
 
 /// 让它用自家的搜索工具查一件小事,等到说完;最多等 [webSearchDeadline]。

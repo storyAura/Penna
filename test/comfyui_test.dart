@@ -116,6 +116,8 @@ void main() {
     expect(t.handle('progress', {'node': '4', 'value': 1, 'max': 1}), isNull);
     final half = t.handle('progress', {'node': '3', 'value': 5, 'max': 10})!;
     expect(half, closeTo(cached + 0.45, 1e-9));
+    expect(t.handle('progress', {'node': '3', 'value': 5, 'max': 10}), isNull);
+    expect(t.handle('execution_cached', {'nodes': 'bad'}), isNull);
   });
 
   test('旧设置(一个地址、一个工作流)读成列表,存回去再读一样', () {
@@ -400,6 +402,8 @@ void main() {
     late Map<String, Object?> queued;
     String? uploaded;
     var polls = 0;
+    var posted = 0;
+    var pages = 0;
     final sockets = <WebSocket>[];
     Object? forgotten;
     // ComfyUI 用户文件夹里 workflows 下的文件,和存进来的。
@@ -408,6 +412,7 @@ void main() {
 
     setUp(() async {
       polls = 0;
+      posted = pages = 0;
       sockets.clear();
       savedFlows = [];
       savedTo.clear();
@@ -493,7 +498,17 @@ void main() {
               'system': {'comfyui_version': '9.9'},
             }),
           );
+        } else if (path == '/api/assets') {
+          res.write(
+            jsonEncode({
+              'assets': [
+                {'display_name': 'output-$pages.png'},
+              ],
+              if (++pages < 5) 'next_cursor': 'stale',
+            }),
+          );
         } else if (path == '/prompt') {
+          posted++;
           queued = jsonDecode(
             await utf8.decoder.bind(req).join(),
           ) as Map<String, Object?>;
@@ -529,6 +544,10 @@ void main() {
             for (final ws in sockets) {
               ws.add(jsonEncode(m));
             }
+          }
+          // WebSocket 比 HTTP 更快时也应按任务编号过滤进度。
+          if (sockets.isNotEmpty) {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
           }
         } else if (path == '/history/p1') {
           // 第一次问还没做完。
@@ -588,6 +607,7 @@ void main() {
       expect(images.single.name, 'Penna_0001.png');
       expect(seen, isNotEmpty);
       expect(seen.last, greaterThan(0.9));
+      expect(seen, orderedEquals([...seen]..sort()));
       expect(seen.first, lessThan(seen.last));
       expect(images.single.bytes, [1, 2, 3]);
       final prompt = queued['prompt'] as Map;
@@ -1587,6 +1607,54 @@ void main() {
       });
     });
 
+    test('图库的下一页游标重复就停止,避免反复请求同一页', () async {
+      final client = ComfyClient('http://127.0.0.1:${server.port}');
+      final shots = await client.outputAssets();
+      expect(pages, 2);
+      expect(shots!.map((s) => s.file['filename']), [
+        'output-0.png',
+        'output-1.png',
+      ]);
+    });
+
+    test('准备工作流期间停止,不送去排队', () async {
+      final client = ComfyClient('http://127.0.0.1:${server.port}')
+        ..poll = Duration.zero;
+      var stopped = false;
+      await expectLater(
+        client.run(
+          '',
+          'a cat',
+          canceled: () => stopped,
+          beforeQueue: (wf) async {
+            stopped = true;
+            return wf;
+          },
+        ),
+        throwsA(
+          isA<ComfyException>().having((e) => e.canceled, 'canceled', true),
+        ),
+      );
+      expect(posted, 0);
+    });
+
+    test('传回最后一块数据时停止也不给调用者返回成图', () async {
+      final client = ComfyClient('http://127.0.0.1:${server.port}')
+        ..poll = Duration.zero;
+      var stopped = false;
+      await expectLater(
+        client.run(
+          '',
+          'a cat',
+          canceled: () => stopped,
+          onDownload: (_) => stopped = true,
+        ),
+        throwsA(
+          isA<ComfyException>().having((e) => e.canceled, 'canceled', true),
+        ),
+      );
+    });
+
     test('停止时报 canceled', () async {
       final client = ComfyClient('http://127.0.0.1:${server.port}')
         ..poll = Duration.zero;
@@ -1596,6 +1664,7 @@ void main() {
           isA<ComfyException>().having((e) => e.canceled, 'canceled', true),
         ),
       );
+      expect(posted, 0);
     });
   });
 
@@ -1675,7 +1744,7 @@ void main() {
         path: null,
       ),
     ];
-    final all = mergeShots(history, shotsOfFiles(files));
+    final all = mergeShots(history, shotsOfFiles([...files, ...files]));
     expect(all.length, 2);
     expect(all.first.prompt, 'cat');
     expect(all.last.file['filename'], 'a.webp');
@@ -1749,6 +1818,7 @@ void main() {
           'class_type': 'SaveImage',
           'inputs': {
             'images': ['2', 0],
+            'missing': ['unavailable', 0], // 失效的连接不能把无关节点也算进来。
           },
         },
         // 放在工作区里、没接线的。

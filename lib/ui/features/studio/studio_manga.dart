@@ -1,9 +1,32 @@
 part of 'studio_view_model.dart';
 
+/// 作品不可变,因此同名系列、同页号的替换以及手动编辑都能区分。
+typedef MangaTarget = (MangaProject, int, int);
+
+// 中断的回复可以切到历史里,也能翻回旧版本。跟着回复记目标,不让聊天记录
+// 长期持有已经被替换的整部作品。
+final _pausedManga = Expando<(WeakReference<MangaProject>, int, int)>();
+
+void _rememberTarget(ChatMessage reply, MangaTarget? target) {
+  if (target case (final project, final series, final page)) {
+    _pausedManga[reply] = (WeakReference(project), series, page);
+  }
+}
+
+MangaTarget? _targetOf(ChatMessage reply) {
+  final saved = _pausedManga[reply];
+  final project = saved?.$1.target;
+  return project == null ? null : (project, saved!.$2, saved.$3);
+}
+
 /// 漫画分镜工作台那场对话([StudioViewModel.manga] 不为空):系统提示讲分镜,
 /// 回复里的 `<storyboard>` 放进分镜作品,不碰成稿。
 extension StudioManga on StudioViewModel {
   bool get mangaOnly => manga != null;
+
+  MangaTarget? get mangaTarget => manga == null
+      ? null
+      : (manga!.project, manga!.seriesIndex, manga!.pageIndex);
 
   /// 正在「故事」里,而且写故事单独选了模型:这场对话这时用它。
   bool get onStoryLlm {
@@ -71,18 +94,21 @@ extension StudioManga on StudioViewModel {
 
   /// 一条回复里完整的 `<storyboard>` 放进分镜;返回要记在回复上的话(主聊天、副聊天共用)。
   /// [chat] 是那场对话,从里面找这条回复答的是用户的哪句话。
-  String? placeStoryboard(String reply, List<ChatMessage> chat) =>
-      manga?.applyReply(
-        splitNewSkill(reply).prose,
-        said:
-            chat.where((m) => m.fromUser && !m.tool).lastOrNull?.text.trim() ??
-            '',
-      );
+  String? placeStoryboard(
+    String reply,
+    List<ChatMessage> chat,
+    MangaTarget? target,
+  ) => manga?.applyReply(
+    splitNewSkill(reply).prose,
+    current: target == mangaTarget,
+    said:
+        chat.where((m) => m.fromUser && !m.tool).lastOrNull?.text.trim() ?? '',
+  );
 
   /// 回复正常结束时:完整的 `<storyboard>` 放进分镜,记一句在回复上。
   void _deliverManga() {
     if (manga == null || _messages.isEmpty) return;
-    final note = placeStoryboard(_messages.last.text, _messages);
+    final note = placeStoryboard(_messages.last.text, _messages, _mangaTarget);
     if (note != null && note.isNotEmpty) _note(note);
   }
 }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' show Random;
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart';
 
 import '../../../core/harness/chat_peek.dart';
@@ -190,6 +191,7 @@ class MangaBoard extends ChangeNotifier {
 
   void showSeries(int i) {
     if (i < 0 || i >= _shelf.length || i == _series) return;
+    _typing = null;
     _series = i;
     _page = 0;
     _selected = null;
@@ -220,6 +222,7 @@ class MangaBoard extends ChangeNotifier {
 
   void showPage(int i) {
     if (i < 0 || i >= project.pages.length || i == _page) return;
+    _typing = null;
     _page = i;
     _selected = null;
     _clearDraw();
@@ -548,10 +551,11 @@ class MangaBoard extends ChangeNotifier {
   /// 回复里完整的 `<manga-story>`、`<storyboard>` 放进作品,返回记在回复上的一句;都没写是 null。
   /// 「故事」模式里第一次写好分镜就切回分镜看(第 4 步);之后再改哪一页,留在故事里。
   /// [said] 是这条回复答的那句话:用户自己说的(不是按钮发的 [request])记进故事。
-  String? applyReply(String reply, {String said = ''}) {
+  String? applyReply(String reply, {String said = '', bool current = true}) {
     final boards = splitToolTag(reply, storyboardTag);
     final stories = splitToolTag(boards.prose, mangaStoryTag).queries;
     if (boards.queries.isEmpty && stories.isEmpty) return null;
+    if (!current) return tr('分镜已变动,回复保留在对话中,未写入作品');
     var next = project;
     final notes = <String>[];
     if (stories.isNotEmpty) {
@@ -590,6 +594,26 @@ class MangaBoard extends ChangeNotifier {
   }
 
   // ── 存盘 ──
+
+  // 读档会去掉故事字段的首尾空白、截断超长文本。旧对话记录的是文件里的原文摘要,
+  // 读档后单独保存的对话则对应当前内容。两者只对同一份不可变作品有效。
+  final _loadedDigests = Expando<String>();
+  final _digests = Expando<String>();
+
+  String _digest(Object? data) =>
+      sha256.convert(utf8.encode(jsonEncode(data))).toString();
+
+  String get targetStamp {
+    final digest = _digests[project] ??= _digest(project.toJson());
+    return '$_series/$_page/$digest';
+  }
+
+  bool matchesTarget(Object? stamp) {
+    if (stamp is! String) return false;
+    final loaded = _loadedDigests[project];
+    return (loaded != null && stamp == '$_series/$_page/$loaded') ||
+        stamp == targetStamp;
+  }
 
   Timer? _saveTimer;
 
@@ -649,6 +673,13 @@ class MangaBoard extends ChangeNotifier {
       read = _read(j);
       series = j['series'] is int ? j['series'] as int : 0;
       at = j['page'] is int ? j['page'] as int : 0;
+      if (read != null) {
+        series = series.clamp(0, read.length - 1);
+        final raw = j['shelf'] is List ? j['shelf'][series] : j['project'];
+        if (raw is Map && raw.containsKey('story')) {
+          _loadedDigests[read[series]] = _digest(raw);
+        }
+      }
       if (j['paper'] case [final int w, final int h] when w > 0 && h > 0) {
         _paper = (width: w, height: h);
       }
@@ -667,7 +698,7 @@ class MangaBoard extends ChangeNotifier {
       return;
     }
     _shelf = List.unmodifiable(read);
-    _series = series.clamp(0, read.length - 1);
+    _series = series;
     _page = at.clamp(0, project.pages.length - 1);
     _revision++;
     notifyListeners();

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:penna/core/harness/providers/openai_provider.dart';
 import 'package:penna/data/models/app_config.dart';
 import 'package:penna/data/services/translate_engines.dart';
+import 'package:penna/ui/features/studio/side_chat.dart';
 import 'package:penna/ui/features/studio/studio_view_model.dart';
 
 import 'fixtures.dart';
@@ -39,6 +40,56 @@ void _openIdenticalPage(StudioViewModel vm) {
 }
 
 void main() {
+  test('停止后迟到的截断和用量通知不串到下一条主副聊天', () async {
+    final requests = <LlmRequest>[];
+    final vm = _studio(
+      streamChat: (r) {
+        requests.add(r);
+        return StreamController<String>().stream;
+      },
+    );
+    final side = SideChat(vm);
+    addTearDown(vm.dispose);
+    addTearDown(side.dispose);
+    for (final secondary in [false, true]) {
+      void start(String text) => secondary ? side.send(text) : vm.send(text);
+      start('第一条');
+      final stale = requests.last;
+      secondary ? side.stop() : vm.stop();
+      start('第二条');
+      stale.onUsage!((input: 42, cached: 0, output: 1));
+      stale.onCut!(LlmCut.length);
+      final last = (secondary ? side.messages : vm.messages).last;
+      expect(last.usage, isNull);
+      expect(last.cut, isNull);
+      requests.last.onCut!(LlmCut.blocked);
+      expect(
+        (secondary ? side.messages : vm.messages).last.cut,
+        LlmCut.blocked,
+      );
+    }
+  });
+
+  test('正常迟报仍收下,切换对话或释放后不再影响工作台', () async {
+    late LlmRequest sent;
+    final vm = _studio(
+      streamChat: (r) {
+        sent = r;
+        return Stream.value('好了');
+      },
+    );
+    vm.send('问题');
+    await pumpEventQueue();
+    void report() => sent.onUsage!((input: 42, cached: 0, output: 1));
+    report();
+    expect(vm.messages.last.usage?.input, 42);
+    vm.newChat();
+    report();
+    expect(vm.messages, isEmpty);
+    vm.dispose();
+    report();
+  });
+
   test('整页翻译返回时已换页，即使正文相同也不串页', () async {
     final result = Completer<TranslateResult>();
     final vm = _studio(translate: (_, _) => result.future);

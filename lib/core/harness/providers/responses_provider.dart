@@ -54,7 +54,9 @@ Map<String, Object?> responsesBody(LlmRequest req) => {
 };
 
 /// 一行里做完的一次函数调用,写成 `<mcp-call>` 标签;不是就是空串。
-String parseResponsesCall(String line) => switch (sseJson(line)) {
+String parseResponsesCall(String line) => _toolCall(sseJson(line));
+
+String _toolCall(Object? json) => switch (json) {
   {
     'type': 'response.output_item.done',
     'item': {'type': 'function_call', 'name': final String name} && final item,
@@ -64,9 +66,12 @@ String parseResponsesCall(String line) => switch (sseJson(line)) {
 };
 
 /// 一行 SSE 里的一件事:增量文字,或结束时带的来源(网址 → 标题)。出错时抛错。
-({String? delta, Map<String, String> sources}) parseResponsesLine(String line) {
+({String? delta, Map<String, String> sources}) parseResponsesLine(
+  String line,
+) => _event(sseJson(line));
+
+({String? delta, Map<String, String> sources}) _event(Object? json) {
   const none = (delta: null, sources: <String, String>{});
-  final json = sseJson(line);
   if (json is! Map) return none;
   switch (json['type']) {
     case 'response.output_text.delta':
@@ -160,8 +165,8 @@ Stream<String> _chat(HttpClient client, LlmRequest req) async* {
   final sources = <String, String>{};
   try {
     await for (final line in lines) {
-      final event = parseResponsesLine(line);
       final json = sseJson(line);
+      final event = _event(json);
       reportUsage(req, json);
       cut = switch (json) {
         {'type': 'response.completed'} => null,
@@ -173,7 +178,7 @@ Stream<String> _chat(HttpClient client, LlmRequest req) async* {
       final text = event.delta ?? (yielded ? null : _finalRefusal(json));
       final delta = req.tools.isEmpty
           ? text
-          : '${text ?? ''}${parseResponsesCall(line)}';
+          : '${text ?? ''}${_toolCall(json)}';
       if (delta != null && delta.isNotEmpty) {
         yielded = true;
         yield delta;

@@ -75,6 +75,57 @@ void main() {
     expect(vm.messages.map((m) => m.text), ['画一只橘猫', '改好了']);
   });
 
+  testWidgets('切换对话不会把原来的编辑框和未发送内容带到另一条消息', (tester) async {
+    Map<String, dynamic> ask(String text) =>
+        ChatMessage(fromUser: true, text: text, time: DateTime(2026)).toJson();
+    final vm =
+        StudioViewModel(
+          config: tempConfig(),
+          streamChat: (_) => const Stream.empty(),
+        )..restore({
+          'chatId': 'a',
+          'messages': [ask('猫')],
+          'chats': [
+            {
+              'id': 'b',
+              'messages': [ask('狗')],
+            },
+          ],
+        });
+    final input = TextEditingController();
+    final focus = FocusNode();
+    addTearDown(vm.dispose);
+    addTearDown(input.dispose);
+    addTearDown(focus.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: vm,
+            builder: (_, _) => ChatPane(
+              vm: vm,
+              config: vm.config,
+              input: input,
+              inputFocus: focus,
+              onQuickAction: (_) {},
+              onOpenSettings: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('编辑并重新发送'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, '猫'), '一只橘猫');
+    expect(vm.openChat('b'), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('一只橘猫'), findsNothing);
+    await tester.tap(find.byTooltip('编辑并重新发送'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, '狗'), findsOneWidget);
+  });
+
   testWidgets('副聊天往上翻着看时,最新的回复变长不把看着的内容顶走', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
