@@ -35,9 +35,6 @@ extension StudioChat on StudioViewModel {
   }
 
   String? _post(QueuedMessage m, DateTime time) {
-    _toolRounds = 0;
-    _wakes = 0;
-    _foundTags.clear();
     final message = ChatMessage(
       fromUser: true,
       text: m.text,
@@ -49,7 +46,7 @@ extension StudioChat on StudioViewModel {
     noteSoulUses(message);
     // 新添加、还没列过工具的 MCP 服务在后台列一遍(都列过了什么也不做)。
     unawaited(mcp?.refresh());
-    return _startReply([..._messages, message], time);
+    return _startReply([..._messages, message], time, newTurn: true);
   }
 
   /// 把排着的第 [i] 条撤掉。
@@ -253,10 +250,7 @@ extension StudioChat on StudioViewModel {
     if (isStreaming) return tr('正在生成,请先停止当前回复');
     final history = retryHistory(_messages);
     if (history == null) return tr('还没有可以重新回复的消息');
-    _toolRounds = 0;
-    _wakes = 0;
-    _foundTags.clear();
-    return _startReply(history, now ?? DateTime.now());
+    return _startReply(history, now ?? DateTime.now(), newTurn: true);
   }
 
   /// 最后一条回复只写了半截时,写好的那部分([partialReply]);否则 null。
@@ -311,10 +305,7 @@ extension StudioChat on StudioViewModel {
       return tr('请输入内容后再发送');
     }
     final before = _snapshot();
-    _toolRounds = 0;
-    _wakes = 0;
-    _foundTags.clear();
-    final problem = _startReply(history, time);
+    final problem = _startReply(history, time, newTurn: true);
     if (problem == null) {
       _log(tr('编辑了一条消息({0})', [_here]), before: before);
       _changed();
@@ -322,16 +313,24 @@ extension StudioChat on StudioViewModel {
     return problem;
   }
 
-  /// 以 [history](最后一条是用户消息)为上文开始一条新的流式回复。
+  /// 发送、编辑和重新回复都开始 [newTurn]。重新回复可复用工具结果,
+  /// 不能从上文最后一条是否为工具消息判断要不要更新分镜目标。
   /// [resume] 时 [history] 最后一条是写了半截的回复:请模型接着写,写的接在它后面。
   String? _startReply(
     List<ChatMessage> history,
     DateTime time, {
+    bool newTurn = false,
     bool resume = false,
   }) {
     final cfg = config.config;
     final chain = _usable(chatChain);
     if (chain.isEmpty) return tr('请先在设置里添加模型并填写模型名称');
+    if (newTurn) {
+      _toolRounds = 0;
+      _wakes = 0;
+      _foundTags.clear();
+      _mangaTarget = mangaTarget;
+    }
     // 在这个系列里说话就算用过它(自动归档看的是多久没用)。
     _touchSeries();
 
@@ -355,8 +354,6 @@ extension StudioChat on StudioViewModel {
       _earlyDrafts = 0;
       _earlyWritten = {};
     }
-    // 接着写、工具返回时仍属于最初发问的作品。
-    if (!resume && !history.last.tool) _mangaTarget = mangaTarget;
     final replyAt = _messages.last.time;
     final preset = cfg.activePreset;
     final enabled = _sentSkills(cfg);

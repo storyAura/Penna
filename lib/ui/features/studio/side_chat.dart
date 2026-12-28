@@ -126,7 +126,6 @@ class SideChat extends ChangeNotifier {
   }) {
     if (isStreaming) return tr('正在生成,请先停止当前回复');
     if (text.trim().isEmpty && attachments.isEmpty) return null;
-    _rounds = 0;
     final time = now ?? DateTime.now();
     final message = ChatMessage(
       fromUser: true,
@@ -136,7 +135,7 @@ class SideChat extends ChangeNotifier {
     );
     // PennaSoul:这里提到的角色也算一次。
     main.noteSoulUses(message);
-    return _start([..._messages, message], time);
+    return _start([..._messages, message], time, newTurn: true);
   }
 
   void stop() {
@@ -188,8 +187,7 @@ class SideChat extends ChangeNotifier {
     if (isStreaming) return tr('正在生成,请先停止当前回复');
     final history = retryHistory(_messages);
     if (history == null) return tr('还没有可以重新回复的消息');
-    _rounds = 0;
-    return _start(history, DateTime.now());
+    return _start(history, DateTime.now(), newTurn: true);
   }
 
   /// 翻到第 [index] 份回复。
@@ -211,8 +209,7 @@ class SideChat extends ChangeNotifier {
     if (text.isEmpty && history.last.attachments.isEmpty) {
       return tr('请输入内容后再发送');
     }
-    _rounds = 0;
-    return _start(history, time);
+    return _start(history, time, newTurn: true);
   }
 
   /// 输入框旁边的上下文圆环。生成时每来一段字都重建界面,所以正在生成时用上一次算的。
@@ -478,8 +475,12 @@ class SideChat extends ChangeNotifier {
     }
   }
 
-  /// 以 [history](最后一条是用户消息)为上文开始一条回复。
-  String? _start(List<ChatMessage> history, DateTime time) {
+  /// 重新回复同发送、编辑一样开启新一轮。工具返回后接着写仍用原来的作品。
+  String? _start(
+    List<ChatMessage> history,
+    DateTime time, {
+    bool newTurn = false,
+  }) {
     final sent = [
       for (final m in history)
         if (m.fromUser && m.reviewer == null || !m.failed && m.text.isNotEmpty)
@@ -499,7 +500,10 @@ class SideChat extends ChangeNotifier {
       onCut: (cut) => _update((m) => m.copyWith(cut: cut)),
     );
     if (requests.isEmpty) return tr('请先在设置里添加模型并填写模型名称');
-    if (!history.last.tool) _mangaTarget = main.mangaTarget;
+    if (newTurn) {
+      _rounds = 0;
+      _mangaTarget = main.mangaTarget;
+    }
     _messages = List.unmodifiable([
       ...history,
       ChatMessage(fromUser: false, text: '', time: time, toolSummary: note),

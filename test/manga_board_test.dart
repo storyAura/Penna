@@ -8,6 +8,7 @@ import 'package:penna/core/harness/manga/manga_geometry.dart';
 import 'package:penna/core/harness/providers/llm_http.dart';
 import 'package:penna/data/models/app_config.dart';
 import 'package:penna/data/services/archive_store.dart';
+import 'package:penna/data/services/character_store.dart';
 import 'package:penna/ui/features/layout/layout_board.dart';
 import 'package:penna/ui/features/manga/manga_board.dart';
 import 'package:penna/ui/core/widgets.dart';
@@ -23,6 +24,27 @@ const _storyboard =
     '{"framing": "全景", "cast": ["阿禾"], "action": "推门", "emphasis": 80},'
     '{"framing": "近景", "lines": [{"speaker": "阿禾", "text": "走吧"}]},'
     '{"framing": "特写", "action": "手"}]}]}</storyboard>';
+
+StudioViewModel _mangaChat(
+  MangaBoard board,
+  ChatStreamer stream, {
+  CharacterStore? characters,
+}) {
+  final config = tempConfig();
+  config.update(
+    config.config.putLlm(
+      const LlmProfile(id: 'a', name: 'A', baseUrl: 'http://a', model: 'm'),
+    ),
+  );
+  final vm = StudioViewModel(
+    config: config,
+    manga: board,
+    characters: characters,
+    streamChat: stream,
+  );
+  addTearDown(vm.dispose);
+  return vm;
+}
 
 void main() {
   test('撤销重做;连着打字合成一步', () {
@@ -94,20 +116,9 @@ void main() {
 
   test('主副聊天等分镜时换了系列,迟到的回复仍可读但不改另一部作品', () async {
     for (final secondary in [false, true]) {
-      final config = tempConfig();
-      config.update(
-        config.config.putLlm(
-          const LlmProfile(id: 'a', name: 'A', baseUrl: 'http://a', model: 'm'),
-        ),
-      );
       final board = MangaBoard()..setTitle('原作');
-      final vm = StudioViewModel(
-        config: config,
-        manga: board,
-        streamChat: (_) => Stream.value(_storyboard),
-      );
+      final vm = _mangaChat(board, (_) => Stream.value(_storyboard));
       final side = SideChat(vm);
-      addTearDown(vm.dispose);
       addTearDown(side.dispose);
       secondary ? side.send('排第一页') : vm.send('排第一页');
       board.addSeries();
@@ -120,23 +131,61 @@ void main() {
     }
   });
 
+  for (final secondary in [false, true]) {
+    test('${secondary ? '副' : '主'}聊天查过角色后重新回复,复用查询结果并写入当前分镜', () async {
+      final board = MangaBoard();
+      const lookup = '<search-character>阿禾</search-character>';
+      final replies = [
+        lookup,
+        _storyboard,
+        _storyboard.replaceFirst('推门', '敲门'),
+        lookup,
+        _storyboard,
+      ];
+      final seen = <LlmRequest>[];
+      final vm = _mangaChat(
+        board,
+        (req) {
+          seen.add(req);
+          return Stream.value(replies[seen.length - 1]);
+        },
+        characters: CharacterStore()
+          ..put(name: '阿禾', prompt: 'short black hair'),
+      );
+      final side = SideChat(vm);
+      addTearDown(side.dispose);
+      String? retry() => secondary ? side.regenerate() : vm.regenerate();
+
+      expect(secondary ? side.send('排第一页') : vm.send('排第一页'), isNull);
+      await pumpEventQueue();
+      expect(board.page.panels.values.map((p) => p.action), contains('推门'));
+      expect(retry(), isNull);
+      await pumpEventQueue();
+      expect(seen, hasLength(3));
+      expect(seen.last.messages.last['content'], contains('short black hair'));
+      expect(board.page.panels.values.map((p) => p.action), contains('敲门'));
+
+      // 重新回复中又查了一次角色。工具返回后仍不能写进刚切换到的作品。
+      expect(retry(), isNull);
+      board.addSeries();
+      final blank = board.project;
+      await pumpEventQueue();
+      expect(seen, hasLength(5));
+      expect(board.project, same(blank));
+      expect(
+        (secondary ? side.messages : vm.messages).last.toolSummary,
+        contains('未写入'),
+      );
+    });
+  }
+
   test('分镜 Agent:系统提示带着作品,回复里的分镜放上画板,不碰成稿', () async {
-    final service = tempConfig();
-    service.update(
-      service.config.putLlm(
-        const LlmProfile(id: 'a', name: 'A', baseUrl: 'http://a', model: 'm'),
-      ),
-    );
     final board = MangaBoard()..setTitle('门口');
     final seen = <LlmRequest>[];
-    final vm = StudioViewModel(
-      config: service,
-      streamChat: (req) {
-        seen.add(req);
-        return Stream.value(_storyboard);
-      },
-      manga: board,
-    );
+    final vm = _mangaChat(board, (req) {
+      seen.add(req);
+      return Stream.value(_storyboard);
+    });
     expect(vm.send('排第一页'), isNull);
     await pumpEventQueue();
     final system = seen.single.messages.first['content'] as String;
