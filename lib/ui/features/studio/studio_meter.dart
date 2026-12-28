@@ -125,16 +125,26 @@ extension StudioMeter on StudioViewModel {
     return (chain.first, chain.first.models.first);
   }
 
+  // 两场对话各有消息,但共用成稿、系列及设定。保留不可变对象的引用即可判断变化。
+  Record get meterInputs => (
+    config.config,
+    _blocks,
+    _pages,
+    _page,
+    mangaTarget,
+    layout?.layout,
+    skills?.skills,
+    characters?.cards,
+    soul?.entries,
+  );
+
   /// 下一条消息发出去时各部分大约要带多少 token。生成回复时每来一段字都会重建界面,
   /// 所以记住结果:对话和成稿都没变、或正在生成时不重算。
   _ContextTokens _contextTokens(AppConfig cfg) {
     final kept = _estimate;
-    if (kept != null &&
-        (isStreaming ||
-            identical(_estimateFor, _messages) &&
-                identical(_estimateBlocks, _blocks))) {
-      return kept;
-    }
+    if (kept != null && isStreaming) return kept;
+    final now = (_messages, meterInputs);
+    if (kept != null && _estimateFor == now) return kept;
     final preset = cfg.activePreset;
     final persona = estimateTokens(preset.systemPrompt);
     final skills = estimateTokens(_loadedSkillText(cfg));
@@ -159,8 +169,7 @@ extension StudioMeter on StudioViewModel {
           m.attachments.where((a) => a.isImage).length * imageTokenEstimate;
     }
     final rules = system - persona - skills - draft;
-    _estimateFor = _messages;
-    _estimateBlocks = _blocks;
+    _estimateFor = now;
     return _estimate = (
       preset: persona + estimateTokens(cfg.piercingText),
       skills: skills,

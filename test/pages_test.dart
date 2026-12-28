@@ -87,6 +87,61 @@ void main() {
       expect(vm.seriesIds, hasLength(2));
     });
 
+    test('移到系列末尾与拖到目标页前按各自的落点排列', () {
+      final vm = two();
+      vm.movePages([1, 0, 0], 3, append: true);
+      expect(texts(vm), ['a3', 'b1', 'a1', 'a2']);
+      expect(vm.body, 'a1');
+      vm.undo();
+      vm.movePages([1, 0], 3);
+      expect(texts(vm), ['a3', 'a1', 'a2', 'b1']);
+    });
+
+    test('批量移动和分组跟随原来的当前页,保留正文、待确认改动和撤销', () {
+      for (final group in [false, true]) {
+        final vm = two()..openPage(2);
+        vm.proposeDraft('changed');
+        if (group) {
+          expect(vm.groupPages([2, 0]), isNull);
+        } else {
+          expect(vm.movePages([2, 0], 3), isNull);
+        }
+        expect(vm.body, 'a3');
+        expect(vm.pending?.added, 'changed');
+        expect(vm.pageNumber(vm.pageIndex), 2);
+        vm.undo();
+        expect(vm.pageIndex, 2);
+        expect(texts(vm), ['a1', 'a2', 'a3', 'b1']);
+      }
+    });
+
+    test('撤销删除系列恢复固定与张数,重做后新系列不继承它们', () {
+      final vm = two()..openPage(3);
+      final b = vm.series;
+      vm.pinSeries(b, on: true);
+      vm.setBatch(5, seriesOnly: true);
+      vm.removeSeries(b);
+      vm.undo();
+      expect(vm.seriesPinned(b), isTrue);
+      expect(vm.batch, 5);
+      vm.redo();
+      vm.addPage(newSeries: true);
+      expect(vm.seriesPinned(vm.series), isFalse);
+      expect(vm.batch, 1);
+    });
+
+    test('页签位置变了不再用旧下标出图,改名字仍保留多选', () {
+      final vm = two();
+      vm.pickedPages.value = {1, 2};
+      vm.renamePage(1, '第二页');
+      expect(vm.pickedPages.value, {1, 2});
+      vm.removePage(0);
+      expect(vm.pickedPages.value, isEmpty);
+      vm.pickedPages.value = {0, 1};
+      vm.undo();
+      expect(vm.pickedPages.value, isEmpty);
+    });
+
     test('建立系列、批量改名、删除', () {
       final vm = two();
       expect(vm.groupPages([1, 2]), isNull);
@@ -129,6 +184,18 @@ void main() {
       expect(tool, contains('【系列全文】'));
       expect(tool, contains('maid, 1girl'));
       expect(vm.messages.last.text, '好');
+    });
+
+    test('更改上下文分页数后,同一页的用量估算随之更新', () {
+      final vm = _studio();
+      for (var i = 0; i < 4; i++) {
+        vm.addPage();
+        vm.setText(0, 'sample ' * 100);
+      }
+      vm.config.update(vm.config.config.copyWith(contextPages: 2));
+      final limited = vm.contextMeter!.used;
+      vm.config.update(vm.config.config.copyWith(contextPages: 0));
+      expect(vm.contextMeter!.used, greaterThan(limited));
     });
 
     test('同系列带全文的页数照设置;不限时全给', () {

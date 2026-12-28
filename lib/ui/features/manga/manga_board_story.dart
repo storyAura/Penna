@@ -26,11 +26,10 @@ extension MangaBoardStory on MangaBoard {
   );
 
   /// 眼前这个系列什么都没写:新故事直接放进来,不另起一个。
+  // 仅在打开故事时判断,同存盘内容比较也能保住只改了分格、纸张或角色的作品。
   bool get _untouched =>
-      project.title.trim().isEmpty &&
-      project.story.isEmpty &&
       project.pages.length == 1 &&
-      page.panels.values.every((p) => p.isBlank);
+      jsonEncode(project.toJson()) == jsonEncode(_blankProject().toJson());
 
   /// 放进空着的眼前这个系列,或另起一个;放不下返回原因。
   String? _openProject(MangaProject p) {

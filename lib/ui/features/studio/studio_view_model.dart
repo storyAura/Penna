@@ -18,6 +18,7 @@ import '../../../core/harness/characters/character_mentions.dart';
 import '../../../core/harness/draft_block.dart';
 import '../../../core/harness/layout.dart';
 import '../../../core/harness/local/local_tools.dart';
+import '../../../core/harness/manga/manga.dart' show MangaProject;
 import '../../../core/harness/manga/manga_gacha.dart';
 import '../../../core/harness/manga/manga_poses.dart';
 import '../../../core/harness/manga/manga_script.dart';
@@ -158,6 +159,8 @@ typedef _Snapshot = ({
   List<DraftPage> pages,
   int page,
   Map<int, String> seriesNames,
+  Set<int> seriesPinned,
+  Map<int, int> seriesBatch,
   List<ChatMessage> messages,
   String chatId,
   List<ChatSession> archive,
@@ -284,6 +287,7 @@ class StudioViewModel extends ChangeNotifier {
 
   /// 漫画分镜工作台那场对话的分镜作品;有它时这场对话只写分镜(见 [StudioManga])。
   final MangaBoard? manga;
+  MangaTarget? _mangaTarget;
 
   /// 新对话的空白处要不要摆创作点子([StudioIdeas]);测试里不给,免得占掉假模型的回复。
   final bool ideas;
@@ -459,6 +463,15 @@ class StudioViewModel extends ChangeNotifier {
   /// 页签上按住 Ctrl / Shift 多选中的页(`pages` 的下标)。页签和下半区的「出选中的图」共用
   /// (2026-11-25 用户要求多选了页时能按顺序出这几张)。
   final pickedPages = ValueNotifier<Set<int>>(const {});
+  int _pageOrder = 0;
+  int get pageOrder => _pageOrder;
+
+  // 增删、重排或回滚后,旧菜单和多选记的下标可能已经指向另一页。
+  void _pageOrderChanged() {
+    _pageOrder++;
+    if (pickedPages.value.isNotEmpty) pickedPages.value = const {};
+  }
+
   int get queuedDiffs => _queued.length;
 
   /// 所有还没确认的改动里要换上去的文字,用来看某份成稿是不是已经在等确认了。
@@ -480,8 +493,15 @@ class StudioViewModel extends ChangeNotifier {
   String? get quote => _quote;
 
   /// 生成回复时用户又发来的话,排着队等这条说完;只在内存里。
-  List<QueuedMessage> _outbox = const [];
-  List<QueuedMessage> get outbox => _outbox;
+  final _outboxes = <String, List<QueuedMessage>>{};
+  List<QueuedMessage> get outbox => _outboxes[_chatId] ?? const [];
+
+  // 排队的附件和引用属于原对话。停止后切到别的标签不能自动发送它们。
+  void _pruneOutboxes() {
+    if (_outboxes.isEmpty) return;
+    final ids = {_chatId, for (final c in _archive) c.id};
+    _outboxes.removeWhere((id, _) => !ids.contains(id));
+  }
 
   bool _toolBusy = false;
 
@@ -504,8 +524,7 @@ class StudioViewModel extends ChangeNotifier {
 
   /// 估算过的上下文,和当时的对话、成稿(见 `_contextTokens`)。
   _ContextTokens? _estimate;
-  List<ChatMessage>? _estimateFor;
-  List<Block>? _estimateBlocks;
+  Record? _estimateFor;
 
   void _updateReply(ChatMessage Function(ChatMessage) change) {
     _messages = List.unmodifiable([

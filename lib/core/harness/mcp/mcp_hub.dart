@@ -27,6 +27,13 @@ const mcpMaxResult = 20000;
 /// 列工具失败的服务隔多久再试。
 const _retryAfter = Duration(minutes: 1);
 
+typedef _Endpoint = (
+  String id,
+  String transport,
+  String address,
+  String credential,
+);
+
 Future<List<McpTool>> _list(McpServer s, Map<String, String> secrets) =>
     s.transport == mcpStdio
     ? listStdioMcpTools(
@@ -72,13 +79,15 @@ class McpHub {
   /// 插件提供给 Agent 的工具也从这里给(声明了 agent.tools 的,规范第 3 节)。
   PluginHost? plugins;
 
-  /// 列过工具的服务:服务的样子([_sig])→ 它的工具。地址、命令改了算另一个,要重列。
-  final _listed = <String, List<McpTool>>{};
-  final _failedAt = <String, DateTime>{};
-  final _busy = <String>{};
+  /// 令牌和启动环境也决定能看到哪些工具。缓存只在内存里,不能把签名写进日志。
+  final _listed = <_Endpoint, List<McpTool>>{};
+  final _failedAt = <_Endpoint, DateTime>{};
+  final _busy = <_Endpoint>{};
 
-  static String _sig(McpServer s) =>
-      '${s.id}|${s.transport}|${s.url}|${s.command}';
+  static _Endpoint _sig(McpServer s, Map<String, String> secrets) =>
+      s.transport == mcpStdio
+      ? (s.id, s.transport, s.command, secrets[mcpEnvKey(s.id)] ?? '')
+      : (s.id, s.transport, s.url, secrets[mcpTokenKey(s.id)] ?? '');
 
   bool _usable(McpServer s) =>
       s.enabled &&
@@ -90,20 +99,29 @@ class McpHub {
   /// 连不上的不报错,过一会儿再试。
   Future<void> refresh() async {
     final cfg = _config();
-    await Future.wait([
+    final active = {
       for (final s in cfg.mcpServers)
-        if (_usable(s) && _due(_sig(s))) _refreshOne(s, cfg.secrets),
+        if (_usable(s)) _sig(s, cfg.secrets): s,
+    };
+    _listed.removeWhere((key, _) => !active.containsKey(key));
+    _failedAt.removeWhere((key, _) => !active.containsKey(key));
+    await Future.wait([
+      for (final MapEntry(:key, :value) in active.entries)
+        if (_due(key)) _refreshOne(value, cfg.secrets, key),
     ]);
   }
 
-  bool _due(String sig) {
+  bool _due(_Endpoint sig) {
     if (_listed.containsKey(sig) || _busy.contains(sig)) return false;
     final failed = _failedAt[sig];
     return failed == null || DateTime.now().difference(failed) > _retryAfter;
   }
 
-  Future<void> _refreshOne(McpServer s, Map<String, String> secrets) async {
-    final sig = _sig(s);
+  Future<void> _refreshOne(
+    McpServer s,
+    Map<String, String> secrets,
+    _Endpoint sig,
+  ) async {
     _busy.add(sig);
     try {
       _listed[sig] = await _lister(s, secrets);
@@ -137,9 +155,10 @@ class McpHub {
       out[key] = (server: s, plugin: p, tool: t);
     }
 
-    for (final (i, s) in _config().mcpServers.indexed) {
+    final cfg = _config();
+    for (final (i, s) in cfg.mcpServers.indexed) {
       if (!_usable(s)) continue;
-      for (final t in _listed[_sig(s)] ?? const <McpTool>[]) {
+      for (final t in _listed[_sig(s, cfg.secrets)] ?? const <McpTool>[]) {
         if (out.length >= mcpMaxTools) return out;
         add(_functionName(s.name, i, t.name), s, null, t);
       }

@@ -130,6 +130,8 @@ extension StudioStorage on StudioViewModel {
       for (final s in (j['seriesPinned'] as List?) ?? const [])
         if (s is int) s,
     });
+    _outboxes.clear();
+    _pageOrderChanged();
     _pages = pages;
     _page = page;
     _batch = batch;
@@ -177,6 +179,7 @@ extension StudioStorage on StudioViewModel {
     _messages = next?.messages ?? const [];
     _quote = null;
     if (next == null) _resetBatch();
+    _pruneOutboxes();
     // 重新打开的对话又占一个标签。
     _closedTabs = Set.unmodifiable({..._closedTabs}..remove(_chatId));
     _changed();
@@ -206,9 +209,6 @@ extension StudioStorage on StudioViewModel {
     return true;
   }
 
-  /// 眼前这场对话的编号;对话标签用它认出哪个是当前的。
-  String get chatId => _chatId;
-
   /// 删掉一场对话。删的是眼前这场时,换到最近的另一场上(没有就开一场新的);
   /// 生成中删不了眼前这场,返回 false。
   bool deleteChat(String id) {
@@ -224,7 +224,12 @@ extension StudioStorage on StudioViewModel {
     } else {
       _archive = List.unmodifiable(_archive.where((c) => c.id != id));
     }
-    _closedTabs = Set.unmodifiable({..._closedTabs}..remove(id));
+    _outboxes.remove(id);
+    _closedTabs = Set.unmodifiable(
+      {..._closedTabs}
+        ..remove(id)
+        ..remove(_chatId),
+    );
     _log(tr('删除一场对话'), before: before);
     _changed();
     return true;

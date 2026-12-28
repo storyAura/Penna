@@ -212,6 +212,7 @@ extension StudioAutoLookup on StudioViewModel {
   Future<({String text, String note})?> lookupFor(
     String reply, {
     Attachment? image,
+    required bool Function() canceled,
   }) async {
     final prose = splitNewSkill(reply).prose;
     final queries = tagSearch == null
@@ -233,12 +234,14 @@ extension StudioAutoLookup on StudioViewModel {
         !_wantsMcp(prose)) {
       return null;
     }
-    final called = await _callMcp(prose);
+    final called = await _callMcp(prose, canceled);
+    if (canceled()) return null;
     final (results, web) = await (_findTags(queries), _searchWeb(webs)).wait;
     final people = {for (final name in names) name: findCharacters(name)};
     // 一个个跑:它们共用本地反推页上的图和选中的模型。
     final ran = <LocalToolResult>[];
     for (final call in calls) {
+      if (canceled()) return null;
       ran.add(await local!.runTool(call, image ?? local!.image));
     }
     return (

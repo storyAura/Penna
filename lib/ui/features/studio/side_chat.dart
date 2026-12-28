@@ -96,6 +96,7 @@ class SideChat extends ChangeNotifier {
   );
   StreamSubscription<String>? _reply;
   int _rounds = 0;
+  MangaTarget? _mangaTarget;
 
   /// 正在等区域控制排布局;[_run] 在停止时加一,作废等回来的结果。
   bool _waiting = false;
@@ -217,8 +218,8 @@ class SideChat extends ChangeNotifier {
   /// 输入框旁边的上下文圆环。生成时每来一段字都重建界面,所以正在生成时用上一次算的。
   ContextMeter? get meter {
     // 对话没变,成稿、页、设置(Preset、模型)变了也要重算。
-    final now = [_messages, main.blocks, main.pageIndex, main.config.config];
-    if (_meter != null && (isStreaming || listEquals(_meterFor, now))) {
+    final now = (_messages, main.meterInputs);
+    if (_meter != null && (isStreaming || _meterFor == now)) {
       return _meter;
     }
     _meterFor = now;
@@ -226,7 +227,7 @@ class SideChat extends ChangeNotifier {
   }
 
   ContextMeter? _meter;
-  List<Object>? _meterFor;
+  Record? _meterFor;
 
   String get _systemPrompt => main.mangaOnly
       ? _mangaPrompt
@@ -419,6 +420,7 @@ class SideChat extends ChangeNotifier {
   /// 改 [at] 那条回复(按时刻找,出图期间可能又多了几条);不在了就不改。
   void Function(ChatMessage Function(ChatMessage)) _updateAt(DateTime at) =>
       (change) {
+        if (_disposed) return;
         final i = _messages.indexWhere((m) => !m.fromUser && m.time == at);
         if (i < 0) return;
         _messages = List.unmodifiable([
@@ -464,7 +466,11 @@ class SideChat extends ChangeNotifier {
 
   /// 漫画分镜那边:写完的 `<storyboard>` 放进分镜,记一笔在这条回复上。
   void _deliverManga() {
-    final note = main.placeStoryboard(_messages.last.text, _messages);
+    final note = main.placeStoryboard(
+      _messages.last.text,
+      _messages,
+      _mangaTarget,
+    );
     if (note != null && note.isNotEmpty) {
       _update(
         (m) => m.copyWith(toolSummary: [?m.toolSummary, note].join(' · ')),
@@ -486,10 +492,14 @@ class SideChat extends ChangeNotifier {
       sent,
       ask: ask,
       lookup: lookup,
-      onUsage: (u) => _update((m) => m.copyWith(usage: u)),
+      onUsage: (u) {
+        if (_disposed || _messages.lastOrNull?.time != time) return;
+        _update((m) => m.copyWith(usage: u));
+      },
       onCut: (cut) => _update((m) => m.copyWith(cut: cut)),
     );
     if (requests.isEmpty) return tr('请先在设置里添加模型并填写模型名称');
+    if (!history.last.tool) _mangaTarget = main.mangaTarget;
     _messages = List.unmodifiable([
       ...history,
       ChatMessage(fromUser: false, text: '', time: time, toolSummary: note),
@@ -574,7 +584,11 @@ class SideChat extends ChangeNotifier {
     _waiting = true;
     notifyListeners();
     unawaited(() async {
-      final result = await main.lookupFor(reply, image: _lastImage);
+      final result = await main.lookupFor(
+        reply,
+        image: _lastImage,
+        canceled: () => _disposed || run != _run,
+      );
       if (_disposed || run != _run) return;
       _waiting = false;
       if (result == null) return notifyListeners();

@@ -12,6 +12,7 @@ import 'package:penna/ui/features/layout/layout_board.dart';
 import 'package:penna/ui/features/manga/manga_board.dart';
 import 'package:penna/ui/core/widgets.dart';
 import 'package:penna/ui/features/manga/manga_page.dart';
+import 'package:penna/ui/features/studio/side_chat.dart';
 import 'package:penna/ui/features/studio/studio_view_model.dart';
 
 import 'fixtures.dart';
@@ -89,6 +90,34 @@ void main() {
       dir.listSync().where((f) => f.path.contains('manga.json.bad-')),
       hasLength(1),
     );
+  });
+
+  test('主副聊天等分镜时换了系列,迟到的回复仍可读但不改另一部作品', () async {
+    for (final secondary in [false, true]) {
+      final config = tempConfig();
+      config.update(
+        config.config.putLlm(
+          const LlmProfile(id: 'a', name: 'A', baseUrl: 'http://a', model: 'm'),
+        ),
+      );
+      final board = MangaBoard()..setTitle('原作');
+      final vm = StudioViewModel(
+        config: config,
+        manga: board,
+        streamChat: (_) => Stream.value(_storyboard),
+      );
+      final side = SideChat(vm);
+      addTearDown(vm.dispose);
+      addTearDown(side.dispose);
+      secondary ? side.send('排第一页') : vm.send('排第一页');
+      board.addSeries();
+      final blank = board.project;
+      await pumpEventQueue();
+      expect(board.project, same(blank));
+      final reply = (secondary ? side.messages : vm.messages).last;
+      expect(reply.text, contains('排了一页'));
+      expect(reply.toolSummary, contains('未写入'));
+    }
   });
 
   test('分镜 Agent:系统提示带着作品,回复里的分镜放上画板,不碰成稿', () async {

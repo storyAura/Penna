@@ -160,6 +160,56 @@ void main() {
     expect(s.canWrite(4), isTrue);
   });
 
+  test('两个系列或两页连续改同一栏,撤销只撤最后一次', () {
+    final board = MangaBoard()..addSeries();
+    board.setTitle('前篇');
+    board.showSeries(0);
+    board.setTitle('序章');
+    board.undo();
+    expect(board.shelf.last.title, '前篇');
+    board.addPage();
+    board.setNote('第二页');
+    board.showPage(0);
+    board.setNote('第一页');
+    board.undo();
+    expect(board.project.pages.last.note, '第二页');
+  });
+
+  test('只改了篇幅、设定项或还没有名字的角色,存盘仍保留草稿', () {
+    const draft = MangaStory(
+      length: 12,
+      cast: [(name: '', role: '店主', want: '打烊')],
+      parts: [(title: '尾声', text: '')],
+    );
+    final saved = MangaProject.blank().copyWith(story: draft);
+    final restored = MangaProject.fromJson(saved.toJson())!.story;
+    expect(restored.length, 12);
+    expect(restored.cast.single.role, '店主');
+    expect(restored.parts.single.title, '尾声');
+    expect(restored.hasSeed, isFalse);
+    final onlyLength = saved.copyWith(story: const MangaStory(length: 0));
+    expect(MangaProject.fromJson(onlyLength.toJson())!.story.length, 0);
+  });
+
+  test('打开或续写故事不会盖掉只有世界观、角色、页注或版式的分镜', () {
+    final saved = _written().storyOnly;
+    for (final fill in <void Function(MangaBoard)>[
+      (b) => b.setSetting('下雨的城'),
+      (b) => b.setCharacter(0, const MangaCharacter(name: '小明')),
+      (b) => b.setNote('先画窗户'),
+      (b) => b.setRtl(false),
+    ]) {
+      final board = MangaBoard();
+      fill(board);
+      final before = board.project;
+      expect(board.openStory(saved), isNull);
+      expect(board.shelf.first, same(before));
+      board.undo();
+      expect(board.newFromStory(saved, '改编'), isNull);
+      expect(board.shelf.first, same(before));
+    }
+  });
+
   test('什么都没写不能写下一步;自己拼的设定也算数', () {
     const s = MangaStory();
     expect([for (var n = 1; n <= 4; n++) s.canWrite(n)], everyElement(isFalse));
@@ -321,7 +371,9 @@ void main() {
       // 默认和对话同一个。
       await tester.tap(find.text('和对话同一个模型'), warnIfMissed: false);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('B · n').last);
+      await tester.tap(
+        find.widgetWithText(CheckedPopupMenuItem<String>, 'B · n'),
+      );
       await tester.pumpAndSettle();
       expect(service.config.storyLlmId, 'b');
       expect(service.config.activeLlmId, isNull);
@@ -408,7 +460,12 @@ void main() {
       expect(named('穿甲弹'), findsOneWidget);
       await tester.tap(find.text('和对话同一个模型'), warnIfMissed: false);
       await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('some-very-long').last);
+      await tester.tap(
+        find.ancestor(
+          of: find.textContaining('some-very-long'),
+          matching: find.byType(CheckedPopupMenuItem<String>),
+        ),
+      );
       await tester.pumpAndSettle();
       reply = _full;
       await run(named('下一步:大故事'));

@@ -21,7 +21,7 @@ extension StudioChat on StudioViewModel {
     );
     // 正在生成:先排着,这条回复说完了自动发;也可以点「立刻发送」打断它。
     if (isStreaming) {
-      _outbox = List.unmodifiable([..._outbox, message]);
+      _outboxes[_chatId] = List.unmodifiable([...outbox, message]);
       _quote = null;
       _changed();
       return null;
@@ -54,24 +54,31 @@ extension StudioChat on StudioViewModel {
 
   /// 把排着的第 [i] 条撤掉。
   void unqueue(int i) {
-    if (i < 0 || i >= _outbox.length) return;
-    _outbox = List.unmodifiable([..._outbox.take(i), ..._outbox.skip(i + 1)]);
+    if (i < 0 || i >= outbox.length) return;
+    if (outbox.length == 1) {
+      _outboxes.remove(_chatId);
+    } else {
+      _outboxes[_chatId] = List.unmodifiable([
+        ...outbox.take(i),
+        ...outbox.skip(i + 1),
+      ]);
+    }
     _changed();
   }
 
   /// 不等了:打断正在生成的回复,马上发排着的第 [i] 条。发不了时返回原因,它留在队里。
   String? sendQueuedNow(int i) {
-    if (i < 0 || i >= _outbox.length) return null;
+    if (i < 0 || i >= outbox.length) return null;
     stop();
-    final problem = _post(_outbox[i], DateTime.now());
+    final problem = _post(outbox[i], DateTime.now());
     if (problem == null) unqueue(i);
     return problem;
   }
 
   /// 一条回复说完了:队里有排着的就发下一条。发不了(比如模型被删了)就留在队里。
   void _sendNext() {
-    if (_outbox.isEmpty || isStreaming || _disposed) return;
-    if (_post(_outbox.first, DateTime.now()) == null) unqueue(0);
+    if (outbox.isEmpty || isStreaming || _disposed) return;
+    if (_post(outbox.first, DateTime.now()) == null) unqueue(0);
   }
 
   void quoteSection(String? section) {
@@ -348,6 +355,9 @@ extension StudioChat on StudioViewModel {
       _earlyDrafts = 0;
       _earlyWritten = {};
     }
+    // 接着写、工具返回时仍属于最初发问的作品。
+    if (!resume && !history.last.tool) _mangaTarget = mangaTarget;
+    final replyAt = _messages.last.time;
     final preset = cfg.activePreset;
     final enabled = _sentSkills(cfg);
     final requests = _requests(
@@ -397,7 +407,8 @@ extension StudioChat on StudioViewModel {
       document: cfg.piercing,
       tools: true,
       onUsage: (u) {
-        _liveUsageAt = _messages.last.time;
+        if (_disposed || _messages.lastOrNull?.time != replyAt) return;
+        _liveUsageAt = replyAt;
         _updateReply((m) => m.copyWith(usage: u));
       },
       onCut: (cut) => _updateReply((m) => m.copyWith(cut: cut)),

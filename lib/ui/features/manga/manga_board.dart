@@ -190,6 +190,7 @@ class MangaBoard extends ChangeNotifier {
 
   void showSeries(int i) {
     if (i < 0 || i >= _shelf.length || i == _series) return;
+    _typing = null;
     _series = i;
     _page = 0;
     _selected = null;
@@ -220,6 +221,7 @@ class MangaBoard extends ChangeNotifier {
 
   void showPage(int i) {
     if (i < 0 || i >= project.pages.length || i == _page) return;
+    _typing = null;
     _page = i;
     _selected = null;
     _clearDraw();
@@ -548,10 +550,11 @@ class MangaBoard extends ChangeNotifier {
   /// 回复里完整的 `<manga-story>`、`<storyboard>` 放进作品,返回记在回复上的一句;都没写是 null。
   /// 「故事」模式里第一次写好分镜就切回分镜看(第 4 步);之后再改哪一页,留在故事里。
   /// [said] 是这条回复答的那句话:用户自己说的(不是按钮发的 [request])记进故事。
-  String? applyReply(String reply, {String said = ''}) {
+  String? applyReply(String reply, {String said = '', bool current = true}) {
     final boards = splitToolTag(reply, storyboardTag);
     final stories = splitToolTag(boards.prose, mangaStoryTag).queries;
     if (boards.queries.isEmpty && stories.isEmpty) return null;
+    if (!current) return tr('分镜已变动,回复保留在对话中,未写入作品');
     var next = project;
     final notes = <String>[];
     if (stories.isNotEmpty) {

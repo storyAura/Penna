@@ -12,6 +12,8 @@ extension StudioHistory on StudioViewModel {
     pages: List.unmodifiable(pages),
     page: _page,
     seriesNames: _seriesNames,
+    seriesPinned: _seriesPinned,
+    seriesBatch: Map.unmodifiable(_seriesBatch),
     messages: _messages,
     chatId: _chatId,
     archive: _archive,
@@ -150,12 +152,16 @@ extension StudioHistory on StudioViewModel {
 
   /// 把工作台整个换成 [s] 那时的样子。
   void _restore(_Snapshot s) {
+    _pageOrderChanged();
     _pages = s.pages;
     _page = s.page;
     _seriesNames = s.seriesNames;
+    _seriesPinned = s.seriesPinned;
+    _seriesBatch = Map.of(s.seriesBatch);
     _messages = s.messages;
     _chatId = s.chatId;
     _archive = s.archive;
+    _pruneOutboxes();
     _closedTabs = s.closedTabs;
     _blocks = _pages[_page].blocks;
     _pending = _pages[_page].pending;
