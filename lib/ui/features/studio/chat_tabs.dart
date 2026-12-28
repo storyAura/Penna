@@ -29,12 +29,15 @@ class _ChatTabsState extends State<ChatTabs> {
   StudioViewModel get vm => widget.vm;
 
   void _reveal() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final at = _current.currentContext;
-      if (at != null && at.mounted) {
-        Scrollable.ensureVisible(at, alignment: 0.5, duration: Motion.base);
-      }
-    });
+    final at = _current.currentContext;
+    if (at == null || !at.mounted) return;
+    // 只滚标签行,别连窄窗口下工作台的横向滚动也带走。
+    Scrollable.of(at).position.ensureVisible(
+      at.findRenderObject()!,
+      alignment: 0.5,
+      duration: Motion.of(at, Motion.base),
+      curve: Motion.swift,
+    );
   }
 
   @override
@@ -43,7 +46,7 @@ class _ChatTabsState extends State<ChatTabs> {
     final busy = vm.isStreaming;
     if (_shown != vm.chatId) {
       _shown = vm.chatId;
-      _reveal();
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
     }
     return Container(
       height: 40,
@@ -54,24 +57,31 @@ class _ChatTabsState extends State<ChatTabs> {
       child: Row(
         children: [
           Expanded(
-            child: ScrollStrip(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              children: [
-                for (final chat in chats)
-                  _Tab(
-                    key: chat.id == vm.chatId ? _current : null,
-                    title: chatTitle(chat.messages),
-                    selected: chat.id == vm.chatId,
-                    onTap: busy || chat.id == vm.chatId
-                        ? null
-                        : () => vm.openChat(chat.id),
-                    onClose: () {
-                      if (!vm.closeChat(chat.id)) {
-                        showToast(context, tr('正在生成,请先停止当前回复'), warn: true);
-                      }
-                    },
-                  ),
-              ],
+            child: NotificationListener<ScrollMetricsNotification>(
+              // 首次恢复、窗口缩小、出现翻页箭头时,按新的可见宽度重新定位。
+              onNotification: (_) {
+                _reveal();
+                return false;
+              },
+              child: ScrollStrip(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                children: [
+                  for (final chat in chats)
+                    _Tab(
+                      key: chat.id == vm.chatId ? _current : null,
+                      title: chatTitle(chat.messages),
+                      selected: chat.id == vm.chatId,
+                      onTap: busy || chat.id == vm.chatId
+                          ? null
+                          : () => vm.openChat(chat.id),
+                      onClose: () {
+                        if (!vm.closeChat(chat.id)) {
+                          showToast(context, tr('正在生成,请先停止当前回复'), warn: true);
+                        }
+                      },
+                    ),
+                ],
+              ),
             ),
           ),
           Tooltip(
@@ -114,7 +124,7 @@ class _Tab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
-      duration: Motion.base,
+      duration: Motion.of(context, Motion.base),
       height: 26,
       padding: const EdgeInsets.only(left: 9, right: 3),
       decoration: BoxDecoration(

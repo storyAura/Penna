@@ -1137,9 +1137,23 @@ void main() {
       await tester.tap(find.text('较低'));
       await tester.pump();
       await tester.tapAt(const Offset(5, 5));
+      // 下一次点击可能直接发送消息,不能等收起动画完成后再用新档位。
+      expect(config.config.thinking, 'low');
       await tester.pumpAndSettle();
       expect(find.text('思考强度'), findsNothing);
       expect(config.config.thinking, 'low');
+
+      // 换档动画途中开启减少动画,既要停下特效,也要提交预览档位。
+      await tester.tap(find.text('思考强度:较低'));
+      await settle();
+      await tester.tap(find.text('较高'));
+      await tester.pump();
+      final dispatcher = tester.binding.platformDispatcher;
+      addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
+      dispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      await tester.pumpAndSettle();
+      expect(config.config.thinking, 'high');
     });
 
     testWidgets('系统设置了减少动画:没有特效,换档直接到位', (tester) async {

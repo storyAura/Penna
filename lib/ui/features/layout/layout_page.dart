@@ -282,6 +282,7 @@ class _LayoutPageState extends State<LayoutPage> {
   @override
   Widget build(BuildContext context) {
     final side = BorderSide(color: PennaColors.border);
+    final chatWidth = chatPaneWidth(context, _chatWidth, _minChatWidth);
     return ListenableBuilder(
       listenable: board,
       builder: (context, _) => ColoredBox(
@@ -298,7 +299,15 @@ class _LayoutPageState extends State<LayoutPage> {
               onToggle3D: _toggle3D,
             ),
             Expanded(
-              child: Stack(
+              child: paneStack(
+                minWidth:
+                    _propsWidth +
+                    ActivityBar.widthOf(open: false) +
+                    (board.threeD ? CameraPanel.openWidth : 0) +
+                    300 +
+                    PaneSplitter.width +
+                    chatWidth +
+                    RightBar.closedWidth,
                 children: [
                   Positioned.fill(
                     child: Row(
@@ -418,11 +427,7 @@ class _LayoutPageState extends State<LayoutPage> {
                           ),
                         ),
                         SizedBox(
-                          width: chatPaneWidth(
-                            context,
-                            _chatWidth,
-                            _minChatWidth,
-                          ),
+                          width: chatWidth,
                           child: ListenableBuilder(
                             listenable: Listenable.merge([
                               widget.chat,

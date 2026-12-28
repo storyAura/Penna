@@ -56,7 +56,7 @@ void main() {
       await pump(tester);
       expect(blurred(tester), isTrue);
 
-      await tester.tap(find.byKey(picture));
+      await tester.tap(find.byIcon(Icons.visibility_off_outlined));
       await tester.pumpAndSettle();
       expect(blurred(tester), isFalse);
       expect(opened, 0);

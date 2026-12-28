@@ -8,6 +8,9 @@ import 'package:penna/data/models/app_config.dart';
 import 'package:penna/ui/core/scroll_strip.dart';
 import 'package:penna/ui/core/smooth_scroll.dart';
 import 'package:penna/ui/core/theme.dart';
+import 'package:penna/l10n/l10n.dart';
+import 'package:penna/ui/features/layout/layout_camera.dart';
+import 'package:penna/ui/features/characters/characters_page.dart';
 import 'package:penna/ui/features/studio/chat_message_view.dart';
 import 'package:penna/ui/features/studio/chat_pane.dart';
 import 'package:penna/ui/features/studio/chat_tabs.dart';
@@ -199,6 +202,60 @@ void main() {
     await tester.pump();
 
     expect(scroll.offset, 100);
+  });
+
+  testWidgets('恢复靠右的对话时,当前标签在滚动条内可见', (tester) async {
+    final vm =
+        StudioViewModel(
+          config: tempConfig(),
+          streamChat: (_) => const Stream.empty(),
+        )..restore({
+          'chatId': 'z',
+          'messages': [
+            ChatMessage(
+              fromUser: true,
+              text: '猫',
+              time: DateTime(2026),
+            ).toJson(),
+          ],
+          'chats': [
+            for (var i = 0; i < 10; i++)
+              {
+                'id': '$i',
+                'messages': [
+                  ChatMessage(
+                    fromUser: true,
+                    text: '对话$i',
+                    time: DateTime(2026),
+                  ).toJson(),
+                ],
+              },
+          ],
+        });
+    addTearDown(vm.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 300,
+            child: ListenableBuilder(
+              listenable: vm,
+              builder: (_, _) => ChatTabs(vm: vm),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('猫').hitTestable(), findsOneWidget);
+    expect(_stripScroll(tester).position.extentAfter, 0);
+    await tester.tap(find.text('对话9'));
+    await tester.pumpAndSettle();
+    expect(vm.chatId, '9');
+    await tester.tap(find.byTooltip('关掉这个标签(历史里还在)').hitTestable().last);
+    await tester.pumpAndSettle();
+    expect(find.text('猫'), findsNothing);
+    expect(vm.pastChats.any((c) => c.id == 'z'), isTrue);
   });
 
   testWidgets('减少动画时滚轮立即到位', (tester) async {
@@ -648,6 +705,79 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(scroll.offset, closeTo(before, 1));
     expect(scroll.position.extentAfter, greaterThan(200));
+  });
+
+  testWidgets('短窗口能滚到设置最后一项,切页不重建后台角色库', (tester) async {
+    tester.view.physicalSize = const Size(960, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final vm = StudioViewModel(
+      config: tempConfig(),
+      streamChat: (_) => const Stream.empty(),
+    );
+    addTearDown(vm.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: pennaTheme(),
+        home: AppShell(vm: vm, config: vm.config, skills: tempSkills()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final characters = tester.widget<CharactersPage>(
+      find.byType(CharactersPage),
+    );
+    await tester.tap(find.byTooltip('设置'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<CharactersPage>(find.byType(CharactersPage)),
+      same(characters),
+    );
+    await tester.ensureVisible(find.text('软件设置'));
+    await tester.pumpAndSettle();
+    expect(find.text('软件设置').hitTestable(), findsOneWidget);
+    expect(find.text('教程').hitTestable(), findsOneWidget);
+    expect(find.byTooltip('设置').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('英文窄窗口下 API 卡片、各工作区和 3D 画布都能排版', (tester) async {
+    tester.view.physicalSize = const Size(960, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final language = currentLanguage;
+    useLanguage('en');
+    addTearDown(() => useLanguage(language));
+    final vm = StudioViewModel(
+      config: tempConfig()
+        ..update(
+          const AppConfig(
+            llms: [
+              LlmProfile(
+                id: 'a',
+                name: 'Local',
+                baseUrl: 'http://localhost',
+                model: 'm',
+              ),
+            ],
+          ),
+        ),
+      streamChat: (_) => const Stream.empty(),
+    );
+    addTearDown(vm.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: pennaTheme(),
+        home: AppShell(vm: vm, config: vm.config, skills: tempSkills()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(tr('区域控制工作台')));
+    await tester.pumpAndSettle();
+    final button = find.byTooltip(tr('3D 视图'));
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.byType(CameraPanel), findsOneWidget);
   });
 
   testWidgets('减少动画时切换页面和导航选中态立即完成', (tester) async {

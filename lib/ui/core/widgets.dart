@@ -159,7 +159,8 @@ class PennaChip extends StatelessWidget {
         child: GestureDetector(
           onTap: onTap,
           child: AnimatedContainer(
-            duration: Motion.base,
+            duration: Motion.of(context, Motion.base),
+            curve: Motion.swift,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: BoxDecoration(
               color: selected ? PennaColors.primaryBg : PennaColors.card,
@@ -217,6 +218,16 @@ Future<void> copyWithToast(
 
 const pennaButtonText = TextStyle(fontSize: 12, fontWeight: FontWeight.w600);
 
+double pennaTextWidth(BuildContext context, String text, TextStyle style) =>
+    TextPainter.computeWidth(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+
 /// 一排 [PennaButton](都带图标,间隔 [gap])完整显示要多宽;放不下时可以改成只显示图标。
 double pennaButtonsWidth(
   BuildContext context,
@@ -225,17 +236,8 @@ double pennaButtonsWidth(
 }) {
   var width = 0.0;
   for (final label in labels) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: DefaultTextStyle.of(context).style.merge(pennaButtonText),
-      ),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
     // 左右内边距 10 + 10,图标 14,图标和字之间 4。
-    width += painter.width + 38 + gap;
-    painter.dispose();
+    width += pennaTextWidth(context, label, pennaButtonText) + 38 + gap;
   }
   return width;
 }
@@ -437,7 +439,9 @@ class _PennaFieldState extends State<PennaField> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          spacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
               widget.label,
@@ -447,7 +451,7 @@ class _PennaFieldState extends State<PennaField> {
                 color: PennaColors.slate500,
               ),
             ),
-            if (widget.badge case final b?) ...[const SizedBox(width: 6), b],
+            ?widget.badge,
           ],
         ),
         const SizedBox(height: 4),

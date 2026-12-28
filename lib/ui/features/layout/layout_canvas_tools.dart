@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/harness/layout.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';
+import '../../core/scroll_strip.dart';
 import '../../core/theme.dart';
 import 'layout_board.dart';
 
@@ -47,38 +48,51 @@ class CanvasTools extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return ScrollStrip(
+      spaceBetween: true,
       children: [
-        _ShapeToolbar(board: board),
-        const SizedBox(width: 8),
-        Tooltip(
-          message: handOverRequest(board),
-          child: FilledButton.icon(
-            onPressed: board.layout.isEmpty ? null : onHandOver,
-            icon: const Icon(Icons.auto_awesome_outlined, size: 15),
-            label: Text(tr('交给 Agent'), style: const TextStyle(fontSize: 12)),
-            style: FilledButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              backgroundColor: PennaColors.primary,
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _ShapeToolbar(board: board),
+            const SizedBox(width: 8),
+            Tooltip(
+              message: handOverRequest(board),
+              child: FilledButton.icon(
+                onPressed: board.layout.isEmpty ? null : onHandOver,
+                icon: const Icon(Icons.auto_awesome_outlined, size: 15),
+                label: Text(
+                  tr('交给 Agent'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                style: FilledButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor: PennaColors.primary,
+                ),
+              ),
             ),
-          ),
+          ],
         ),
-        const Spacer(),
-        if (board.threeD)
-          IconButton(
-            tooltip: tr('自由摄像机'),
-            iconSize: 18,
-            isSelected: scene,
-            color: scene ? PennaColors.primary : null,
-            icon: const Icon(Icons.videocam_outlined),
-            onPressed: onScene,
-          ),
-        // 全屏摆放:画布铺满整个软件窗口,方便转镜头、挪框。
-        IconButton(
-          tooltip: tr('全屏摆放'),
-          iconSize: 18,
-          icon: const Icon(Icons.fullscreen),
-          onPressed: onFullscreen,
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (board.threeD)
+              IconButton(
+                tooltip: tr('自由摄像机'),
+                iconSize: 18,
+                isSelected: scene,
+                color: scene ? PennaColors.primary : null,
+                icon: const Icon(Icons.videocam_outlined),
+                onPressed: onScene,
+              ),
+            // 全屏摆放:画布铺满整个软件窗口,方便转镜头、挪框。
+            IconButton(
+              tooltip: tr('全屏摆放'),
+              iconSize: 18,
+              icon: const Icon(Icons.fullscreen),
+              onPressed: onFullscreen,
+            ),
+          ],
         ),
       ],
     );
