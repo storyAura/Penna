@@ -1662,6 +1662,7 @@ const en = <String, String>{
       'Claude Code is not signed in: run claude in a terminal to sign in',
   'Claude 订阅': 'Claude subscription',
   'Codex 没登录或登录过期:在终端运行 codex login': 'Codex is not signed in or the sign-in expired: run codex login in a terminal',
+  '未能读取 Codex 模型目录。请检查 CLI 版本或手动填写模型名。': 'Could not load Codex models. Check your CLI version or enter a model name.',
   'Codex 订阅': 'Codex subscription',
   'default 为默认模型': 'default uses the default model',
   'opus、sonnet,可填多个': 'opus, sonnet; several allowed',

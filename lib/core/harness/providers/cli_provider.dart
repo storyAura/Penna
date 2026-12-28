@@ -5,6 +5,7 @@ import 'dart:io';
 import '../../../data/models/app_config.dart';
 import '../../../l10n/l10n.dart';
 import 'cli_process.dart';
+import 'codex_models.dart';
 import 'llm_http.dart';
 
 export 'cli_process.dart' show cliProblem;
@@ -16,10 +17,11 @@ export 'cli_process.dart' show cliProblem;
 // ponytail: 每条消息开一个进程,整场对话拼成一段文字发过去(命令行没有多轮的接口);
 // 工具全关,只要文字;Codex 的图走 -i 临时文件。慢一点,够用。
 
-/// 「拉取模型」时给的几个:命令行认的别名。
-List<String> cliModels(String protocol) => protocol == protocolClaudeCode
-    ? const ['haiku', 'opus', 'sonnet']
-    : const [cliDefaultModel];
+/// Claude Code 保留别名。Codex 只在点「拉取模型」时查询本机目录。
+Future<List<String>> cliModels(String protocol) async {
+  if (protocol == protocolCodex) return listCodexModels();
+  return const ['haiku', 'opus', 'sonnet'];
+}
 
 /// 把整场对话拼成一段:系统提示([withSystem] 为真时)、之前的几轮、最后一句。
 String cliTranscript(LlmRequest req, {required bool withSystem}) {

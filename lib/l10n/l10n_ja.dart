@@ -1642,6 +1642,7 @@ const ja = <String, String>{
   'Claude 订阅': 'Claude サブスク',
   'Codex 没登录或登录过期:在终端运行 codex login':
       'Codex が未ログインか期限切れ:ターミナルで codex login を実行',
+  '未能读取 Codex 模型目录。请检查 CLI 版本或手动填写模型名。': 'Codex のモデル一覧を取得できません。CLI のバージョンを確認するか、モデル名を手入力してください。',
   'Codex 订阅': 'Codex サブスク',
   'default 为默认模型': 'default で既定のモデル',
   'opus、sonnet,可填多个': 'opus、sonnet(複数可)',
