@@ -32,20 +32,22 @@ extension StudioStorage on StudioViewModel {
       for (final c in _archive)
         if (_closedTabs.contains(c.id)) c.id,
     ],
-    'messages': [for (final m in _messages) m.toJson(files: _files)],
-    'chats': [
-      for (final c in _archive)
-        {
-          'id': c.id,
-          'messages': [for (final m in c.messages) m.toJson(files: _files)],
-        },
-    ],
+    ..._chatJson(_messages),
+    'chats': [for (final c in _archive) _chatJson(c.messages, id: c.id)],
     'prompts': [
       for (final p in _promptLog)
         {'time': p.time.toIso8601String(), 'text': p.text},
     ],
     if (_side.now case final c?) 'sideChat': _sessionJson(c),
     'sideChats': [for (final c in _side.past) _sessionJson(c)],
+  };
+
+  // null 表示保存时分镜已经变了,和没有这个字段的旧存档区分开。
+  Map<String, dynamic> _chatJson(List<ChatMessage> chat, {String? id}) => {
+    'id': ?id,
+    'messages': [for (final m in chat) m.toJson(files: _files)],
+    if (mangaOnly && chat.isNotEmpty && partialReply(chat.last) != null)
+      'mangaTarget': _targetOf(chat.last) == mangaTarget ? _mangaStamp : null,
   };
 
   /// 副聊天要存的:建好了问它要最新的,还没建就是读回来的那份。
@@ -63,6 +65,19 @@ extension StudioStorage on StudioViewModel {
       for (final m in (list as List?) ?? const [])
         ChatMessage.fromJson(m as Map<String, dynamic>, files: _files),
     ]);
+    List<ChatMessage> chat(Map data, {bool active = false}) {
+      final items = messages(data['messages']);
+      if (!mangaOnly || items.isEmpty || partialReply(items.last) == null) {
+        return items;
+      }
+      // 作品先于对话读回。旧存档没有标记,只认关窗时打开的这场对话。
+      final matches = data.containsKey('mangaTarget')
+          ? data['mangaTarget'] == _mangaStamp
+          : active;
+      if (matches) _rememberTarget(items.last, mangaTarget);
+      return items;
+    }
+
     List<Block> blocksOf(Object? list) => List.unmodifiable([
       for (final b in (list as List?) ?? const [])
         (text: b['text'] as String, pinned: b['pinned'] as bool),
@@ -88,10 +103,10 @@ extension StudioStorage on StudioViewModel {
       for (final c in ((j['seriesChats'] as Map?) ?? const {}).values)
         (id: c['id'] as String, messages: messages(c['messages'])),
     ];
-    final current = messages(j['messages']);
+    final current = chat(j, active: true);
     final archive = List<ChatSession>.unmodifiable([
       for (final c in (j['chats'] as List?) ?? const [])
-        (id: c['id'] as String, messages: messages(c['messages'])),
+        (id: c['id'] as String, messages: chat(c)),
       ...fromSeries,
     ]);
     ChatSession session(Object? c) =>

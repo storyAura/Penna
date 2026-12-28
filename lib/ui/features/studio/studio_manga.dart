@@ -3,6 +3,25 @@ part of 'studio_view_model.dart';
 /// 作品不可变,因此同名系列、同页号的替换以及手动编辑都能区分。
 typedef MangaTarget = (MangaProject, int, int);
 
+// 作品不可变。同一部作品可能有多场对话中断,只在存取这些回复时算一次。
+final _mangaDigests = Expando<String>();
+
+// 中断的回复可以切到历史里,也能翻回旧版本。跟着回复记目标,不让聊天记录
+// 长期持有已经被替换的整部作品。
+final _pausedManga = Expando<(WeakReference<MangaProject>, int, int)>();
+
+void _rememberTarget(ChatMessage reply, MangaTarget? target) {
+  if (target case (final project, final series, final page)) {
+    _pausedManga[reply] = (WeakReference(project), series, page);
+  }
+}
+
+MangaTarget? _targetOf(ChatMessage reply) {
+  final saved = _pausedManga[reply];
+  final project = saved?.$1.target;
+  return project == null ? null : (project, saved!.$2, saved.$3);
+}
+
 /// 漫画分镜工作台那场对话([StudioViewModel.manga] 不为空):系统提示讲分镜,
 /// 回复里的 `<storyboard>` 放进分镜作品,不碰成稿。
 extension StudioManga on StudioViewModel {
@@ -11,6 +30,15 @@ extension StudioManga on StudioViewModel {
   MangaTarget? get mangaTarget => manga == null
       ? null
       : (manga!.project, manga!.seriesIndex, manga!.pageIndex);
+
+  // 作品和聊天分开落盘,重启时要能识别画板单独保存过的情况。
+  String get _mangaStamp {
+    final (project, series, page) = mangaTarget!;
+    final digest = _mangaDigests[project] ??= sha256
+        .convert(utf8.encode(jsonEncode(project.toJson())))
+        .toString();
+    return '$series/$page/$digest';
+  }
 
   /// 正在「故事」里,而且写故事单独选了模型:这场对话这时用它。
   bool get onStoryLlm {

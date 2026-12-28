@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -39,6 +40,9 @@ StudioViewModel _mangaChat(
   final vm = StudioViewModel(
     config: config,
     manga: board,
+    saveFile: board.dir == null
+        ? null
+        : File('${board.dir!.path}/manga_chat.json'),
     characters: characters,
     streamChat: stream,
   );
@@ -129,6 +133,102 @@ void main() {
       expect(reply.text, contains('排了一页'));
       expect(reply.toolSummary, contains('未写入'));
     }
+  });
+
+  group('分镜中断后接着写', () {
+    final split = _storyboard.indexOf('推门');
+    final tail = _storyboard.substring(split);
+    late MangaBoard board;
+    late StudioViewModel vm;
+
+    setUp(() async {
+      final dir = Directory.systemTemp.createTempSync('penna_manga');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      board = MangaBoard(dir: dir)..setTitle('原作');
+      addTearDown(board.dispose);
+      final reply = StreamController<String>();
+      vm = _mangaChat(board, (_) => reply.stream);
+      expect(vm.send('排第一页'), isNull);
+      reply.add(_storyboard.substring(0, split));
+      await pumpEventQueue();
+      vm.stop();
+      await reply.close();
+    });
+
+    Future<StudioViewModel> restart({bool newerBoard = false}) async {
+      vm.flush();
+      if (newerBoard) board.setNote('新存档');
+      board.flush();
+      final loaded = MangaBoard(dir: board.dir);
+      addTearDown(loaded.dispose);
+      await loaded.load();
+      final chat = _mangaChat(loaded, (_) => Stream.value(tail));
+      await chat.load();
+      return chat;
+    }
+
+    Future<void> resume(StudioViewModel chat, {required bool write}) async {
+      final board = chat.manga!;
+      final before = board.project;
+      expect(chat.continueReply(), isNull);
+      await pumpEventQueue();
+      expect(chat.messages.last.text, _storyboard);
+      if (write) {
+        expect(board.page.panels.values.map((p) => p.action), contains('推门'));
+      } else {
+        expect(board.project, same(before));
+        expect(chat.messages.last.toolSummary, contains('未写入'));
+      }
+    }
+
+    test('关窗后原样读回,补齐并写入分镜', () async {
+      await resume(await restart(), write: true);
+    });
+
+    test('旧存档的当前对话也能继续', () async {
+      final chat = _mangaChat(board, (_) => Stream.value(tail))
+        ..restore(vm.toJson()..remove('mangaTarget'));
+      await resume(chat, write: true);
+    });
+
+    test('关窗前换了作品,重启后仍然不能写入', () async {
+      board.addSeries();
+      await resume(await restart(), write: false);
+    });
+
+    test('分镜存档比对话新,不覆盖后来的改动', () async {
+      await resume(await restart(newerBoard: true), write: false);
+    });
+
+    test('读回后手改了同一页,不覆盖手改内容', () async {
+      final chat = await restart();
+      chat.manga!.setNote('手改');
+      await resume(chat, write: false);
+    });
+
+    test('切回中断的对话收到迟报用量,不能借用另一场对话的分镜目标', () async {
+      late LlmRequest firstRequest;
+      var calls = 0;
+      final chat = _mangaChat(board, (req) {
+        if (++calls == 1) {
+          firstRequest = req;
+          req.onCut!(LlmCut.blocked);
+          return Stream.value(tail[0]);
+        }
+        return Stream.value(calls == 2 ? '你好' : tail.substring(1));
+      })..restore(vm.toJson());
+      final first = chat.chatId;
+      expect(chat.continueReply(), isNull);
+      await pumpEventQueue();
+      board.addSeries();
+      expect(chat.newChat(), isTrue);
+      expect(chat.send('你好'), isNull);
+      await pumpEventQueue();
+      expect(chat.openChat(first), isTrue);
+      firstRequest.onUsage!((input: 12, cached: 0, output: 34));
+      expect(chat.messages.last.usage?.output, 34);
+      await resume(chat, write: false);
+    });
   });
 
   for (final secondary in [false, true]) {
@@ -290,13 +390,15 @@ void main() {
       }
     });
     expect(handed.single.single.request, contains('<generate-image>'));
+    // 默认版式也可能抽到两格。指定格数,核对应用候选后的实际结果。
+    board.setDrawOptions(fixed: true, min: 4, max: 4);
     await tester.tap(find.text('抽分格'));
     await tester.pump();
     expect(find.text('用这张'), findsOneWidget);
     await tester.tap(find.text('用这张'));
     await tester.pump();
     expect(board.draw, isNull);
-    expect(readingOrder(board.page).length, greaterThanOrEqualTo(3));
+    expect(readingOrder(board.page), hasLength(4));
     board.select(readingOrder(board.page).first);
     await tester.pump();
     expect(find.text('第 1 格'), findsOneWidget);

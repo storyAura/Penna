@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' show Random, max;
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart';
 
 import '../../../core/harness/comfy_canvas.dart';
@@ -527,9 +528,19 @@ class StudioViewModel extends ChangeNotifier {
   Record? _estimateFor;
 
   void _updateReply(ChatMessage Function(ChatMessage) change) {
+    final previous = _messages.last;
+    final reply = change(previous);
+    if (mangaOnly && partialReply(reply) != null) {
+      // 切回旧对话时可能才收到用量。只在首次中断时取这轮的目标。
+      if (partialReply(previous) == null) {
+        _rememberTarget(reply, _mangaTarget);
+      } else {
+        _pausedManga[reply] = _pausedManga[previous];
+      }
+    }
     _messages = List.unmodifiable([
       ..._messages.take(_messages.length - 1),
-      change(_messages.last),
+      reply,
     ]);
     notifyListeners();
   }

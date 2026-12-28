@@ -330,6 +330,8 @@ extension StudioChat on StudioViewModel {
       _wakes = 0;
       _foundTags.clear();
       _mangaTarget = mangaTarget;
+    } else if (resume && mangaOnly) {
+      _mangaTarget = _targetOf(_messages.last);
     }
     // 在这个系列里说话就算用过它(自动归档看的是多久没用)。
     _touchSeries();
