@@ -153,7 +153,8 @@ Map<String, List<String>> _castVars(Layout l) => {
     ],
 };
 
-/// 复制这一格的内容;空着时点不动。
+/// 复制这一格的内容;空着时点不动。描述里的角色变量由调用的地方先换成角色卡的内容
+/// (2026-12-30 用户要求:粘到别处要能直接用)。
 Widget _copyAction(BuildContext context, String text) => _fieldAction(
   Icons.copy,
   tr('复制'),
@@ -277,7 +278,7 @@ class _SummaryCardState extends State<_SummaryCard> {
             minLines: 3,
             maxLines: null,
             vars: _castVars(l),
-            action: _copyAction(context, l.caption),
+            action: _copyAction(context, fillCast(l.caption, l.cast)),
             hint: tr('画面整体的场景'),
             onChanged: (v) => board.setSummary(caption: v),
           ),
@@ -580,7 +581,7 @@ class _BoxCard extends StatelessWidget {
         minLines: 3,
         maxLines: null,
         vars: _castVars(board.layout),
-        action: _copyAction(context, b.caption),
+        action: _copyAction(context, fillCast(b.caption, board.layout.cast)),
         focusNode: b.label == 'text' ? null : focus,
         onChanged: (v) => _edit((b) => b.copyWith(caption: v)),
       ),

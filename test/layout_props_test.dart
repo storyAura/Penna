@@ -364,6 +364,56 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('复制描述:角色变量换成角色卡的内容,框里显示的还是变量', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    const raw =
+        '{ganyu (genshin impact)~特征} waves, wearing '
+        '{ganyu (genshin impact)~服装1~上}.';
+    final board = await _open(
+      tester,
+      const Layout(
+        caption: 'A park. {{ganyu (genshin impact)}} waves.',
+        cast: {
+          'ganyu (genshin impact)':
+              '【性别】a woman 【特征】blue hair 【服装1~上】white coat 【服装1~下】black skirt',
+        },
+        boxes: [
+          LayoutBox(
+            left: 0,
+            top: 0,
+            right: 100,
+            bottom: 300,
+            label: 'character',
+            name: 'ganyu (genshin impact)',
+            caption: raw,
+          ),
+        ],
+      ),
+    );
+    await tester.tap(_action('整体描述', '复制'));
+    await tester.pump();
+    expect(copied, 'A park. The woman waves.');
+    await tester.pump(const Duration(seconds: 3));
+    await tester.tap(find.byTooltip('展开').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(_action('这一块的描述', '复制'));
+    await tester.pumpAndSettle();
+    await tester.tap(_action('这一块的描述', '复制'));
+    await tester.pump();
+    expect(copied, 'a woman, blue hair, waves, wearing white coat.');
+    expect(board.layout.boxes.single.caption, raw);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
   testWidgets('图层「不写进提示词」:JSON 里没有它,序号还和图层对得上,再点一下写回来', (tester) async {
     LayoutBox box(String name, int left) => LayoutBox(
       left: left,
