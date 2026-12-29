@@ -163,22 +163,23 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  int _page = _studio;
+  /// 眼前是哪一页。切页只告诉各页的外框([_pane]),页面本身不跟着重画。
+  final _page = ValueNotifier(_studio);
 
   /// 教程开着;关掉时回到开始前那一页。
   late bool _touring = widget.showTutorial;
   int _tourFrom = _studio;
 
   void _startTour() => setState(() {
-    _tourFrom = _page;
+    _tourFrom = _page.value;
     _touring = true;
   });
 
   void _endTour() {
     setState(() {
       _touring = false;
-      _page = _tourFrom;
     });
+    _go(_tourFrom);
     final cfg = widget.config.config;
     if (!cfg.tutorialSeen) {
       widget.config.update(cfg.copyWith(tutorialSeen: true));
@@ -240,7 +241,7 @@ class _AppShellState extends State<AppShell> {
   late final _local =
       widget.local ?? LocalModel(streamChat: widget.vm.streamChat);
 
-  void _go(int page) => setState(() => _page = page);
+  void _go(int page) => _page.value = page;
 
   /// 漫画分镜交过来的一个系列:在区域控制另起一个系列、一页一张放上去,换到 [open] 那页,
   /// 再请那边的 Agent 照分镜写完那一页(附人偶参考图)。
@@ -272,6 +273,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    _page.dispose();
     _toChat.dispose();
     super.dispose();
   }
@@ -293,6 +295,14 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  /// 一页:切页时只换外框的样子(淡入淡出、能不能点),[child] 照旧用原来那个,不重建。
+  /// 以前切一次页会把十二页全部重建一遍(做法来自 PR #21)。
+  Widget _pane(int id, Widget child) => ValueListenableBuilder(
+    valueListenable: _page,
+    builder: (_, page, child) => _Page(active: page == id, child: child!),
+    child: child,
+  );
+
   Widget _body() {
     return ListenableBuilder(
       listenable: widget.config,
@@ -305,19 +315,22 @@ class _AppShellState extends State<AppShell> {
               children: [
                 TourSpot(
                   'nav',
-                  child: _NavRail(
-                    page: _page,
-                    order: widget.config.config.navOrder,
-                    onSelect: _go,
+                  child: ValueListenableBuilder(
+                    valueListenable: _page,
+                    builder: (_, page, _) => _NavRail(
+                      page: page,
+                      order: widget.config.config.navOrder,
+                      onSelect: _go,
+                    ),
                   ),
                 ),
                 Expanded(
                   // 几页都一直留着,切去设置时工作台的输入和滚动位置不丢。
                   child: Stack(
                     children: [
-                      _Page(
-                        active: _page == _studio,
-                        child: StudioPage(
+                      _pane(
+                        _studio,
+                        StudioPage(
                           vm: widget.vm,
                           config: widget.config,
                           archive: _archive,
@@ -326,21 +339,22 @@ class _AppShellState extends State<AppShell> {
                           inbox: _toChat,
                         ),
                       ),
-                      _Page(
-                        active: _page == _flowPage,
-                        child: FlowEditorPage(
-                          active: _page == _flowPage,
-                          runner: widget.vm.comfy,
-                          prompt: () => widget.vm.comfyPrompt,
+                      // 切走时要停掉内嵌网页,页面自己也得知道眼前是不是它。
+                      ValueListenableBuilder(
+                        valueListenable: _page,
+                        builder: (_, page, _) => _Page(
+                          active: page == _flowPage,
+                          child: FlowEditorPage(
+                            active: page == _flowPage,
+                            runner: widget.vm.comfy,
+                            prompt: () => widget.vm.comfyPrompt,
+                          ),
                         ),
                       ),
-                      _Page(
-                        active: _page == _statsPage,
-                        child: const StatsPage(),
-                      ),
-                      _Page(
-                        active: _page == _archivePage,
-                        child: ArchivePage(
+                      _pane(_statsPage, const StatsPage()),
+                      _pane(
+                        _archivePage,
+                        ArchivePage(
                           archive: _archive,
                           vm: widget.vm,
                           board: _layout,
@@ -359,9 +373,9 @@ class _AppShellState extends State<AppShell> {
                           },
                         ),
                       ),
-                      _Page(
-                        active: _page == _charactersPage,
-                        child: CharactersPage(
+                      _pane(
+                        _charactersPage,
+                        CharactersPage(
                           store: _characters,
                           dict: widget.vm.characterDict,
                           config: widget.vm.config,
@@ -377,9 +391,9 @@ class _AppShellState extends State<AppShell> {
                               ),
                         ),
                       ),
-                      _Page(
-                        active: _page == _localPage,
-                        child: LocalPage(
+                      _pane(
+                        _localPage,
+                        LocalPage(
                           model: _local,
                           config: widget.config,
                           vm: widget.vm,
@@ -390,9 +404,9 @@ class _AppShellState extends State<AppShell> {
                           },
                         ),
                       ),
-                      _Page(
-                        active: _page == _posesPage,
-                        child: PosesPage(
+                      _pane(
+                        _posesPage,
+                        PosesPage(
                           library: _poses,
                           onSend: (image, text) {
                             _go(_studio);
@@ -400,9 +414,9 @@ class _AppShellState extends State<AppShell> {
                           },
                         ),
                       ),
-                      _Page(
-                        active: _page == _layoutPage,
-                        child: LayoutPage(
+                      _pane(
+                        _layoutPage,
+                        LayoutPage(
                           board: _layout,
                           vm: widget.vm,
                           chat: _layoutChat,
@@ -412,9 +426,9 @@ class _AppShellState extends State<AppShell> {
                           onOpenSettings: () => _go(_settings),
                         ),
                       ),
-                      _Page(
-                        active: _page == _mangaPage,
-                        child: MangaWorkbench(
+                      _pane(
+                        _mangaPage,
+                        MangaWorkbench(
                           board: _mangaChat.manga!,
                           chat: _mangaChat,
                           config: widget.config,
@@ -424,21 +438,18 @@ class _AppShellState extends State<AppShell> {
                           onToStudio: _mangaToStudio,
                         ),
                       ),
-                      _Page(
-                        active: _page == _makerPage,
-                        child: MakerWorkbench(
+                      _pane(
+                        _makerPage,
+                        MakerWorkbench(
                           chat: _makerChat,
                           config: widget.config,
                           onOpenSettings: () => _go(_settings),
                         ),
                       ),
-                      _Page(
-                        active: _page == _notebookPage,
-                        child: NotebookPage(store: _notebooks),
-                      ),
-                      _Page(
-                        active: _page == _settings,
-                        child: SettingsPage(
+                      _pane(_notebookPage, NotebookPage(store: _notebooks)),
+                      _pane(
+                        _settings,
+                        SettingsPage(
                           service: widget.config,
                           skills: widget.skills,
                           local: _local,

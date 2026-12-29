@@ -8,6 +8,7 @@ import 'package:penna/data/models/app_config.dart';
 import 'package:penna/ui/core/scroll_strip.dart';
 import 'package:penna/ui/core/smooth_scroll.dart';
 import 'package:penna/ui/core/theme.dart';
+import 'package:penna/ui/features/characters/characters_page.dart';
 import 'package:penna/ui/features/studio/chat_message_view.dart';
 import 'package:penna/ui/features/studio/chat_pane.dart';
 import 'package:penna/ui/features/studio/chat_tabs.dart';
@@ -58,6 +59,30 @@ ScrollController _stripScroll(WidgetTester tester) => tester
     .controller!;
 
 void main() {
+  testWidgets('切页只换外框:别的页不跟着重建,切进来还是轻轻弹一下', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final studio = sampleStudio();
+    addTearDown(studio.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AppShell(vm: studio, config: studio.config, skills: tempSkills()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final page = find.byType(CharactersPage, skipOffstage: false);
+    final before = tester.widget(page);
+    await tester.tap(find.byTooltip('角色库'));
+    await tester.pumpAndSettle();
+    expect(page.hitTestable(), findsOneWidget);
+    expect(tester.widget(page), same(before));
+    final slide = tester.widget<AnimatedSlide>(
+      find.ancestor(of: page, matching: find.byType(AnimatedSlide)).first,
+    );
+    expect(slide.curve, Curves.easeOutBack);
+  });
+
   testWidgets('横向条只为显示出来的按钮提供一次键盘焦点', (tester) async {
     final visited = <int>[];
     var reachedEnd = false;

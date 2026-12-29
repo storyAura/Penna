@@ -72,7 +72,7 @@ List<Map<String, Object?>> parseOutputFiles(Object? json) => [
 /// 再按时刻排,新的在前,没有时刻的排在最后。
 List<ComfyShot> mergeShots(List<ComfyShot> history, List<ComfyShot> files) {
   final byKey = {for (final f in files) _shotKey(f): f};
-  final seen = <String>{};
+  final seen = {for (final h in history) _shotKey(h)};
   final all = [
     for (final h in history)
       if (byKey[_shotKey(h)] case final f?)
@@ -86,9 +86,7 @@ List<ComfyShot> mergeShots(List<ComfyShot> history, List<ComfyShot> files) {
       else
         h,
     for (final f in files)
-      if (!history.any((h) => _shotKey(h) == _shotKey(f)) &&
-          seen.add(_shotKey(f)))
-        f,
+      if (seen.add(_shotKey(f))) f,
   ];
   final epoch = DateTime.fromMillisecondsSinceEpoch(0);
   final ordered = all.indexed.toList()
