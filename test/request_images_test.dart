@@ -1,11 +1,13 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:penna/core/harness/attachment.dart';
 import 'package:penna/core/harness/providers/llm_http.dart';
 import 'package:penna/data/models/app_config.dart';
 import 'package:penna/ui/core/theme.dart';
+import 'package:penna/ui/features/maker/maker_board.dart';
 import 'package:penna/ui/features/studio/attachment_view.dart';
 import 'package:penna/ui/features/studio/chat_pane.dart';
 import 'package:penna/ui/features/studio/side_chat.dart';
@@ -168,6 +170,64 @@ void main() {
     expect(history.first.attachments, hasLength(1));
   });
 
+  test('角色创作的参考图一直带着,不受「只发本轮图片」管', () async {
+    final seen = <LlmRequest>[];
+    final service = tempConfig();
+    service.update(
+      service.config
+          .putLlm(
+            const LlmProfile(
+              id: 'a',
+              name: 'A',
+              baseUrl: 'http://a',
+              model: 'm',
+            ),
+          )
+          .copyWith(onlyTurnImages: true),
+    );
+    final vm = StudioViewModel(
+      config: service,
+      maker: MakerBoard(),
+      streamChat: (r) {
+        seen.add(r);
+        return Stream.value('OK');
+      },
+    );
+    addTearDown(vm.dispose);
+    vm.send('照这张图', attachments: [_image('avatar.png')]);
+    await pumpEventQueue();
+    vm.send('头发改短');
+    await pumpEventQueue();
+    expect(seen.last.images.values.single, hasLength(1));
+    await service.flushed();
+  });
+
+  testWidgets('一排放不下时滚轮横着滚', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 200,
+              child: RequestImages(
+                images: List.filled(20, _image('avatar.png')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('请求图片 · 20'));
+    await t.pumpAndSettle();
+    final list = find.byType(ListView);
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    await t.sendEventToBinding(mouse.hover(t.getCenter(list)));
+    await t.sendEventToBinding(mouse.scroll(const Offset(0, 120)));
+    await t.pump();
+    expect(t.widget<ListView>(list).controller!.offset, 120);
+  });
+
   testWidgets('从回复打开第二张请求图，再次附到输入区的是这一张', (t) async {
     final seen = <LlmRequest>[];
     final vm = _studio(seen);
@@ -196,10 +256,15 @@ void main() {
     );
     vm.send('A + B', attachments: [a, b]);
     await t.pumpAndSettle();
-    expect(find.text('请求图片 · 2'), findsOneWidget);
-    await t.tap(
-      find.descendant(of: find.byType(RequestImages), matching: find.text('2')),
+    // 平时只有一行字,点开才排出缩略图。
+    final second = find.descendant(
+      of: find.byType(RequestImages),
+      matching: find.text('2'),
     );
+    expect(second, findsNothing);
+    await t.tap(find.text('请求图片 · 2'));
+    await t.pumpAndSettle();
+    await t.tap(second);
     await t.pumpAndSettle();
     expect(find.text('图片 2.png'), findsOneWidget);
     await t.tap(find.text('附到输入框'));

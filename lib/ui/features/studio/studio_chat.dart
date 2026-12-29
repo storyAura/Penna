@@ -36,8 +36,9 @@ extension StudioChat on StudioViewModel {
     return problem;
   }
 
+  /// 这一问带哪些图。区域控制、漫画分镜、角色创作的参考图一直要用,不受「只发本轮图片」管。
   ChatImageScope imageScopeFor(bool followUp) {
-    if (layoutOnly || mangaOnly) return ChatImageScope.history;
+    if (layoutOnly || benchOnly) return ChatImageScope.history;
     if (followUp) return ChatImageScope.followUp;
     return config.config.onlyTurnImages
         ? ChatImageScope.turn

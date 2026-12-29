@@ -14,10 +14,10 @@ const flowEditAsk = 'ask',
     flowEditNo = 'no',
     flowEditBack = 'back';
 
-/// 发出时决定图片范围。连续点选沿用上一问，工具回执不算新一轮。
+/// 发出时决定图片范围。连续点选沿用上一问,工具回执不算新一轮。
 enum ChatImageScope { history, turn, followUp }
 
-/// 只改请求副本；不读旧图文件，不丢文本附件，也不改变消息下标。
+/// 只改请求副本;不读旧图文件,不丢文本附件,也不改变消息下标。
 List<ChatMessage> chatImageHistory(List<ChatMessage> history) {
   final start = history.lastIndexWhere(
     (m) => m.fromUser && !m.tool && m.imageScope != ChatImageScope.followUp,
@@ -32,7 +32,7 @@ List<ChatMessage> chatImageHistory(List<ChatMessage> history) {
     if (n == 0) continue;
     copy ??= history.toList();
     copy[i] = m.copyWith(
-      text: [if (m.text.isNotEmpty) m.text, '[历史图片 $n 张，本轮未附上]'].join('\n'),
+      text: [if (m.text.isNotEmpty) m.text, '[历史图片 $n 张,本轮未附上]'].join('\n'),
       attachments: [
         for (final a in m.attachments)
           if (!a.isImage) a,
@@ -116,7 +116,7 @@ class ChatMessage {
   final List<Attachment> attachments;
   final ChatImageScope imageScope;
 
-  /// 这份回复对应的请求图片，按请求顺序共享字节，不写入存档，也不当成用户附件重发。
+  /// 这份回复对应的请求图片,按请求顺序共享字节,不写入存档,也不当成用户附件重发。
   final List<Attachment>? requestImages;
 
   ChatMessage withRequestImages(LlmRequest request, {bool omitted = false}) {

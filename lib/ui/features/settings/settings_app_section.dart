@@ -357,7 +357,7 @@ class _ChatOptions extends StatelessWidget {
         gap,
         _toggle(
           tr('聊天只发本轮图片'),
-          tr('工作台主副聊天不重传旧图，点选追问会沿用本轮图片。需要旧图时请重新附上。'),
+          tr('工作台的新提问不再带上历史图片'),
           cfg.onlyTurnImages,
           (v) => service.update(service.config.copyWith(onlyTurnImages: v)),
         ),

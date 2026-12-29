@@ -741,8 +741,7 @@ class ChatMessageView extends StatelessWidget {
                 const SizedBox(height: 10),
               ],
               // 程序附给模型看的图(姿势参考):用户也要看到附了哪几张。
-              if (m.requestImages == null &&
-                  lookups.any((l) => l.attachments.isNotEmpty)) ...[
+              if (lookups.any((l) => l.attachments.isNotEmpty)) ...[
                 AttachmentStrip(
                   attachments: [for (final l in lookups) ...l.attachments],
                   onReuse: onReuseAttachment,
