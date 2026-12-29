@@ -275,7 +275,7 @@ void main() {
           'traits': '1girl, silver hair, cat ears',
           'clothing': 'maid dress',
         },
-        outfits: [(name: '睡衣', prompt: 'pajamas')],
+        outfits: [(name: '睡衣', prompt: '【全身】pajamas')],
         original: true,
         note: '',
         blind: false,
@@ -334,7 +334,7 @@ void main() {
     await tester.pumpAndSettle();
     final card = store.cards.single;
     expect(card.clothing, 'maid dress');
-    expect(card.outfits, [(name: '睡衣', prompt: 'pajamas')]);
+    expect(card.outfits, [(name: '睡衣', prompt: '【全身】pajamas')]);
     expect(card.persona.original, isTrue);
   });
 
@@ -603,7 +603,8 @@ void main() {
       bool nl = false,
       List<AssistTurn> history = const [],
     }) async {
-      asks.add('$ask|${current['Clothing']}');
+      expect(ask, splitAsk);
+      asks.add('${current['Name']}|${current['Clothing']}');
       return (
         fields: {'clothing': '【上】white blouse 【下】navy skirt'},
         outfits: null,
@@ -641,11 +642,11 @@ void main() {
     await tester.enterText(_outfit(-1), 'white blouse, navy skirt');
     await tester.pumpAndSettle();
 
-    // 整段的让 AI 拆:替用户说一句,交回来的等挑。
-    await tap(find.text('部件'));
+    // 整段的旁边就有「让 AI 拆开」:词都还在,直接换上;拆好了按钮就没了。
     await tap(find.text('让 AI 拆开'));
-    expect(asks, ['把服装 1 拆成上、中、下|white blouse, navy skirt']);
-    await tap(find.text('换上选中的'));
+    expect(asks, ['凛|white blouse, navy skirt']);
+    expect(find.text('换上选中的'), findsNothing);
+    expect(find.text('让 AI 拆开'), findsNothing);
     expect(_outfit(-1), findsNWidgets(2));
     expect(text(_outfit(-1).first), 'white blouse');
     expect(text(_outfit(-1).last), 'navy skirt');
@@ -654,7 +655,6 @@ void main() {
     await tester.enterText(_outfit(-1).last, 'navy skirt, 【boots');
     await tester.pumpAndSettle();
     await tap(find.text('部件'));
-    expect(find.text('让 AI 拆开'), findsNothing);
     await tap(find.text('自己起名'));
     await tester.enterText(field('部件名'), '帽子~');
     await tap(find.text('确定'));
@@ -703,6 +703,90 @@ void main() {
     expect(find.text('头饰'), findsNothing);
     await tap(find.text('保存'));
     expect(store.cards.single.clothing, isNot(contains('beret')));
+  });
+
+  testWidgets('AI 第一次写成一整段的,程序马上请它拆开;拆少了词的先给对比', (tester) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = CharacterStore();
+    addTearDown(store.dispose);
+    final split = <String, bool>{};
+    Future<CharacterPatch> assist(
+      Map<String, Object> current,
+      String ask, {
+      List<Attachment> shots = const [],
+      List<Attachment> files = const [],
+      bool nl = false,
+      List<AssistTurn> history = const [],
+    }) async {
+      const coat = 'Rin wears a white blouse over a navy skirt.';
+      final part = ask == splitAsk;
+      if (part) split['${current['Clothing']}'] = nl;
+      return (
+        fields: {
+          'clothing': !part
+              ? coat
+              : current['Clothing'] == coat
+              ? '【上】a white blouse 【下】a navy skirt'
+              : '【全身】pajamas',
+        },
+        outfits: part ? null : [(name: '睡衣', prompt: 'striped pajamas')],
+        original: null,
+        note: '',
+        blind: false,
+      );
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: pennaTheme(),
+        home: Scaffold(
+          body: CharactersPage(store: store, dict: null, assist: assist),
+        ),
+      ),
+    );
+    await tester.tap(find.text('添加角色'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byWidgetPredicate((w) => w is PennaField && w.label == '名字'),
+        matching: find.byType(TextField),
+      ),
+      'Rin',
+    );
+    await tester.enterText(_chat, '学生');
+    await tester.tap(find.byTooltip('发送'));
+    await tester.pumpAndSettle();
+    // 照原来的写法拆:第一套是句子,第二套是标签。
+    expect(split, {
+      'Rin wears a white blouse over a navy skirt.': true,
+      'striped pajamas': false,
+    });
+    expect(_outfit(-1), findsNWidgets(2));
+    // 第二套少了 striped:原来的还在,等挑。
+    String second() => tester.widget<TextField>(_outfit(0)).controller!.text;
+    expect(second(), 'striped pajamas');
+    expect(find.text('AI 改了 1 项'), findsOneWidget);
+    await tester.tap(find.text('换上选中的'));
+    await tester.pumpAndSettle();
+    expect(find.text('让 AI 拆开'), findsNothing);
+  });
+
+  test('拆开的服装丢没丢词:连接的词、人名不算', () {
+    const whole =
+        "miyanaga nonoka wears a pink knit cardigan over a t-shirt. "
+        'miyanaga nonoka also wears white ankle socks.';
+    const name = 'Miyanaga Nonoka';
+    const all = '【上】a pink knit cardigan over a t-shirt 【鞋袜】white ankle socks';
+    expect(keepsOutfit(whole, all, name), isTrue);
+    expect(keepsOutfit(whole, all), isFalse);
+    expect(keepsOutfit(whole, all.replaceAll('ankle ', ''), name), isFalse);
+    expect(keepsOutfit('穿着白色衬衫和蓝裙', '【上】白色衬衫 【下】蓝裙'), isTrue);
+    expect(keepsOutfit('穿着白色衬衫和蓝裙', '【上】白衬衫 【下】蓝裙'), isFalse);
+    expect(isWholeOutfit(whole), isTrue);
+    expect(isWholeOutfit(all), isFalse);
+    expect(isWholeOutfit(' '), isFalse);
   });
 
   testWidgets('「通用」一直列在「我的」最上面:只有几套衣服,不用写特征,不算一个角色', (tester) async {

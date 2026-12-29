@@ -144,6 +144,9 @@ class _CharacterDialogState extends State<_CharacterDialog>
   /// 正在试出图的:-1 是默认服装,别的是那套服装的 key。
   final _drawing = <int>{};
 
+  /// AI 正在拆的那几套服装,编号同 [_drawing]。
+  final _splitting = <int>{};
+
   /// AI 正在做什么;没在做是 null。
   String? _busy;
 
@@ -237,12 +240,15 @@ class _CharacterDialogState extends State<_CharacterDialog>
     onChanged: (v) => _set(key, v),
   );
 
+  /// 写的是标签(不是句子)。
+  static bool _isTags(String text) =>
+      !RegExp(r'[.!?。](\s|$)').hasMatch(text.trim()) &&
+      isTagStyle(text.trim(), minParts: 1);
+
   /// 服装写的是标签还是句子(2026-12-11 用户要求标出来);空着不标。
   static Widget? _styleBadge(String text) {
-    final t = text.trim();
-    if (t.isEmpty) return null;
-    final tags =
-        !RegExp(r'[.!?。](\s|$)').hasMatch(t) && isTagStyle(t, minParts: 1);
+    if (text.trim().isEmpty) return null;
+    final tags = _isTags(text);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
       decoration: BoxDecoration(

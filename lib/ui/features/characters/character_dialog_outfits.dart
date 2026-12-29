@@ -78,24 +78,95 @@ extension _Outfits on _CharacterDialogState {
     return clean.isEmpty || !mounted ? null : clean;
   }
 
-  /// 「部件」的菜单:现成的几种、自己起名;整段没拆的还能让 AI 拆。
-  Future<void> _addPart(BuildContext button, _Outfit o, int no) async {
+  /// 这套衣服在对比里算哪一项。
+  String _reviewKey(int key) => key == _firstOutfit ? 'clothing' : 'outfits';
+
+  /// AI 改了这一项,还等着用户挑。
+  bool _waiting(String key) => _review?.any((c) => c.key == key) ?? false;
+
+  /// 让 AI 把 [keys] 这几套没拆的拆成几件(2026-12-30 用户要求:没拆的能拆,AI 第一次写的
+  /// 默认就是拆好的)。词都还在就直接换上,少了词的放进对比让用户挑;等的时候又改过的不动。
+  Future<void> _split(List<int> keys) async {
+    if (keys.isEmpty || _busy != null) return;
+    final name = _f['name']!.trim();
+    final before = {for (final k in keys) k: _outfitOf(k).prompt};
+    final got = <int, String>{};
+    String? why;
+    Future<void> ask(int key, String old) async {
+      try {
+        final patch = await widget.assist!(
+          {'Name': name, 'Clothing': old},
+          splitAsk,
+          nl: !_CharacterDialogState._isTags(old),
+        );
+        final text = patch.fields['clothing'] ?? '';
+        if (text.isEmpty || isWholeOutfit(text)) {
+          why ??= tr('AI 没有改动');
+        } else {
+          got[key] = text;
+        }
+      } on Object catch (e) {
+        why ??= _why(e);
+      }
+    }
+
+    _redraw(() {
+      _busy = tr('正在拆开服装');
+      _splitting.addAll(keys);
+    });
+    await Future.wait([for (final e in before.entries) ask(e.key, e.value)]);
+    if (!mounted) return;
+    final short = <int, String>{};
+    for (final MapEntry(:key, value: text) in got.entries) {
+      final gone = key != _firstOutfit && !_outfits.any((o) => o.key == key);
+      if (gone || _outfitOf(key).prompt != before[key]) continue;
+      if (_waiting(_reviewKey(key))) continue;
+      if (keepsOutfit(before[key]!, text, name)) {
+        _editOutfit(key, prompt: text);
+      } else {
+        short[key] = text;
+      }
+    }
+    final next = [
+      for (final o in _outfits)
+        (key: o.key, name: o.name, prompt: short[o.key] ?? o.prompt),
+    ];
+    final changes = <_Change>[
+      if (short[_firstOutfit] case final text?)
+        (key: 'clothing', old: _f['clothing']!, options: [text], outfits: null),
+      if (short.keys.any((k) => k != _firstOutfit))
+        (
+          key: 'outfits',
+          old: _outfitText(_outfits),
+          options: [_outfitText(next)],
+          outfits: next,
+        ),
+    ];
+    _redraw(() {
+      _busy = null;
+      _splitting.clear();
+      if (changes.isEmpty) return;
+      changes.map((c) => c.key).forEach(_picks.remove);
+      _review = [...?_review, ...changes];
+    });
+    if (changes.isNotEmpty) _toReview();
+    if (why != null) showToast(context, tr('没拆成:{0}', [why]), warn: true);
+  }
+
+  /// 「部件」的菜单:现成的几种、自己起名。
+  Future<void> _addPart(BuildContext button, _Outfit o) async {
     final parts = outfitParts(o.prompt);
     final whole = parts.length == 1 && parts.single.name.isEmpty;
     final ready = [
       for (final n in outfitPartNames)
         if (!parts.any((p) => p.name == n)) n,
     ];
-    final own = tr('自己起名'), split = tr('让 AI 拆开');
+    final own = tr('自己起名');
     final picked = await popMenuUnder(button, [
       ...ready.map(outfitPartName),
       own,
-      if (whole && o.prompt.trim().isNotEmpty && widget.assist != null) split,
     ]);
     if (picked == null || !mounted) return;
-    if (picked == split) {
-      return _write(tr('把服装 {0} 拆成上、中、下', [no]));
-    }
     final name = picked == own
         ? await _askPart(tr('部件名'), '')
         : ready.firstWhere((n) => outfitPartName(n) == picked);
@@ -227,13 +298,23 @@ extension _Outfits on _CharacterDialogState {
                 ),
               ),
             ),
+            if (widget.assist != null && isWholeOutfit(o.prompt))
+              PennaButton(
+                label: _splitting.contains(o.key) ? tr('正在拆开') : tr('让 AI 拆开'),
+                icon: Icons.auto_awesome_outlined,
+                foreground: PennaColors.primary,
+                background: Colors.transparent,
+                onPressed: _busy != null || _waiting(_reviewKey(o.key))
+                    ? null
+                    : () => _split([o.key]),
+              ),
             Builder(
               builder: (button) => PennaButton(
                 label: tr('部件'),
                 icon: Icons.add,
                 foreground: PennaColors.primary,
                 background: Colors.transparent,
-                onPressed: () => _addPart(button, o, no),
+                onPressed: () => _addPart(button, o),
               ),
             ),
             if (o.key != _firstOutfit) ...[

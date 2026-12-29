@@ -125,6 +125,7 @@ void main() {
       'silver hair, teal streaks, green eyes, trench coat, tweed vest',
     );
     expect(makerTags(d, wear: true), 'trench coat, tweed vest');
+    expect(makerOutfit(d), 'trench coat, tweed vest');
     d = d.withPicks({
       'outer.kind': own('trench coat'),
       'outer.color': own('khaki'),
@@ -132,6 +133,19 @@ void main() {
     });
     expect(makerTags(d, wear: true), 'khaki trench coat draped over shoulders');
     expect(makerTags(d, wear: false), 'silver hair, teal streaks, green eyes');
+    // 存进角色库:照哪一格拆成几件。
+    expect(
+      makerOutfit(
+        d.withPicks({
+          'hat.kind': own('beret'),
+          'inner.kind': own('blouse'),
+          'bottom.kind': own('pleated skirt'),
+          'shoes.kind': own('loafers'),
+        }),
+      ),
+      '【头饰】beret 【上】khaki trench coat draped over shoulders, blouse '
+      '【下】pleated skirt, loafers',
+    );
     // 手里拿的,颜色写在 holding 后面。
     expect(
       makerTags(
@@ -1321,7 +1335,7 @@ void main() {
     final card = store.cards.single;
     expect(card.name, '沈雨眠');
     expect(card.prompt, contains('hair'));
-    expect(card.clothing, hat.en);
+    expect(card.clothing, '【头饰】${hat.en}');
     expect(card.intro, contains('信'));
     expect(board.saved!.card, card.id);
     // 改名再存:还是那一张。

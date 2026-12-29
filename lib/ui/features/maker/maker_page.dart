@@ -175,7 +175,7 @@ class _MakerWorkbenchState extends State<MakerWorkbench> {
       id: card?.id,
       name: d.name,
       prompt: look,
-      clothing: makerTags(d, wear: true),
+      clothing: makerOutfit(d),
       intro: [
         d.text('title').trim(),
         d.text('story').trim(),

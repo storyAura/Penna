@@ -62,7 +62,40 @@ const characterPatchKeys = [
 ];
 
 /// 看图填表时交给模型的那句话(Custom 另外照 CHA 角色卡写)。
-const lookAsk = '看图填写 Gender、Age、Traits 和 Clothing:空着的补上,已经写了的按图改准。不写 Custom。';
+const lookAsk =
+    '看图填写 Gender、Age、Traits 和 Clothing:空着的补上,已经写了的按图改准。'
+    'Clothing 按件拆开写。不写 Custom。';
+
+/// 「让 AI 拆开」交给模型的那句话,角色卡里只放名字和要拆的那一套(2026-12-30 用户要求)。
+const splitAsk =
+    '把 Clothing 这一整段拆成几件,前面写上【上】【下】这类标记,只交回 Clothing 这一项。'
+    '只分开、不改写:每样衣服和饰品的颜色、款式、花纹、材质照抄,一样不漏,也不添新的;'
+    '只去掉人名和 wears 这类连接的话。';
+
+/// 一套服装还是没拆的一整段。
+bool isWholeOutfit(String prompt) =>
+    prompt.trim().isNotEmpty &&
+    outfitParts(prompt).every((p) => p.name.isEmpty);
+
+final _outfitWord = RegExp(r'[a-z]+|\p{Script=Han}', unicode: true);
+
+/// 拆开时可以不要的词:把几件衣服连成句子的。
+final _linking = {
+  ...'a an s the and or with is are on in of at to as it its over under also plus '
+          'she he they her his their them has have that which while '
+          'wear wears wearing worn dressed paired outfit clothes clothing'
+      .split(' '),
+  ...'穿着戴的和与及一件条双身她他'.split(''),
+};
+
+/// 拆开的 [split] 里还有没有 [whole] 的每个词;连接的词和角色名 [name] 不算。
+bool keepsOutfit(String whole, String split, [String name = '']) {
+  Set<String> words(String s) => {
+    for (final m in _outfitWord.allMatches(s.toLowerCase())) m[0]!,
+  };
+  return words(split)
+      .containsAll(words(whole).difference(_linking).difference(words(name)));
+}
 
 /// 给模型的要求。
 const characterAssistPrompt = '''
@@ -75,9 +108,12 @@ const characterAssistPrompt = '''
 - Name:名字,只在空着时起一个。ip:出自哪部作品,原创写「原创」。Alias:别名,逗号隔开。Intro:简介(身份、经历),用用户的语言。
 - Gender:性别,Tag 写 1girl、1boy、1other,NL 写 a girl 这样。Age:看上去多大,几个英文词(young adult)。
 - Traits:只写长在身上的(发色、发型、眼睛、体型、种族特征),Gender 和 Age 写了的不重复。Tag:英文 Danbooru 风格标签,逗号隔开;NL:英文自然语言,完整的句子。
-- Clothing:平时的穿着和饰品,从头到脚,写法同 Traits。Clothing-name:这一套的名字(水手服)。
-- Clothing-2、Clothing-2-name、Clothing-3、Clothing-3-name……:另外几套衣服(写法同 Traits)和这套的名字。写了就是全部换成你写的这几套,原来的要留就一起写上。
-- 一套衣服按需要拆成几件,一件前面写一个标记:"【上】white sailor blouse, navy scarf 【下】navy pleated skirt, black tights"。标记用【上】【中】【下】,连身的写【全身】,别的(帽子、鞋)也能单独一件。新写的一套上下分得开就拆;已经写着一整段的,用户要拆或这次要改它才拆,拆的时候原来的词一个不丢;已经拆开的照原来的标记写。
+- Clothing:平时的穿着和饰品,从头到脚,按件拆开写(见下面)。Clothing-name:这一套的名字(水手服)。
+- Clothing-2、Clothing-2-name、Clothing-3、Clothing-3-name……:另外几套衣服(同样按件拆开)和这套的名字。写了就是全部换成你写的这几套,原来的要留就一起写上。
+- 每套衣服都要按件拆开,一件前面写一个标记,不能写成一整段。上身写【上】,腰上的写【中】,下身写【下】,连身的写【全身】,别的自己起名(【头饰】【鞋袜】)。
+  Tag:"【上】white sailor blouse, navy scarf 【下】navy pleated skirt 【鞋袜】black tights, brown loafers"
+  NL:"【上】an oversized dusty pink knit cardigan over a white t-shirt with thin blue stripes 【下】a pale green knee-length skirt with a side slit 【鞋袜】white ankle socks and cream lace-up sneakers"。每件写成接在 wearing 后面读得通的短语,不写人名和 wears。
+  要改的那套原来是一整段的,改的时候顺手拆开,没叫你改的词一个不丢;已经拆开的照原来的标记写。用户明说不拆时才写成一整段。
 - Name 是「通用」的卡放谁都能穿的衣服:只写 Clothing 和 Clothing-N 那几项。
 - Custom:一段英文自然语言,先外貌再从头到脚的衣服。只在它已经有内容、这次的改动又碰到它时重写,让它和新的特征、服装一致。
 - Original:原创角色写 true。Personality:性格。Catchphrase:口癖。Palette:主要配色(几种颜色)。这三项用用户的语言。

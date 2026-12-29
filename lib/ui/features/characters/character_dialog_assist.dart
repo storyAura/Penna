@@ -60,17 +60,18 @@ extension _Assist on _CharacterDialogState {
 
   String _why(Object e) => e is LlmException ? e.message : '${e.runtimeType}';
 
-  /// 照输入框里的话(和附上的图、文件)写或改;给了 [say] 是替用户说的这句,输入框里的不动。
-  Future<void> _write([String? say]) async {
-    final ask = say ?? _ask.text.trim();
-    final files = say == null ? attachments : const <Attachment>[];
+  /// 照输入框里的话(和附上的图、文件)写或改。
+  Future<void> _write() async {
+    final ask = _ask.text.trim();
+    final files = attachments;
     if (ask.isEmpty && files.isEmpty || _busy != null) return;
     final refs = [for (final s in _refs) (_shots.indexOf(s), s)];
-    if (say == null) _ask.clear();
+    var whole = const <int>[];
+    _ask.clear();
     _redraw(() {
       _busy = tr('AI 正在写');
       _pending = (ask: ask, files: files);
-      if (say == null) attachments = const [];
+      attachments = const [];
     });
     try {
       final shots = <Attachment>[
@@ -86,6 +87,8 @@ extension _Assist on _CharacterDialogState {
       );
       if (!mounted) return;
       final changed = _apply(patch, quiet: true);
+      // 用户自己说到拆不拆的,照他的。
+      if (!RegExp('拆|整段').hasMatch(ask)) whole = _fresh(changed);
       final reply = [
         if (patch.blind) tr('这个模型看不了图,没带参考图'),
         if (patch.note.isNotEmpty)
@@ -123,6 +126,17 @@ extension _Assist on _CharacterDialogState {
         });
       }
     }
+    if (mounted) await _split(whole);
+  }
+
+  /// [changed](见 [_apply])里刚直接填上、AI 却写成一整段的那几套服装。
+  List<int> _fresh(List<String> changed) {
+    bool filled(String key) => changed.contains(key) && !_waiting(key);
+    return [
+      if (filled('clothing')) _firstOutfit,
+      if (filled('outfits'))
+        for (final o in _outfits) o.key,
+    ].where((k) => isWholeOutfit(_outfitOf(k).prompt)).toList();
   }
 
   /// 「看图填表」:封面交给模型填特征和默认服装,同时照 CHA 角色卡写「用户自定义」。
@@ -169,7 +183,7 @@ extension _Assist on _CharacterDialogState {
         warn: true,
       );
     }
-    _apply(
+    final changed = _apply(
       got ??
           (
             fields: const {},
@@ -180,6 +194,7 @@ extension _Assist on _CharacterDialogState {
           ),
       customs: texts?.texts ?? const [],
     );
+    await _split(_fresh(changed));
   }
 
   /// 收下 AI 交回的改动:空着的直接填,已经写了的放进对比里让用户挑;
@@ -232,17 +247,20 @@ extension _Assist on _CharacterDialogState {
       _picks.clear();
       _review = changes.isEmpty ? null : changes;
     });
-    // 要挑的列在表单最上面,滚下去了就回到那里。
-    if (changes.isNotEmpty && _form.hasClients) {
-      final d = Motion.of(context, Motion.base);
-      d == Duration.zero
-          ? _form.jumpTo(0)
-          : _form.animateTo(0, duration: d, curve: Motion.swift);
-    }
+    if (changes.isNotEmpty) _toReview();
     if (changes.isEmpty && filled.isEmpty && !quiet) {
       showToast(context, tr('AI 没有改动'));
     }
     return [...filled, for (final c in changes) c.key];
+  }
+
+  /// 要挑的列在表单最上面,滚下去了就回到那里。
+  void _toReview() {
+    if (!_form.hasClients) return;
+    final d = Motion.of(context, Motion.base);
+    d == Duration.zero
+        ? _form.jumpTo(0)
+        : _form.animateTo(0, duration: d, curve: Motion.swift);
   }
 
   String _outfitText(List<_Outfit> outfits) => [

@@ -1,3 +1,4 @@
+import '../../../data/services/character_json.dart' show joinOutfit;
 import '../manga/manga_story.dart' show decodeAgentJson;
 import 'maker_parts.dart';
 
@@ -489,6 +490,34 @@ String makerTags(CharacterDesign design, {bool? wear}) => [
   for (final c in tagChunks(design))
     if (wear == null || _isWear(c, design) == wear) c.text,
 ].join(', ');
+
+/// 存进角色库的那套服装:照选的是哪一格拆成几件(2026-12-30 用户要求默认拆好)。
+/// 「一套」代写的分不出是哪几件,照旧一整段。
+String makerOutfit(CharacterDesign design) {
+  const names = {
+    'hat': '头饰',
+    'neck': '上',
+    'outer': '上',
+    'inner': '上',
+    'gloves': '上',
+    'dress': '全身',
+    'waist': '中',
+    'bottom': '下',
+    'legs': '下',
+    'shoes': '下',
+    'hold': '随身',
+    'back': '随身',
+  };
+  final parts = <String, List<String>>{};
+  for (final c in tagChunks(design)) {
+    if (!_isWear(c, design)) continue;
+    (parts[names[c.part] ?? ''] ??= []).add(c.text);
+  }
+  return joinOutfit([
+    for (final MapEntry(:key, :value) in parts.entries)
+      (name: key, text: value.join(', ')),
+  ]);
+}
 
 /// 「一套」代写的衣服挂在「整体」下面,也算衣服。
 bool _isWear(MakerChunk c, CharacterDesign design) =>
