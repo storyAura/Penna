@@ -252,6 +252,35 @@ void main() {
     chat.dispose();
   });
 
+  test('角色库里只写了长相的:Agent 配的衣服留着,长相用角色库的;卡里长相丢了的补回来', () async {
+    final store = CharacterStore()..put(name: '蛋卷', prompt: 'short brown hair');
+    String reply(String cast) =>
+        '<layout>{"width": 832, "height": 1216, "summary": {"caption": '
+        '"{{蛋卷}} waits."$cast}, "items": [{"name": "蛋卷·1", '
+        '"label": "character", "caption": "{蛋卷~特征} standing, wearing '
+        '{蛋卷~服装1~上}.", "bbox": [0, 0, 400, 900]}], '
+        '"bbox_coord_space": "abs", "bbox_format": "xyxy"}</layout>';
+    final (:chat, :board, :seen) = _chat([
+      reply(
+        ', "cast": {"蛋卷": {"特征": "long red hair", '
+        '"服装1": {"上": "white sailor blouse"}}}',
+      ),
+      reply(''),
+    ], characters: store);
+    chat.send('画蛋卷');
+    await pumpEventQueue();
+    const want = 'short brown hair standing, wearing white sailor blouse.';
+    expect(seen, hasLength(1));
+    expect(board.json, contains(want));
+
+    // 旧版本丢过长相的卡:Agent 再放一次布局就补上。
+    board.setCast({'蛋卷': '【服装1~上】white sailor blouse'});
+    chat.send('再来一次');
+    await pumpEventQueue();
+    expect(board.json, contains(want));
+    chat.dispose();
+  });
+
   test('改角色卡、换角色:同系列每一页一起变,描述不用重写,能撤销', () async {
     final (:chat, :board, seen: _) = _chat(const []);
     board.replace(_night);

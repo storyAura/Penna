@@ -59,7 +59,8 @@ final _cardSubject = RegExp(
 /// [more] 时把后面第一样特征也带上(两个角色短称一样时用来分开)。
 String _cardShort(String card, {bool more = false}) {
   final parts = card.trim().split(_cardClause)..removeWhere((s) => s.isEmpty);
-  if (parts.isEmpty) return '';
+  // 只有衣服的卡:不留空,不然句子缺主语。
+  if (parts.isEmpty) return 'the character';
   final cut = _cardDetail.firstMatch(parts.first)?.start;
   final head = more || cut == null
       ? parts.first

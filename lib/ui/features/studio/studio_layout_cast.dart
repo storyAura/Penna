@@ -30,7 +30,7 @@ extension StudioLayoutCast on StudioViewModel {
 
   /// 布局刚放上,把角色卡补齐:[had] 是原来就有卡的;描述里用到、人物块写着、这次新写了卡的名字,
   /// 角色库「我的」里有就用角色库的。Agent 看不到那张卡的内容,自己写的长相不算数;
-  /// 看过原文的、或只写了几件服装的(换装),照它写的。
+  /// 看过原文的、或只写了几件服装的(换装),照它写的。已有的卡没写长相的也照角色库补上。
   void _fillCards(Set<String> had) {
     final board = layout!;
     final l = board.layout;
@@ -39,13 +39,18 @@ extension StudioLayoutCast on StudioViewModel {
       for (final b in l.boxes)
         if (b.label == 'character' && !b.skipped && castOf(l, b) == null)
           castKeyOf(b.name),
-      ...l.cast.keys.where((k) => !had.contains(k)),
+      ...l.cast.keys.where(
+        (k) => !had.contains(k) || k != sharedCard && !castHasLooks(l.cast[k]!),
+      ),
     };
     final add = <String, String>{};
     for (final name in names) {
       final card = _libraryCard(name);
       if (card == null) continue;
-      final mine = {name: castDefaultOf(entryOf(card))};
+      final text = castDefaultOf(entryOf(card));
+      // 角色库里只写了特征的:标出来,Agent 配的衣服才留得住(没标记的是整张换)。
+      final bare = !text.contains('【') && card.custom.trim().isEmpty;
+      final mine = {name: bare ? '【特征】$text' : text};
       final wrote = {name: ?l.cast[name]};
       final trust =
           _seenCards.contains(name) || !castHasLooks(wrote[name] ?? '');

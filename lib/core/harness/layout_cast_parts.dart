@@ -156,7 +156,8 @@ Object castJson(String card) {
 }
 
 /// 新写的几张卡盖在原来的上面。两边都分了部件的只换写到的那几件(Agent 看不到内容,
-/// 改一件不该把整张重写);没分部件的整张换。
+/// 改一件不该把整张重写);没分部件的整张换,但新写的没带特征(只加了一套衣服)时,
+/// 原来那整句当特征留着(2026-12-30 用户转来的反馈:复制出来只有衣服、没有长相)。
 Map<String, String> mergeCast(
   Map<String, String> old,
   Map<String, String> fresh,
@@ -164,9 +165,10 @@ Map<String, String> mergeCast(
   ...old,
   for (final MapEntry(key: name, value: card) in fresh.entries)
     name: switch (old[name]) {
-      final was? when was.contains('【') && card.contains('【') => castCardText(
-        _mergeCard(castCard(was), castCard(card)),
-      ),
+      final was?
+          when card.contains('【') &&
+              (was.contains('【') || castCard(card).traits.isEmpty) =>
+        castCardText(_mergeCard(castCard(was), castCard(card))),
       _ => card,
     },
 };
@@ -357,15 +359,16 @@ String _fillParts(String text, Map<String, String> cast) {
       .replaceFirst(RegExp(r'^[\s,;]+'), '');
 }
 
-/// 描述里写了、角色卡里却对不上的变量(没有这张卡、没有这一套或这一件),照原样写。
+/// 描述里写了、角色卡里却对不上的变量(没有这张卡、没写长相、没有这一套或这一件),照原样写。
 Set<String> castMissing(Layout l) => {
   for (final t in _castTexts(l))
     for (final v in _partVars(t, l.cast.keys))
       if (switch (l.cast[v.name]) {
         null => true,
         final card =>
-          v.path.first.startsWith('服装') &&
-              !_wearing(castCard(card), v.path).exact,
+          v.path.first.startsWith('服装')
+              ? !_wearing(castCard(card), v.path).exact
+              : !castHasLooks(card),
       })
         v.raw,
 };

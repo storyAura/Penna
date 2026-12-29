@@ -255,6 +255,31 @@ void main() {
     expect(next['凛'], contains('【性别】1girl'));
   });
 
+  // 2026-12-30 用户转来的反馈:「复制出来的tag没有同步角色的」,「a full shot of standing」。
+  test('没分部件的卡加一套衣服:长相还在;长相空着的要说出来', () {
+    final outfit = parseCast({
+      '蛋卷': {
+        '服装1': {'上': 'white sailor blouse', '下': 'grey skirt'},
+      },
+    });
+    final cast = mergeCast({'蛋卷': 'a girl, short brown hair'}, outfit);
+    expect(castListing(cast['蛋卷']!), '特征;服装1 上、下');
+    const text = 'a full shot of {蛋卷~特征} standing in {蛋卷~服装1~上}. {{蛋卷}}';
+    expect(
+      fillCast(text, cast),
+      'a full shot of a girl, short brown hair, standing in '
+      'white sailor blouse. The girl',
+    );
+    // 写了特征的是整张重写,照旧整张换。
+    expect(mergeCast({'蛋卷': 'red hair in a robe'}, {'蛋卷': '【特征】black hair'}), {
+      '蛋卷': '【特征】black hair',
+    });
+
+    // 只有衣服的卡:称呼不留空,长相的变量列进「角色卡里没有」。
+    expect(fillCast('{{蛋卷}} waves.', outfit), 'The character waves.');
+    expect(castMissing(Layout(caption: text, cast: outfit)), {'{蛋卷~特征}'});
+  });
+
   test('导入交出去的 JSON:照抄的长相和衣服认回变量,再交出去一样', () {
     final cast = {'凛': rin};
     final page = Layout(
