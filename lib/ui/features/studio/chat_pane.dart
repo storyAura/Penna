@@ -39,6 +39,7 @@ import '../../core/motion.dart';
 part 'chat_composer.dart';
 part 'context_ring.dart';
 part 'thinking_picker.dart';
+part 'codex_speed_picker.dart';
 part 'chat_header.dart';
 part 'side_chat_panel.dart';
 part 'chat_ideas.dart';
@@ -672,7 +673,7 @@ class _ChatPaneState extends State<ChatPane> with AttachmentInput<ChatPane> {
               widget.config.config.copyWith(autoApprove: on),
             ),
             thinking: widget.config.config.thinking,
-            speedPicker: widget.vm.layoutOnly || widget.vm.mangaOnly
+            speedPicker: widget.vm.layoutOnly || widget.vm.benchOnly
                 ? null
                 : _CodexSpeedPicker(widget.config),
             onThinking: (level) => widget.config.update(

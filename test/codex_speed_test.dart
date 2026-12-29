@@ -6,6 +6,7 @@ import 'package:penna/core/harness/providers/cli_provider.dart';
 import 'package:penna/core/harness/providers/llm_http.dart';
 import 'package:penna/data/models/app_config.dart';
 import 'package:penna/ui/core/theme.dart';
+import 'package:penna/ui/features/maker/maker_board.dart';
 import 'package:penna/ui/features/studio/chat_pane.dart';
 import 'package:penna/ui/features/studio/studio_view_model.dart';
 
@@ -58,6 +59,16 @@ void main() {
       vm.sideRequests('system', vm.messages).first.$2.serviceTier,
       isEmpty,
     );
+    // 角色创作那场对话没有调速按钮,也不该跟着变快。
+    final maker = StudioViewModel(
+      config: service,
+      maker: MakerBoard(),
+      streamChat: vm.streamChat,
+    );
+    addTearDown(maker.dispose);
+    maker.send('换个发型');
+    await pumpEventQueue();
+    expect(requests.last.serviceTier, isEmpty);
     await vm.askModel(_profile, 'default', const [
       {'role': 'user', 'content': '反推'},
     ]);

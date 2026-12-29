@@ -1671,7 +1671,7 @@ const en = <String, String>{
   'Codex 没登录或登录过期:在终端运行 codex login': 'Codex is not signed in or the sign-in expired: run codex login in a terminal',
   '未能读取 Codex 模型目录。请检查 CLI 版本或手动填写模型名。': 'Could not load Codex models. Check your CLI version or enter a model name.',
   '生成速度': 'Speed',
-  '快速需模型支持，可能消耗更多额度': 'Fast requires model support and may use more credits.',
+  '快速需模型支持,可能消耗更多额度': 'Fast requires model support and may use more credits',
   '跟随 Codex': 'Follow Codex',
   '快速': 'Fast',
   'Codex 订阅': 'Codex subscription',
