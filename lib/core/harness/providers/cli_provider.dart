@@ -4,7 +4,11 @@ import 'dart:io';
 
 import '../../../data/models/app_config.dart';
 import '../../../l10n/l10n.dart';
+import 'cli_process.dart';
+import 'codex_models.dart';
 import 'llm_http.dart';
+
+export 'cli_process.dart' show cliProblem;
 
 // Claude 订阅、Codex 订阅(2026-11-11 用户要求):Penna 不碰订阅的登录凭据,
 // 而是调用户本机装好、自己登录过的 Claude Code / Codex 命令行,让它们去问模型。
@@ -13,10 +17,11 @@ import 'llm_http.dart';
 // ponytail: 每条消息开一个进程,整场对话拼成一段文字发过去(命令行没有多轮的接口);
 // 工具全关,只要文字;Codex 的图走 -i 临时文件。慢一点,够用。
 
-/// 「拉取模型」时给的几个:命令行认的别名。
-List<String> cliModels(String protocol) => protocol == protocolClaudeCode
-    ? const ['haiku', 'opus', 'sonnet']
-    : const [cliDefaultModel];
+/// Claude Code 保留别名。Codex 只在点「拉取模型」时查询本机目录。
+Future<List<String>> cliModels(String protocol) async {
+  if (protocol == protocolCodex) return listCodexModels();
+  return const ['haiku', 'opus', 'sonnet'];
+}
 
 /// 把整场对话拼成一段:系统提示([withSystem] 为真时)、之前的几轮、最后一句。
 String cliTranscript(LlmRequest req, {required bool withSystem}) {
@@ -100,6 +105,13 @@ List<String> codexCliArgs(LlmRequest req, List<String> imageFiles) => [
     '-c',
     'model_reasoning_effort="$effort"',
   ],
+  // 跟随时不传。标准必须显式覆盖，否则会沿用全局的快速档。
+  if (req.serviceTier == 'standard' || req.serviceTier == 'fast') ...[
+    '-c',
+    req.serviceTier == 'fast'
+        ? 'service_tier="fast"'
+        : 'service_tier="default"',
+  ],
   // 提示词从标准输入读;图放在最后(-i 后面跟几个文件)。
   '-',
   if (imageFiles.isNotEmpty) ...['-i', ...imageFiles],
@@ -153,8 +165,32 @@ CliEvent parseClaudeCliLine(String line) {
   );
 }
 
-CliEvent parseCodexLine(String line) {
-  final j = _json(line);
+/// error 可能只是连接中断后正在重连。仅 turn.completed 能解除同一次
+/// 调用的暂时报错，真正的 turn.failed 不能被后面的事件抹掉。
+class CodexCliTurn {
+  String? _interruption;
+  String? _failure;
+
+  String? get error => _failure ?? _interruption;
+
+  CliEvent read(String line) {
+    final j = _json(line);
+    final event = _codexEvent(j);
+    switch (j?['type']) {
+      case 'error':
+        _interruption = event.error;
+      case 'turn.failed':
+        _failure = event.error ?? tr('模型没有返回内容');
+      case 'turn.completed':
+        _interruption = null;
+    }
+    return event;
+  }
+}
+
+CliEvent parseCodexLine(String line) => _codexEvent(_json(line));
+
+CliEvent _codexEvent(Map<String, dynamic>? j) {
   if (j == null) return _nothing;
   return switch (j) {
     {
@@ -180,19 +216,21 @@ CliEvent parseCodexLine(String line) {
   };
 }
 
-/// 认得的报错说人话:没装、没登录。
-String cliProblem(String protocol, String raw) {
-  final text = raw.toLowerCase();
-  final claude = protocol == protocolClaudeCode;
-  if (text.contains('log in') ||
-      text.contains('login') ||
-      text.contains('sign in') ||
-      text.contains('401')) {
-    return claude
-        ? tr('Claude Code 没登录:在终端运行 claude 登录')
-        : tr('Codex 没登录或登录过期:在终端运行 codex login');
+Future<Process> _startClaude(List<String> args, String cwd) async {
+  try {
+    return await Process.start('claude', args, workingDirectory: cwd);
+  } on ProcessException {
+    try {
+      return await Process.start(
+        'claude',
+        args,
+        workingDirectory: cwd,
+        runInShell: true,
+      );
+    } on ProcessException {
+      throw LlmException(tr('没找到 claude 命令:先安装 Claude Code 并登录'));
+    }
   }
-  return tr('模型返回错误:{0}', [clipLlmError(raw.trim())]);
 }
 
 /// 调本机的命令行问模型。取消订阅时结束进程。
@@ -224,48 +262,30 @@ Stream<String> streamCliChat(LlmRequest req) {
       args = codexCliArgs(req, images);
       input = cliTranscript(req, withSystem: true);
     }
-    final exe = claude ? 'claude' : 'codex';
-    Process started;
-    try {
-      started = await Process.start(exe, args, workingDirectory: work.path);
-    } on ProcessException {
-      // npm 装的是 .cmd,要经过 shell 才找得到。
-      try {
-        started = await Process.start(
-          exe,
-          args,
-          workingDirectory: work.path,
-          runInShell: true,
-        );
-      } on ProcessException {
-        throw LlmException(
-          claude
-              ? tr('没找到 claude 命令:先安装 Claude Code 并登录')
-              : tr('没找到 codex 命令:先安装 Codex 并登录'),
-        );
-      }
-    }
+    final started = claude
+        ? await _startClaude(args, work.path)
+        : await startCodexProcess(args, work.path);
     process = started;
     if (cancelled) {
       started.kill();
       return;
     }
-    started.stdin.add(utf8.encode(input));
-    await started.stdin.close();
-    final errors = StringBuffer();
-    final errDone = started.stderr
-        .transform(utf8.decoder)
-        .forEach(errors.write);
+    final errors = readCliStderr(started.stderr);
+    started.stdin.done.ignore();
+    try {
+      started.stdin.add(utf8.encode(input));
+      await started.stdin.close();
+    } on IOException {
+      // 启动即退出时 stdin 可能先断开，仍须读取本次的失败事件和诊断。
+    }
     var yielded = false;
     String? failed;
-    await for (final line
-        in started.stdout
-            .transform(utf8.decoder)
-            .transform(const LineSplitter())) {
+    final codex = claude ? null : CodexCliTurn();
+    await for (final line in cliProtocolLines(started.stdout, req.protocol)) {
       if (cancelled) return;
-      final e = claude ? parseClaudeCliLine(line) : parseCodexLine(line);
+      final e = codex?.read(line) ?? parseClaudeCliLine(line);
       if (e.usage case final u?) req.onUsage?.call(u);
-      if (e.error case final err?) failed = err;
+      if (claude && e.error != null) failed = e.error;
       if (e.delta case final d? when d.isNotEmpty) {
         // Codex 一次给一整段;几段之间空一行。
         if (yielded && !claude) out.add('\n\n');
@@ -274,15 +294,14 @@ Stream<String> streamCliChat(LlmRequest req) {
       }
     }
     final code = await started.exitCode;
-    await errDone;
+    final detail = await errors;
     if (cancelled) return;
+    failed ??= codex?.error;
     if (failed != null) throw LlmException(cliProblem(req.protocol, failed));
-    if (!yielded) {
-      throw LlmException(
-        code == 0
-            ? tr('模型没有返回内容')
-            : cliProblem(req.protocol, errors.toString()),
-      );
+    if (!yielded || !claude && code != 0) {
+      if (code == 0 && detail.isEmpty) throw LlmException(tr('模型没有返回内容'));
+      final reason = detail.isEmpty ? 'exit $code' : detail;
+      throw LlmException(cliProblem(req.protocol, reason, local: true));
     }
   }
 

@@ -164,6 +164,9 @@ AppConfig _configFromJson(Object? json) {
         ? m['contextPages'] as int
         : defaultContextPages,
     seriesGenerate: m['seriesGenerate'] as bool? ?? false,
+    codexSpeed: codexSpeeds.contains(m['codexSpeed'])
+        ? m['codexSpeed'] as String
+        : '',
     thinking: thinkingLevels.contains(m['thinking'])
         ? m['thinking'] as String
         : 'medium',
@@ -293,6 +296,7 @@ extension on AppConfig {
     'contextPages': contextPages,
     'seriesGenerate': seriesGenerate,
     'thinking': thinking,
+    if (codexSpeed.isNotEmpty) 'codexSpeed': codexSpeed,
     'characterPreviews': characterPreviews,
     'updateChannel': updateChannel,
     'quickActions': [

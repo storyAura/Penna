@@ -44,7 +44,7 @@ Penna 左侧图标栏最下方的齿轮 →「设置」→「**API 管理**」�
 
 #### Claude 订阅与 Codex 订阅
 
-这两种协议调用本机安装好的命令行工具:「Claude 订阅」用 Claude Code(`claude`),「Codex 订阅」用 Codex(`codex`)。先在终端里装好并登录(运行 `claude` 按提示登录;运行 `codex login`),Penna 用的就是这里登录的账号,用量算在你的订阅里。模型名称:Claude 填 `opus`、`sonnet` 或 `haiku`;Codex 填 `default` 用 Codex 的默认模型,也可以填具体的模型名。这两种协议不支持联网搜索。
+这两种协议调用本机安装好的命令行工具:「Claude 订阅」用 Claude Code(`claude`),「Codex 订阅」用 Codex(`codex`)。先在终端里装好并登录(运行 `claude` 按提示登录;运行 `codex login`),Penna 用的就是这里登录的账号,用量算在你的订阅里。模型名称:Claude 填 `opus`、`sonnet` 或 `haiku`;Codex 填 `default` 用 Codex 的默认模型,也可以点「拉取模型」从本机 Codex 的可见文字模型中勾选。目录查询不会发送聊天消息,也不代表账号可用。旧版 CLI 不支持查询时仍可手填模型名。这两种协议不支持联网搜索。
 
 ### Grok 账号登录
 

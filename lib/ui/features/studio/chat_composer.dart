@@ -19,6 +19,7 @@ class _Composer extends StatelessWidget {
     required this.onAutoApprove,
     required this.thinking,
     required this.onThinking,
+    this.speedPicker,
     required this.dragging,
     this.queued = const [],
     this.trailing,
@@ -45,6 +46,7 @@ class _Composer extends StatelessWidget {
   /// 思考强度,[thinkingLevels] 之一。
   final String thinking;
   final ValueChanged<String> onThinking;
+  final Widget? speedPicker;
 
   /// 排着队等发的那几条,显示在最上面。
   final List<Widget> queued;
@@ -204,6 +206,7 @@ class _Composer extends StatelessWidget {
                               const SizedBox(width: 8),
                               _ThinkingButton(
                                 level: thinking,
+                                speedPicker: speedPicker,
                                 compact: compact,
                                 onChanged: onThinking,
                               ),

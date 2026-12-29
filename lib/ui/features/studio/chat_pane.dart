@@ -672,6 +672,9 @@ class _ChatPaneState extends State<ChatPane> with AttachmentInput<ChatPane> {
               widget.config.config.copyWith(autoApprove: on),
             ),
             thinking: widget.config.config.thinking,
+            speedPicker: widget.vm.layoutOnly || widget.vm.mangaOnly
+                ? null
+                : _CodexSpeedPicker(widget.config),
             onThinking: (level) => widget.config.update(
               widget.config.config.copyWith(thinking: level),
             ),

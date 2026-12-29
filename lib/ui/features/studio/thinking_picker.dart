@@ -60,9 +60,11 @@ class _ThinkingButton extends StatefulWidget {
     required this.level,
     required this.compact,
     required this.onChanged,
+    this.speedPicker,
   });
 
   final String level;
+  final Widget? speedPicker;
 
   /// 放不下时只留图标。
   final bool compact;
@@ -173,6 +175,7 @@ class _ThinkingButtonState extends State<_ThinkingButton>
                   child: _ThinkingCard(
                     width: _width,
                     level: _level,
+                    speedPicker: widget.speedPicker,
                     onPreview: _preview,
                     onSettled: _commit,
                     onClose: _close,
@@ -208,6 +211,7 @@ class _ThinkingCard extends StatelessWidget {
   const _ThinkingCard({
     required this.width,
     required this.level,
+    required this.speedPicker,
     required this.onPreview,
     required this.onSettled,
     required this.onClose,
@@ -215,6 +219,7 @@ class _ThinkingCard extends StatelessWidget {
 
   final double width;
   final String level;
+  final Widget? speedPicker;
   final ValueChanged<String> onPreview;
   final VoidCallback onSettled;
   final VoidCallback onClose;
@@ -350,12 +355,84 @@ class _ThinkingCard extends StatelessWidget {
                   ),
                 ),
               ),
+              ?speedPicker,
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// 只在弹窗内查看首选模型；直接读写当前设置，不再维护一个速度草稿。
+class _CodexSpeedPicker extends StatelessWidget {
+  const _CodexSpeedPicker(this.config);
+
+  final ConfigService config;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: config,
+    builder: (context, _) {
+      final cfg = config.config;
+      final first = cfg.agentChain
+          .where((l) => l.models.isNotEmpty)
+          .firstOrNull;
+      if (first?.protocol != protocolCodex) return const SizedBox.shrink();
+      Widget choice(String speed, String label) {
+        final active = cfg.codexSpeed == speed;
+        return PennaButton(
+          key: ValueKey('codex-speed-$speed'),
+          label: label,
+          icon: speed == 'fast' ? Icons.bolt_rounded : null,
+          foreground: active ? PennaColors.primary : PennaColors.slate700,
+          background: active ? PennaColors.primaryBg : PennaColors.slate50,
+          borderColor: active ? PennaColors.primaryBorder : null,
+          onPressed: () {
+            if (!active) {
+              config.update(config.config.copyWith(codexSpeed: speed));
+            }
+          },
+        );
+      }
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Divider(height: 26, color: PennaColors.border),
+          Row(
+            children: [
+              Text(
+                tr('生成速度'),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  tr('快速需模型支持，可能消耗更多额度'),
+                  textAlign: TextAlign.end,
+                  style: TextStyle(fontSize: 11.5, color: PennaColors.slate500),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              choice('', tr('跟随 Codex')),
+              choice('standard', tr('标准')),
+              choice('fast', tr('快速')),
+            ],
+          ),
+        ],
+      );
+    },
+  );
 }
 
 /// 一粒火星。[x] 是在轨道上的位置(0 到 1),[y] 是离轨道中线多少像素。

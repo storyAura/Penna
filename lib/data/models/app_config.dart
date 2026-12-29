@@ -91,6 +91,7 @@ class AppConfig {
     this.contextPages = defaultContextPages,
     this.seriesGenerate = false,
     this.thinking = 'medium',
+    this.codexSpeed = '',
     this.characterPreviews = false,
     this.updateChannel = 'main',
     this.quickActions = defaultQuickActions,
@@ -436,6 +437,9 @@ class AppConfig {
   /// 思考强度,[thinkingLevels] 之一。
   final String thinking;
 
+  /// 仅覆盖主聊天首选 Codex 模型的请求，不修改本机全局配置。
+  final String codexSpeed;
+
   /// 内置角色库要不要下载预览图。
   // ponytail: 只是个开关,预览图的仓库还没建;建好后角色库按它去下载、缓存。
   final bool characterPreviews;
@@ -585,6 +589,7 @@ class AppConfig {
     int? contextPages,
     bool? seriesGenerate,
     String? thinking,
+    String? codexSpeed,
     bool? characterPreviews,
     String? updateChannel,
     List<QuickAction>? quickActions,
@@ -685,6 +690,7 @@ class AppConfig {
     contextPages: contextPages ?? this.contextPages,
     seriesGenerate: seriesGenerate ?? this.seriesGenerate,
     thinking: thinking ?? this.thinking,
+    codexSpeed: codexSpeed ?? this.codexSpeed,
     characterPreviews: characterPreviews ?? this.characterPreviews,
     updateChannel: updateChannel ?? this.updateChannel,
     quickActions: quickActions ?? this.quickActions,
