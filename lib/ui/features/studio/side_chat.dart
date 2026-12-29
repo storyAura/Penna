@@ -130,6 +130,7 @@ class SideChat extends ChangeNotifier {
     String text, {
     DateTime? now,
     List<Attachment> attachments = const [],
+    bool followUp = false,
   }) {
     if (isStreaming) return tr('正在生成,请先停止当前回复');
     if (text.trim().isEmpty && attachments.isEmpty) return null;
@@ -140,6 +141,7 @@ class SideChat extends ChangeNotifier {
       text: text.trim(),
       time: time,
       attachments: List.unmodifiable(attachments),
+      imageScope: main.imageScopeFor(followUp),
     );
     // PennaSoul:这里提到的角色也算一次。
     main.noteSoulUses(message);
@@ -522,8 +524,10 @@ class SideChat extends ChangeNotifier {
   /// 以 [history](最后一条是用户消息)为上文开始一条回复。
   String? _start(List<ChatMessage> history, DateTime time) {
     if (_rounds == 0) _designId = main.maker?.design.id;
+    final scoped = chatImageHistory(history);
+    final omitted = !identical(scoped, history);
     final sent = [
-      for (final m in history)
+      for (final m in scoped)
         if (m.fromUser && m.reviewer == null || !m.failed && m.text.isNotEmpty)
           m,
     ];
@@ -556,7 +560,14 @@ class SideChat extends ChangeNotifier {
           sameVendor: main.config.config.failover == failoverProvider,
           retries: main.config.config.llmRetries,
           requests,
-          main.streamChat,
+          (request) {
+            if (omitted ||
+                request.images.isNotEmpty ||
+                _messages.last.requestImages != null) {
+              _update((m) => m.withRequestImages(request, omitted: omitted));
+            }
+            return main.streamChat(request);
+          },
           onTrying: (name) => _update((m) => m.copyWith(by: name)),
         ).listen(
           (delta) => _update((m) => m.copyWith(text: m.text + delta)),

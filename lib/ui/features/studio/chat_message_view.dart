@@ -716,6 +716,10 @@ class ChatMessageView extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
+              if (m.requestImages case final images?) ...[
+                RequestImages(images: images, onReuse: onReuseAttachment),
+                const SizedBox(height: 8),
+              ],
               // 联网搜索单独一块,不和别的资料合并(用户要求搜了要提醒出来)。
               if (_skillsBlock() case final used?) ...[
                 used,
@@ -737,7 +741,8 @@ class ChatMessageView extends StatelessWidget {
                 const SizedBox(height: 10),
               ],
               // 程序附给模型看的图(姿势参考):用户也要看到附了哪几张。
-              if (lookups.any((l) => l.attachments.isNotEmpty)) ...[
+              if (m.requestImages == null &&
+                  lookups.any((l) => l.attachments.isNotEmpty)) ...[
                 AttachmentStrip(
                   attachments: [for (final l in lookups) ...l.attachments],
                   onReuse: onReuseAttachment,

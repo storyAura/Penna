@@ -85,7 +85,7 @@ extension StudioMeter on StudioViewModel {
     final prompt =
         estimateTokens(system) + estimateTokens(cfg.sidePiercingText);
     var chat = 0, tools = 0, files = 0;
-    for (final m in messages) {
+    for (final m in chatImageHistory(messages)) {
       if (!m.fromUser && (m.failed || m.text.isEmpty)) continue;
       final own = estimateTokens(m.text);
       m.tool ? tools += own : chat += own;
@@ -157,7 +157,7 @@ extension StudioMeter on StudioViewModel {
     final system = estimateTokens(_systemFor(cfg, preset));
     final sent = _sentSkills(cfg);
     var chat = 0, tools = 0, files = 0;
-    for (final m in _messages) {
+    for (final m in chatImageHistory(_messages)) {
       if (!m.fromUser && (m.failed || m.text.isEmpty)) continue;
       final own = estimateTokens(m.text);
       m.tool ? tools += own : chat += own;

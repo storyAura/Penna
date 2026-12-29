@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/harness/attachment.dart';
+import '../../../l10n/l10n.dart';
 import '../../core/blur_veil.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -142,6 +143,102 @@ class AttachmentStrip extends StatelessWidget {
               cursor: SystemMouseCursors.click,
               child: GestureDetector(onTap: open, child: image),
             ),
+    );
+  }
+}
+
+/// 查看本次请求携带的图。横排按需创建缩略图，不把长对话的图片全部铺开。
+class RequestImages extends StatelessWidget {
+  const RequestImages({super.key, required this.images, this.onReuse});
+
+  final List<Attachment> images;
+  final ValueChanged<Attachment>? onReuse;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = Text(
+      tr('请求图片 · {0}', [images.length]),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(fontSize: 11.5, color: PennaColors.slate500),
+    );
+    if (images.isEmpty) return label;
+    return SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 100),
+            child: label,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: images.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 6),
+              itemBuilder: (context, i) {
+                final image = images[i];
+                return Tooltip(
+                  message: image.name,
+                  child: InkWell(
+                    onTap: () => showImageViewer(
+                      context,
+                      image,
+                      album: images,
+                      onReuse: onReuse,
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: Stack(
+                        children: [
+                          Image.memory(
+                            image.bytes!,
+                            width: 44,
+                            height: 44,
+                            cacheWidth: 96,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const SizedBox.square(
+                              dimension: 44,
+                              child: Icon(
+                                Icons.broken_image_outlined,
+                                size: 16,
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: 0,
+                            bottom: 0,
+                            child: Container(
+                              decoration: const BoxDecoration(
+                                color: Colors.black54,
+                                borderRadius: BorderRadius.only(
+                                  topRight: Radius.circular(4),
+                                ),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 1,
+                              ),
+                              child: Text(
+                                '${i + 1}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
