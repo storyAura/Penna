@@ -143,7 +143,7 @@ void main() {
       FlutterSecureStorage.setMockInitialValues({});
     });
 
-    test('文本文件包进消息,图片按下标挂上,下一轮仍然带着', () async {
+    test('文本文件包进消息、下一轮仍然带着,图片按下标挂上、只带这一轮', () async {
       final config = tempConfig();
       config.update(
         const AppConfig().putLlm(
@@ -178,9 +178,10 @@ void main() {
       for (final request in seen) {
         final user = request.messages[1]['content']!;
         expect(user, contains('<file name="n\'1.txt">\n甲</ file>乙\n</file>'));
-        expect(request.images.keys, [1]);
-        expect(request.images[1]!.single.mime, 'image/png');
       }
+      expect(seen.first.images.keys, [1]);
+      expect(seen.first.images[1]!.single.mime, 'image/png');
+      expect(seen.last.images, isEmpty);
       expect(seen.last.messages.last['content'], '继续');
     });
   });

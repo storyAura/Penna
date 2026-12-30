@@ -63,7 +63,7 @@ class AppConfig {
     this.layoutSnap = defaultLayoutSnap,
     this.layoutRatio = false,
     this.compressImages = true,
-    this.onlyTurnImages = false,
+    this.onlyTurnImages = true,
     this.chatIdeas = true,
     this.soulOn = false,
     this.imageCheck = false,
@@ -328,7 +328,7 @@ class AppConfig {
   /// 对话里附上的大图先缩小、转成 WebP 再发。
   final bool compressImages;
 
-  /// 工作台主、副聊天新提问时不重传历史图片。
+  /// 新提问时不重传历史图片(主、副聊天都是,角色创作除外)。
   final bool onlyTurnImages;
 
   /// 新对话里没说话时,用 Agent 的模型想几条创作点子摆在空白处。

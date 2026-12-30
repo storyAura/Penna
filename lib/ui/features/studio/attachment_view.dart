@@ -181,15 +181,13 @@ class _RequestImagesState extends State<RequestImages> {
           tr('请求图片 · {0}', [images.length]),
           style: TextStyle(fontSize: 11.5, color: PennaColors.slate500),
         ),
-        if (images.isNotEmpty)
-          Icon(
-            _open ? Icons.expand_less : Icons.expand_more,
-            size: 15,
-            color: PennaColors.slate400,
-          ),
+        Icon(
+          _open ? Icons.expand_less : Icons.expand_more,
+          size: 15,
+          color: PennaColors.slate400,
+        ),
       ],
     );
-    if (images.isEmpty) return head;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

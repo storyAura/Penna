@@ -716,7 +716,8 @@ class ChatMessageView extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              if (m.requestImages case final images?) ...[
+              if (m.requestImages case final images?
+                  when images.isNotEmpty) ...[
                 RequestImages(images: images, onReuse: onReuseAttachment),
                 const SizedBox(height: 8),
               ],

@@ -524,10 +524,8 @@ class SideChat extends ChangeNotifier {
   /// 以 [history](最后一条是用户消息)为上文开始一条回复。
   String? _start(List<ChatMessage> history, DateTime time) {
     if (_rounds == 0) _designId = main.maker?.design.id;
-    final scoped = chatImageHistory(history);
-    final omitted = !identical(scoped, history);
     final sent = [
-      for (final m in scoped)
+      for (final m in chatImageHistory(history))
         if (m.fromUser && m.reviewer == null || !m.failed && m.text.isNotEmpty)
           m,
     ];
@@ -561,10 +559,9 @@ class SideChat extends ChangeNotifier {
           retries: main.config.config.llmRetries,
           requests,
           (request) {
-            if (omitted ||
-                request.images.isNotEmpty ||
+            if (request.images.isNotEmpty ||
                 _messages.last.requestImages != null) {
-              _update((m) => m.withRequestImages(request, omitted: omitted));
+              _update((m) => m.withRequestImages(request));
             }
             return main.streamChat(request);
           },

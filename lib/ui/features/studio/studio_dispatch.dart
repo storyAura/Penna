@@ -66,6 +66,7 @@ extension StudioDispatch on StudioViewModel {
         text: '$handoffMark${_briefOf(ask)}',
         time: DateTime.now(),
         attachments: [?image],
+        imageScope: agent.imageScopeFor(false),
       );
       // 第 1 页先排:画风、角色卡由它定下,后面几页才对得上。
       final first = messageOf(group.first);

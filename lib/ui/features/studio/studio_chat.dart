@@ -36,9 +36,9 @@ extension StudioChat on StudioViewModel {
     return problem;
   }
 
-  /// 这一问带哪些图。区域控制、漫画分镜、角色创作的参考图一直要用,不受「只发本轮图片」管。
+  /// 这一问带哪些图。角色创作的参考图放在页面上、一直要用,不受「只发本轮图片」管。
   ChatImageScope imageScopeFor(bool followUp) {
-    if (layoutOnly || benchOnly) return ChatImageScope.history;
+    if (makerOnly) return ChatImageScope.history;
     if (followUp) return ChatImageScope.followUp;
     return config.config.onlyTurnImages
         ? ChatImageScope.turn
@@ -358,10 +358,8 @@ extension StudioChat on StudioViewModel {
 
     // 出错的、被停在开头的空回复不算历史,有的接口会拒收空内容(没看成的自检也不算);
     // 写了半截才出错的留下写好的部分(去掉出错原因),模型知道自己写到了哪。
-    final scoped = chatImageHistory(history);
-    final omitted = !identical(scoped, history);
     final sent = [
-      for (final m in scoped)
+      for (final m in chatImageHistory(history))
         if (m.fromUser && m.reviewer == null || !m.failed && m.text.isNotEmpty)
           m
         else if (partialReply(m) case final part?)
@@ -443,12 +441,9 @@ extension StudioChat on StudioViewModel {
           retries: config.config.llmRetries,
           requests,
           (request) {
-            if (omitted ||
-                request.images.isNotEmpty ||
+            if (request.images.isNotEmpty ||
                 _messages.last.requestImages != null) {
-              _updateReply(
-                (m) => m.withRequestImages(request, omitted: omitted),
-              );
+              _updateReply((m) => m.withRequestImages(request));
             }
             return this.streamChat(request);
           },

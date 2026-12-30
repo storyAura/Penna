@@ -392,7 +392,7 @@ const en = <String, String>{
   '图片 {0}': 'Image {0}',
   '请求图片 · {0}': 'Input images · {0}',
   '聊天只发本轮图片': 'Only send images from this turn',
-  '工作台的新提问不再带上历史图片': 'New messages in the Workbench leave out earlier images',
+  '新提问不再带上历史图片': 'New messages leave out earlier images',
   '压缩大图': 'Compress large images',
   '超过 1 MB 的图片缩小至 2048 像素以内并转为 WebP':
       'Images over 1 MB are scaled to within 2048 px and converted to WebP',

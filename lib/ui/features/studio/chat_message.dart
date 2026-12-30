@@ -119,13 +119,13 @@ class ChatMessage {
   /// 这份回复对应的请求图片,按请求顺序共享字节,不写入存档,也不当成用户附件重发。
   final List<Attachment>? requestImages;
 
-  ChatMessage withRequestImages(LlmRequest request, {bool omitted = false}) {
+  ChatMessage withRequestImages(LlmRequest request) {
     final images = [
       for (final group in request.images.values)
         for (final image in group)
           if (image.mime.startsWith('image/')) image,
     ];
-    if (images.isEmpty && !omitted && requestImages == null) return this;
+    if (images.isEmpty && requestImages == null) return this;
     String name(int i, String mime) {
       final ext = imageMimes.keys
           .where((k) => imageMimes[k] == mime)

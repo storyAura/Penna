@@ -7,7 +7,9 @@ import 'package:penna/core/harness/attachment.dart';
 import 'package:penna/core/harness/providers/llm_http.dart';
 import 'package:penna/data/models/app_config.dart';
 import 'package:penna/ui/core/theme.dart';
+import 'package:penna/ui/features/layout/layout_board.dart';
 import 'package:penna/ui/features/maker/maker_board.dart';
+import 'package:penna/ui/features/manga/manga_board.dart';
 import 'package:penna/ui/features/studio/attachment_view.dart';
 import 'package:penna/ui/features/studio/chat_pane.dart';
 import 'package:penna/ui/features/studio/side_chat.dart';
@@ -21,7 +23,12 @@ Attachment _image(String name) => Attachment.image(
   bytes: File('assets/$name').readAsBytesSync(),
 );
 
-StudioViewModel _studio(List<LlmRequest> seen) {
+StudioViewModel _studio(
+  List<LlmRequest> seen, {
+  MakerBoard? maker,
+  MangaBoard? manga,
+  bool layoutOnly = false,
+}) {
   final service = tempConfig();
   service.update(
     service.config.putLlm(
@@ -30,6 +37,10 @@ StudioViewModel _studio(List<LlmRequest> seen) {
   );
   final vm = StudioViewModel(
     config: service,
+    maker: maker,
+    manga: manga,
+    layout: layoutOnly ? LayoutBoard() : null,
+    layoutOnly: layoutOnly,
     streamChat: (r) {
       seen.add(r);
       return Stream.value('OK');
@@ -43,6 +54,7 @@ void main() {
   test('主副聊天按实际请求顺序预览，不把回复的预览重新发送或另存', () async {
     final seen = <LlmRequest>[];
     final vm = _studio(seen);
+    vm.config.update(vm.config.config.copyWith(onlyTurnImages: false));
     final side = SideChat(vm);
     addTearDown(side.dispose);
     final a = _image('avatar.png'), b = _image('wordmark.png');
@@ -88,9 +100,10 @@ void main() {
     final seen = <LlmRequest>[];
     final vm = _studio(seen);
     final a = _image('avatar.png'), b = _image('wordmark.png');
-    final cfg = vm.config.config.copyWith(onlyTurnImages: true);
-    vm.config.update(AppConfig.fromJson(cfg.toJson()));
-    expect(AppConfig.fromJson(<String, dynamic>{}).onlyTurnImages, isFalse);
+    // 默认就只发本轮;关掉要存得住。
+    expect(AppConfig.fromJson(<String, dynamic>{}).onlyTurnImages, isTrue);
+    final off = vm.config.config.copyWith(onlyTurnImages: false);
+    expect(AppConfig.fromJson(off.toJson()).onlyTurnImages, isFalse);
     vm.send(
       'A',
       attachments: [
@@ -115,7 +128,7 @@ void main() {
     vm.send('只发文字');
     await pumpEventQueue();
     expect(seen.last.images, isEmpty);
-    expect(vm.messages.last.requestImages, isEmpty);
+    expect(vm.messages.last.requestImages, isNull);
     expect(vm.messages.first.text, 'A');
     await vm.config.flushed();
   });
@@ -125,7 +138,6 @@ void main() {
     final vm = _studio(seen);
     final side = SideChat(vm);
     addTearDown(side.dispose);
-    vm.config.update(vm.config.config.copyWith(onlyTurnImages: true));
     side.send('', attachments: [_image('avatar.png')]);
     await pumpEventQueue();
     side.send('继续', followUp: true);
@@ -170,36 +182,41 @@ void main() {
     expect(history.first.attachments, hasLength(1));
   });
 
+  test('区域控制、漫画分镜的主副聊天也只发本轮图片', () async {
+    for (final manga in [false, true]) {
+      final seen = <LlmRequest>[];
+      final vm = _studio(
+        seen,
+        manga: manga ? MangaBoard() : null,
+        layoutOnly: !manga,
+      );
+      final side = SideChat(vm);
+      addTearDown(side.dispose);
+      vm.send('照这张图', attachments: [_image('avatar.png')]);
+      await pumpEventQueue();
+      expect(seen.last.images.values.single, hasLength(1));
+      vm.send('换个角色');
+      await pumpEventQueue();
+      expect(seen.last.images, isEmpty);
+      side.send('照这张图', attachments: [_image('avatar.png')]);
+      await pumpEventQueue();
+      expect(seen.last.images.values.single, hasLength(1));
+      side.send('换个角色');
+      await pumpEventQueue();
+      expect(seen.last.images, isEmpty);
+      await vm.config.flushed();
+    }
+  });
+
   test('角色创作的参考图一直带着,不受「只发本轮图片」管', () async {
     final seen = <LlmRequest>[];
-    final service = tempConfig();
-    service.update(
-      service.config
-          .putLlm(
-            const LlmProfile(
-              id: 'a',
-              name: 'A',
-              baseUrl: 'http://a',
-              model: 'm',
-            ),
-          )
-          .copyWith(onlyTurnImages: true),
-    );
-    final vm = StudioViewModel(
-      config: service,
-      maker: MakerBoard(),
-      streamChat: (r) {
-        seen.add(r);
-        return Stream.value('OK');
-      },
-    );
-    addTearDown(vm.dispose);
+    final vm = _studio(seen, maker: MakerBoard());
     vm.send('照这张图', attachments: [_image('avatar.png')]);
     await pumpEventQueue();
     vm.send('头发改短');
     await pumpEventQueue();
     expect(seen.last.images.values.single, hasLength(1));
-    await service.flushed();
+    await vm.config.flushed();
   });
 
   testWidgets('一排放不下时滚轮横着滚', (t) async {
