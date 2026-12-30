@@ -25,7 +25,12 @@ part 'settings_model_list.dart';
 
 /// 用 API Key 的协议和用账号登录的协议,卡片上分两行列。
 const _apiProtocols = [protocolOpenAi, protocolGoogle];
-const _accountProtocols = [protocolGrok, protocolClaudeCode, protocolCodex];
+const _accountProtocols = [
+  protocolGrok,
+  protocolClaudeCode,
+  protocolCodex,
+  protocolAntigravity,
+];
 
 Map<String, String> get _protocolLabels => {
   protocolOpenAi: tr('OpenAI 兼容'),
@@ -33,6 +38,7 @@ Map<String, String> get _protocolLabels => {
   protocolGrok: tr('Grok 账号'),
   protocolClaudeCode: tr('Claude 订阅'),
   protocolCodex: tr('Codex 订阅'),
+  protocolAntigravity: tr('Antigravity 订阅'),
 };
 
 /// 「常用服务」里预填的接口(地址和模型取自各家 2026-10 的文档)。名字存进设置,不翻译。
@@ -122,6 +128,7 @@ class _LlmSectionState extends State<LlmSection> {
         _protocolLabels[protocolGrok]!,
         _protocolLabels[protocolClaudeCode]!,
         _protocolLabels[protocolCodex]!,
+        _protocolLabels[protocolAntigravity]!,
       ],
       above: box.localToGlobal(Offset.zero).dy,
     );
@@ -139,6 +146,14 @@ class _LlmSectionState extends State<LlmSection> {
         baseUrl: '',
         model: cliDefaultModel,
         protocol: protocolCodex,
+      );
+    }
+    if (picked == _protocolLabels[protocolAntigravity]) {
+      return _add(
+        name: 'Antigravity',
+        baseUrl: '',
+        model: cliDefaultModel,
+        protocol: protocolAntigravity,
       );
     }
     if (picked == _protocolLabels[protocolGrok]) {

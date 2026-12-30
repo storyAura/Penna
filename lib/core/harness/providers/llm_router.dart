@@ -63,7 +63,9 @@ Stream<String> toolsFallback(LlmRequest req, ChatStreamer send) async* {
 Stream<String> _dispatch(LlmRequest request) => switch (request.protocol) {
   'google' => streamGeminiChat(request),
   'grok' => streamResponsesChat(request),
-  protocolClaudeCode || protocolCodex => streamCliChat(request),
+  protocolClaudeCode ||
+  protocolCodex ||
+  protocolAntigravity => streamCliChat(request),
   _ when request.webSearch && searchesByResponses(request.baseUrl) =>
     streamResponsesChat(request),
   _ => streamOpenAiChat(request),

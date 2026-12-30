@@ -29,7 +29,7 @@ Penna 左侧图标栏最下方的齿轮 →「设置」→「**API 管理**」�
 
 | 字段 | 说明 |
 | --- | --- |
-| 协议 | 卡片展开后的两行:「API Key」一行是「OpenAI 兼容」「Google」,「账号登录」一行是「Grok 账号」「Claude 订阅」「Codex 订阅」。绝大多数服务(含国内服务和本地程序)选 **OpenAI 兼容**;Google Gemini 官方接口与 Vertex AI 选 **Google**;用 Grok 账号登录选 **Grok 账号**;用 Claude Pro / Max 或 ChatGPT 订阅选 **Claude 订阅** / **Codex 订阅**(后三种都不填 Base URL 和 Key,见下文)。 |
+| 协议 | 卡片展开后的两行:「API Key」一行是「OpenAI 兼容」「Google」,「账号登录」一行是「Grok 账号」「Claude 订阅」「Codex 订阅」「Antigravity 订阅」。绝大多数服务(含国内服务和本地程序)选 **OpenAI 兼容**;Google Gemini 官方接口与 Vertex AI 选 **Google**;用 Grok 账号登录选 **Grok 账号**;用 Claude Pro / Max 或 ChatGPT 订阅选 **Claude 订阅** / **Codex 订阅**;用 Google Antigravity 选 **Antigravity 订阅**(后四种都不填 Base URL 和 Key,见下文)。 |
 | 显示名称 | 自己起的名字,只用于界面显示,例如「DeepSeek」。 |
 | 模型 | 服务商规定的模型 ID,在「模型」一行末尾的输入框里填,回车添加(用逗号隔开可一次加几个)。可以添加多个,按排列的先后使用,前一个失败时自动换下一个;点模型旁的叉去掉。 |
 | Base URL | 接口地址,写到版本号那一层为止(通常以 `/v1` 结尾)。**不要**带 `/chat/completions` 或 `/models`,Penna 会自动拼上。 |
@@ -46,6 +46,14 @@ Penna 左侧图标栏最下方的齿轮 →「设置」→「**API 管理**」�
 
 这两种协议调用本机安装好的命令行工具:「Claude 订阅」用 Claude Code(`claude`),「Codex 订阅」用 Codex(`codex`)。先在终端里装好并登录(运行 `claude` 按提示登录;运行 `codex login`),Penna 用的就是这里登录的账号,用量算在你的订阅里。模型名称:Claude 填 `opus`、`sonnet` 或 `haiku`;Codex 填 `default` 用 Codex 的默认模型,也可以点「拉取模型」从本机 Codex 的可见文字模型中勾选。目录查询不会发送聊天消息,也不代表账号可用。旧版 CLI 不支持查询时仍可手填模型名。这两种协议不支持联网搜索。
 
+#### Antigravity 订阅
+
+调用本机安装好的 Antigravity 命令行(`agy`,1.6 以上;旧版先运行 `agy update`)。先在终端运行 `agy login` 登录,Penna 用的就是这里登录的账号,用量算在 Antigravity 的额度里。模型名称填 `default` 用 Antigravity 的默认模型,也可以点「拉取模型」勾选;思考强度由 Penna 的「思考强度」决定,模型没有那一档时自动降档。每条消息启动一次命令行,开口前比接口多等几秒。
+
+- 只收文字:带图片的消息会提示 `Antigravity 不支持图片,请换用其他接口`,并按顺序换下一个接口。
+- 不支持联网搜索。
+- **使用前请先了解**:[Google 的 Antigravity 条款](https://antigravity.google/terms)允许用无界面模式调用原版命令行,但禁止把它当作外部 Agent 的模型中转。Penna 的用法可能被认定为后者,后果是 Antigravity 的使用权被停用(可申诉,不影响 Google 账号的其他服务)。不接受这一风险时,请改用 Gemini API Key(协议选 Google)。
+
 ### Grok 账号登录
 
 协议选「Grok 账号」后,点「登录 Grok」:Penna 显示一个代码并打开 xAI 的确认页,在浏览器里确认即可。之后 token 自动续期,加密保存在本机。账号需要有 SuperGrok 或 X Premium 这类订阅,是否开放 API 权限由 xAI 决定;没有权限时会提示 `这个 Grok 账号没有 API 权限`,此时可以改用 xAI 的 API Key(协议选 OpenAI 兼容,Base URL 填 `https://api.x.ai/v1`)。
@@ -58,6 +66,7 @@ Penna 左侧图标栏最下方的齿轮 →「设置」→「**API 管理**」�
 
 - Grok 账号:请求固定发往 `https://api.x.ai/v1/responses`,Key 以登录得到的 token 发送。
 - Claude 订阅 / Codex 订阅:不发网络请求,每条消息启动一次 `claude -p` / `codex exec`,对话拼成一段文字从标准输入传入。
+- Antigravity 订阅:每条消息启动一次 `agy -p`,系统提示和之前的对话写进临时文件夹里一个没有工具的自定义角色,这次的消息从标准输入传入;结束后删除它在 Antigravity 里留下的那条对话记录。
 - OpenAI 协议:对话请求发往 `Base URL + /chat/completions`,模型列表来自 `Base URL + /models`,Key 以 `Authorization: Bearer <Key>` 发送。
 - Google 协议:请求发往 `Base URL + /models/<模型>:streamGenerateContent`,Key 以请求头 `x-goog-api-key` 发送。
 - Base URL 的主机是 `aiplatform.googleapis.com`(含地区前缀)时视为 Vertex AI,Penna 自动补上 `/publishers/google`。Vertex AI 不提供模型列表,模型名称需手动填写。
@@ -114,11 +123,13 @@ Penna 左侧图标栏最下方的齿轮 →「设置」→「**API 管理**」�
 | `Grok 登录已失效,请到设置里重新登录` | 到卡片上退出后重新登录。 |
 | `Claude Code 没登录:在终端运行 claude 登录` | 在终端运行 `claude`,按提示登录 Claude 账号。 |
 | `Codex 没登录或登录过期:在终端运行 codex login` | 在终端运行 `codex login` 重新登录。 |
-| `没找到 claude 命令:先安装 Claude Code 并登录` / `没找到 codex 命令:先安装 Codex 并登录` | 命令行工具没装,或不在 PATH 里。 |
+| `Antigravity 没登录:在终端运行 agy login` | 在终端运行 `agy login` 登录。 |
+| `agy 版本太旧:在终端运行 agy update` | 在终端运行 `agy update` 升级命令行。 |
+| `没找到 claude 命令:先安装 Claude Code 并登录` / `没找到 codex 命令:先安装 Codex 并登录` / `没找到 agy 命令:先安装 Antigravity CLI 并登录` | 命令行工具没装,或不在 PATH 里。 |
 
 ## 核对清单(请 AI 在最后给出)
 
-- [ ] 协议选择正确(OpenAI 兼容 / Google / Grok 账号 / Claude 订阅 / Codex 订阅)
+- [ ] 协议选择正确(OpenAI 兼容 / Google / Grok 账号 / Claude 订阅 / Codex 订阅 / Antigravity 订阅)
 - [ ] Base URL 写到版本层,没有多余路径
 - [ ] 模型名称与服务商一致,多个时逐个回车添加
 - [ ] API Key 已由用户本人填入 Penna(本地程序留空)

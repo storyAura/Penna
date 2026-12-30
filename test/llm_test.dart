@@ -654,7 +654,7 @@ void main() {
         model: '',
       );
       config.update(const AppConfig().putLlm(llm));
-      tester.view.physicalSize = const Size(1000, 1000);
+      tester.view.physicalSize = const Size(1000, 1200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
@@ -711,7 +711,7 @@ void main() {
           ),
         ),
       );
-      tester.view.physicalSize = const Size(1000, 1000);
+      tester.view.physicalSize = const Size(1000, 1200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
@@ -767,7 +767,7 @@ void main() {
           const LlmProfile(id: 'a', name: 'A', baseUrl: '', model: 'm1, m2'),
         ),
       );
-      tester.view.physicalSize = const Size(1000, 1000);
+      tester.view.physicalSize = const Size(1000, 1200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(

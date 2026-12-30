@@ -153,9 +153,10 @@ const protocolGoogle = 'google';
 const protocolGrok = 'grok';
 const defaultGrokModel = 'grok-4.7';
 
-/// Claude 订阅、Codex 订阅:不填地址和 Key,调本机登录过的命令行(`cli_provider.dart`)。
+/// Claude 订阅、Codex 订阅、Antigravity 订阅:不填地址和 Key,调本机登录过的命令行(`cli_provider.dart`)。
 const protocolClaudeCode = 'claude-code';
 const protocolCodex = 'codex';
+const protocolAntigravity = 'antigravity';
 
 /// 空串跟随本机 Codex。生成速度与思考强度相互独立。
 const codexSpeeds = ['', 'standard', 'fast'];
@@ -164,7 +165,9 @@ const codexSpeeds = ['', 'standard', 'fast'];
 const cliDefaultModel = 'default';
 
 bool isCliProtocol(String protocol) =>
-    protocol == protocolClaudeCode || protocol == protocolCodex;
+    protocol == protocolClaudeCode ||
+    protocol == protocolCodex ||
+    protocol == protocolAntigravity;
 
 const defaultBaseUrls = {
   protocolOpenAi: 'https://api.openai.com/v1',
@@ -196,6 +199,7 @@ class LlmProfile {
       protocolGrok => protocolGrok,
       protocolClaudeCode => protocolClaudeCode,
       protocolCodex => protocolCodex,
+      protocolAntigravity => protocolAntigravity,
       _ => protocolOpenAi,
     },
     enabled: j['enabled'] as bool? ?? true,

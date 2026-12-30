@@ -104,12 +104,21 @@ Future<String> readCliStderr(Stream<List<int>> stream) async {
 String cliProblem(String protocol, String raw, {bool local = false}) {
   final text = raw.toLowerCase();
   final claude = protocol == protocolClaudeCode;
+  final antigravity = protocol == protocolAntigravity;
+  if (antigravity &&
+      (text.contains('provided but not defined') ||
+          text.contains('unknown flag'))) {
+    return tr('agy 版本太旧:在终端运行 agy update');
+  }
   if (text.contains('log in') ||
       text.contains('login') ||
       text.contains('sign in') ||
+      text.contains('authentication required') ||
       text.contains('401')) {
     return claude
         ? tr('Claude Code 没登录:在终端运行 claude 登录')
+        : antigravity
+        ? tr('Antigravity 没登录:在终端运行 agy login')
         : tr('Codex 没登录或登录过期:在终端运行 codex login');
   }
   final message = raw.trim().replaceAll(
@@ -120,6 +129,13 @@ String cliProblem(String protocol, String raw, {bool local = false}) {
     '***',
   );
   final detail = clipLlmError(message);
-  if (local) return claude ? 'Claude Code: $detail' : 'Codex CLI: $detail';
+  if (local) {
+    final name = claude
+        ? 'Claude Code'
+        : antigravity
+        ? 'Antigravity'
+        : 'Codex CLI';
+    return '$name: $detail';
+  }
   return tr('模型返回错误:{0}', [detail]);
 }

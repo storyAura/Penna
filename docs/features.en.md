@@ -176,7 +176,7 @@ A Skill is a writing guide (`SKILL.md`) that decides how the Agent writes prompt
 
 ## API Management
 
-- Supports OpenAI-compatible APIs, the Google API (including Vertex AI), Grok account sign-in, and Claude and Codex subscriptions through the locally signed-in Claude Code and Codex command-line tools.
+- Supports OpenAI-compatible APIs, the Google API (including Vertex AI), Grok account sign-in, and Claude, Codex and Antigravity subscriptions through the locally signed-in Claude Code, Codex and Antigravity command-line tools.
 - Context usage: a ring next to the send button shows how much of the model's context limit the current chat uses; hover for a panel with a color-coded ring showing the share of the system preset, Skills, built-in rules, draft, chat, tool results and attachments, along with input, cache and output counts, the tokens used by this chat and today, and the current API and model. Opening an earlier chat shows the estimated context to load. Limits are recognized from the model name and can also be set on the API card.
 - Thinking effort: a button below the input box opens a card with a slider for Low, Medium, High and Max, each with its own color. Medium is the default, and the setting applies to chat, polishing and the side chat. If a model does not support the chosen level, Penna steps down or uses the model's default.
 - **Speed**: when a Codex subscription is the first choice for the main chat, the same card offers Follow Codex (the default), Standard and Fast. Fast needs support from the model and the account and may use more credits.
@@ -188,7 +188,7 @@ A Skill is a writing guide (`SKILL.md`) that decides how the Agent writes prompt
 - Model log: **Model log** in the left rail records why an API was switched, errors, cut-off replies, stops and web search switches, with a count of new problems on the button. The Requests tab lists input, cached (share) and output tokens and the time for the last 200 requests, with totals; the log is saved locally and remains available after restarting.
 - Continue: when a reply is cut off or the connection drops midway, the written part is kept and the model picks up from the cut on its own (up to twice per message), appending to the same reply; **Continue** does the same by hand.
 - **Providers** prefills the URL and model for DeepSeek, Zhipu GLM, Kimi, Alibaba Cloud Model Studio; add the key to start.
-- Protocols are grouped into **API Key** (OpenAI-compatible, Google) and **Account** (Grok account, Claude subscription, Codex subscription); each API is a card showing its name, protocol and models when collapsed, and changes save automatically.
+- Protocols are grouped into **API Key** (OpenAI-compatible, Google) and **Account** (Grok account, Claude subscription, Codex subscription, Antigravity subscription); each API is a card showing its name, protocol and models when collapsed, and changes save automatically.
 - One API can hold several models; all models form a fallback chain in order and switch automatically.
 - The Agent and Polish can each have a preferred model.
 

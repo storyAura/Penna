@@ -10,6 +10,8 @@ import 'llm_http.dart';
 
 export 'cli_process.dart' show cliProblem;
 
+part 'antigravity_cli.dart';
+
 // Claude 订阅、Codex 订阅(2026-11-11 用户要求):Penna 不碰订阅的登录凭据,
 // 而是调用户本机装好、自己登录过的 Claude Code / Codex 命令行,让它们去问模型。
 // Anthropic 不许第三方程序做 Claude 账号登录、拿订阅的凭据发请求(Claude Code 文档
@@ -17,11 +19,12 @@ export 'cli_process.dart' show cliProblem;
 // ponytail: 每条消息开一个进程,整场对话拼成一段文字发过去(命令行没有多轮的接口);
 // 工具全关,只要文字;Codex 的图走 -i 临时文件。慢一点,够用。
 
-/// Claude Code 保留别名。Codex 只在点「拉取模型」时查询本机目录。
-Future<List<String>> cliModels(String protocol) async {
-  if (protocol == protocolCodex) return listCodexModels();
-  return const ['haiku', 'opus', 'sonnet'];
-}
+/// Claude Code 保留别名。Codex、Antigravity 只在点「拉取模型」时查询本机目录。
+Future<List<String>> cliModels(String protocol) async => switch (protocol) {
+  protocolCodex => await listCodexModels(),
+  protocolAntigravity => await _listAntigravityModels(),
+  _ => const ['haiku', 'opus', 'sonnet'],
+};
 
 /// 把整场对话拼成一段:系统提示([withSystem] 为真时)、之前的几轮、最后一句。
 String cliTranscript(LlmRequest req, {required bool withSystem}) {
@@ -233,15 +236,20 @@ Future<Process> _startClaude(List<String> args, String cwd) async {
   }
 }
 
+/// (模型, 想要的思考强度) → 它收的那一档;只记被拒过的。
+final _effortFor = <(String, String?), String?>{};
+
 /// 调本机的命令行问模型。取消订阅时结束进程。
 Stream<String> streamCliChat(LlmRequest req) {
   final claude = req.protocol == protocolClaudeCode;
+  final antigravity = req.protocol == protocolAntigravity;
   Process? process;
+  String? conversation;
   Directory? dir;
   var cancelled = false;
   late final StreamController<String> out;
 
-  Future<void> run() async {
+  Future<void> run(LlmRequest req) async {
     // 放在空的临时文件夹里跑:不读到哪个项目的 CLAUDE.md、AGENTS.md。
     final work = dir = Directory.systemTemp.createTempSync('penna-cli');
     final images = <String>[];
@@ -252,6 +260,19 @@ Stream<String> streamCliChat(LlmRequest req) {
         ..writeAsStringSync(cliSystem(req));
       args = claudeCliArgs(req, system.path);
       input = '${claudeCliInput(req)}\n';
+    } else if (antigravity) {
+      input = '${antigravityCliInput(req)}\n';
+      args = antigravityCliArgs(req);
+      File(
+          [
+            work.path,
+            '.agents',
+            'agents',
+            '$_antigravityRole.md',
+          ].join(Platform.pathSeparator),
+        )
+        ..createSync(recursive: true)
+        ..writeAsStringSync(antigravityRoleFile(req));
     } else {
       for (final (i, image) in req.images.values.expand((l) => l).indexed) {
         final ext = image.mime.split('/').last;
@@ -264,6 +285,8 @@ Stream<String> streamCliChat(LlmRequest req) {
     }
     final started = claude
         ? await _startClaude(args, work.path)
+        : antigravity
+        ? await _startAntigravity(args, work.path)
         : await startCodexProcess(args, work.path);
     process = started;
     if (cancelled) {
@@ -280,15 +303,18 @@ Stream<String> streamCliChat(LlmRequest req) {
     }
     var yielded = false;
     String? failed;
-    final codex = claude ? null : CodexCliTurn();
+    final codex = claude || antigravity ? null : CodexCliTurn();
     await for (final line in cliProtocolLines(started.stdout, req.protocol)) {
       if (cancelled) return;
-      final e = codex?.read(line) ?? parseClaudeCliLine(line);
+      if (antigravity) conversation ??= antigravityConversation(line);
+      final e = antigravity
+          ? parseAntigravityLine(line)
+          : codex?.read(line) ?? parseClaudeCliLine(line);
       if (e.usage case final u?) req.onUsage?.call(u);
-      if (claude && e.error != null) failed = e.error;
+      if (codex == null && e.error != null) failed = e.error;
       if (e.delta case final d? when d.isNotEmpty) {
         // Codex 一次给一整段;几段之间空一行。
-        if (yielded && !claude) out.add('\n\n');
+        if (yielded && codex != null) out.add('\n\n');
         yielded = true;
         out.add(d);
       }
@@ -297,7 +323,14 @@ Stream<String> streamCliChat(LlmRequest req) {
     final detail = await errors;
     if (cancelled) return;
     failed ??= codex?.error;
-    if (failed != null) throw LlmException(cliProblem(req.protocol, failed));
+    if (failed != null) {
+      throw LlmException(
+        cliProblem(req.protocol, failed),
+        status: antigravity && _rejectsEffort(failed)
+            ? HttpStatus.badRequest
+            : null,
+      );
+    }
     if (!yielded || !claude && code != 0) {
       if (code == 0 && detail.isEmpty) throw LlmException(tr('模型没有返回内容'));
       final reason = detail.isEmpty ? 'exit $code' : detail;
@@ -315,12 +348,31 @@ Stream<String> streamCliChat(LlmRequest req) {
 
   out = StreamController<String>(
     onListen: () async {
+      // 不收这一档思考强度时退一档再问,和 [effortFallback] 一样(它是 async*,停止时掐不断进程)。
+      // 命令行启动一次就要好几秒,所以这次运行里记住退到了哪一档。
+      final wanted = (req.model, req.effort);
+      var ask = _effortFor.containsKey(wanted)
+          ? req.withEffort(_effortFor[wanted])
+          : req;
       try {
-        await run();
+        while (true) {
+          try {
+            await run(ask);
+            if (ask.effort != req.effort) _effortFor[wanted] = ask.effort;
+            break;
+          } on LlmException catch (e) {
+            if (cancelled || ask.effort == null || !e.rejectsParameters) {
+              rethrow;
+            }
+            ask = ask.withEffort(ask.effort == 'xhigh' ? 'high' : null);
+          } finally {
+            cleanUp();
+          }
+        }
       } on Object catch (e) {
         if (!cancelled) out.addError(e);
       } finally {
-        cleanUp();
+        if (conversation case final id?) unawaited(_forgetAntigravity(id));
         if (!cancelled) await out.close();
       }
     },

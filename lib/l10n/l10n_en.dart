@@ -1675,6 +1675,19 @@ const en = <String, String>{
   '快速需模型支持,可能消耗更多额度': 'Fast requires model support and may use more credits',
   '跟随 Codex': 'Follow Codex',
   '快速': 'Fast',
+  'Antigravity 订阅': 'Antigravity subscription',
+  '用本机 Antigravity 登录的账号,不支持图片': 'Uses the account signed in to Antigravity on this computer; images are not supported',
+  '谷歌条款限制第三方程序调用,Antigravity 可能被停用': 'Google\'s terms restrict third-party use; your Antigravity access may be suspended',
+  'Antigravity 没登录:在终端运行 agy login':
+      'Antigravity is not signed in: run agy login in a terminal',
+  '没找到 agy 命令:先安装 Antigravity CLI 并登录':
+      'agy command not found: install the Antigravity CLI and sign in',
+  'agy 版本太旧:在终端运行 agy update':
+      'agy is out of date: run agy update in a terminal',
+  'Antigravity 不支持图片,请换用其他接口':
+      'Antigravity does not support images; use another API',
+  '这条消息太长,Antigravity 收不下': 'This message is too long for Antigravity',
+  '按时间': 'By time',
   'Codex 订阅': 'Codex subscription',
   'default 为默认模型': 'default uses the default model',
   'opus、sonnet,可填多个': 'opus, sonnet; several allowed',

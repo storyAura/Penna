@@ -246,7 +246,7 @@ class _LlmCardState extends State<_LlmCard> {
             : switch (protocol) {
                 protocolGrok => defaultGrokModel,
                 protocolClaudeCode => 'opus',
-                protocolCodex => cliDefaultModel,
+                protocolCodex || protocolAntigravity => cliDefaultModel,
                 _ => null,
               },
       ),
@@ -522,12 +522,14 @@ class _LlmCardState extends State<_LlmCard> {
         draft: _draft.copyWith(enabled: widget.llm.enabled),
       )
     else if (isCliProtocol(llm.protocol))
-      Text(
-        llm.protocol == protocolClaudeCode
-            ? tr('用本机 Claude Code 登录的账号')
-            : tr('用本机 Codex 登录的账号'),
-        style: TextStyle(fontSize: 12, color: PennaColors.slate500),
-      )
+      Text(switch (llm.protocol) {
+        protocolClaudeCode => tr('用本机 Claude Code 登录的账号'),
+        protocolAntigravity => [
+          tr('用本机 Antigravity 登录的账号,不支持图片'),
+          tr('谷歌条款限制第三方程序调用,Antigravity 可能被停用'),
+        ].join('\n'),
+        _ => tr('用本机 Codex 登录的账号'),
+      }, style: TextStyle(fontSize: 12, color: PennaColors.slate500))
     else ...[
       PennaField(
         // 换协议会改默认地址,要重建输入框才显示得出来。
@@ -575,7 +577,7 @@ class _LlmCardState extends State<_LlmCard> {
               protocolGoogle => 'gemini-2.5-flash',
               protocolGrok => 'grok-4.7',
               protocolClaudeCode => 'opus',
-              protocolCodex => 'default',
+              protocolCodex || protocolAntigravity => cliDefaultModel,
               _ => 'gpt-4o-mini',
             },
             onAdd: _addModels,

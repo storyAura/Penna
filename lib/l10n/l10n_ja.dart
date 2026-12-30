@@ -1657,6 +1657,17 @@ const ja = <String, String>{
   '快速需模型支持,可能消耗更多额度': '高速は対応モデル限定、使用量が増える場合あり',
   '跟随 Codex': 'Codex に従う',
   '快速': '高速',
+  'Antigravity 订阅': 'Antigravity サブスク',
+  '用本机 Antigravity 登录的账号,不支持图片': 'このPCの Antigravity にログイン中のアカウントを使用(画像は非対応)',
+  '谷歌条款限制第三方程序调用,Antigravity 可能被停用':
+      'Google の規約は外部プログラムからの利用を制限しており、Antigravity が停止される場合があります',
+  'Antigravity 没登录:在终端运行 agy login': 'Antigravity が未ログイン:ターミナルで agy login を実行',
+  '没找到 agy 命令:先安装 Antigravity CLI 并登录':
+      'agy コマンドが見つかりません:Antigravity CLI をインストールしてログイン',
+  'agy 版本太旧:在终端运行 agy update': 'agy のバージョンが古いです:ターミナルで agy update を実行',
+  'Antigravity 不支持图片,请换用其他接口': 'Antigravity は画像に対応していません。別の接続先を使ってください',
+  '这条消息太长,Antigravity 收不下': 'メッセージが長すぎて Antigravity では送れません',
+  '按时间': '時間順',
   'Codex 订阅': 'Codex サブスク',
   'default 为默认模型': 'default で既定のモデル',
   'opus、sonnet,可填多个': 'opus、sonnet(複数可)',

@@ -179,8 +179,121 @@ void main() {
     );
   });
 
-  test('设置里存得住这两种协议', () {
-    for (final p in [protocolClaudeCode, protocolCodex]) {
+  test('Antigravity:系统提示和旧对话写进没有工具的角色,最后一句另发,动作全拒', () {
+    final req = LlmRequest(
+      protocol: protocolAntigravity,
+      baseUrl: '',
+      model: 'gemini-4-carbon',
+      apiKey: '',
+      effort: 'high',
+      messages: _req('').messages,
+    );
+    final role = antigravityRoleFile(req);
+    expect(role, startsWith('---\nname: penna\n'));
+    expect(role, contains('\ntools: []\nexcludeDefaultComponents: true\n---'));
+    expect(role, contains('SYS'));
+    expect(role, contains('<user>\n画只猫\n</user>'));
+    expect(role, isNot(contains('再画只狗')));
+    expect(jsonDecode(antigravityCliInput(req)), {
+      'event': 'user',
+      'message': {'content': '再画只狗'},
+    });
+    final args = antigravityCliArgs(req);
+    expect(args, containsAllInOrder(['--agent', 'penna']));
+    expect(args, containsAllInOrder(['--model', 'gemini-4-carbon']));
+    expect(args, containsAllInOrder(['--effort', 'high']));
+    final settings = jsonDecode(args[args.indexOf('--settings') + 1]) as Map;
+    expect(
+      settings['permissions']['deny'],
+      containsAll(['read_file(*)', 'write_file(*)', 'command(*)']),
+    );
+    // 模型名里已经写了强度的不再传,两样一起给它会报错。
+    expect(
+      antigravityCliArgs(
+        _req(protocolAntigravity, model: 'gemini-4-carbon-low', effort: 'high'),
+      ),
+      isNot(contains('--effort')),
+    );
+  });
+
+  test('Antigravity:带图、太长的话发之前就说明白', () {
+    Matcher says(String text) => throwsA(
+      isA<LlmException>().having((e) => e.message, '', contains(text)),
+    );
+    expect(() => antigravityCliInput(_req(protocolAntigravity)), says('不支持图片'));
+    final long = LlmRequest(
+      protocol: protocolAntigravity,
+      baseUrl: '',
+      model: '',
+      apiKey: '',
+      messages: [
+        {'role': 'user', 'content': '字' * 64000},
+      ],
+    );
+    expect(() => antigravityCliInput(long), says('太长'));
+  });
+
+  test('读 Antigravity 的流:字、用量(缓存加进输入)、出错、对话编号', () {
+    const id = 'c9119310-81d2-441a-8b3e-c028b77d6fdf';
+    const delta =
+        '{"event":"step_update","step_update":{"conversation_id":"$id",'
+        '"step_index":1,"state":"ACTIVE","step_type":"agent_response","text_delta":"好"}}';
+    expect(parseAntigravityLine(delta).delta, '好');
+    expect(antigravityConversation(delta), id);
+    expect(antigravityConversation('{"conversation_id":""}'), isNull);
+    expect(
+      parseAntigravityLine(
+        '{"event":"step_update","step_update":{"step_type":"user_input","state":"DONE"}}',
+      ).delta,
+      isNull,
+    );
+    final done = parseAntigravityLine(
+      '{"event":"result","result":{"status":"SUCCESS","response":"好",'
+      '"usage":{"input_tokens":713,"output_tokens":507,"thinking_tokens":503,'
+      '"cache_read_tokens":100,"total_tokens":1220}}}',
+    );
+    expect(done.usage, (input: 813, cached: 100, output: 507));
+    expect(done.error, isNull);
+    expect(
+      parseAntigravityLine(
+        '{"event":"result","result":{"status":"ERROR","response":"","error":"boom"}}',
+      ).error,
+      'boom',
+    );
+    expect(
+      cliProblem(protocolAntigravity, 'authentication required'),
+      contains('agy login'),
+    );
+    expect(
+      cliProblem(
+        protocolAntigravity,
+        'flag provided but not defined: -input-format',
+        local: true,
+      ),
+      contains('agy update'),
+    );
+  });
+
+  test('Antigravity 的模型名单:同一个模型的几档强度合成一个', () {
+    expect(
+      parseAntigravityModels(
+        'Fetching available models...\n'
+        'gemini-4-carbon-medium\tGemini Carbon (Medium)\n'
+        'gemini-4-carbon-high\tGemini Carbon (High)\n'
+        'gemini-pro-orchestrator\tOrchestrator (Carbon)\n'
+        'claude-opus-5-5-low\n',
+      ),
+      [
+        cliDefaultModel,
+        'gemini-4-carbon',
+        'gemini-pro-orchestrator',
+        'claude-opus-5-5',
+      ],
+    );
+  });
+
+  test('设置里存得住这几种协议', () {
+    for (final p in [protocolClaudeCode, protocolCodex, protocolAntigravity]) {
       final l = LlmProfile(
         id: 'x',
         name: 'x',
