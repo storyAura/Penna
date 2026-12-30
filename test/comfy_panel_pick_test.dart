@@ -65,8 +65,9 @@ Future<void> _connect(
   WidgetTester tester,
   ComfyRunner runner,
   ConfigService config,
-  Map<String, Map<String, List<String>>> lists,
-) async {
+  Map<String, Map<String, List<String>>> lists, {
+  Map<String, (double, double)> loraTimes = const {},
+}) async {
   final blocked = HttpOverrides.current;
   HttpOverrides.global = null;
   addTearDown(() => HttpOverrides.global = blocked);
@@ -75,7 +76,13 @@ Future<void> _connect(
     addTearDown(() => server.close(force: true));
     server.listen((req) {
       req.response.write(
-        req.uri.path == '/object_info'
+        req.uri.path == '/experiment/models/loras' && loraTimes.isNotEmpty
+            ? jsonEncode([
+                for (final MapEntry(key: name, value: (created, modified))
+                    in loraTimes.entries)
+                  {'name': name, 'created': created, 'modified': modified},
+              ])
+            : req.uri.path == '/object_info'
             ? jsonEncode({
                 for (final MapEntry(key: type, value: inputs) in lists.entries)
                   type: {
@@ -218,6 +225,67 @@ void main() {
     await tester.pumpAndSettle();
     expect(now(), ['线稿']);
     expect(find.text('添加 LoRA · 3'), findsOneWidget);
+  });
+
+  testWidgets('添加 LoRA 能按名字、按时间排(新的在前),选了哪种记进设置', (tester) async {
+    final config = tempConfig();
+    final runner = _runner(config, defaultWorkflow('m.safetensors'));
+    // 甲是老文件今天才拷进来的(创建时间新、修改时间旧),也算新的。
+    await _connect(
+      tester,
+      runner,
+      config,
+      {
+        'CheckpointLoaderSimple': {
+          'ckpt_name': ['m.safetensors'],
+        },
+        'LoraLoaderModelOnly': {
+          'lora_name': [
+            r'A\c.safetensors',
+            r'B\a.safetensors',
+            r'B\b.safetensors',
+          ],
+        },
+      },
+      loraTimes: {
+        r'A\c.safetensors': (100, 200),
+        r'B\a.safetensors': (50, 60),
+        r'B\b.safetensors': (900, 10),
+      },
+    );
+    await _pump(tester, runner, config);
+    final blocked = HttpOverrides.current;
+    HttpOverrides.global = null;
+    await tester.ensureVisible(find.text('添加'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('添加'));
+    await tester.pump();
+    final byTime = find.text('按时间');
+    for (var i = 0; i < 100 && byTime.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    HttpOverrides.global = blocked;
+    await tester.pumpAndSettle();
+    List<String> order() {
+      final list = find.byKey(const ValueKey('file-list'));
+      double y(String n) => tester
+          .getTopLeft(find.descendant(of: list, matching: find.text(n)))
+          .dy;
+      return ['a', 'b', 'c']..sort((p, q) => y(p).compareTo(y(q)));
+    }
+
+    expect(order(), ['a', 'b', 'c']);
+    await tester.tap(byTime);
+    await tester.pumpAndSettle();
+    expect(order(), ['b', 'c', 'a']);
+    final saved = AppConfig.fromJson(config.config.toJson());
+    expect(saved.comfy.loraByTime, isTrue);
+    await tester.tap(find.text('按名字'));
+    await tester.pumpAndSettle();
+    expect(order(), ['a', 'b', 'c']);
   });
 
   testWidgets('参考图从角色库选:只列有图的角色,选好后这一行写角色名', (tester) async {

@@ -105,6 +105,7 @@ class ComfySettings {
     this.imageDir = '',
     this.autoGenerate = true,
     this.cloudDownload = false,
+    this.loraByTime = false,
     this.cloudDir = '',
     this.orientation = orientationKeep,
     this.outputDirs = const {},
@@ -226,6 +227,7 @@ class ComfySettings {
       imageDir: m['imageDir'] as String? ?? '',
       autoGenerate: m['autoGenerate'] as bool? ?? true,
       cloudDownload: m['cloudDownload'] as bool? ?? false,
+      loraByTime: m['loraByTime'] as bool? ?? false,
       cloudDir: m['cloudDir'] as String? ?? '',
       orientation: orientations.contains(m['orientation'])
           ? m['orientation'] as String
@@ -304,6 +306,9 @@ class ComfySettings {
   /// 云端(不是本机地址)出的原图另存进「[cloudDir]\Penna_Image\<yy_mm_dd>」
   /// (2026-11-26 用户要求,11-28 改成按天、能换位置)。
   final bool cloudDownload;
+
+  /// 「添加 LoRA」的名单按时间排(新的在前);关着按名字。
+  final bool loraByTime;
 
   /// 云端原图的 Penna_Image 文件夹放在哪;空的是「下载」。
   final String cloudDir;
@@ -394,6 +399,7 @@ class ComfySettings {
     'imageDir': imageDir,
     'autoGenerate': autoGenerate,
     'cloudDownload': cloudDownload,
+    'loraByTime': loraByTime,
     if (cloudDir.isNotEmpty) 'cloudDir': cloudDir,
     'orientation': orientation,
     if (outputDirs.isNotEmpty) 'outputDirs': outputDirs,
@@ -424,6 +430,7 @@ class ComfySettings {
     String? imageDir,
     bool? autoGenerate,
     bool? cloudDownload,
+    bool? loraByTime,
     String? cloudDir,
     String? orientation,
     Map<String, String>? outputDirs,
@@ -448,6 +455,7 @@ class ComfySettings {
     imageDir: imageDir ?? this.imageDir,
     autoGenerate: autoGenerate ?? this.autoGenerate,
     cloudDownload: cloudDownload ?? this.cloudDownload,
+    loraByTime: loraByTime ?? this.loraByTime,
     cloudDir: cloudDir ?? this.cloudDir,
     orientation: orientation ?? this.orientation,
     outputDirs: outputDirs == null

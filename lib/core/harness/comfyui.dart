@@ -420,6 +420,20 @@ class ComfyClient {
     return parseNodeInfo(info)[type]?[key] ?? const [];
   }
 
+  /// LoRA 文件名 → 放进来或改过的时刻(秒,取晚的那个)。旧版 ComfyUI 没有这个接口,
+  /// 抛 [ComfyException]。
+  Future<Map<String, double>> loraTimes() async {
+    final list = await _json('GET', '/experiment/models/loras');
+    return {
+      for (final f in list is List ? list : const [])
+        if (f case {'name': final String name})
+          name: [
+            for (final key in ['created', 'modified'])
+              if (f[key] case final num at) at.toDouble(),
+          ].fold(0, max),
+    };
+  }
+
   /// 这台 ComfyUI 的全部节点和下拉名单(云端装的节点多时有十几 MB,在 isolate 里读)。
   /// 给了 [cache] 就把原文压缩后存在那里(见 [readNodeCache])。
   Future<(ComfyNodeInfo, NodeSpecs)> objectInfo({String? cache}) async {

@@ -34,6 +34,18 @@ extension ComfyFlows on ComfyRunner {
   /// 这台 ComfyUI 里的 LoRA 文件(连上之后读)。
   List<String> get loraOptions => loraNamesOf(_info);
 
+  /// 各个 LoRA 文件的时间;旧版 ComfyUI 问不到时是空的。
+  Future<Map<String, double>> loraTimes() async {
+    try {
+      return await _client.loraTimes();
+    } on ComfyException {
+      return const {};
+    }
+  }
+
+  /// 「添加 LoRA」的名单按时间排还是按名字排,记进设置。
+  void sortLorasByTime(bool on) => _put(_settings.copyWith(loraByTime: on));
+
   /// [type] 节点的 [key] 能选哪些(模型、采样器、调度器):这台 ComfyUI 的名单。
   /// 还没读到名单时现问一次。连不上返回空的。
   Future<List<String>> optionsFor(String type, String key) async {

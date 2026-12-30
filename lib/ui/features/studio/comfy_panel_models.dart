@@ -193,6 +193,9 @@ class _LoraAdder extends StatelessWidget {
             folders: true,
             isOn: added.containsKey,
             names: () async => all,
+            times: runner.loraTimes,
+            byTime: runner.config.config.comfy.loraByTime,
+            onSort: runner.sortLorasByTime,
             onPicked: (file) {
               if (added[file] case final slot?) {
                 report(
@@ -238,6 +241,9 @@ class _FileList extends StatefulWidget {
     this.isOn,
     this.folders = false,
     this.width = _FileList.modelWidth,
+    this.times,
+    this.byTime = false,
+    this.onSort,
   });
 
   static const modelWidth = 288.0;
@@ -249,6 +255,11 @@ class _FileList extends StatefulWidget {
   /// 文件分在几个文件夹里时,上面列出来能只看一个。
   final bool folders;
   final Future<List<String>> Function() names;
+
+  /// 各文件的时间:给了就能按时间(新的在前)、按名字排;读不到时间时只按名字排。
+  final Future<Map<String, double>> Function()? times;
+  final bool byTime;
+  final ValueChanged<bool>? onSort;
   final ValueChanged<String> onPicked;
 
   @override
@@ -257,10 +268,50 @@ class _FileList extends StatefulWidget {
 
 class _FileListState extends State<_FileList> {
   late final _names = widget.names();
+  Map<String, double> _times = const {};
   String _query = '';
 
   /// 只看这个文件夹;null 是全部。
   String? _folder;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.times?.call().then((t) {
+      if (mounted) setState(() => _times = t);
+    });
+  }
+
+  /// 名单按选的先后排;没给时间的(模型那张)照 ComfyUI 的先后。
+  List<String> _sorted(List<String> all) {
+    if (widget.times == null) return all;
+    final names = {for (final f in all) f: modelLabel(f).name.toLowerCase()};
+    return [...all]..sort((a, b) {
+      final late = widget.byTime
+          ? (_times[b] ?? 0).compareTo(_times[a] ?? 0)
+          : 0;
+      return late != 0 ? late : names[a]!.compareTo(names[b]!);
+    });
+  }
+
+  Widget _sortButton(String label, bool byTime) {
+    final on = widget.byTime == byTime;
+    return InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: on ? null : () => widget.onSort?.call(byTime),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(6, 1, 6, 3),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: on ? FontWeight.w600 : FontWeight.normal,
+            color: on ? PennaColors.primary : PennaColors.slate500,
+          ),
+        ),
+      ),
+    );
+  }
 
   // 定死宽高:弹出菜单要先量里面的固有尺寸,可滚动的列表量不出来。
   @override
@@ -293,7 +344,7 @@ class _FileListState extends State<_FileList> {
           : const <String>[];
       final split = folders.length > 1;
       final shown = [
-        for (final n in [?current, ...all.where((n) => n != current)])
+        for (final n in [?current, ..._sorted(all).where((n) => n != current)])
           if ((_folder == null || _folderOf(n) == _folder) &&
               words.every(n.toLowerCase().contains))
             n,
@@ -312,12 +363,23 @@ class _FileListState extends State<_FileList> {
             children: [
               SizedBox(
                 height: 26,
-                child: Text(
-                  '${widget.title} · ${all.length}',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                  ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${widget.title} · ${all.length}',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (_times.isNotEmpty) ...[
+                      _sortButton(tr('按名字'), false),
+                      _sortButton(tr('按时间'), true),
+                    ],
+                  ],
                 ),
               ),
               SizedBox(
