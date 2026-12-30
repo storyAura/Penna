@@ -104,6 +104,7 @@ const en = <String, String>{
   '搬迁旧设置时出错:{0}。': 'Error while moving old settings: {0}.',
   '{0}(给原文件留底也失败:{1})': '{0} (backing up the original file also failed: {1})',
   '保存设置失败:{0}': 'Couldn\'t save settings: {0}',
+  '设置没存上,多半是杀毒软件拦了。放行 Penna 后点「重试」({0})': 'Settings weren\'t saved, most likely blocked by antivirus. Allow Penna, then click "Retry" ({0})',
   'Windows 数据保护调用失败': 'Windows Data Protection call failed',
   '缺少 tokenizer.json': 'tokenizer.json is missing',
   '模型加载失败:{0}': 'Failed to load the model: {0}',

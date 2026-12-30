@@ -303,13 +303,25 @@ class _AppShellState extends State<AppShell> {
     child: child,
   );
 
+  /// 设置没存上时顶上那条的「重试」:把眼前的设置再存一次。
+  Future<void> _retrySave() async {
+    final config = widget.config..update(widget.config.config);
+    await config.flushed();
+    if (!mounted) return;
+    final failed = config.saveFailed;
+    showToast(context, failed ? config.lastError! : tr('已保存'), warn: failed);
+  }
+
   Widget _body() {
     return ListenableBuilder(
       listenable: widget.config,
       builder: (context, _) => Column(
         children: [
           if (widget.config.lastError != null)
-            _ErrorBanner(message: widget.config.lastError!),
+            _ErrorBanner(
+              message: widget.config.lastError!,
+              onRetry: widget.config.saveFailed ? _retrySave : null,
+            ),
           Expanded(
             child: Row(
               children: [
@@ -514,9 +526,10 @@ class _Page extends StatelessWidget {
 }
 
 class _ErrorBanner extends StatelessWidget {
-  const _ErrorBanner({required this.message});
+  const _ErrorBanner({required this.message, this.onRetry});
 
   final String message;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -524,10 +537,20 @@ class _ErrorBanner extends StatelessWidget {
       width: double.infinity,
       color: PennaColors.diffDel,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: SelectableText(
-        contextMenuBuilder: pennaTextMenu,
-        message,
-        style: TextStyle(fontSize: 12, color: PennaColors.diffDelText),
+      child: Row(
+        children: [
+          Expanded(
+            child: SelectableText(
+              contextMenuBuilder: pennaTextMenu,
+              message,
+              style: TextStyle(fontSize: 12, color: PennaColors.diffDelText),
+            ),
+          ),
+          if (onRetry != null) ...[
+            const SizedBox(width: 12),
+            PennaButton(label: tr('重试'), onPressed: onRetry),
+          ],
+        ],
       ),
     );
   }

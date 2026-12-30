@@ -64,6 +64,9 @@ class ConfigService extends ChangeNotifier {
   /// 读写失败的说明,给界面展示。读取失败的提示会一直留到下次启动。
   String? get lastError => _saveError ?? _loadError;
 
+  /// 最近一次没存上(界面给「重试」)。
+  bool get saveFailed => _saveError != null;
+
   Future<void> load() async {
     await _migrateLegacy();
     var loaded = const AppConfig();
@@ -173,12 +176,39 @@ class ConfigService extends ChangeNotifier {
     _config = next;
     notifyListeners();
     _queue = _queue
-        .then((_) => _persist(next))
+        .then((_) => _persistOrRetry(next))
         .then(
           (_) => _setSaveError(null),
-          onError: (Object e) =>
-              _setSaveError(tr('保存设置失败:{0}', [e.runtimeType])),
+          onError: (Object e) => _setSaveError(_saveProblem(e)),
         );
+  }
+
+  /// 杀毒软件扫描时会把刚写的文件占住或拿走,歇一下再存一次多半就好了。
+  /// 已经在报错时不再等:不然一直被拦着,关窗时要一次次等完。
+  Future<void> _persistOrRetry(AppConfig next) async {
+    try {
+      await _persist(next);
+    } on FileSystemException {
+      if (saveFailed) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await _persist(next);
+    }
+  }
+
+  /// 没存上时给用户看的话;完整的原因(哪一步、哪个文件、错误码)记进 error.log。
+  String _saveProblem(Object e) {
+    debugPrint('保存设置失败:$e');
+    return switch (e) {
+      // 被杀毒软件拦下时,系统报的是「找不到文件」或「拒绝访问」。
+      PathNotFoundException() || PathAccessException() => tr(
+        '设置没存上,多半是杀毒软件拦了。放行 Penna 后点「重试」({0})',
+        [dir.path],
+      ),
+      FileSystemException(:final osError?) => tr('保存设置失败:{0}', [
+        osError.message.trim(),
+      ]),
+      _ => tr('保存设置失败:{0}', [e.runtimeType]),
+    };
   }
 
   void _setSaveError(String? error) {

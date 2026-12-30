@@ -198,6 +198,36 @@ void main() {
       expect(reloaded.config.secrets, isEmpty);
     });
 
+    test('存设置被拦:先自己再试一次,还不行就说清楚,放行后能重存', () async {
+      // 用一个同名的文件夹占住临时文件的位置:系统报「拒绝访问」,和被杀毒软件拦着一样。
+      final service = tempConfig();
+      final wall = Directory('${service.file.path}.tmp')..createSync();
+
+      // 只拦了一下:歇一会儿自己存上,不报错。
+      service.update(service.config.copyWith(piercingPrompt: '测试弹药甲'));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(service.file.existsSync(), isFalse);
+      wall.deleteSync();
+      await service.flushed();
+      expect(service.saveFailed, isFalse);
+      expect(service.file.readAsStringSync(), contains('测试弹药甲'));
+
+      // 一直拦着:报错;放行后把眼前的设置再存一次,提示消失。
+      wall.createSync();
+      service.update(service.config.copyWith(piercingPrompt: '测试弹药乙'));
+      await service.flushed();
+      expect(service.saveFailed, isTrue);
+      // 别的平台对着文件夹写,报的是另一种错。
+      if (Platform.isWindows) expect(service.lastError, contains('「重试」'));
+      expect(service.file.readAsStringSync(), isNot(contains('测试弹药乙')));
+
+      wall.deleteSync();
+      service.update(service.config);
+      await service.flushed();
+      expect(service.lastError, isNull);
+      expect(service.file.readAsStringSync(), contains('测试弹药乙'));
+    });
+
     test('配置文件损坏时用默认设置,并留下备份', () async {
       final service = tempConfig();
       service.file.writeAsStringSync('{ not json');
