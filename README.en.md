@@ -87,6 +87,12 @@ Penna is itself a vibe-coding project, and AI-written contributions are welcome.
 
 Every part of Penna is built on the work of the open-source community.
 
+### Contributors
+
+Thanks to everyone whose code has been merged into Penna (in no particular order):
+
+[buxinzi2233](https://github.com/buxinzi2233), [fvwevewv](https://github.com/fvwevewv), [GitKUMA](https://github.com/GitKUMA), [Rinne414](https://github.com/Rinne414), [wuai322161](https://github.com/wuai322161)
+
 ### Data
 
 | Source | Used for | License |

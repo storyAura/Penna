@@ -88,6 +88,12 @@ pwsh tool/build_release.ps1      # 打包 Windows 版;Linux 版用 bash tool/bui
 
 Penna 的每一部分都建立在开源社区的成果之上。
 
+### 贡献者
+
+感谢以下贡献者为 Penna 提交代码(排名不分先后):
+
+[buxinzi2233](https://github.com/buxinzi2233)、[fvwevewv](https://github.com/fvwevewv)、[GitKUMA](https://github.com/GitKUMA)、[Rinne414](https://github.com/Rinne414)、[wuai322161](https://github.com/wuai322161)
+
 ### 数据
 
 | 来源 | 用途 | 许可 |
