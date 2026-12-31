@@ -13,6 +13,7 @@ import '../../core/version.dart';
 import '../../core/widgets.dart';
 import '../update/update_flow.dart';
 import 'settings_agent_sections.dart';
+import 'settings_migrate_card.dart';
 import 'settings_nav_order.dart';
 import 'settings_polish_card.dart';
 import 'settings_sections.dart';
@@ -126,6 +127,8 @@ class AppSection extends StatelessWidget {
           child: Text(tr('字体与头像 · 可填任意已安装的字体名'), style: hintStyle),
         ),
         _Appearance(service: service),
+        gap,
+        MigrateCard(service: service),
         gap,
         UpdateCard(service: service),
         gap,

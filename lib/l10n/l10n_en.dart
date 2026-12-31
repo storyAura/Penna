@@ -2778,4 +2778,11 @@ const en = <String, String>{
   '名字或特征还空着,现在存不了。': 'Name or traits are empty, so this can’t be saved yet.',
   'AI 改的几项还没换上。': 'The AI’s changes haven’t been applied yet.',
   '这个角色的改动还没保存。': 'Changes to this character haven’t been saved.',
+  '迁移包': 'Migration pack',
+  'API、Preset、ComfyUI 与 LoRA 配置、角色库、档案库、记事本,供安卓版导入': 'API, presets, ComfyUI and LoRA settings, characters, archive and notes, for import into the Android app',
+  '正在导出': 'Exporting',
+  '一键导出': 'Export all',
+  '导入时填写的密码': 'Password for importing',
+  '包里有 API Key,密码请和文件分开发送':
+      'The pack contains API keys. Send the password separately from the file.',
 };
