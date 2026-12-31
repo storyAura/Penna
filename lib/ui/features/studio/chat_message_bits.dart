@@ -484,48 +484,53 @@ class _DraftCardState extends State<_DraftCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          // 窄的地方(副聊天、手机)按钮放不下时折到下一行。
+          Wrap(
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
             children: [
               // 点标题这一截折叠或展开。
-              Expanded(
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => setState(() => _open = !open),
-                    child: Row(
-                      children: [
-                        AnimatedRotation(
-                          turns: open ? 0.25 : 0,
-                          duration: Motion.base,
-                          child: Icon(
-                            Icons.chevron_right,
-                            size: 16,
+              MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _open = !open),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AnimatedRotation(
+                        turns: open ? 0.25 : 0,
+                        duration: Motion.base,
+                        child: Icon(
+                          Icons.chevron_right,
+                          size: 16,
+                          color: PennaColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Flexible(
+                        child: Text(
+                          [
+                            switch (draft.page) {
+                              null => tr('新成稿'),
+                              final page when int.tryParse(page) != null => tr(
+                                '新成稿 · 第 {0} 页',
+                                [page],
+                              ),
+                              _ => tr('新成稿 · 新的一页'),
+                            },
+                            ?draft.name,
+                          ].where((s) => s.isNotEmpty).join(' · '),
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                             color: PennaColors.primary,
                           ),
                         ),
-                        const SizedBox(width: 2),
-                        Flexible(
-                          child: Text(
-                            [
-                              switch (draft.page) {
-                                null => tr('新成稿'),
-                                final page when int.tryParse(page) != null =>
-                                  tr('新成稿 · 第 {0} 页', [page]),
-                                _ => tr('新成稿 · 新的一页'),
-                              },
-                              ?draft.name,
-                            ].where((s) => s.isNotEmpty).join(' · '),
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: PennaColors.primary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
