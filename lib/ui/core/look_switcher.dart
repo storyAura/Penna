@@ -126,12 +126,22 @@ class _LookSwitcherState extends State<LookSwitcher>
       };
     });
     lookRevealOrigin = null;
-    _reveal.forward(from: 0).whenComplete(() {
-      if (!mounted) return;
-      setState(() {
-        _old?.dispose();
-        _old = null;
-      });
+    _reveal.value = 0;
+    unawaited(_play(image));
+  }
+
+  /// 等新画面画好了再扩散:整棵树重建要一会儿(手机上几百毫秒),边建边放的话动画
+  /// 早就走完了,看着就是直接换(2026-12-31 用户反馈手机上没有动效)。
+  Future<void> _play(ui.Image image) async {
+    for (var i = 0; i < 2; i++) {
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (!mounted || _old != image) return;
+    await _reveal.forward(from: 0).orCancel.catchError((Object _) {});
+    if (!mounted || _old != image) return;
+    setState(() {
+      _old?.dispose();
+      _old = null;
     });
   }
 

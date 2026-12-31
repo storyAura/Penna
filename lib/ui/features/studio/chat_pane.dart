@@ -33,6 +33,7 @@ import 'mention.dart';
 import 'option_pick.dart' show PickItem;
 import 'side_chat.dart';
 import 'studio_view_model.dart';
+import 'thinking_track.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';
 
