@@ -2,27 +2,47 @@ import 'package:flutter/material.dart';
 
 import 'theme.dart';
 
-/// 两栏之间可左右拖的分割线(工作台、区域控制、漫画分镜共用)。
+/// 沿分栏方向拖动。工作台可上下分栏，其他页面默认仍是左右两栏。
 class PaneSplitter extends StatelessWidget {
-  const PaneSplitter({super.key, required this.onDrag});
+  const PaneSplitter({
+    super.key,
+    required this.onDrag,
+    this.onEnd,
+    this.axis = Axis.horizontal,
+  });
 
-  /// 这一下往右拖了多少像素(往左是负的)。
+  /// 本次沿分栏方向的增量，向右或向下为正。
   final ValueChanged<double> onDrag;
+  final VoidCallback? onEnd;
+  final Axis axis;
 
   static const width = 4.0;
 
   @override
   Widget build(BuildContext context) {
+    final row = axis == Axis.horizontal;
+    void update(DragUpdateDetails d) => onDrag(d.primaryDelta!);
+    void end(DragEndDetails _) => onEnd?.call();
     return MouseRegion(
-      cursor: SystemMouseCursors.resizeColumn,
+      cursor: row
+          ? SystemMouseCursors.resizeColumn
+          : SystemMouseCursors.resizeRow,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onHorizontalDragUpdate: (d) => onDrag(d.delta.dx),
+        onHorizontalDragUpdate: row ? update : null,
+        onHorizontalDragEnd: row ? end : null,
+        onVerticalDragUpdate: row ? null : update,
+        onVerticalDragEnd: row ? null : end,
         child: Container(
-          width: width,
+          width: row ? width : null,
+          height: row ? null : width,
           color: PennaColors.border,
           alignment: Alignment.center,
-          child: Container(width: 2, height: 32, color: PennaColors.slate400),
+          child: Container(
+            width: row ? 2 : 32,
+            height: row ? 32 : 2,
+            color: PennaColors.slate400,
+          ),
         ),
       ),
     );

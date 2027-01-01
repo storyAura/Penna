@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'comfy_queue_panel.dart';
+import 'studio_dock.dart';
+import 'studio_layout.dart';
 import 'studio_view_model.dart';
 import '../../../l10n/l10n.dart';
 import '../../core/motion.dart';
@@ -18,7 +20,10 @@ String _clock(DateTime t) =>
 
 /// 工作台最左边的一条窄边:操作记录(一列流水账,新的在上)和出图队列,点哪个图标展开哪个。
 class ActivityBar extends StatefulWidget {
-  const ActivityBar({super.key, required this.vm});
+  const ActivityBar({super.key, required this.vm, this.dock, this.content});
+
+  final StudioDockState? dock;
+  final StudioPanel? content;
 
   final StudioViewModel vm;
 
@@ -35,14 +40,31 @@ class _ActivityBarState extends State<ActivityBar> {
 
   bool get _open => _panel != null;
 
-  void _toggle(_Panel p) => setState(() => _panel = _panel == p ? null : p);
+  StudioPanel _id(_Panel p) =>
+      p == _Panel.queue ? StudioPanel.queue : StudioPanel.actions;
+
+  @override
+  void didUpdateWidget(ActivityBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_panel != null && widget.dock?.contains(_id(_panel!)) == true) {
+      _panel = null;
+    }
+  }
+
+  void _toggle(_Panel p) {
+    if (widget.dock?.contains(_id(p)) == true) {
+      widget.dock!.reveal(_id(p));
+      return;
+    }
+    setState(() => _panel = _panel == p ? null : p);
+  }
 
   /// 一个切换按钮:展开的那块高亮;排着队时队列图标上带个数。
   Widget _button(_Panel p) {
     final queue = p == _Panel.queue;
-    final selected = _panel == p;
+    final selected = _panel == p || widget.dock?.contains(_id(p)) == true;
     final runner = widget.vm.comfy;
-    return Tooltip(
+    final button = Tooltip(
       message: queue ? tr('出图队列') : tr('操作记录'),
       child: InkWell(
         borderRadius: BorderRadius.circular(6),
@@ -101,11 +123,24 @@ class _ActivityBarState extends State<ActivityBar> {
         ),
       ),
     );
+    return widget.dock?.rail(_id(p), button) ?? button;
   }
+
+  Widget _actions(BuildContext context) => widget.vm.actions.isEmpty
+      ? Center(
+          child: Text(
+            tr('还没有操作'),
+            style: TextStyle(fontSize: 12, color: PennaColors.slate400),
+          ),
+        )
+      : _actionList(context, widget.vm.actions);
 
   @override
   Widget build(BuildContext context) {
-    final actions = widget.vm.actions;
+    if (widget.content == StudioPanel.queue) {
+      return ComfyQueuePanel(runner: widget.vm.comfy);
+    }
+    if (widget.content == StudioPanel.actions) return _actions(context);
     const panels = _Panel.values;
     return AnimatedContainer(
       duration: Motion.base,
@@ -169,20 +204,7 @@ class _ActivityBarState extends State<ActivityBar> {
               if (_open) const Divider(height: 1),
               if (_panel == _Panel.queue)
                 Expanded(child: ComfyQueuePanel(runner: widget.vm.comfy)),
-              if (_panel == _Panel.actions)
-                Expanded(
-                  child: actions.isEmpty
-                      ? Center(
-                          child: Text(
-                            tr('还没有操作'),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: PennaColors.slate400,
-                            ),
-                          ),
-                        )
-                      : _actionList(context, actions),
-                ),
+              if (_panel == _Panel.actions) Expanded(child: _actions(context)),
             ],
           ),
         ),

@@ -217,6 +217,14 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "1.1.1"
+  fl_panel:
+    dependency: "direct main"
+    description:
+      name: fl_panel
+      sha256: a55f8130b5dd40f545af3d8e5f3127ba323047a54ff3b3f4846d868af23e05f6
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "1.1.0"
   flutter:
     dependency: "direct main"
     description: flutter
