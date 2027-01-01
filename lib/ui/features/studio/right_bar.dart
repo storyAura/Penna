@@ -13,6 +13,8 @@ import '../plugins/plugin_backend_panel.dart';
 import 'backend_generate_bar.dart';
 import 'comfy_panel.dart';
 import 'piercing_button.dart';
+import 'studio_dock.dart';
+import 'studio_layout.dart';
 import 'studio_view_model.dart';
 
 const _stripWidth = 34.0;
@@ -35,12 +37,16 @@ class RightBar extends StatefulWidget {
     required this.vm,
     required this.runner,
     required this.config,
+    this.dock,
+    this.content,
   });
 
   /// 这一页的对话(历史对话是它的)。
   final StudioViewModel vm;
   final ComfyRunner runner;
   final ConfigService config;
+  final StudioDockState? dock;
+  final StudioPanel? content;
 
   /// 收起时占多宽;外面排版要给它留出这一条。
   static const closedWidth = _stripWidth;
@@ -62,6 +68,14 @@ class _RightBarState extends State<RightBar> {
   @override
   void initState() {
     super.initState();
+    if (widget.content != null) {
+      if (widget.content == StudioPanel.comfy) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(runner.check(full: true));
+        });
+      }
+      return;
+    }
     // 等这一帧建完再测:测连接会马上通知,两个页面共用一个 runner,别的页面正在建。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(runner.check());
@@ -75,7 +89,26 @@ class _RightBarState extends State<RightBar> {
     super.dispose();
   }
 
+  StudioPanel _id(_Panel panel) =>
+      panel == _Panel.comfy ? StudioPanel.comfy : StudioPanel.history;
+
+  Widget _grip(_Panel panel, Widget child) =>
+      widget.dock?.rail(_id(panel), child) ?? child;
+
+  @override
+  void didUpdateWidget(RightBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_open case final _Panel panel
+        when widget.dock?.contains(_id(panel)) == true) {
+      _open = _shown = null;
+    }
+  }
+
   void _toggle(Object panel) {
+    if (panel is _Panel && widget.dock?.contains(_id(panel)) == true) {
+      widget.dock!.reveal(_id(panel));
+      return;
+    }
     setState(() {
       _open = _open == panel ? null : panel;
       if (_open != null) _shown = _open;
@@ -86,6 +119,14 @@ class _RightBarState extends State<RightBar> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.content case final panel?) {
+      return ListenableBuilder(
+        listenable: Listenable.merge([runner, widget.config, vm]),
+        builder: (_, _) => _content(
+          panel == StudioPanel.comfy ? _Panel.comfy : _Panel.history,
+        ),
+      );
+    }
     final open = _open;
     final shown = _shown;
     final width = _stripWidth + (open == null ? 0 : _panelWidth);
@@ -187,34 +228,34 @@ class _RightBarState extends State<RightBar> {
         ),
       ),
       const Divider(height: 1),
-      Expanded(
-        child: switch (panel) {
-          _Panel.comfy => ComfyPanel(
-            runner: runner,
-            config: widget.config,
-            characters: vm.characters,
-            batch: vm.batch,
-            onBatch: vm.setBatch,
-          ),
-          _Panel.history => _history(),
-          _ => PluginBackendPanel(
-            pluginId: '$panel',
-            config: widget.config,
-            footer: BackendGenerateBar(
-              vm: vm,
-              via: '$panel',
-              lane:
-                  runner.laneOf?.call((
-                    id: '$panel',
-                    settings: const <String, Object?>{},
-                  )) ??
-                  '',
-            ),
-          ),
-        },
-      ),
+      Expanded(child: _content(panel)),
     ],
   );
+
+  Widget _content(Object panel) => switch (panel) {
+    _Panel.comfy => ComfyPanel(
+      runner: runner,
+      config: widget.config,
+      characters: vm.characters,
+      batch: vm.batch,
+      onBatch: vm.setBatch,
+    ),
+    _Panel.history => _history(),
+    _ => PluginBackendPanel(
+      pluginId: '$panel',
+      config: widget.config,
+      footer: BackendGenerateBar(
+        vm: vm,
+        via: '$panel',
+        lane:
+            runner.laneOf?.call((
+              id: '$panel',
+              settings: const <String, Object?>{},
+            )) ??
+            '',
+      ),
+    ),
+  };
 
   Widget _history() {
     // 眼前这场也列着(底色标出),点别的切过去时列表不增不减。
@@ -331,27 +372,30 @@ class _RightBarState extends State<RightBar> {
       child: Column(
         children: [
           const SizedBox(height: 6),
-          _StripButton(
-            tooltip: 'ComfyUI · ${comfyStatusText(runner.status)}',
-            selected: open == _Panel.comfy,
-            onTap: () => _toggle(_Panel.comfy),
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Icon(
-                  Icons.brush_outlined,
-                  size: 16,
-                  color: PennaColors.slate500,
-                ),
-                Positioned(
-                  right: -3,
-                  bottom: -2,
-                  child: CircleAvatar(
-                    radius: 3.5,
-                    backgroundColor: comfyDot(runner.status),
+          _grip(
+            _Panel.comfy,
+            _StripButton(
+              tooltip: 'ComfyUI · ${comfyStatusText(runner.status)}',
+              selected: open == _Panel.comfy,
+              onTap: () => _toggle(_Panel.comfy),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    Icons.brush_outlined,
+                    size: 16,
+                    color: PennaColors.slate500,
                   ),
-                ),
-              ],
+                  Positioned(
+                    right: -3,
+                    bottom: -2,
+                    child: CircleAvatar(
+                      radius: 3.5,
+                      backgroundColor: comfyDot(runner.status),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           // 出图后端插件(规范「出图后端」):正在用它出图时亮绿点。
@@ -396,11 +440,14 @@ class _RightBarState extends State<RightBar> {
                 ],
               ),
             ),
-          _StripButton(
-            tooltip: tr('历史对话'),
-            selected: open == _Panel.history,
-            onTap: () => _toggle(_Panel.history),
-            child: Icon(Icons.history, size: 16, color: PennaColors.slate500),
+          _grip(
+            _Panel.history,
+            _StripButton(
+              tooltip: tr('历史对话'),
+              selected: open == _Panel.history,
+              onTap: () => _toggle(_Panel.history),
+              child: Icon(Icons.history, size: 16, color: PennaColors.slate500),
+            ),
           ),
           Builder(
             builder: (context) => _StripButton(

@@ -343,6 +343,7 @@ class _AppShellState extends State<AppShell> {
                       _pane(
                         _studio,
                         StudioPage(
+                          touring: _touring,
                           vm: widget.vm,
                           config: widget.config,
                           archive: _archive,
