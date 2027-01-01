@@ -58,10 +58,14 @@ class ComfyPanel extends StatelessWidget {
     super.key,
     required this.runner,
     required this.config,
+    this.refreshButton,
     this.characters,
     this.batch = 1,
     this.onBatch,
   });
+
+  /// 停靠时没有侧栏标题行，刷新按钮放在服务名称旁。
+  final Widget? refreshButton;
 
   /// 角色库:里面有图的角色能选来当参考图。
   final CharacterStore? characters;
@@ -85,7 +89,7 @@ class ComfyPanel extends StatelessWidget {
       // 底下多留一截:窗口右下角盖着一行版本号。
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 32),
       children: [
-        _heading('ComfyUI'),
+        _heading('ComfyUI', refreshButton),
         _Menu<String>(
           leading: CircleAvatar(
             radius: 4,

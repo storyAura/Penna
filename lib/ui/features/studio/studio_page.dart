@@ -59,13 +59,21 @@ class _StudioPageState extends State<StudioPage> {
     widget.inbox?.addListener(_takeInbox);
   }
 
+  // 合组或放大其他面板时，等对话移出 ExcludeFocus 再操作输入框。
+  void _revealChat(VoidCallback whenVisible) {
+    _dock.currentState?.reveal(StudioPanel.chat);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) whenVisible();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   /// 收下别的页面交过来的话。这时工作台可能还没切到前面(拿不到焦点),等下一帧再填。
   void _takeInbox() {
     final handoff = widget.inbox?.value;
     if (handoff == null) return;
     widget.inbox!.value = null;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+    _revealChat(() {
       _fillInput(handoff.text);
       if (handoff.image != null) _attach.value = handoff.image;
     });
@@ -82,7 +90,6 @@ class _StudioPageState extends State<StudioPage> {
 
   /// 把快捷指令填进输入框,光标放到末尾并聚焦,方便接着打字。
   void _fillInput(String text) {
-    _dock.currentState?.reveal(StudioPanel.chat);
     _input.value = TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
@@ -124,8 +131,7 @@ class _StudioPageState extends State<StudioPage> {
           archive: widget.archive,
           onDiscuss: (section) {
             widget.vm.quoteSection(section);
-            _dock.currentState?.reveal(StudioPanel.chat);
-            _inputFocus.requestFocus();
+            _revealChat(_inputFocus.requestFocus);
           },
         ),
         StudioPanel.chat => Stack(

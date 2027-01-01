@@ -27,14 +27,52 @@ Finder rail(String panel) => key('dock-rail-$panel');
 Finder get chat => find.byType(ChatPane);
 Finder get draft => find.byType(PromptPane);
 
+// 只替换服务器，保留 ComfyRunner 的连接检查、缓存和名单更新逻辑。
+class _CatalogClient extends ComfyClient {
+  _CatalogClient() : super('http://127.0.0.1');
+
+  var revision = 1;
+  int reads = 0;
+
+  @override
+  Future<({String version, int ms})> ping() async => (version: 'test', ms: 1);
+
+  @override
+  Future<(ComfyNodeInfo, NodeSpecs)> objectInfo({String? cache}) async {
+    reads++;
+    return (
+      {
+        'CheckpointLoaderSimple': {
+          'ckpt_name': ['model-$revision'],
+        },
+        'LoraLoader': {
+          'lora_name': ['lora-$revision'],
+        },
+      },
+      <String, NodeSpec>{},
+    );
+  }
+}
+
+class _CatalogRunner extends ComfyRunner {
+  _CatalogRunner() : super(tempConfig());
+
+  final catalog = _CatalogClient();
+
+  @override
+  ComfyClient clientOf(ComfyServer server) => catalog;
+}
+
 Future<StudioViewModel> _open(
   WidgetTester tester, {
   Stream<String>? reply,
+  ComfyRunner? comfy,
+  ValueNotifier<ChatHandoff?>? inbox,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(1460, 960);
   addTearDown(tester.view.reset);
-  final config = tempConfig()
+  final config = (comfy?.config ?? tempConfig())
     ..update(
       const AppConfig().putLlm(
         const LlmProfile(
@@ -47,6 +85,7 @@ Future<StudioViewModel> _open(
     );
   final vm = StudioViewModel(
     config: config,
+    comfy: comfy,
     streamChat: (_) => reply ?? const Stream.empty(),
   );
   vm.side = SideChat(vm);
@@ -59,6 +98,7 @@ Future<StudioViewModel> _open(
           vm: vm,
           config: config,
           archive: ArchiveStore(),
+          inbox: inbox,
           onOpenSettings: () {},
         ),
       ),
@@ -88,6 +128,68 @@ Future<Rect> _drop(WidgetTester tester, Finder f, Offset to) async {
 }
 
 void main() {
+  testWidgets('停靠的 ComfyUI 可手动重读同一服务的模型和 LoRA', (tester) async {
+    final runner = _CatalogRunner();
+    await _open(tester, comfy: runner);
+    await _drop(tester, rail('comfy'), tester.getCenter(draft));
+    expect(grip('comfy'), findsOneWidget);
+    expect(runner.loraOptions, ['lora-1']);
+    final before = runner.catalog.reads;
+    runner.catalog.revision = 2;
+    await tester.pump(const Duration(seconds: 21));
+    expect(runner.catalog.reads, before);
+    final refresh = find.byTooltip('刷新');
+    expect(refresh, findsOneWidget);
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    expect(runner.catalog.reads, before + 1);
+    expect(runner.loraOptions, ['lora-2']);
+    expect(runner.knownOptions('CheckpointLoaderSimple', 'ckpt_name'), [
+      'model-2',
+    ]);
+    expect(grip('comfy'), findsOneWidget);
+    runner.catalog.revision = 3;
+    await tester.tap(rail('comfy'));
+    await tester.pumpAndSettle();
+    expect(runner.catalog.reads, before + 2);
+    expect(runner.loraOptions, ['lora-3']);
+  });
+
+  testWidgets('对话合组隐藏后讨论成稿，输入框直接接收键盘输入', (tester) async {
+    final vm = await _open(tester);
+    final pane = tester.widget<ChatPane>(chat);
+    vm.placeDraft('【主体】test');
+    await tester.pumpAndSettle();
+    await _drop(tester, grip('draft'), tester.getCenter(chat));
+    expect(chat, findsNothing);
+    expect(pane.inputFocus.canRequestFocus, isFalse);
+    await tester.tap(find.byTooltip('和 Agent 讨论这段').first);
+    await tester.pumpAndSettle();
+    expect(chat, findsOneWidget);
+    expect(pane.inputFocus.hasPrimaryFocus, isTrue);
+    tester.testTextInput.enterText('pending');
+    await tester.pump();
+    expect(pane.input.text, 'pending');
+    expect(vm.quote, '【主体】test');
+  });
+
+  testWidgets('工作区放大后跨页交付会恢复对话并聚焦到原输入框', (tester) async {
+    final inbox = ValueNotifier<ChatHandoff?>(null);
+    addTearDown(inbox.dispose);
+    await _open(tester, inbox: inbox);
+    final pane = tester.widget<ChatPane>(chat);
+    await tester.tap(find.byTooltip('放大面板').first);
+    await tester.pumpAndSettle();
+    expect(chat, findsNothing);
+    expect(pane.inputFocus.canRequestFocus, isFalse);
+    inbox.value = (text: 'handoff', image: null);
+    await tester.pumpAndSettle();
+    expect(chat, findsOneWidget);
+    expect(pane.input.text, 'handoff');
+    expect(pane.input.selection, const TextSelection.collapsed(offset: 7));
+    expect(pane.inputFocus.hasPrimaryFocus, isTrue);
+  });
+
   test('四个方向插入、窄窗拒绝过度分栏、无效存档不丢主面板', () {
     final root = StudioLayout.initial();
     final layout = StudioLayout.solver.layout(

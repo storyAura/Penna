@@ -107,6 +107,7 @@ class _RightBarState extends State<RightBar> {
   void _toggle(Object panel) {
     if (panel is _Panel && widget.dock?.contains(_id(panel)) == true) {
       widget.dock!.reveal(_id(panel));
+      if (panel == _Panel.comfy) unawaited(runner.check(full: true));
       return;
     }
     setState(() {
@@ -179,6 +180,15 @@ class _RightBarState extends State<RightBar> {
     ),
   );
 
+  Widget _refreshButton() => IconButton(
+    tooltip: tr('刷新'),
+    iconSize: 16,
+    visualDensity: VisualDensity.compact,
+    color: PennaColors.slate500,
+    icon: const Icon(Icons.refresh),
+    onPressed: runner.checking ? null : () => runner.check(full: true),
+  );
+
   Widget _panel(Object panel) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -205,17 +215,7 @@ class _RightBarState extends State<RightBar> {
                 ),
               ),
             ),
-            if (panel == _Panel.comfy)
-              IconButton(
-                tooltip: tr('刷新'),
-                iconSize: 16,
-                visualDensity: VisualDensity.compact,
-                color: PennaColors.slate500,
-                icon: const Icon(Icons.refresh),
-                onPressed: runner.checking
-                    ? null
-                    : () => runner.check(full: true),
-              ),
+            if (panel == _Panel.comfy) _refreshButton(),
             // 不带悬停提示:点了按钮就收走了,提示会挂在原处。
             IconButton(
               iconSize: 16,
@@ -236,6 +236,9 @@ class _RightBarState extends State<RightBar> {
     _Panel.comfy => ComfyPanel(
       runner: runner,
       config: widget.config,
+      refreshButton: widget.content == StudioPanel.comfy
+          ? _refreshButton()
+          : null,
       characters: vm.characters,
       batch: vm.batch,
       onBatch: vm.setBatch,
